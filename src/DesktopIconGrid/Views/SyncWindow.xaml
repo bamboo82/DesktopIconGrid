@@ -107,7 +107,7 @@
         <!-- Copies -->
         <GroupBox Header="{x:Static r:Strings.Sync_Copies}" Margin="0,10,0,0" Padding="8" IsEnabled="{Binding IsConnected}">
           <StackPanel>
-            <ListView x:Name="CopiesList" Height="150" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+            <ListView x:Name="CopiesList" Height="170" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
                       TextSearch.TextPath="Name">
               <ListView.Resources>
                 <!-- The rows (0.17.0 WP4): the name cell stretched to its column, so the tag stands at its right end, and

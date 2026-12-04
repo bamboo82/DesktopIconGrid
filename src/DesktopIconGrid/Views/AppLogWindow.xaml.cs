@@ -29,6 +29,13 @@ public partial class AppLogWindow : Window
         DataContextChanged += (_, _) => Attach();
     }
 
+    /// <summary>The rows keep the look's own row under their level colours (0.18.0 plan 42 WP4; entry 180 saw them without it).</summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        DialogTheme.BaseGridViewRows(Entries, (Style)Entries.Resources["LogRow"]);
+    }
+
     public ICommand FocusFilterCommand { get; }
 
     public ICommand SaveCommand { get; }

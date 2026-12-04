@@ -9,6 +9,34 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (186) — Plan 42 WP4: the list of copies, the log's rows, the voice choices
+
+- **Runs:** 294 (`3723146`, the 0.17.0 release commit, entry 184) green: Core 1436/1436, App 775/775. Entry 185 has the
+  owner's answers. Plan 42 starts here: version 0.18.0, "[0.18.0] – Unreleased", FEATURES §12 and ROADMAP say 0.18.0 is in
+  progress and name 0.19.0 next.
+- **1. The list of copies** (`SyncWindow.FitCopiesList`): four rows high, measured on the first row as the look draws it
+  (its height and margins) plus what the list draws around its rows (header and borders: the list's height less its
+  `PART_ScrollContentPresenter`'s); before there is a row, a line of the list's font plus 12 stands in, and the XAML's
+  170 until the template is there. The *Name* column takes the width the other two leave less the vertical scroll bar's
+  width, kept free whether the bar shows or not, so no horizontal bar comes and nothing moves when the fifth copy
+  arrives. Run on the list's `SizeChanged` and after its rows are made. The other columns keep 160 and 140. The window's
+  existing short-screen test (`Sync_scrolls_on_a_short_screen_with_Close_in_sight`) is unchanged.
+- **2. The log viewer's rows:** the row style is now keyed (`LogRow`) and given in `OnSourceInitialized` on top of the
+  look's own GridView row, as the copies' rows are; one helper for both, `DialogTheme.BaseGridViewRows` (the copies' code
+  moved there unchanged).
+- **3. The voice window's choices:** the `ItemsControl`'s containers (`ContentPresenter`) carry the button's automation
+  name (the item's name) and help text (the kind line), so a screen reader's list item no longer says
+  `VoiceChoiceView { … }`.
+- **Tests (App, `SmallItemsTests`):** the list with two and with six copies in zh-Hant, English and zh-Hans at 100 % and
+  150 % and the classic look: no horizontal bar, the columns within the rows' width, *Name* the widest, four rows wholly
+  in view of six (the fifth not), both of two, the list as high either way; the log's rows have the look's template, the
+  error row the error brush in semibold with its tooltip; the voice choices' list items are named and helped as their
+  buttons. Core 1436/1436.
+- **Not tested:** the list at another DPI, and in High Contrast; a real screen reader on the voice window.
+- **For WP1–WP3:** nothing in the code so far makes the plan wrong or costly; I say it per work package as I get there.
+
+---
+
 ## 2026-12-04 (185) — The owner's answers: a listening with a microphone, and entry 178's three questions
 
 - **Runs:** 294 (`3723146`, the release commit, entry 184) green: Core 1436/1436, App 775/775.

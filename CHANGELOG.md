@@ -3,6 +3,21 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] – Unreleased
+
+"Neighbors": the owner's requests after 0.17.0 (plan 42).
+
+### Changed
+
+- The sync window's list of copies shows four copies, not two and a half, and its *Name* column takes the width the
+  other two leave, so no horizontal scroll bar lies over the last row when the vertical one comes.
+
+### Fixed
+
+- The log viewer's rows have the Windows 11 look's own row again, under the colours of their levels.
+- In the voice window's *Which one?*, a screen reader reads each choice by its name and what it is, not by the program's
+  internal name for it.
+
 ## [0.17.0] – 2026-12-04
 
 "On the taskbar": the owner's requests after 0.16.1.

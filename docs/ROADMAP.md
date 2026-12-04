@@ -287,7 +287,11 @@ folder.
   entry for the bar unless Settings keeps it off them, the tray icon when the program runs as administrator, the
   microphone voice launch listens with, the linked copy marked in the sync window, each window's round buttons its own,
   and the names table opened from Settings ▸ Voice.
-- **Next**: nothing planned yet.
+- **0.18.0 "Neighbors"** (in progress): the owner's requests after 0.17.0 — each PC's network addresses in the sync
+  place, the Neighbors map under Settings ▸ Send to PC, and the Computer icon; and three small items from the 0.17.0
+  checks.
+- **Next**: 0.19.0 — sending to a Computer icon directly over WebRTC (signalled through the sync place, a STUN server
+  for the internet) and its Online state.
 - **1.0.0 "Ship it"**: the existing backlog — installer (MSIX/winget), code signing, toast notifications with
   actions.
 

@@ -720,7 +720,8 @@ paused command tile still asks, and a shortcut's questions still come).
   *(not approved on this PC)* while it waits for that; *Workspace · N items: A, B, C…*; *The bar*), and, for a phrase
   that came from another PC, a warning line. A bar along the bottom empties over the 20 seconds the choice waits. No
   button is the default; Cancel closes without a word. A button whose item is gone or now reads differently (a sync
-  load meanwhile) starts nothing and the window says *The bar changed. Say it again.*
+  load meanwhile) starts nothing and the window says *The bar changed. Say it again.* A screen reader reads each choice
+  by its name, with the line of what it is as its help text, both on the button and on its row of the list (0.18.0).
 - A small window near the bottom of the main screen shows *Listening…* with Cancel, then what was started (only
   once it did start: an approval may be declined) or why nothing is; it never takes the keyboard. Cancel says
   nothing, and an answer that arrives after it is dropped. Listening ends with the utterance, after 6 seconds of silence, or
@@ -882,7 +883,8 @@ newest entry in view; a details pane shows the selected entry in full; *Copy* co
 lines, `Ctrl+C` the selected ones, double-click one line; *Save as…* (`Ctrl+S`) writes the
 visible entries to a text file; *Open log file* opens `app.log`; the context menu offers *Copy
 line*, *Copy message*, *Show only this category* and *Reset filters*; the status line counts
-warnings and errors. The last 2000 entries stay in memory and all of them are appended to
+warnings and errors. The rows are the Windows 11 look's own (0.18.0), in grey for Debug, the warning colour and the
+error colour in semibold, the message as a tooltip. The last 2000 entries stay in memory and all of them are appended to
 `%LocalAppData%\DesktopIconGrid\logs\app.log` (rotated to `app.previous.log` at 2 MB).
 
 ## 7. Settings
@@ -1094,7 +1096,9 @@ Keeps named copies of the settings and icons where several PCs can share them: o
   once after *Save*, *Overwrite*, *Load*, *Unlink*, a change of place and *Refresh*; no row has it while the device is not
   linked or the linked copy is not in the list (another PC deleted it). A screen reader reads each row by its copy's
   name, the linked one's as *Work, linked* (工作，已連結; 工作，已链接); typing a name's first letters in the list finds
-  it. The line under the buttons is unchanged.
+  it. The line under the buttons is unchanged. Since 0.18.0 the list is four rows high, measured on a row as the look
+  draws it, and the *Name* column takes the width the other two leave with the vertical scroll bar's width kept free,
+  so no horizontal scroll bar comes and nothing moves when a fifth copy arrives.
 - **Account access**: Google's OAuth flow for installed apps (browser sign-in, loopback
   redirect, PKCE) with the `drive.file` scope. Tokens are stored encrypted (DPAPI) and renewed
   automatically; the user signs in again only if Google revokes the refresh token.
@@ -1263,7 +1267,13 @@ unless Settings keeps it off them; the tray icon working when the program runs a
 可攜 without 這台電腦 checked waits for its cause). Then (plan 41) the names table opened from Settings ▸ Voice; and what
 the release check found (the voice window saying why a chosen microphone could not be used).
 
-**Next** — nothing planned yet.
+**0.18.0 "Neighbors"** *(in progress)* — the owner's requests after 0.17.0 (plan 42): each PC's network addresses in
+the sync place, the Neighbors map under Settings ▸ Send to PC, and the Computer icon; nothing is sent to an address,
+no socket is opened, no package is added. First three small items from the 0.17.0 checks: the sync window's list of
+copies four rows high without a horizontal scroll bar, the log viewer's rows in the Windows 11 look, and the voice
+window's choices named for screen readers.
+
+**Next** — 0.19.0: sending to a Computer icon directly (WebRTC, signalled through the sync place) and its Online state.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.

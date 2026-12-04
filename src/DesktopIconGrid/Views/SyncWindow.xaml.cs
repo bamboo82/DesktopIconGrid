@@ -20,6 +20,46 @@ public partial class SyncWindow : Window
         WorkAreaFit.Attach(this);
         DataContextChanged += (_, _) => PlaceAccount();
         AccountLine.SizeChanged += (_, _) => FitAccountLineHeader();
+        CopiesList.SizeChanged += (_, _) => FitCopiesList();
+        CopiesList.ItemContainerGenerator.StatusChanged += (_, _) =>
+            Dispatcher.BeginInvoke(FitCopiesList, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>The copies the list shows at once (0.18.0 plan 42 WP4): more scroll.</summary>
+    internal const int CopiesShown = 4;
+
+    /// <summary>
+    /// Sizes the list of copies (0.18.0 plan 42 WP4): four rows high, measured on a row as the look draws it (before
+    /// there is one, a line of the list's font with the look's padding stands in), and the 名稱 column taking the width
+    /// the other two leave, with the vertical scroll bar's width kept free whether it shows or not, so no horizontal
+    /// scroll bar comes with the vertical one and nothing moves when the fifth copy arrives.
+    /// </summary>
+    private void FitCopiesList()
+    {
+        if (VisualSearch.FirstOf<ScrollViewer>(CopiesList) is not { } scroller
+            || scroller.Template?.FindName("PART_ScrollContentPresenter", scroller) is not ScrollContentPresenter rowsArea
+            || CopiesList.View is not GridView view)
+        {
+            return;
+        }
+
+        var bar = scroller.ComputedVerticalScrollBarVisibility == Visibility.Visible ? 0 : SystemParameters.VerticalScrollBarWidth;
+        var others = view.Columns.Skip(1).Sum(column => column.ActualWidth);
+        var name = Math.Floor(rowsArea.ActualWidth - bar - others - 2);
+        if (name > 80 && Math.Abs(view.Columns[0].Width - name) >= 1)
+        {
+            view.Columns[0].Width = name;
+        }
+
+        var row = CopiesList.Items.Count > 0 && CopiesList.ItemContainerGenerator.ContainerFromIndex(0) is ListViewItem first && first.ActualHeight > 0
+            ? first.ActualHeight + first.Margin.Top + first.Margin.Bottom
+            : Math.Ceiling(CopiesList.FontSize * CopiesList.FontFamily.LineSpacing) + 12;
+        var chrome = CopiesList.ActualHeight - rowsArea.ActualHeight;
+        var height = Math.Ceiling(chrome + CopiesShown * row);
+        if (rowsArea.ActualHeight > 0 && Math.Abs(CopiesList.Height - height) >= 1)
+        {
+            CopiesList.Height = height;
+        }
     }
 
     private SyncViewModel? ViewModel => DataContext as SyncViewModel;
@@ -32,22 +72,9 @@ public partial class SyncWindow : Window
 
     /// <summary>
     /// The copies' rows (0.17.0 WP4) take the setters of <c>CopyRow</c> (the name cell stretched to its column so the tag
-    /// stands at its right end, and each row named for screen readers) on top of the look's own GridView row. A list's own
-    /// item style replaces the one the Windows 11 look gives a GridView, so the style is based on that one; it comes with
-    /// the window's theme mode, set after the XAML loads (<see cref="DialogTheme.Apply"/>) and merged then or, as WPF may
-    /// defer it, once the window has a handle, so the base is taken here: in XAML, BasedOn would be fixed at load, to the
-    /// classic row. With the classic look the row is the theme style under any style anyway, so nothing is taken then.
+    /// stands at its right end, and each row named for screen readers) on top of the look's own GridView row.
     /// </summary>
-    private void BaseCopyRows()
-    {
-        var rows = (Style)CopiesList.Resources["CopyRow"];
-        if (!rows.IsSealed && DialogTheme.UseFluent && TryFindResource(GridView.GridViewItemContainerStyleKey) is Style look)
-        {
-            rows.BasedOn = look;
-        }
-
-        CopiesList.ItemContainerStyle = rows;
-    }
+    private void BaseCopyRows() => DialogTheme.BaseGridViewRows(CopiesList, (Style)CopiesList.Resources["CopyRow"]);
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {

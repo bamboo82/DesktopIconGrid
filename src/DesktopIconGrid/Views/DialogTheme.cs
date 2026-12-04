@@ -20,6 +20,25 @@ public static class DialogTheme
     public const string ErrorBrushKey = "ErrorTextBrush";
 
     /// <summary>Mirrors <c>LauncherSettings.FluentDialogs</c>; read when a dialog is created.</summary>
+    /// <summary>
+    /// Gives <paramref name="list"/>'s rows the setters of <paramref name="rows"/> on top of the look's own GridView row
+    /// (0.17.0 WP4 for the copies, 0.18.0 plan 42 WP4 for the log). A list's own item style replaces the one the Windows 11
+    /// look gives a GridView, so the style is based on that one; it comes with the window's theme mode, set after the XAML
+    /// loads (<see cref="Apply"/>) and merged then or, as WPF may defer it, once the window has a handle, so the base is
+    /// taken in <c>OnSourceInitialized</c>: in XAML, BasedOn would be fixed at load, to the classic row. With the classic
+    /// look the row is the theme style under any style anyway, so nothing is taken then.
+    /// </summary>
+    internal static void BaseGridViewRows(System.Windows.Controls.ListView list, Style rows)
+    {
+        if (!rows.IsSealed && UseFluent
+            && list.TryFindResource(System.Windows.Controls.GridView.GridViewItemContainerStyleKey) is Style look)
+        {
+            rows.BasedOn = look;
+        }
+
+        list.ItemContainerStyle = rows;
+    }
+
     public static bool UseFluent { get; private set; } = true;
 
     /// <summary>True while dialogs are drawn on dark surfaces (Fluent on and Windows in dark mode).</summary>
