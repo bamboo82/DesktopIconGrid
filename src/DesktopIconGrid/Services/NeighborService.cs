@@ -31,6 +31,7 @@ public sealed class NeighborService : IDisposable
     private readonly InboxBackOff _backOff = new();
     private readonly NeighborBook _book = new();
     private readonly NeighborSharing _sharing = new();
+    private readonly object _watchLock = new();
     private FileSystemWatcher? _watcher;
     private string? _watched;
     private DriveNeighbors? _drive;
@@ -158,7 +159,30 @@ public sealed class NeighborService : IDisposable
 
     private void OnFolderChanged(object sender, FileSystemEventArgs e) => _dispatcher.InvokeAsync(() => Restart(_folderSettle), DispatcherPriority.Background);
 
-    private void OnFolderError(object sender, ErrorEventArgs e) => _dispatcher.InvokeAsync(() => Restart(_folderSettle), DispatcherPriority.Background);
+    /// <summary>
+    /// The watcher failed (the folder deleted or renamed, a share that dropped): it is let go, so the next look makes a new
+    /// one (review 56 N2), and a look comes soon.
+    /// </summary>
+    internal void OnFolderError(object sender, ErrorEventArgs e)
+    {
+        FileSystemWatcher? failed = null;
+        lock (_watchLock)
+        {
+            if (ReferenceEquals(_watcher, sender))
+            {
+                failed = _watcher;
+                _watcher = null;
+            }
+        }
+
+        if (failed is not null)
+        {
+            AppLog.Default.Info("Neighbors", $"The sync folder's watcher stopped ({e.GetException().Message}); a new one is made at the next look");
+            Drop(failed);
+        }
+
+        _dispatcher.InvokeAsync(() => Restart(_folderSettle), DispatcherPriority.Background);
+    }
 
     private void Restart(DispatcherTimer timer)
     {
@@ -225,9 +249,13 @@ public sealed class NeighborService : IDisposable
         }
 
         var place = Place();
-        Watch((place as FolderNeighbors)?.Folder);
         if (place is null)
         {
+            if (IsWatching)
+            {
+                _ = Task.Run(() => Watch(null)); // a watcher on a share that went away may take its time to go (review 56 N1)
+            }
+
             _book.Clear();
             if (_cards.Count > 0)
             {
@@ -247,11 +275,14 @@ public sealed class NeighborService : IDisposable
         var started = DateTime.UtcNow;
         var ownId = _sync.Settings.DeviceId;
         var share = _sync.Settings.ShareNeighbors;
-        var wanted = share ? ThisPc() : null;
         try
         {
+            // Everything that touches the sync folder or the network is on the worker: a share that does not answer must
+            // not freeze the bar (review 56 N1).
             var changed = await Task.Run(async () =>
             {
+                Watch((place as FolderNeighbors)?.Folder);
+                var wanted = share ? ThisPc() : null;
                 if (wanted is not null)
                 {
                     if (await _sharing.ShareAsync(place, wanted, CancellationToken.None).ConfigureAwait(false))
@@ -305,26 +336,59 @@ public sealed class NeighborService : IDisposable
         }
     }
 
+    /// <summary>Whether the folder exists; tests count where it is asked from.</summary>
+    internal Func<string, bool> FolderExists { get; set; } = Directory.Exists;
+
+    /// <summary>The watcher standing now, if any; for tests.</summary>
+    internal FileSystemWatcher? CurrentWatcher
+    {
+        get
+        {
+            lock (_watchLock)
+            {
+                return _watcher;
+            }
+        }
+    }
+
+    private bool IsWatching
+    {
+        get
+        {
+            lock (_watchLock)
+            {
+                return _watched is not null;
+            }
+        }
+    }
+
     /// <summary>
     /// Watches the sync folder's <c>neighbors</c> folder for cards that come, change or go; the minute's look stays as the
-    /// safety net (a share does not always report). A folder that is not there yet is watched once a card made it.
+    /// safety net (a share does not always report). A folder that is not there yet is watched once a card made it. Runs on
+    /// the look's worker, never on the dispatcher's thread: on a share that does not answer, asking whether the folder is
+    /// there and making the watcher can each take many seconds (review 56 N1).
     /// </summary>
     /// <param name="folder">The cards' folder itself (<see cref="FolderNeighbors.Folder"/>), or none.</param>
     private void Watch(string? folder)
     {
-        if (string.Equals(folder, _watched, StringComparison.OrdinalIgnoreCase) && (_watcher is not null || folder is null))
+        FileSystemWatcher? old;
+        lock (_watchLock)
         {
-            return;
-        }
+            if (string.Equals(folder, _watched, StringComparison.OrdinalIgnoreCase) && (_watcher is not null || folder is null))
+            {
+                return;
+            }
 
-        if (_watcher is { } old)
-        {
-            old.EnableRaisingEvents = false;
-            old.Dispose();
+            old = _watcher;
             _watcher = null;
+            _watched = folder;
         }
 
-        _watched = folder;
+        if (old is not null)
+        {
+            Drop(old);
+        }
+
         if (folder is null || _disposed)
         {
             return;
@@ -332,7 +396,7 @@ public sealed class NeighborService : IDisposable
 
         try
         {
-            if (!Directory.Exists(folder))
+            if (!FolderExists(folder))
             {
                 return; // looked for again at the next look
             }
@@ -348,11 +412,33 @@ public sealed class NeighborService : IDisposable
             watcher.Renamed += OnFolderChanged;
             watcher.Error += OnFolderError;
             watcher.EnableRaisingEvents = true;
-            _watcher = watcher;
+            lock (_watchLock)
+            {
+                if (!_disposed && _watcher is null && string.Equals(_watched, folder, StringComparison.OrdinalIgnoreCase))
+                {
+                    _watcher = watcher;
+                    return;
+                }
+            }
+
+            Drop(watcher); // the service ended or the place changed meanwhile
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException)
         {
             AppLog.Default.Info("Neighbors", $"The sync folder's cards are looked at once a minute only: {ex.Message}");
+        }
+    }
+
+    private void Drop(FileSystemWatcher watcher)
+    {
+        try
+        {
+            watcher.EnableRaisingEvents = false;
+            watcher.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            // it is let go either way
         }
     }
 }

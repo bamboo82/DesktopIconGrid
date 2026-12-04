@@ -63,6 +63,12 @@ public sealed class NeighborServiceTests(WpfThread wpf) : IDisposable
             Assert.True(Until(() => Holds(() => service!.Cards.Count == 2)), "the folder's change was not followed");
             Assert.NotNull(Holds2(() => service!.Find(third)));
 
+            // The watcher fails (a share that dropped): it is let go and the next look makes a new one (review 56 N2).
+            var first = Holds2(() => service!.CurrentWatcher);
+            Assert.NotNull(first);
+            service!.OnFolderError(first!, new ErrorEventArgs(new IOException("The network name is no longer available.")));
+            Assert.True(Until(() => service.CurrentWatcher is { } again && !ReferenceEquals(again, first)), "no new watcher was made after the error");
+
             // Turned off: this PC's card goes; the others are still seen.
             wpf.Invoke(() => service!.ShareSetting = false);
             Assert.True(Until(() => !File.Exists(own)), "this PC's card was not taken away");
@@ -76,6 +82,47 @@ public sealed class NeighborServiceTests(WpfThread wpf) : IDisposable
         finally
         {
             NeighborService.FolderQuiet = quiet;
+            wpf.Invoke(() => service?.Dispose());
+        }
+    }
+
+    [Fact]
+    public void A_look_asks_the_sync_folder_nothing_on_the_dispatchers_thread()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(_folder); // no neighbors folder in it yet, and this PC shares nothing: nothing is made
+        var settings = new SyncSettings { SyncFolder = _folder, DeviceName = "Study", ShareNeighbors = false };
+        var asked = new System.Collections.Concurrent.ConcurrentBag<int>();
+        NeighborService? service = null;
+        var dispatcherThread = 0;
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                dispatcherThread = Environment.CurrentManagedThreadId;
+                service = new NeighborService(Sync(settings), System.Windows.Threading.Dispatcher.CurrentDispatcher)
+                {
+                    FolderExists = path =>
+                    {
+                        asked.Add(Environment.CurrentManagedThreadId);
+                        return Directory.Exists(path);
+                    },
+                };
+                service.Start();
+                service.Nudge();
+            });
+
+            Assert.True(Until(() => asked.Count >= 2), "the folder was not looked for");
+            Assert.DoesNotContain(dispatcherThread, asked); // a share that does not answer must not freeze the bar (review 56 N1)
+            Assert.Null(Holds2(() => service!.CurrentWatcher));
+            Assert.False(Directory.Exists(Path.Combine(_folder, NeighborCards.FolderName)));
+        }
+        finally
+        {
             wpf.Invoke(() => service?.Dispose());
         }
     }

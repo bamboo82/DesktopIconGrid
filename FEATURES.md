@@ -479,10 +479,14 @@ first line, is cut with `…` at its own size (0.11.0).
   - The card is `neighbors\<device id>.json` in the sync folder, or in a `neighbors` folder in the app's folder on Google
     Drive (the oldest when two were made at once), with `id`, `name`, `addresses`, `updated` (UTC) and `version`.
   - Its addresses come from the interfaces that are up, not loopback and not tunnels: IPv4 without 169.254, IPv6 global
-    and unique-local (fc00::/7) without link-local and temporary ones; IPv4 first; at most 8.
+    and unique-local (fc00::/7) without link-local and temporary ones; IPv4 first, and within each, interfaces with a
+    default gateway before those without (virtual adapters such as Hyper-V, WSL or Docker have none), Windows' order
+    otherwise; at most 8 after that ordering.
   - It is written at start once sync is set up, when the place or this PC's name changes (the Sync window closed,
     Settings saved), and 5 s after the last change of the network's addresses; and only when the name or the addresses
-    differ from the card there, so a start does not rewrite it and `updated` is the time of the last real change. Through
+    differ from the card there, so a start does not rewrite it and `updated` is the time of the last real change. Every
+    touch of the sync folder (the card, the listing, the watcher) is made off the bar's thread, so a share that does not
+    answer does not freeze the bar; a watcher that fails is made again at the next look. Through
     Drive a failed look waits 1, 2, 5, then 15 minutes, as the inbox's does.
   - *Show this PC and its network addresses to my other PCs* (Settings ▸ Send to PC / Sync ▸ *Neighbors*) is on unless
     turned off; it is this PC's (`shareNeighbors` in `sync.json`), never synced. Off, this PC's card is deleted at once
@@ -491,7 +495,8 @@ first line, is cut with `…` at its own size (0.11.0).
     cards whose size or time changed are read again; on Drive the others are not downloaded. At most 64 cards, the newest
     first. A card is taken only when it is at most 16 KB, its `id` is a device id and its file's name; its name is trimmed,
     cut to 60 characters and shown as written, else the id's first 8 characters; an address only when it parses (IPv4 in
-    its plain dotted form only) and as the parsed value writes it. A card that fails is passed over and logged once,
+    its plain dotted form only), when it is one this PC would put on its own card (no loopback, 0.0.0.0, multicast,
+    link-local or IPv4-mapped IPv6 address), and as the parsed value writes it. A card that fails is passed over and logged once,
     never deleted.
 
 - **Clock** (0.10.0) — the time (`14:05`) on this PC or in a time zone you pick. *On a click* can be

@@ -77,6 +77,38 @@ public sealed class NeighborTests : IDisposable
         Assert.Equal(NeighborCards.MaxAddresses, NeighborAddresses.Choose(many).Count);
     }
 
+    [Fact]
+    public void Within_each_family_an_interface_with_a_gateway_comes_first_and_the_limit_counts_after_that()
+    {
+        AddressCandidate Virtual(string address) => new(IPAddress.Parse(address), true, false, false);
+        AddressCandidate Real(string address) => new(IPAddress.Parse(address), true, false, false, HasGateway: true);
+        var candidates = Enumerable.Range(1, 8).Select(i => Virtual($"172.20.0.{i}")) // WSL, Docker, Hyper-V first in Windows' list
+            .Append(Virtual("fd00::99"))
+            .Append(Real("2001:db8::1"))
+            .Append(Real("192.168.1.10"))
+            .Append(Real("192.168.1.11"));
+
+        var chosen = NeighborAddresses.Choose(candidates);
+
+        Assert.Equal(NeighborCards.MaxAddresses, chosen.Count);
+        Assert.Equal(["192.168.1.10", "192.168.1.11", "172.20.0.1", "172.20.0.2"], chosen.Take(4));
+        Assert.DoesNotContain("2001:db8::1", chosen); // IPv4 first still: the eight are filled before IPv6
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("0.0.0.0")]
+    [InlineData("224.0.0.1")]
+    [InlineData("fe80::1")]
+    [InlineData("::ffff:10.0.0.1")]
+    public void A_cards_address_this_PC_would_not_give_is_dropped_on_reading(string address)
+    {
+        var card = NeighborCards.Read(NeighborCards.FileName(Laptop), Encoding.UTF8.GetBytes(Json(Laptop, "Laptop", address, "192.168.1.20")), out _);
+
+        Assert.Equal(["192.168.1.20"], card!.Addresses);
+        Assert.Equal(["192.168.1.20"], NeighborCards.Make(Laptop, "Laptop", [address, "192.168.1.20"], Noon, null).Addresses); // and on writing
+    }
+
     // ----- one card -----
 
     [Fact]

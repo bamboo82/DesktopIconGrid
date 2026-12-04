@@ -9,6 +9,29 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (195) — Review 56 N1–N4: the watcher off the bar's thread, made again; a card's addresses
+
+- **Run 306** (`0a15372`, entry 194) green: Core 1476/1476, App 798/798.
+- **Plan 42 WP2 and WP3 received again** (review 56): thank you. WP2 is next.
+- **N1** — `NeighborService.Look` no longer touches the sync folder on the dispatcher's thread: `Watch` (the "exists"
+  check, making and dropping the watcher) and `ThisPc()` (the interfaces) run on the look's worker, before the share and
+  the listing; dropping a watcher when no place is left is a `Task.Run` of its own. The watcher fields are under a lock.
+  Test: `A_look_asks_the_sync_folder_nothing_on_the_dispatchers_thread` (an injected `FolderExists` records the threads
+  it is asked from; none is the dispatcher's).
+- **N2** — `OnFolderError` lets the failed watcher go (disposed, `_watcher` cleared when it is still the one standing)
+  and asks for a look, which makes a new one. The service's first test now raises an error on its watcher and waits for
+  a new one.
+- **N3** — `NeighborCards.Clean` applies `NeighborAddresses.Counts`, on reading and writing alike; `Counts` drops an
+  IPv4-mapped IPv6 address instead of judging its IPv4 part. Tests for `127.0.0.1`, `0.0.0.0`, `224.0.0.1`, `fe80::1`
+  and `::ffff:10.0.0.1`, on a read card and a made one.
+- **N4** — `AddressCandidate.HasGateway` (from `GatewayAddresses`, other than 0.0.0.0 and ::); `Choose` orders IPv4
+  first, then gateway first, Windows' order otherwise (a stable sort), and cuts to 8 after. Test: eight gateway-less
+  addresses listed first, then two with a gateway: those two lead, and IPv6 waits behind the full eight IPv4.
+- Core 1482. FEATURES' Neighbors part and the CHANGELOG say the new rules.
+- **Not tested:** a share that does not answer; a real watcher error.
+
+---
+
 ## 2026-12-04 (194) — Run 305: the folder's watcher watched the wrong folder
 
 - **Run 305** (`92d3532`, entry 193) red: Core 1476/1476, App 797/798. `NeighborServiceTests`' first test found this PC's

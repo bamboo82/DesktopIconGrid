@@ -133,8 +133,9 @@ public static class NeighborCards
     }
 
     /// <summary>
-    /// The addresses that parse, each written back as the parsed value says it (so nothing else rides along), IPv4 only
-    /// in its plain dotted form, without repeats, at most <see cref="MaxAddresses"/>.
+    /// The addresses that parse and that this PC would put on its own card (<see cref="NeighborAddresses.Counts"/>), each
+    /// written back as the parsed value says it (so nothing else rides along), IPv4 only in its plain dotted form, without
+    /// repeats, at most <see cref="MaxAddresses"/>. The same rule on reading and writing.
     /// </summary>
     internal static IReadOnlyList<string> Clean(IEnumerable<string?> addresses)
     {
@@ -152,6 +153,7 @@ public static class NeighborCards
                 && address.ToString() is var written
                 && (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
                     || (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && written == trimmed))
+                && NeighborAddresses.Counts(address) // a card's addresses keep the rule of our own: 0.19.0 connects to them (review 56 N3)
                 && !kept.Contains(written, StringComparer.OrdinalIgnoreCase))
             {
                 kept.Add(written);
