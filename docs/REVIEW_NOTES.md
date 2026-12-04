@@ -9,6 +9,19 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (191) — Review 54: a missing folder stack's tooltip line; run 301
+
+- **Run 301** (`7278d27`, entry 190) green: Core 1446/1446, App 795/795.
+- **Review 54, the stacks' line.** A missing folder stack's tooltip (and what a screen reader is told) now ends with the
+  existing `Grid_Missing` (en "Not found on this PC", zh-Hant 在這部電腦上找不到, zh-Hans 在这台电脑上找不到), the "?"
+  badge's own words, instead of `Item_MissingHere`'s "click to look for it". Shortcuts keep `Item_MissingHere`. No new
+  string. `ItemViewModel.ToolTipText`; `MissingHereTests` checks both.
+- **Review 54's answers**: the picture stays at 0.5 under High Contrast; no other path-holding item is marked. Noted.
+- Not tested: the tooltip on screen.
+- Next: nothing until the owner's word on releasing 0.17.1. Plan 42 stays off the branch until then.
+
+---
+
 ## 2026-12-04 (190) — Runs 299 and 300; the tab widths; two WP2 tests fixed
 
 - **Run 299** (`d615844`, entries 187 and 188) green: Core 1436/1436, App 783/783. The list of copies' six cases pass with

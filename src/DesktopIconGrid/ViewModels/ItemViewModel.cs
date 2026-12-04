@@ -316,7 +316,7 @@ public sealed class ItemViewModel : ObservableObject
             var location = string.IsNullOrEmpty(Parameters) ? Location : $"{Location} {Parameters}";
             var multi = IsMultiLaunch ? "\n" + Strings.Item_MultiLaunchMember : string.Empty;
             var running = IsRunning ? "\n" + Strings.Grid_Running : string.Empty;
-            var missing = IsMissing ? "\n" + Strings.Item_MissingHere : string.Empty;
+            var missing = IsMissing ? "\n" + (IsStack ? Strings.Grid_Missing : Strings.Item_MissingHere) : string.Empty; // a stack's click looks for nothing (review 54)
             var health = _health is null ? string.Empty : "\n" + _health.Text;
             return $"{Name}\n{location}{multi}{running}{missing}{health}";
         }

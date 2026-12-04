@@ -12,7 +12,7 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   name fainter, the "?" at full strength (in High Contrast, grey text without fading). The bar looks again for every tile
   of a layout that arrives, when it is activated or comes out of auto-hide (at most once a minute), after a repair or an
   edit, and when a drive comes or goes. A folder stack whose folder is not on this PC is marked the same way; a click
-  says so, and it has no *Repair…*.
+  says so, its tooltip says only that it is not found on this PC, and it has no *Repair…*.
 - The sync window's list of copies shows four copies, not two and a half, and its *Name* column takes the width the
   other two leave, so no horizontal scroll bar lies over the last row when the vertical one comes.
 

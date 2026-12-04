@@ -336,7 +336,9 @@ public sealed class MissingHereTests(WpfThread wpf) : IDisposable
             Assert.False(stack.RepairCommand.CanExecute(null));
             Assert.True(tool.CanRepair);
             Assert.True(tool.RepairCommand.CanExecute(null));
-            Assert.Contains(Strings.Item_MissingHere, stack.HelpText); // what a screen reader is told
+            Assert.Contains(Strings.Grid_Missing, stack.HelpText); // what a screen reader is told
+            Assert.DoesNotContain(Strings.Item_MissingHere, stack.ToolTipText); // a stack's click does not look for it (review 54)
+            Assert.Contains(Strings.Item_MissingHere, tool.ToolTipText);
 
             bar.ViewModel.Activate(stack, null, ActivationModifiers.None);
             Assert.Empty(bar.Dialogs.RepairRequests);
