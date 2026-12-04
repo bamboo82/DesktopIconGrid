@@ -859,48 +859,51 @@
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <views:NeighborTrunk x:Name="NeighborLines" Grid.Column="0" Rows="{Binding NeighborMap.Rows.Count}" />
-                  <ListBox x:Name="NeighborList" Grid.Column="1" ItemsSource="{Binding NeighborMap.Rows}" SelectedItem="{Binding NeighborMap.SelectedRow}"
-                           SelectionMode="Single" BorderThickness="0" Padding="0" Margin="0,0,0,-6" Background="Transparent" TextSearch.TextPath="Name"
-                           ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
-                           AutomationProperties.Name="{x:Static r:Strings.Neighbors_Title}" ContextMenuOpening="NeighborMenu_Opening"
-                           Visibility="{Binding NeighborMap.HasRows, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
-                    <ListBox.Resources>
-                      <!-- A neighbour's row on top of the look's own row (its selected look is the list's, nothing more is drawn). -->
-                      <Style x:Key="NeighborRowStyle" TargetType="ListBoxItem">
-                        <Setter Property="Height" Value="48" />
-                        <Setter Property="MinHeight" Value="0" />
-                        <Setter Property="Margin" Value="0,0,0,6" />
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                        <Setter Property="ToolTip" Value="{Binding ToolTip}" />
-                        <Setter Property="AutomationProperties.Name" Value="{Binding SpokenName}" />
-                      </Style>
-                    </ListBox.Resources>
-                    <ListBox.ItemTemplate>
-                      <DataTemplate>
-                        <Border BorderThickness="1" CornerRadius="4" Padding="10,6" BorderBrush="{DynamicResource SwatchBorderBrush}">
-                          <DockPanel>
-                            <views:DecorativeText DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE977;" FontSize="20" Margin="0,0,10,0"
-                                       VerticalAlignment="Center" />
-                            <StackPanel VerticalAlignment="Center">
-                              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Text="{Binding Line2}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                          </DockPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ListBox.ItemTemplate>
-                    <ListBox.ContextMenu>
-                      <ContextMenu>
-                        <MenuItem x:Name="CopyNeighborAddressItem" Header="{x:Static r:Strings.Neighbors_CopyAddress}" Click="CopyNeighborAddress_Click" />
-                        <MenuItem x:Name="ForgetNeighborItem" Header="{x:Static r:Strings.Neighbors_Forget}" Click="ForgetNeighbor_Click" />
-                      </ContextMenu>
-                    </ListBox.ContextMenu>
-                  </ListBox>
-                  <TextBlock x:Name="NeighborsNone" Grid.Column="1" Style="{StaticResource DialogHint}" Margin="0" VerticalAlignment="Center"
-                             Text="{x:Static r:Strings.Neighbors_None}"
-                             Visibility="{Binding NeighborMap.ShowsNone, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+                  <!-- The list, or the line that says no other PC has shown itself: one at a time, in one cell -->
+                  <StackPanel Grid.Column="1">
+                    <ListBox x:Name="NeighborList" ItemsSource="{Binding NeighborMap.Rows}" SelectedItem="{Binding NeighborMap.SelectedRow}"
+                             SelectionMode="Single" BorderThickness="0" Padding="0" Margin="0,0,0,-6" Background="Transparent" TextSearch.TextPath="Name"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                             AutomationProperties.Name="{x:Static r:Strings.Neighbors_Title}" ContextMenuOpening="NeighborMenu_Opening"
+                             Visibility="{Binding NeighborMap.HasRows, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                      <ListBox.Resources>
+                        <!-- A neighbour's row on top of the look's own row (its selected look is the list's, nothing more is drawn). -->
+                        <Style x:Key="NeighborRowStyle" TargetType="ListBoxItem">
+                          <Setter Property="Height" Value="48" />
+                          <Setter Property="MinHeight" Value="0" />
+                          <Setter Property="Margin" Value="0,0,0,6" />
+                          <Setter Property="Padding" Value="0" />
+                          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                          <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                          <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+                          <Setter Property="AutomationProperties.Name" Value="{Binding SpokenName}" />
+                        </Style>
+                      </ListBox.Resources>
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <Border BorderThickness="1" CornerRadius="4" Padding="10,6" BorderBrush="{DynamicResource SwatchBorderBrush}">
+                            <DockPanel>
+                              <views:DecorativeText DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE977;" FontSize="20" Margin="0,0,10,0"
+                                         VerticalAlignment="Center" />
+                              <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Line2}" TextTrimming="CharacterEllipsis" />
+                              </StackPanel>
+                            </DockPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                      <ListBox.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem x:Name="CopyNeighborAddressItem" Header="{x:Static r:Strings.Neighbors_CopyAddress}" Click="CopyNeighborAddress_Click" />
+                          <MenuItem x:Name="ForgetNeighborItem" Header="{x:Static r:Strings.Neighbors_Forget}" Click="ForgetNeighbor_Click" />
+                        </ContextMenu>
+                      </ListBox.ContextMenu>
+                    </ListBox>
+                    <TextBlock x:Name="NeighborsNone" Style="{StaticResource DialogHint}" Margin="0"
+                               Text="{x:Static r:Strings.Neighbors_None}"
+                               Visibility="{Binding NeighborMap.ShowsNone, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+                  </StackPanel>
                 </Grid>
               </Grid>
             </ScrollViewer>

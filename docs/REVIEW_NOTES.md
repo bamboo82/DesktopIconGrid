@@ -9,6 +9,14 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (197) — Run 308: the map's list and its "none" line shared a cell
+
+- **Run 308** (`ccb8518`, entry 196) red: Core 1482/1482, App 810/811. `Every_tab_of_Settings_gives_each_control_a_cell_of_its_own`
+  found `NeighborList` and the `Neighbors_None` line in one cell of the map's grid (one shows at a time, but the rule is
+  per cell). Both are now in a `StackPanel` of their own in that cell. Nothing else changed; the map's own fit test passed.
+
+---
+
 ## 2026-12-05 (196) — Plan 42 WP2: the Neighbors map
 
 - **Run 307** (`14f1e79`, entry 195) green.
