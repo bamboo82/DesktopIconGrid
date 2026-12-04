@@ -7,11 +7,13 @@ namespace DesktopIconGrid.Views;
 /// <summary>
 /// Makes a window's round-button groups its own (0.17.0 WP5). WPF keeps one list of radio buttons per <c>GroupName</c> for
 /// the whole UI thread and keeps two windows' buttons apart only by their visual root (<c>RadioButton.UpdateRadioButtonGroup</c>
-/// with <c>KeyboardNavigation.GetVisualRoot</c>), which is null both for a window not shown yet and for a closed one. A
-/// dialog given its model before it is shown therefore shares its groups with every earlier dialog of its kind that is
-/// closed but not yet collected: checking the new window's button unchecks the old window's, whose two-way binding writes
-/// into the old model, which checks the old window's other button, which unchecks the new one. Each group here gets a
-/// name with a number of its window's own, so two windows' groups never meet.
+/// with <c>KeyboardNavigation.GetVisualRoot</c>), which is null for a window not shown yet, for a closed one, and for a
+/// button on a TabControl tab that is not open. A button checked with a null root therefore shares its group with the
+/// buttons of that name in every closed window not yet collected: it unchecks the old window's, whose two-way binding
+/// writes into the old model, which checks the old window's other button, which unchecks the new one. The program's
+/// dialogs get their values inside Show, when the window is already their root (REVIEW_NOTES entry 178), so they are not
+/// known to meet it; each group here gets a name with a number of its window's own all the same, so two windows' groups
+/// never meet.
 /// </summary>
 internal static class RadioGroups
 {

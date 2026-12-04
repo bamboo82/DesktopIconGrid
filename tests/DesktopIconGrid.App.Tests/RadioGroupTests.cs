@@ -14,10 +14,11 @@ namespace DesktopIconGrid.App.Tests;
 /// <summary>
 /// 0.17.0 WP5: a dialog's round buttons show its model's choice at every opening. WPF keeps one list of radio buttons per
 /// GroupName for the whole UI thread and tells two windows apart only by their visual root: null for a closed window, for
-/// one not shown yet, and for a shown window's button on a tab that is not open (Settings' 一般 and 可攜). A button checked
-/// with a null root unchecks every other checked button of its name with a null root, in any window, and through a two-way
-/// binding that reaches the earlier window's model, whose other choice then unchecks this one. <see cref="RadioGroups"/>
-/// gives each window groups of its own.
+/// one not shown yet, and for a button on a TabControl tab that is not open. A button checked with a null root unchecks
+/// every other checked button of its name with a null root, in any window, and through a two-way binding that reaches the
+/// earlier window's model, whose other choice then unchecks this one. <see cref="RadioGroups"/> gives each window groups of
+/// its own. The program's dialogs do not meet this as they open (entry 178, corrected): their buttons get their values
+/// inside Show, when the window is already their root, and Settings' pages are hidden, not taken out of the tree.
 /// </summary>
 [Collection(WpfWindowsCollection.Name)]
 public sealed class RadioGroupTests(WpfThread wpf) : IDisposable
@@ -136,8 +137,8 @@ public sealed class RadioGroupTests(WpfThread wpf) : IDisposable
 
     /// <summary>
     /// Opens a dialog three times in one run, each kept alive after it closes, checking each opening. The first two get
-    /// their bindings before they are shown, so every button is checked with no visual root (as on a tab not open); the
-    /// third as the program's dialogs do, inside Show.
+    /// their bindings before they are shown, so every button is checked with no visual root (as on a TabControl tab not
+    /// open); the third as the program's dialogs do, inside Show.
     /// </summary>
     private void ThreeOpenings<TModel>(Func<TModel> model, Func<TModel, Window> window, Action<Window, TModel, string> check)
     {
@@ -303,6 +304,72 @@ public sealed class RadioGroupTests(WpfThread wpf) : IDisposable
                 Assert.Equal([true, false], Checked(window, button => Group(button, "Scope")));
                 Assert.True(viewModel.OnlyThisPc, what);
             });
+    }
+
+    /// <summary>Gives a window's round buttons their names from the XAML again, without its window's number: as before the fix.</summary>
+    private static void PlainNames(Window window)
+    {
+        foreach (var button in Descendants<RadioButton>(window))
+        {
+            var mark = button.GroupName.IndexOf('#', StringComparison.Ordinal);
+            if (mark > 0)
+            {
+                button.GroupName = button.GroupName[..mark];
+            }
+        }
+    }
+
+    /// <summary>
+    /// What the owner's report is not (entry 178, corrected): Settings opened as the program opens it, with the groups'
+    /// names from before the fix, keeps its choice at every opening, also while a closed window's model changes. Inside
+    /// Show the window's source makes it the root of the tree and lays it out (every page, the hidden ones too) before the
+    /// bind engine gives the buttons their values, so a closed window's buttons, which have no root, are never in their
+    /// group.
+    /// </summary>
+    [Fact]
+    public void Without_the_fix_Settings_opened_as_the_program_does_keeps_its_choice()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            var kept = new List<(SettingsWindow Window, SettingsViewModel Model)>();
+            for (var opening = 1; opening <= 3; opening++)
+            {
+                var viewModel = new SettingsViewModel(new LauncherSettings());
+                viewModel.UseDataFolders(Folders(hasMarker: false));
+                var window = new SettingsWindow();
+                PlainNames(window);
+                window.DataContext = viewModel; // as ShowSettings does, then Show as ShowDialog does
+                window.Show();
+                Settle(window);
+                var what = $"opening {opening}";
+                Assert.Equal([true, false], Checked(window, button => button.GroupName == "DataLocation"));
+                Assert.Equal([true, false], Checked(window, button => button.GroupName == "Launch"));
+                Assert.False(viewModel.DataLocationChanged, what);
+
+                if (opening == 2)
+                {
+                    // The closed first window's model turns portable while this one is open: its buttons are checked with
+                    // no root, which is not this window's.
+                    var first = kept[0].Model;
+                    first.DataIsPortable = true;
+                    Settle(window);
+                    Assert.Equal([true, false], Checked(window, button => button.GroupName == "DataLocation"));
+                    Assert.False(viewModel.DataIsPortable, what);
+                    first.DataIsPortable = false;
+                    Settle(window);
+                }
+
+                window.Close();
+                kept.Add((window, viewModel));
+            }
+
+            GC.KeepAlive(kept);
+        });
     }
 
     [Fact]

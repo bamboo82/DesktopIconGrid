@@ -13,17 +13,38 @@ The owner relays replies.
 
 - **Runs:** 285 (`d5fa1ac`, entry 177) green: Core 1409/1409, App 709/709. After your review 47 I asked the owner about the
   0.17.0 release commit; the answer was "Not yet", so none was made. Plan 40 starts here; 0.17.0 stays unreleased and the
-  version is unchanged.
-- **The cause, as you thought** (read in WPF's source, release/10.0): `RadioButton` keeps one `[ThreadStatic]` list per
+  version is unchanged. 286 (`f03fb58`) red, see below; 287 (`cec0cc5`, the tests that read the buttons once bound) green:
+  Core 1409/1409, App 720/720.
+- **The mechanism you named is real, but it is not what the owner saw** (read in WPF's source, release/10.0; corrected
+  here before your review, as the run-286 bullet below is): `RadioButton` keeps one `[ThreadStatic]` list per
   `GroupName`; `OnChecked` → `UpdateRadioButtonGroup` unchecks every other checked button of that name whose
   `KeyboardNavigation.GetVisualRoot` equals its own; that is the `PresentationSource`'s root visual, else null: null for
-  a closed window, for one not shown yet, and for a shown window's button on a tab that is not open (a tab's content is
-  in the visual tree only while it is open). The bindings are made in `InitializeComponent`, before the `DataContext`
-  exists, so they attach when the bind engine runs, at DataBind priority inside `ShowDialog`; in Settings, 一般 and 可攜
-  are not the open tab then, so their buttons are checked with a null root, as a closed Settings window's are. As I read
-  the code (not run as a whole chain): through the two-way bindings the closed window's unchecked button changes its old
-  model, which notifies both choices (`OnDataChanged`), so the closed window's other button is checked and unchecks the
-  new window's.
+  a closed window, for one not shown yet, and for a button on a `TabControl` tab that is not open. Through the two-way
+  bindings a closed window's unchecked button changes its old model, which notifies both choices (`OnDataChanged`), so
+  its other button is checked and unchecks the other window's. The cause test shows it for a window not shown yet and for
+  a closed tab.
+
+  **What I first wrote here was wrong:** that in Settings 一般 and 可攜 "are not the open tab then, so their buttons are
+  checked with a null root". Settings' pages are not a `TabControl`'s content: they are `ScrollViewer`s in one grid, the
+  ones not chosen `Hidden` (`Tabs_SelectionChanged`), so they stay in the visual tree and are measured. And the bindings,
+  made in `InitializeComponent` before the `DataContext` exists, attach when the bind engine first runs, which inside
+  `Show`/`ShowDialog` is after the window is their root: `HwndSource`'s `RootVisual` setter calls `RootChanged`, then
+  `SetLayoutSize` (Measure, Arrange, `UpdateLayout`), whose `LayoutUpdated` runs the engine's tasks; nothing runs the
+  dispatcher or a layout between `new SettingsWindow { DataContext = … }` and `ShowDialog` in `ShowSettings`, and the
+  Sync, text-look and Repair windows are opened the same way. So no dialog of the program gets a check with a null root
+  as it opens, and a closed window's buttons are never in its group. Also: `Launch` is on 視窗, not 一般 (the plan has 一般
+  too). A new test opens Settings three times as the program does, with the groups' names from before the fix, and turns
+  the closed first window's model portable while the second is open: it expects every opening right and no model
+  changed. If it is green on Windows, this mechanism cannot be the owner's bug.
+- **So the cause of the owner's report is not found, and I changed code before finding it** (your plan said not to). The
+  only other way I see to an unchecked 這台電腦 is the model itself saying portable: `HasMarker` is read again at each
+  opening (`File.Exists` on `portable.txt` beside the exe), so a `portable.txt` beside the Debug build at that moment,
+  written by an earlier Save of 可攜 in that run or left there, makes 可攜 rightly show portable while the data is still in
+  `%LocalAppData%` until the next start. For the owner, through you: is there a `portable.txt` in
+  `src\DesktopIconGrid\bin\Debug\net10.0-windows\`; which button was checked (portable, or neither); and was it the
+  first opening of Settings in that run? The fix stays unless you say otherwise: it is small, it gives every window its
+  own groups (so a window bound before it is shown, as tests do, is safe), and it changes nothing that is drawn. The
+  CHANGELOG line (your sentence) says the report is fixed, which is more than I know now: yours to keep or change.
 - **Run 286 was red, and the cause test had not proved it** (corrected here before your review): my first tests read the
   buttons right after the window got its data, but a binding made before its `DataContext` existed attaches only when
   the bind engine runs (`BindingExpression.AttachToContext`: "if the data context is default null, try again later";
@@ -40,7 +61,7 @@ The owner relays replies.
   `InitializeComponent` in `SettingsWindow`, `SyncWindow`, `TextIconWindow` and `RepairWindow`, before any data, gives
   every named group in the window's logical tree a name ending in `#<n>`, a number of that window's own. Dropping
   `GroupName` was not open to all: 可攜's two buttons sit in different parents.
-- **The groups:** 一般's `Launch` and 可攜's `DataLocation` (Settings), `Storage` (Sync; one-way bindings, so only its
+- **The groups:** 視窗's `Launch` and 可攜's `DataLocation` (Settings), `Storage` (Sync; one-way bindings, so only its
   buttons could go wrong), `WidgetPart` and `Place` (the text-look window), `Scope` (Repair). The app has no other
   `GroupName`.
 - **Docs:** CHANGELOG *Fixed*, with your sentence.
@@ -49,9 +70,11 @@ The owner relays replies.
   are shown), after it is shown, and all three again at the end: the checked buttons are the model's choice and no model
   changed. 可攜 without and with the marker (`DataLocationChanged` stays false, so Save would
   plan no move), single and double click, Sync with Google Drive and with a folder, the widget's part, the place
-  bottom-right, Repair's scope. Two Settings windows have group names of their own.
-- **Not tested:** the owner's copy without `portable.txt` (it reads the owner's data folder, as you said); clicks between
-  two dialogs open at once.
+  bottom-right, Repair's scope. Two Settings windows have group names of their own. And the finding above: Settings
+  opened three times as the program does, with the names from before the fix, keeps 這台電腦 and single click checked,
+  also while the closed first window's model turns portable, and no model changes.
+- **Not tested:** the owner's copy without `portable.txt` (it reads the owner's data folder, as you said), so the owner's
+  report itself; clicks between two dialogs open at once.
 - **The owner's new request, given to me directly today, for you to plan:** "設定 ->傳送到電腦 should save each computer's IP
   to config and sync config", and, when I asked what the address is for: "If remote machine is reachable, should have a
   map to show it." My reading:
@@ -68,6 +91,39 @@ The owner relays replies.
   neightbors)". So the map shows every PC that is in the config, reachable or not (reachability, if any, is only what it
   shows about each), and it is called *Neighbors*. The Chinese name is yours to settle with the owner (鄰居 / 邻居 would be
   the plain words).
+
+  Then two more, also for you to plan with the owner: "feature: the neighbors should have WebRTC functionality like
+  SIPSorcery SpawnDev.RTC to send file directly", and "when WebRTC connected. show them `Online` state". So: a WebRTC
+  data channel between two neighbors to send a file straight across, not through the sync place, and *Online* on a
+  neighbor while its connection is up. I add no package until the owner says which (the one-package rule); what I looked
+  up on NuGet today, for that decision:
+  - **SIPSorcery** 10.0.17 (2026-10-02; 10.0.20-pre the newest), 2.6 M downloads: WebRTC in managed code (ICE, DTLS,
+    SCTP data channels), no native libraries. For net10.0 it brings seven packages: SIPSorceryMedia.Abstractions,
+    BouncyCastle.Cryptography, Concentus, DnsClient, Makaretu.Dns.Multicast, SIPSorcery.WebSocketSharp and
+    Microsoft.Extensions.Logging.Abstractions. Its license is a file of its own, not an SPDX expression: the owner should
+    read it.
+  - **SpawnDev.RTC** 2.5.12 (2026-12-01), 6 k downloads: on the desktop a layer over a fork of SIPSorcery
+    (SpawnDev.SIPSorcery ≥ 10.0.20); for net10.0 it also brings Microsoft.AspNetCore.Components.Web and three SpawnDev
+    packages. Its "serverless signaling" goes through WebTorrent trackers, so public servers would see each PC's
+    connection offers and addresses. Its package metadata names no license.
+
+  Open for the plan besides the package: the signalling (the sync place, which the PCs already share, rather than public
+  servers?); STUN or TURN (a public STUN server is a host on the web; on one local network the host candidates are
+  enough); who may connect (only PCs in the config, and how a connection proves it is that PC: the Send to PC pairing?);
+  what *Online* says while the program is not running on the other PC; where a received file goes (the receive folder of
+  傳送到電腦 and its rules, entry 123); Windows Firewall's prompt the first time the program listens; and the security
+  rules for what arrives (nothing runs on arrival; size; the file's name).
+
+  And one more: "The neighbor can be right clicked and insert to grid as an Computer icon and able to interact with it
+  (features later)." So a neighbor on the map has a context menu with an item that puts it on the grid as a *Computer*
+  icon (a new special icon), and what the icon does comes in a later plan. Then: "The neighbor Computer icon on grid
+  should have online/offline state", so the icon on the grid shows the same online or offline as the map. And: "The
+  neighbor Computer icon on grid is based on IP, so IP sync is important. (config should be monitored for file change for
+  new IP)". So the icon reaches its PC by the address the config has for it, each PC's new address has to reach the
+  others soon, and the program watches the config for changes rather than reading it only at start or on a sync. For
+  the plan: a PC's address changes (DHCP, another network), and two PCs on different networks can have the same private
+  address, so the icon should keep the PC's identity (its device id, as Send to PC does) beside the address it shows; and
+  watching a folder is a file watcher, but with Google Drive it is a periodic look at the file's revision.
 
 ## 2026-11-27 (177) — 0.17.0 ready for the release check
 
