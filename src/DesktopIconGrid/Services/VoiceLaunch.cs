@@ -13,8 +13,11 @@ namespace DesktopIconGrid.Services;
 /// <summary>What voice launch shows while it works (a small window; tests record the calls).</summary>
 public interface IVoiceView
 {
-    /// <summary>Listening has begun, in <paramref name="language"/>; <paramref name="cancel"/> stops it without a word.</summary>
-    void Listening(string language, Action cancel);
+    /// <summary>
+    /// Listening has begun, in <paramref name="language"/>, with <paramref name="microphone"/> (its name, and the chosen one
+    /// that is not connected, if so); <paramref name="cancel"/> stops it without a word.
+    /// </summary>
+    void Listening(string language, VoiceMicrophone microphone, Action cancel);
 
     /// <summary>A last word (what is started, or what went wrong); goes away by itself.</summary>
     void Say(string message);
@@ -145,15 +148,17 @@ public sealed class VoiceLaunch(LauncherViewModel bar, IVoiceEar ear, IVoiceView
                 return;
             }
 
+            // Found before the window says it is listening, so that it can name it (0.17.0 WP3).
+            var microphone = ear.FindMicrophone(bar.Local.VoiceMicrophone, bar.Local.VoiceMicrophoneName);
             using var cancellation = new CancellationTokenSource(Limit);
             _released = false;
             _cancelled = false;
             _listening = cancellation;
-            view.Listening(language, Cancel);
+            view.Listening(language, microphone, Cancel);
             VoiceListenResult result;
             try
             {
-                result = await ear.ListenAsync(language, vocabulary.Phrases, cancellation.Token);
+                result = await ear.ListenAsync(language, vocabulary.Phrases, microphone, cancellation.Token);
             }
             finally
             {

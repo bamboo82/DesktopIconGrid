@@ -2364,7 +2364,7 @@
     <value>工具栏上还没有可以说出名称的项目。</value>
   </data>
   <data name="Voice_Problem" xml:space="preserve">
-    <value>无法聆听：{0} 请确认默认的录音设备是麦克风。</value>
+    <value>无法聆听：{0} 请在“设置”→“语音”检查麦克风。</value>
   </data>
   <data name="Voice_ShowBarPhrases" xml:space="preserve">
     <value>显示工具栏;显示栏</value>
@@ -2430,7 +2430,7 @@
     <value>“{0}”页有需要修正的项目。</value>
   </data>
   <data name="Settings_VoiceTabHint" xml:space="preserve">
-    <value>按住快捷键并说出图标或工作区的名称。工具栏只在您要求时聆听，只在这台电脑上，且只听工具栏上的名称。此快捷键只保存在这台电脑，不会同步。</value>
+    <value>按住快捷键并说出图标或工作区的名称。工具栏只在您要求时聆听，只在这台电脑上，且只听工具栏上的名称。快捷键、语言和麦克风只保存在这台电脑，不会同步。</value>
   </data>
   <data name="Commands_Busy" xml:space="preserve">
     <value>运行中的栏开着对话框，且已有太多命令在等待，因此未接受这些命令。请关闭对话框后再试一次。</value>
@@ -3202,5 +3202,35 @@ SHA-256：{3}
   </data>
   <data name="Settings_HideFromTaskbarHint" xml:space="preserve">
     <value>工具栏仍可从系统托盘图标或显示/隐藏热键调出。</value>
+  </data>
+  <data name="Settings_VoiceMicrophone" xml:space="preserve">
+    <value>麦克风：</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneName" xml:space="preserve">
+    <value>语音使用的麦克风</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneDefault" xml:space="preserve">
+    <value>Windows 默认：{0}</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneDefaultUnnamed" xml:space="preserve">
+    <value>Windows 默认</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneNotConnected" xml:space="preserve">
+    <value>{0}（未连接）</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneMissing" xml:space="preserve">
+    <value>这个麦克风目前没有连接，在它连接之前会改用 Windows 默认的麦克风。</value>
+  </data>
+  <data name="Settings_VoiceNoMicrophone" xml:space="preserve">
+    <value>这台电脑目前没有可用的麦克风。</value>
+  </data>
+  <data name="Voice_Microphone" xml:space="preserve">
+    <value>麦克风：{0}</value>
+  </data>
+  <data name="Voice_MicrophoneMissing" xml:space="preserve">
+    <value>找不到“{0}”，改用 Windows 默认的麦克风。</value>
+  </data>
+  <data name="Voice_MicrophoneGone" xml:space="preserve">
+    <value>麦克风已断开连接。</value>
   </data>
 </root>

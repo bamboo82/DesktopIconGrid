@@ -39,11 +39,26 @@ public sealed class VoiceLaunchTests : IDisposable
 
         public List<(string Language, string[] Phrases)> Listened { get; } = [];
 
+        /// <summary>What <see cref="FindMicrophone"/> answers (0.17.0 WP3).</summary>
+        public VoiceMicrophone Microphone { get; set; } = VoiceMicrophone.WindowsDefault;
+
+        /// <summary>The saved choice each listening was found from, and the microphone it listened with.</summary>
+        public List<(string? ChosenId, string? ChosenName)> Asked { get; } = [];
+
+        public List<VoiceMicrophone> ListenedWith { get; } = [];
+
         public IReadOnlyList<string> InstalledLanguages() => installed;
 
-        public Task<VoiceListenResult> ListenAsync(string language, IReadOnlyList<string> phrases, CancellationToken cancellation)
+        public VoiceMicrophone FindMicrophone(string? chosenId, string? chosenName)
+        {
+            Asked.Add((chosenId, chosenName));
+            return Microphone;
+        }
+
+        public Task<VoiceListenResult> ListenAsync(string language, IReadOnlyList<string> phrases, VoiceMicrophone microphone, CancellationToken cancellation)
         {
             Listened.Add((language, [.. phrases]));
+            ListenedWith.Add(microphone);
             var list = phrases.ToList();
             var heard = Heard.Select(h => new VoiceHeard(list.FindIndex(p => VoiceVocabulary.Fold(p) == VoiceVocabulary.Fold(h.Text)), h.Confidence));
             return Task.FromResult(new VoiceListenResult([.. heard], Problem));
@@ -59,7 +74,9 @@ public sealed class VoiceLaunchTests : IDisposable
 
         public IReadOnlyList<string> InstalledLanguages() => ["en-US"];
 
-        public async Task<VoiceListenResult> ListenAsync(string language, IReadOnlyList<string> phrases, CancellationToken cancellation)
+        public VoiceMicrophone FindMicrophone(string? chosenId, string? chosenName) => VoiceMicrophone.WindowsDefault;
+
+        public async Task<VoiceListenResult> ListenAsync(string language, IReadOnlyList<string> phrases, VoiceMicrophone microphone, CancellationToken cancellation)
         {
             Started.TrySetResult();
             var cancelled = new TaskCompletionSource();
@@ -78,6 +95,9 @@ public sealed class VoiceLaunchTests : IDisposable
 
         public int ListeningShown { get; private set; }
 
+        /// <summary>The microphone the window was told of at the last listening (0.17.0 WP3).</summary>
+        public VoiceMicrophone? MicrophoneShown { get; private set; }
+
         public Action? CancelListening { get; private set; }
 
         public IReadOnlyList<VoiceChoiceView>? Offered { get; private set; }
@@ -88,9 +108,10 @@ public sealed class VoiceLaunchTests : IDisposable
 
         public int DoneShown { get; private set; }
 
-        public void Listening(string language, Action cancel)
+        public void Listening(string language, VoiceMicrophone microphone, Action cancel)
         {
             ListeningShown++;
+            MicrophoneShown = microphone;
             CancelListening = cancel;
         }
 
@@ -307,6 +328,56 @@ public sealed class VoiceLaunchTests : IDisposable
 
         Assert.Equal([Strings.Voice_NotHeard, Strings.Voice_NoRecogniser, string.Format(Strings.Voice_Problem, "no microphone")], view.Said);
         Assert.Empty(launcher.Launches);
+    }
+
+    [Fact]
+    public async Task The_microphone_chosen_on_this_PC_is_found_before_the_window_says_it_listens_and_listened_with()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.17.0 WP3: this PC's choice (this-pc.json), found before the window opens, so that the window can name it.
+        using var bar = new TestBar(_directory, Bar(), new RecordingLauncher());
+        bar.ViewModel.ApplyLocalSettings(new LocalSettings { VoiceLanguage = "en-US", VoiceMicrophone = "{0.0.1.00000000}.{bbbb}", VoiceMicrophoneName = "Headset Microphone (USB Audio)" });
+        var found = new VoiceMicrophone(null, "麥克風 (Realtek(R) Audio)", "Headset Microphone (USB Audio)"); // not connected: Windows' default in its place
+        var ear = new FakeEar("en-US") { Microphone = found };
+        var view = new RecordingView();
+
+        await new VoiceLaunch(bar.ViewModel, ear, view, () => { }, () => { }).ListenAsync();
+
+        Assert.Equal(("{0.0.1.00000000}.{bbbb}", "Headset Microphone (USB Audio)"), Assert.Single(ear.Asked));
+        Assert.Equal(found, view.MicrophoneShown);
+        Assert.Equal(found, Assert.Single(ear.ListenedWith));
+
+        // Without a recogniser nothing listens, and no device is looked for.
+        var deaf = new FakeEar();
+        await new VoiceLaunch(bar.ViewModel, deaf, view, () => { }, () => { }).ListenAsync();
+        Assert.Empty(deaf.Asked);
+    }
+
+    [Fact]
+    public void A_microphone_chosen_on_its_own_is_saved_as_this_PCs()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.17.0 WP3: Save in Settings with only the microphone changed writes this-pc.json, as a hotkey or language does.
+        using var bar = new TestBar(_directory, Bar());
+        var path = Path.Combine(_directory, LocalSettings.FileName);
+        bar.ViewModel.UseLocalSettings(new LocalSettingsStore(path));
+        var notices = bar.Dialogs.Notices.Count;
+
+        bar.ViewModel.ApplyLocalSettings(new LocalSettings { VoiceMicrophone = "{0.0.1.00000000}.{bbbb}", VoiceMicrophoneName = "Headset Microphone (USB Audio)" });
+
+        // Written; or, where this PC's own id is not known (another test may have it for a moment), the user is told it
+        // holds until the program ends. Either way the store was asked.
+        Assert.True(File.Exists(path) || bar.Dialogs.Notices.Count > notices, "a microphone chosen on its own was not saved");
+        Assert.Equal("{0.0.1.00000000}.{bbbb}", bar.ViewModel.Local.VoiceMicrophone);
+        Assert.Equal("Headset Microphone (USB Audio)", bar.ViewModel.Local.VoiceMicrophoneName);
     }
 
     [Fact]

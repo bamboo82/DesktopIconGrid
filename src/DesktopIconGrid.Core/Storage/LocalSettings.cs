@@ -26,6 +26,16 @@ public sealed class LocalSettings
     /// <summary>The culture voice launch listens in (<c>zh-TW</c>); <see langword="null"/> follows the bar's language.</summary>
     public string? VoiceLanguage { get; set; }
 
+    /// <summary>
+    /// The microphone voice launch listens with (0.17.0 WP3): the recording device's endpoint id
+    /// (<c>{0.0.1.00000000}.{…}</c>), which belongs to this PC; <see langword="null"/>, the default, is Windows' default
+    /// recording device, as before.
+    /// </summary>
+    public string? VoiceMicrophone { get; set; }
+
+    /// <summary>The chosen microphone's name when it was chosen, shown while it is not connected (0.17.0 WP3).</summary>
+    public string? VoiceMicrophoneName { get; set; }
+
     /// <summary>Properties written by a newer version, kept through a save.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
@@ -34,14 +44,32 @@ public sealed class LocalSettings
     {
         VoiceHotkey = VoiceHotkey,
         VoiceLanguage = VoiceLanguage,
+        VoiceMicrophone = VoiceMicrophone,
+        VoiceMicrophoneName = VoiceMicrophoneName,
         ExtensionData = ExtensionData is null ? null : new Dictionary<string, JsonElement>(ExtensionData),
     };
 
-    /// <summary>Trims, and drops what no version writes: a hotkey over 100 characters, a language over 20.</summary>
+    /// <summary>The longest microphone id or name kept; Windows' endpoint ids are about 55 characters.</summary>
+    public const int MaxMicrophoneLength = 200;
+
+    /// <summary>
+    /// Trims, and drops what no version writes: a hotkey over 100 characters, a language over 20, a microphone id or name
+    /// over <see cref="MaxMicrophoneLength"/> (both go together, and a name without an id).
+    /// </summary>
     public void Normalize()
     {
         VoiceHotkey = string.IsNullOrWhiteSpace(VoiceHotkey) || VoiceHotkey.Trim().Length > 100 ? null : VoiceHotkey.Trim();
         VoiceLanguage = string.IsNullOrWhiteSpace(VoiceLanguage) || VoiceLanguage.Trim().Length > 20 ? null : VoiceLanguage.Trim();
+        var microphone = VoiceMicrophone?.Trim();
+        var name = VoiceMicrophoneName?.Trim();
+        if (string.IsNullOrEmpty(microphone) || microphone.Length > MaxMicrophoneLength || name?.Length > MaxMicrophoneLength)
+        {
+            microphone = null;
+            name = null;
+        }
+
+        VoiceMicrophone = microphone;
+        VoiceMicrophoneName = string.IsNullOrEmpty(name) ? null : name;
     }
 }
 

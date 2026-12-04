@@ -130,7 +130,15 @@ public partial class SettingsWindow : Window
         {
             pages[i].Visibility = i == Tabs.SelectedIndex ? Visibility.Visible : Visibility.Hidden;
         }
+
+        if (Tabs.SelectedIndex >= 0 && Tabs.SelectedIndex < pages.Count && ReferenceEquals(pages[Tabs.SelectedIndex], VoicePage))
+        {
+            ViewModel?.ReadMicrophonesOnce(); // the devices are read only once the Voice tab is shown (0.17.0 WP3)
+        }
     }
+
+    /// <summary>The box reads Windows' recording devices again as it opens: one plugged in meanwhile is there (0.17.0 WP3).</summary>
+    private void MicrophoneBox_DropDownOpened(object? sender, EventArgs e) => ViewModel?.ReadMicrophones();
 
     /// <summary>
     /// Ctrl+Tab and Ctrl+Shift+Tab change the tab from anywhere in the window and put the focus on the first control of

@@ -17,6 +17,12 @@ as before.
 - *Keep the bar off the taskbar and out of Alt+Tab* under Settings ▸ Window, right under *Always on top*, for the bar as
   it was before 0.17.0; the tray icon and the show/hide hotkey still bring it up. It applies when Settings is saved,
   both ways, without a restart, and syncs with the other settings.
+- *Microphone* under Settings ▸ Voice: which recording device voice launch listens with, Windows' default (as before)
+  or any recording device of this PC by the name Windows gives it. The list is read when the tab is shown and again
+  when the box opens, so a headset plugged in meanwhile is there. It is this PC's setting, like the voice hotkey and
+  language, and is not synced. While the chosen device is not connected, voice launch listens with Windows' default and
+  says so in Settings and in the voice window, which now also names the microphone it listens with. The device is
+  opened only while the bar listens, as before.
 
 ### Changed
 
@@ -28,7 +34,6 @@ as before.
 
 ### Fixed
 
-- Settings ▸ Portable and the other choices with round buttons show the current choice when a dialog is opened again.
 - Run as administrator (for example started from an elevated terminal), the tray icon works: a click on it or its menu
   did nothing, and it did not come back after Explorer restarted. A docked bar gets the shell's notifications then too.
   Files still cannot be dropped on the bar from Explorer while it runs as administrator (Windows does not allow it), and

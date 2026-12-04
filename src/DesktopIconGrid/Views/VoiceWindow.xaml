@@ -16,6 +16,10 @@
   <StackPanel Margin="14">
     <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="15" />
     <TextBlock x:Name="DetailText" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" />
+    <!-- 0.17.0 WP3: the microphone in use, and the chosen one when it is not connected and Windows' default listens. -->
+    <TextBlock x:Name="MicrophoneText" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed" />
+    <TextBlock x:Name="MicrophoneMissingText" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"
+               Foreground="{DynamicResource WarningBrush}" />
     <ProgressBar x:Name="Progress" IsIndeterminate="True" Height="6" Margin="0,10,0,0" Visibility="Collapsed" />
     <!-- Review 27, the choice window: each button names the item, says what it is and starts, and warns when the phrase
          came from another PC. The texts are TextBlocks, so an underscore in a name is shown, not taken as an access key.

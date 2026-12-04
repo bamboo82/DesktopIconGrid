@@ -9,6 +9,81 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (179) — Plan 40 WP3: 設定 → 語音 chooses the microphone voice launch listens with
+
+- **Runs:** 288 (`830dfbe`, the correction of entry 178) green: Core 1409/1409, App 721/721. Its new test passed: Settings
+  opened three times as the program does, with the groups' names from before the fix, keeps 這台電腦 and single click,
+  also while the closed first window's model turns portable. So that mechanism is not the owner's bug, as entry 178 now
+  says; the cause stays open with the three questions there. Review 49: the CHANGELOG's *Fixed* line for WP5 is out, in
+  this commit, until the owner's report has a cause; `RadioGroups` stays; WP5 waits for the owner's answer. Thank you for
+  looking at the Debug folder. The Neighbors requests wait for the owner and you, untouched.
+- **The setting** (`LocalSettings`, `this-pc.json`): `voiceMicrophone` (the endpoint id) and `voiceMicrophoneName`,
+  written only when a device is chosen. `Normalize` trims, drops both when the id is empty or either is over 200
+  characters, and drops a name without an id. An older version keeps them through a save (`[JsonExtensionData]`).
+  Never synced, restored or imported: `this-pc.json` is none of those.
+- **Settings ▸ 語音** (`SettingsViewModel.Microphone.cs`, the row under 語音語言 as drawn in the plan): the box fills the
+  field column (`MinWidth` 260), its item template a `TextBlock` with `CharacterEllipsis`. That is all "cut in the closed
+  box, whole in the list" needs: both templates' popup has `MinWidth` = the box's width and sizes to its items, and WPF
+  limits a popup's width to the screen's only (`Popup.RestrictSize`; its 75 % is of the area, for the height). The list
+  is read when the tab is first shown (`Tabs_SelectionChanged`) and at each `DropDownOpened`. A reading keeps the items'
+  objects (insert, move, remove), so the selection stays; a null the box may send while its list changes is ignored. The
+  chosen one and the saved one stay as （未連接） items while not active, so the saved one can be chosen again after
+  another was picked. `ToString()` is the shown text, for type-to-select and screen readers. The list comes from
+  `CaptureDevices` (`IMMDeviceEnumerator`: `GetDefaultAudioEndpoint(eCapture, eConsole)`, `EnumAudioEndpoints(eCapture,
+  ACTIVE)`, `GetDevice` + `GetState`, `PKEY_Device_FriendlyName`); nothing is activated or opened.
+- **Listening** (`VoiceEar`, `MicrophoneCapture`, `CaptureStream`): `VoiceLaunch` asks the ear for the device
+  (`FindMicrophone`) before the window says it listens, and gives it to both. None chosen: `SetInputToDefaultAudioDevice()`
+  as before. Chosen and active: Core Audio in shared mode with `AUTOCONVERTPCM | SRC_DEFAULT_QUALITY`, 16 kHz 16-bit mono,
+  a 200 ms buffer polled every 10 ms on an MTA thread of its own, into a `CaptureStream` given to SAPI with
+  `SetInputToAudioStream`. Chosen but not active: Windows' default, with the window's warning line. waveIn was not
+  needed: Core Audio's capture client was as short, and it says when the device goes away (`AUDCLNT_E_DEVICE_INVALIDATED`).
+  The list is loaded before the device is opened, so nothing that can be heard opens nothing.
+- **The stream, the plan's pitfalls:** `Read` waits until it can fill the request (a waiting read also looks again every
+  100 ms) and gives less, then 0, only after the end; `Length` is −1 (System.Speech's wrapper reads it once and, as it is
+  negative, never cuts a read short by it), `Position` the bytes read with its setter ignored, `Seek` returns it; silent
+  packets are zeros of their length; at most 2 MB unread, the oldest dropped and logged once; the size SAPI reads in is
+  logged once as a Debug line.
+- **Every end:** the cancel registration stops the capture, which ends the stream, before `RecognizeAsyncCancel`; the
+  capture is disposed (stop, end, its thread joined for at most 2 s) in a `finally` inside the recogniser's `using`, so
+  always before the recogniser goes. A device that goes away ends the stream with *麥克風已中斷連接。*, which the ear
+  returns as the problem, so the window says *無法聆聽：… 請在「設定」→「語音」檢查麥克風。* and not "nothing heard".
+- **Moved and shared:** `CaptureStream`, `VoiceMicrophone`, `CaptureDevice` and `ICaptureDevices` are in Core
+  (`Core/Voice`), so their logic is tested on Linux. The Core Audio declarations (`CoreAudio`, in
+  `Services/CaptureDevices.cs`) are shared now by the Microphone tile (`MicrophoneControl`, which keeps acting on
+  Windows' default as before), `CaptureDevices` and `MicrophoneCapture`.
+- **A gap found while testing:** `LauncherViewModel.ApplyLocalSettings` wrote `this-pc.json` only when the hotkey or the
+  language changed, so a microphone chosen on its own would have been lost at the next start. The microphone's two
+  fields are in that comparison now.
+- **The voice window:** *麥克風：name* under *聆聽語言：*, only with a name; *找不到「name」，改用 Windows 預設的麥克風。* in the
+  warning colour when the chosen one is not connected; both go with the next word. **Log:** one line per listening,
+  *Listening in zh-TW with the chosen microphone "…"* / *Windows' default microphone "…"* / *… in place of the chosen "…",
+  which is not connected*. Nothing heard is logged.
+- **Docs:** CHANGELOG *Added*; FEATURES §6.1 *Voice launch* (a Microphone bullet, the Engine bullet) and §7 (the table's
+  row and the tabs paragraph).
+- **Tests:** Core 1430 (21 new): `CaptureStreamTests` (a read waits until filled, the end gives the rest then 0, an end
+  frees a waiting read within 100 ms, dispose, the first end's problem, silence as zeros, sound after the end, the bound,
+  one piece over the bound, order round the ring, the stream members), `VoiceMicrophoneTests`, `LocalSettingsTests`
+  (written only when chosen, read back, kept by an older version, normalised, over 200). App, 30 new:
+  `SettingsMicrophoneTests` (the order with and without the default's name; a choice saved with its id and name, the
+  default with neither; the saved one not connected, then plugged in, then out again; one without a name by its id; no
+  device; a reading while the box lets go of the selection; a list that cannot be read); `VoiceEarTests` through the
+  seams (the chosen device opened by its id and its sound what the recogniser reads; none chosen; chosen but not
+  connected; each of an answer, silence, the time limit, Cancel, letting go, an error and the device going away stops the
+  capture and ends the stream before the recogniser goes, with no read left waiting; a device that cannot be opened; a
+  stream refused; nothing to hear opens nothing), and a round trip through the real recogniser: *Calculator* said by
+  `SpeechSynthesizer` as 16 kHz PCM, played into the stream in 20 ms pieces at real-time pace, must come back as that
+  phrase; on a runner without a recogniser and a voice of one language it returns early, and its output says which (the
+  next entry gives what this run said); `VoiceWindowTests`; `VoiceLaunchTests` (this PC's choice found before the window
+  opens and listened with; none looked for without a recogniser; a microphone chosen on its own is saved); the 語音 tab in
+  `DialogFitTests` at 100 % and 150 % in the three languages with a 70-character name: the row and its label column, the
+  box's width, the name cut in the closed box and whole in the open list, the warning line, then plugged in through the
+  box opening, then no device.
+- **Not tested:** any real recording device (CI has none, and I opened none): `MicrophoneCapture.Run` itself, the
+  declarations' order for `IAudioClient` and `IAudioCaptureClient`, the conversion on a real device, the device-gone code,
+  SAPI on a live device's stream; Settings with real devices; the window in the app. For the owner, through you: choose a
+  microphone in 設定 → 語音, press the voice hotkey and say a name (the window names the microphone); then unplug it and
+  open 語音 (（未連接） and the line), and listen again (Windows' default, said in the window).
+
 ## 2026-12-04 (178) — Plan 40 WP5: each window's round buttons are its own
 
 - **Runs:** 285 (`d5fa1ac`, entry 177) green: Core 1409/1409, App 709/709. After your review 47 I asked the owner about the

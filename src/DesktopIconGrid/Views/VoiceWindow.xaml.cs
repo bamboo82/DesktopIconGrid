@@ -37,13 +37,25 @@ public partial class VoiceWindow : Window, IVoiceView
         _timer.Tick += (_, _) => Dismiss();
     }
 
-    public void Listening(string language, Action cancel)
+    public void Listening(string language, VoiceMicrophone microphone, Action cancel)
     {
         Reset();
         _cancel = cancel;
         MessageText.Text = Strings.Voice_Listening;
         DetailText.Text = string.Format(Strings.Voice_ListeningIn, language);
         DetailText.Visibility = Visibility.Visible;
+        if (!string.IsNullOrWhiteSpace(microphone.Name))
+        {
+            MicrophoneText.Text = string.Format(Strings.Voice_Microphone, microphone.Name);
+            MicrophoneText.Visibility = Visibility.Visible;
+        }
+
+        if (microphone.NotFound is { } notFound)
+        {
+            MicrophoneMissingText.Text = string.Format(Strings.Voice_MicrophoneMissing, notFound);
+            MicrophoneMissingText.Visibility = Visibility.Visible;
+        }
+
         Progress.Visibility = Visibility.Visible;
         CancelButton.Visibility = Visibility.Visible;
         Present();
@@ -95,6 +107,8 @@ public partial class VoiceWindow : Window, IVoiceView
         _choice?.TrySetResult(null); // a new listening while the choices were open: none was picked
         _choice = null;
         DetailText.Visibility = Visibility.Collapsed;
+        MicrophoneText.Visibility = Visibility.Collapsed;
+        MicrophoneMissingText.Visibility = Visibility.Collapsed;
         Progress.Visibility = Visibility.Collapsed;
         Choices.Visibility = Visibility.Collapsed;
         Choices.ItemsSource = null;

@@ -582,6 +582,133 @@ public sealed class DialogFitTests(WpfThread wpf)
         });
     }
 
+    [Theory]
+    [InlineData("zh-Hant", 1.0)]
+    [InlineData("zh-Hant", 1.5)]
+    [InlineData("en-US", 1.0)]
+    [InlineData("en-US", 1.5)]
+    [InlineData("zh-Hans", 1.0)]
+    [InlineData("zh-Hans", 1.5)]
+    public void The_Voice_tab_with_the_microphone_row_fits_and_a_long_name_is_cut_only_in_the_closed_box(string language, double scale)
+    {
+        // 0.17.0 WP3: 麥克風 under 語音語言 in the same label column, the box filling the field column; a device name of 70
+        // characters ends with an ellipsis in the closed box and is whole in the drop-down; the line for the saved device
+        // while it is not connected, then the line for no device at all.
+        const string LongName = "Microphone Array (Realtek(R) Audio) on the docking station, front left";
+        Assert.Equal(70, LongName.Length);
+        var realtek = new DesktopIconGrid.Core.Voice.CaptureDevice("{0.0.1.00000000}.{aaaa}", "麥克風 (Realtek(R) Audio)");
+        var docked = new DesktopIconGrid.Core.Voice.CaptureDevice("{0.0.1.00000000}.{dddd}", LongName);
+        var devices = new SettingsMicrophoneTests.Devices { WindowsDefault = realtek, Connected = [realtek] };
+        wpf.Invoke(() =>
+        {
+            var before = System.Threading.Thread.CurrentThread.CurrentUICulture;
+            var source = SettingsViewModel.CaptureDevicesSource;
+            System.Threading.Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            Services.UiFonts.Configure(null, null, scale);
+            SettingsViewModel.CaptureDevicesSource = () => devices;
+            var viewModel = new SettingsViewModel(new LauncherSettings(), new DesktopIconGrid.Core.Storage.LocalSettings { VoiceMicrophone = docked.Id, VoiceMicrophoneName = docked.Name });
+            var window = new SettingsWindow { DataContext = viewModel };
+            try
+            {
+                window.Show();
+                Settle(window);
+                Assert.Equal(0, devices.Reads); // nothing read before the tab is shown
+                window.Tabs.SelectedIndex = window.PageList.ToList().IndexOf(window.VoicePage);
+                Settle(window);
+                Assert.Equal(1, devices.Reads);
+                var what = $"{language} at {scale:P0}";
+
+                // The saved one while it is not connected: selected, cut in the closed box, its line under the box.
+                Assert.Equal(docked.Id, viewModel.SelectedMicrophone.Id);
+                Assert.True(window.MicrophoneMissingText.IsVisible, $"{what}: no line for the microphone not connected");
+                Assert.False(window.NoMicrophoneText.IsVisible);
+                FitsAcross(window.VoicePage, what + ", not connected");
+                CutInTheClosedBox(window.MicrophoneBox, what + ", not connected");
+
+                // The row: under the language's, its label in the same column, the box filling the field column.
+                var languageLabel = LogicalDescendants<TextBlock>(window.VoicePage).First(t => t.Text == Strings.Settings_VoiceLanguage);
+                var microphoneLabel = LogicalDescendants<TextBlock>(window.VoicePage).First(t => t.Text == Strings.Settings_VoiceMicrophone);
+                var grid = Assert.IsType<Grid>(languageLabel.Parent);
+                Assert.Same(grid, microphoneLabel.Parent);
+                Assert.Equal(Grid.GetRow(languageLabel) + 1, Grid.GetRow(microphoneLabel));
+                Assert.Equal(languageLabel.TranslatePoint(default, grid).X, microphoneLabel.TranslatePoint(default, grid).X, 1);
+                var field = Assert.IsType<StackPanel>(window.MicrophoneBox.Parent);
+                Assert.Equal(field.ActualWidth, window.MicrophoneBox.ActualWidth, 1);
+                Assert.True(window.MicrophoneBox.ActualWidth >= 260, $"{what}: the box is {window.MicrophoneBox.ActualWidth} wide");
+                Assert.Equal(Strings.Settings_VoiceMicrophoneName, System.Windows.Automation.AutomationProperties.GetName(window.MicrophoneBox));
+
+                // Plugged in while Settings is open: the box reads the list as it opens, and the drop-down has the whole name.
+                devices.Connected = [realtek, docked];
+                window.MicrophoneBox.IsDropDownOpen = true;
+                Settle(window);
+                Assert.Equal(2, devices.Reads);
+                Assert.Equal(docked.Id, viewModel.SelectedMicrophone.Id);
+                Assert.False(window.MicrophoneMissingText.IsVisible);
+                WholeInTheDropDown(window.MicrophoneBox, viewModel.SelectedMicrophone, what);
+                window.MicrophoneBox.IsDropDownOpen = false;
+                Settle(window);
+                FitsAcross(window.VoicePage, what + ", connected");
+                CutInTheClosedBox(window.MicrophoneBox, what + ", connected");
+
+                // No recording device at all.
+                devices.Connected = [];
+                devices.WindowsDefault = null;
+                viewModel.SelectedMicrophone = viewModel.Microphones[0];
+                viewModel.ReadMicrophones();
+                Settle(window);
+                Assert.True(window.NoMicrophoneText.IsVisible, $"{what}: no line for no microphone");
+                Assert.False(window.MicrophoneMissingText.IsVisible);
+                FitsAcross(window.VoicePage, what + ", none");
+            }
+            finally
+            {
+                window.Close();
+                SettingsViewModel.CaptureDevicesSource = source;
+                Services.UiFonts.Configure(null);
+                System.Threading.Thread.CurrentThread.CurrentUICulture = before;
+            }
+        });
+    }
+
+    /// <summary>The closed box shows its selection cut with an ellipsis, within the box: the box does not widen for a long name.</summary>
+    private static void CutInTheClosedBox(ComboBox box, string what)
+    {
+        var shown = ((MicrophoneOption)box.SelectedItem).Shown;
+        var text = Visuals(box).OfType<TextBlock>().Single(t => t.Text == shown);
+        Assert.Equal(TextTrimming.CharacterEllipsis, text.TextTrimming);
+        Assert.True(text.ActualWidth < WholeWidth(text) - 1, $"{what}: \"{shown}\" is not cut: {text.ActualWidth} of {WholeWidth(text)}");
+        var right = text.TranslatePoint(new Point(text.ActualWidth, 0), box).X;
+        Assert.True(right <= box.ActualWidth + 0.5, $"{what}: the name ends at {right}, past the box's {box.ActualWidth}");
+    }
+
+    /// <summary>The open drop-down shows <paramref name="item"/> whole: the list is as wide as its longest name.</summary>
+    private static void WholeInTheDropDown(ComboBox box, object item, string what)
+    {
+        Assert.True(box.IsDropDownOpen, $"{what}: the drop-down did not open");
+        var container = Assert.IsType<ComboBoxItem>(box.ItemContainerGenerator.ContainerFromItem(item));
+        var shown = ((MicrophoneOption)item).Shown;
+        var text = Visuals(container).OfType<TextBlock>().Single(t => t.Text == shown);
+        Assert.True(text.ActualWidth >= WholeWidth(text) - 1, $"{what}: \"{shown}\" is {text.ActualWidth} wide in the drop-down, {WholeWidth(text)} whole");
+    }
+
+    /// <summary>How wide <paramref name="text"/>'s text is with nothing to cut it.</summary>
+    private static double WholeWidth(TextBlock text)
+    {
+        var probe = new TextBlock
+        {
+            Text = text.Text,
+            FontFamily = text.FontFamily,
+            FontSize = text.FontSize,
+            FontStyle = text.FontStyle,
+            FontWeight = text.FontWeight,
+            FontStretch = text.FontStretch,
+            Language = text.Language, // the fallback font for （未連接）
+        };
+        System.Windows.Media.TextOptions.SetTextFormattingMode(probe, System.Windows.Media.TextOptions.GetTextFormattingMode(text));
+        probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return probe.DesiredSize.Width;
+    }
+
     /// <summary>Every tab of Settings on the strip's first row, none past its end.</summary>
     private static void TabsInOneRow(SettingsWindow window, string what)
     {

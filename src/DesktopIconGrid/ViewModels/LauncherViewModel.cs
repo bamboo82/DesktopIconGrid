@@ -2034,7 +2034,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     private LocalSettingsStore? _localStore;
 
     /// <summary>
-    /// The settings of this PC that never travel with the bar: the voice hotkey and language (<see cref="LocalSettings"/>).
+    /// The settings of this PC that never travel with the bar: the voice hotkey, language and microphone (<see cref="LocalSettings"/>).
     /// Nothing that arrives (sync, restore, import) changes them.
     /// </summary>
     public LocalSettings Local { get; private set; } = new();
@@ -2079,7 +2079,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     {
         ArgumentNullException.ThrowIfNull(local);
         local.Normalize();
-        var changed = local.VoiceHotkey != Local.VoiceHotkey || local.VoiceLanguage != Local.VoiceLanguage;
+        var changed = local.VoiceHotkey != Local.VoiceHotkey || local.VoiceLanguage != Local.VoiceLanguage
+            || local.VoiceMicrophone != Local.VoiceMicrophone || local.VoiceMicrophoneName != Local.VoiceMicrophoneName;
         Local = local;
         if (changed && _localStore?.Save(local) == false)
         {

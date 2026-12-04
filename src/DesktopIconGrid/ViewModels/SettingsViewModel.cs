@@ -85,6 +85,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _voiceHotkey = _originalLocal.VoiceHotkey ?? string.Empty;
         VoiceLanguages = VoiceLanguageOptions(InstalledVoiceLanguages(), _originalLocal.VoiceLanguage);
         _selectedVoiceLanguage = VoiceLanguages.FirstOrDefault(l => string.Equals(l.Id, _originalLocal.VoiceLanguage, StringComparison.OrdinalIgnoreCase)) ?? VoiceLanguages[0];
+        InitMicrophones(); // the saved choice only: the devices are read when the Voice tab is shown (0.17.0 WP3)
         WindowKeyRows = Enum.GetValues<WindowKeyAction>().Select(action => new WindowKeyRow(action, WindowKeys.For(current, action))).ToList();
         _transparency = LauncherSettings.MaxOpacity - current.Opacity;
         _closeToTray = current.CloseToTray;
@@ -419,12 +420,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     private LanguageOption _selectedVoiceLanguage;
     private readonly DesktopIconGrid.Core.Storage.LocalSettings _originalLocal;
 
-    /// <summary>This PC's settings with the dialog's voice hotkey and language (what else the file holds is kept).</summary>
+    /// <summary>This PC's settings with the dialog's voice hotkey, language and microphone (what else the file holds is kept).</summary>
     public DesktopIconGrid.Core.Storage.LocalSettings ToLocalSettings()
     {
         var local = _originalLocal.Clone();
         local.VoiceHotkey = IsVoiceHotkeyValid && HasVoiceHotkey ? _voiceHotkey : null;
         local.VoiceLanguage = _selectedVoiceLanguage.Id.Length == 0 ? null : _selectedVoiceLanguage.Id;
+        local.VoiceMicrophone = _selectedMicrophone.Id;
+        local.VoiceMicrophoneName = _selectedMicrophone.Id is null ? null : _selectedMicrophone.Name;
         return local;
     }
 

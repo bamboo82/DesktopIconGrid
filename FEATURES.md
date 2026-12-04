@@ -688,7 +688,7 @@ sideways instead of squeezing one. Every date in it (*Modified*, *Last used*, it
 table) is in Windows' regional format, whatever the interface language (0.12.1).
 
 **Voice launch (0.11.0).** The voice hotkey (Settings ▸ Voice, system-wide, none by default; kept on this PC in
-`this-pc.json` and never synced, restored or imported, like the voice language; a portable copy keeps one set
+`this-pc.json` and never synced, restored or imported, like the voice language and microphone; a portable copy keeps one set
 for each PC it is used on, and none on a PC whose own id cannot be read), a click on a *Voice* icon,
 or `--voice` makes the bar listen for one utterance and start what is called so, as a click on it would (so a
 paused command tile still asks, and a shortcut's questions still come).
@@ -727,10 +727,33 @@ paused command tile still asks, and a shortcut's questions still come).
   language (zh-Hant: zh-TW, then zh-HK; zh-Hans: zh-CN, then zh-SG; else another region of the language), and
   the PC's first recogniser when it has none for that. A setting that came from another PC and has no
   recogniser here is kept, and the bar's language is used meanwhile.
+- Microphone (0.17.0, the owner's request): *Microphone* in Settings ▸ Voice, Windows' default recording device (the
+  default, as before) or one of this PC's recording devices by the name Windows' sound settings show. It is kept on
+  this PC as the device's endpoint id with its name (`voiceMicrophone` and `voiceMicrophoneName` in `this-pc.json`,
+  written only when a device is chosen; an id or name over 200 characters drops both). The list: *Windows default:
+  name of the default device* (just *Windows default* without one), then the active devices by name in the interface
+  language, then the chosen one while it is not connected (*name (not connected)*, still selected and kept by Save,
+  with a line under the box that Windows' default listens until it is). With no active device, a line says no
+  microphone is available. The list is read when the tab is first shown and each time the box opens, so a device
+  plugged in meanwhile is there and the selection stays; reading it reads names and states only, and Settings never
+  opens a device. The device is found before the voice window opens, which names it under the language
+  (*Microphone: name*), and, when the chosen one is not connected, says that Windows' default listens in its place.
+  The log has one line per listening with the device's name and why that one: the chosen one, Windows' default, or
+  Windows' default in place of the chosen one. The Microphone tile keeps acting on Windows' default microphone.
 - Engine: Windows' desktop recognisers (SAPI) through Microsoft's `System.Speech` package, on the device. No
   audio and nothing that was said is stored, logged or sent; the log has the number of answers and the best
   confidence. A name the recogniser has no pronunciation for is left out of the list (it needs an *Also say*
-  phrase). Without a recogniser, or without a recording device, the window says so.
+  phrase). Without a recogniser, or without a recording device, the window says so, and a problem points at
+  Settings ▸ Voice (0.17.0). With Windows' default the recogniser reads the device itself, as before. A chosen device
+  (0.17.0) is opened for that one listening only, never at start, in Settings or between listenings: Core Audio in
+  shared mode, asked for 16 kHz, 16-bit mono PCM, which Windows converts the device's own format to, read every 10 ms
+  on a thread of its own into a stream the recogniser reads (no package; the interfaces declared by hand). A read of
+  that stream waits until it can be filled, since SAPI takes a short read as the end of its input, and gives less,
+  then nothing, only once the capture has ended; silent packets are zeros of their length, so the 6-second limit keeps
+  time; it holds at most 2 MB unread, the oldest going first. Every way a listening ends (an answer, silence, the
+  15-second limit, Cancel, letting go of the hotkey, an error) stops the capture and ends the stream before the
+  recogniser goes, so no read is left waiting. A device that goes away while listening ends it with *The microphone
+  was disconnected.* as a problem.
 
 **Voice spike (0.7.0).** The question: does `Windows.Media.SpeechRecognition.SpeechRecognizer` with a list
 constraint recognise these names in zh-TW from an unpackaged app on Windows 11 — yes or no?
@@ -874,7 +897,7 @@ warnings and errors. The last 2000 entries stay in memory and all of them are ap
 | Show-at-pointer hotkey | none (needs Ctrl, Alt or Win, and a combination other than the show/hide one) |
 | Show at pointer while held | none (0.15.0; stored as `holdAtPointerHotkey` and synced; needs Ctrl, Alt or Win, and a combination other than the show/hide and show-at-pointer ones, and the voice key other than all three) |
 | Window position at the pointer | none (0.16.0, the owner's request; stored as `pointerAnchor` `{ "x": 0–100, "y": 0–100 }` beside `showAtPointerHotkey`, written only when set, and synced; anything else at load is none and the rest is read). The point of the window at the pointer, in whole percent of its width and height, that is put under the pointer, in both forms: left = pointer − width × x / 100, top = pointer − height × y / 100, in pixels, then kept inside the work area as before. None is the placement before it: centred across, the top edge 14 units above the pointer. A group opening or closing places the window again from the pointer where it opened, so the point stays where it was. Set on the *Keys* tab under the hold key's row: a picture of the window (168 × 104, the theme's colours as its preview has them) with nine dots at 0, 50 and 100 % each way and the point as a ring; a click or a drag puts it there, on a dot when within 6 % of one each way; the arrows move it by 1 %, with Ctrl to the next dot, Home to the centre; *Horizontal* and *Vertical* boxes (whole numbers 0–100, a wrong one said in red and Save waits); *Reset to default*, off while none is chosen, when a line says *Default: top centre*. Always enabled. |
-| Voice hotkey and voice language | none, and the bar's language (0.11.0); kept on this PC in `this-pc.json`, never in the layout, so a synced, restored or imported bar cannot set them |
+| Voice hotkey, voice language and microphone | none, the bar's language (0.11.0), and Windows' default recording device (0.17.0); kept on this PC in `this-pc.json`, never in the layout, so a synced, restored or imported bar cannot set them. The microphone: §6.1, *Voice launch* |
 | Usage counts | kept on this PC in `usage.json` next to the layout (0.12.0): one block per PC, item ids and UTC times only, written at most every 10 s, at exit, and when Windows signs out or shuts down (0.12.1); never synced, restored, imported or exported, and a removed item's count goes 400 days after its last use. A write that fails (the file held for a moment) is tried again at the next save and at exit; a file that cannot be read at the start is read again at the first save and its counts joined; one that is not the JSON this app writes (empty, damaged) is kept beside it as `usage.json.corrupt-<date>` and this PC counts anew (0.12.1). What this version cannot read in the file (other PCs' blocks, entries, properties) is written back as it was, and no file over 1 MB is written: the oldest uses of items gone from the bar go first. The counts stay in memory for the session when this PC's own id cannot be read, the folder cannot be written, the file is over 1 MB, or it still cannot be read at the first save |
 | Keys in the bar | New shortcut Ctrl+N, New group Ctrl+G, Settings Ctrl+, , Find Ctrl+F, Undo remove Ctrl+Z, Remove (the focused icon) Delete, Properties (the focused icon) F2; each can be changed or turned off (Backspace), with Ctrl, Alt or Win unless it is an F-key, Delete or Insert, and no two actions or a system-wide hotkey may share one; menus show the current key; Escape stays fixed (0.9.0) |
 | Background transparency | 0 % (opaque), stored as `opacity` (100 − the transparency) and synced. Since 0.14.0 it fades the background only. Without a backdrop the bar stays an ordinary window, not a layered one: WPF draws on a transparent surface and Windows composes it by its alpha (`DwmEnableBlurBehindWindow` with an empty region, which blurs nothing since Windows 8), on Windows 10 as on 11. A click on the background still reaches the bar, which is hit by its rectangle, not by its pixels. While the background is see-through, text is smoothed in grey instead of ClearType, and the names under the icons, the captions of labels and row lines, the empty bar's line and a group's heading have a thin soft edge in the tone that stands out from their colour (near-black under light text, white under dark; review 37 T1), so they can be read over a light or a dark desktop. So do text and symbol icons in the theme's text colour without a tile colour (the Voice and Send to PC glyphs among them), a gauge's text in the theme's colour, and a value in the neutral grey, as the clock's time is without a timer (review 38 T2); a gauge's edge is as wide on the bar as the names'. A tile with a colour of its own, a picture, and values in green, orange or red have none. The separators' lines, in the theme's faint line colour on a solid background, are drawn in the text colour at full strength with the same edge, and the grip, ✕, ▸ and what Enter opens beside the type-to-find box have the edge too (review 39 T3); the notice row and the type-to-find box stand on the theme's hover fill and are drawn as before. If Windows refuses, the background is opaque and the log says so |
@@ -903,7 +926,8 @@ The dialog (0.11.0) has seven tabs: *Appearance* (theme, background, bar backgro
 size, spacing, labels, Chinese text, then *Bar text* and *Dialog and menu text*, each with a font, a text size and a
 sample, since 0.14.0), *Window* (open with, the window check boxes, start with
 Windows, dock to an edge), *Keys* (the show/hide and show-at-pointer hotkeys, the keys in the bar), *Voice* (the voice
-hotkey and language, one hint), *General* (language), *Send to PC* (this PC's name, receiving, the receive folder and
+hotkey and language, since 0.17.0 the microphone under them, the box filling the field column, a long name cut with an
+ellipsis in the closed box and whole in its list; one hint), *General* (language), *Send to PC* (this PC's name, receiving, the receive folder and
 sync, since 0.14.0) and *Portable* (the data location: on *General* in 0.13.0, a tab of its own, the last, since
 0.14.0). Save and Cancel stay under every tab. A tab with a value that cannot be saved shows ⚠ before
 its name, and the line beside Save names the first such tab. Ctrl+Tab and Ctrl+Shift+Tab change the tab and put the

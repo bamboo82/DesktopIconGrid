@@ -2364,7 +2364,7 @@
     <value>工具列上還沒有可以說出名稱的項目。</value>
   </data>
   <data name="Voice_Problem" xml:space="preserve">
-    <value>無法聆聽：{0} 請確認預設的錄音裝置是麥克風。</value>
+    <value>無法聆聽：{0} 請在「設定」→「語音」檢查麥克風。</value>
   </data>
   <data name="Voice_ShowBarPhrases" xml:space="preserve">
     <value>顯示工具列;顯示列</value>
@@ -2430,7 +2430,7 @@
     <value>「{0}」頁有需要修正的項目。</value>
   </data>
   <data name="Settings_VoiceTabHint" xml:space="preserve">
-    <value>按住快速鍵並說出圖示或工作區的名稱。工具列只在您要求時聆聽，只在這台電腦上，且只聽工具列上的名稱。此快速鍵只保存在這台電腦，不會同步。</value>
+    <value>按住快速鍵並說出圖示或工作區的名稱。工具列只在您要求時聆聽，只在這台電腦上，且只聽工具列上的名稱。快速鍵、語言與麥克風只保存在這台電腦，不會同步。</value>
   </data>
   <data name="Commands_Busy" xml:space="preserve">
     <value>執行中的列開著對話方塊，且已有太多命令在等待，因此未接受這些命令。請關閉對話方塊後再試一次。</value>
@@ -3202,5 +3202,35 @@ SHA-256：{3}
   </data>
   <data name="Settings_HideFromTaskbarHint" xml:space="preserve">
     <value>工具列仍可從系統匣圖示或顯示/隱藏快速鍵叫出。</value>
+  </data>
+  <data name="Settings_VoiceMicrophone" xml:space="preserve">
+    <value>麥克風：</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneName" xml:space="preserve">
+    <value>語音使用的麥克風</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneDefault" xml:space="preserve">
+    <value>Windows 預設：{0}</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneDefaultUnnamed" xml:space="preserve">
+    <value>Windows 預設</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneNotConnected" xml:space="preserve">
+    <value>{0}（未連接）</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneMissing" xml:space="preserve">
+    <value>這個麥克風目前沒有連接，在它連接之前會改用 Windows 預設的麥克風。</value>
+  </data>
+  <data name="Settings_VoiceNoMicrophone" xml:space="preserve">
+    <value>這部電腦目前沒有可用的麥克風。</value>
+  </data>
+  <data name="Voice_Microphone" xml:space="preserve">
+    <value>麥克風：{0}</value>
+  </data>
+  <data name="Voice_MicrophoneMissing" xml:space="preserve">
+    <value>找不到「{0}」，改用 Windows 預設的麥克風。</value>
+  </data>
+  <data name="Voice_MicrophoneGone" xml:space="preserve">
+    <value>麥克風已中斷連接。</value>
   </data>
 </root>

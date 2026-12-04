@@ -7125,6 +7125,69 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Microphone:.
+        /// </summary>
+        public static string Settings_VoiceMicrophone {
+            get {
+                return ResourceManager.GetString("Settings_VoiceMicrophone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Windows default: {0}.
+        /// </summary>
+        public static string Settings_VoiceMicrophoneDefault {
+            get {
+                return ResourceManager.GetString("Settings_VoiceMicrophoneDefault", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Windows default.
+        /// </summary>
+        public static string Settings_VoiceMicrophoneDefaultUnnamed {
+            get {
+                return ResourceManager.GetString("Settings_VoiceMicrophoneDefaultUnnamed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This microphone is not connected; until it is, voice launch uses the Windows def [rest of string was truncated]";.
+        /// </summary>
+        public static string Settings_VoiceMicrophoneMissing {
+            get {
+                return ResourceManager.GetString("Settings_VoiceMicrophoneMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Microphone for voice launch.
+        /// </summary>
+        public static string Settings_VoiceMicrophoneName {
+            get {
+                return ResourceManager.GetString("Settings_VoiceMicrophoneName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} (not connected).
+        /// </summary>
+        public static string Settings_VoiceMicrophoneNotConnected {
+            get {
+                return ResourceManager.GetString("Settings_VoiceMicrophoneNotConnected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No microphone is available on this PC right now..
+        /// </summary>
+        public static string Settings_VoiceNoMicrophone {
+            get {
+                return ResourceManager.GetString("Settings_VoiceNoMicrophone", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Hold the hotkey and say the name of an icon or a workspace. The bar listens only [rest of string was truncated]";.
         /// </summary>
         public static string Settings_VoiceTabHint {
@@ -9096,6 +9159,33 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Microphone: {0}.
+        /// </summary>
+        public static string Voice_Microphone {
+            get {
+                return ResourceManager.GetString("Voice_Microphone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The microphone was disconnected..
+        /// </summary>
+        public static string Voice_MicrophoneGone {
+            get {
+                return ResourceManager.GetString("Voice_MicrophoneGone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to “{0}” was not found; listening with the Windows default..
+        /// </summary>
+        public static string Voice_MicrophoneMissing {
+            get {
+                return ResourceManager.GetString("Voice_MicrophoneMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The recogniser took none of the names..
         /// </summary>
         public static string Voice_NoNamesTaken {
@@ -9141,7 +9231,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Listening did not work: {0} Check that a microphone is the default recording dev [rest of string was truncated]";.
+        ///   Looks up a localized string similar to Listening did not work: {0} Check the microphone under Settings → Voice..
         /// </summary>
         public static string Voice_Problem {
             get {

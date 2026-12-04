@@ -44,6 +44,69 @@ public sealed class LocalSettingsTests : IDisposable
     }
 
     [Fact]
+    public void The_microphone_is_written_only_when_chosen_read_back_and_kept_by_an_older_version()
+    {
+        // 0.17.0 WP3: the endpoint id and its name beside the voice hotkey and language, this PC's own.
+        var store = Store();
+        Assert.True(store.Save(new LocalSettings { VoiceHotkey = "Ctrl+Alt+V" }));
+        Assert.DoesNotContain("voiceMicrophone", File.ReadAllText(store.FilePath!), StringComparison.Ordinal);
+        Assert.Null(store.Load().VoiceMicrophone);
+
+        const string id = "{0.0.1.00000000}.{8a2f0c1e-5b6d-4c3a-9e7f-1d2b3c4d5e6f}";
+        Assert.True(store.Save(new LocalSettings { VoiceMicrophone = id, VoiceMicrophoneName = "Microphone (USB Audio)" }));
+        Assert.Contains("\"voiceMicrophone\"", File.ReadAllText(store.FilePath!), StringComparison.Ordinal);
+        var back = store.Load();
+        Assert.Equal((id, "Microphone (USB Audio)"), (back.VoiceMicrophone, back.VoiceMicrophoneName));
+        Assert.Equal(id, back.Clone().VoiceMicrophone);
+
+        // A version before 0.17.0 has no such fields: they stay in its extension data through its save.
+        var older = JsonSerializer.Deserialize<OlderLocalSettings>(JsonSerializer.Serialize(back, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var kept = JsonSerializer.Deserialize<LocalSettings>(JsonSerializer.Serialize(older, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Equal((id, "Microphone (USB Audio)"), (kept.VoiceMicrophone, kept.VoiceMicrophoneName));
+    }
+
+    [Theory]
+    [InlineData(" {0.0.1.00000000}.{a} ", " USB ", "{0.0.1.00000000}.{a}", "USB")]
+    [InlineData("{0.0.1.00000000}.{a}", null, "{0.0.1.00000000}.{a}", null)]
+    [InlineData("{0.0.1.00000000}.{a}", "", "{0.0.1.00000000}.{a}", null)]
+    [InlineData(null, "USB", null, null)] // a name without an id
+    [InlineData("  ", "USB", null, null)]
+    public void The_microphone_is_normalised(string? id, string? name, string? keptId, string? keptName)
+    {
+        var settings = new LocalSettings { VoiceMicrophone = id, VoiceMicrophoneName = name };
+        settings.Normalize();
+        Assert.Equal((keptId, keptName), (settings.VoiceMicrophone, settings.VoiceMicrophoneName));
+    }
+
+    [Fact]
+    public void A_microphone_id_or_name_over_200_characters_is_dropped_with_the_other()
+    {
+        var settings = new LocalSettings { VoiceMicrophone = new string('a', 201), VoiceMicrophoneName = "USB" };
+        settings.Normalize();
+        Assert.Equal(((string?)null, (string?)null), (settings.VoiceMicrophone, settings.VoiceMicrophoneName));
+
+        settings = new LocalSettings { VoiceMicrophone = "{0.0.1.00000000}.{a}", VoiceMicrophoneName = new string('n', 201) };
+        settings.Normalize();
+        Assert.Equal(((string?)null, (string?)null), (settings.VoiceMicrophone, settings.VoiceMicrophoneName));
+
+        settings = new LocalSettings { VoiceMicrophone = new string('a', 200), VoiceMicrophoneName = new string('n', 200) };
+        settings.Normalize();
+        Assert.Equal(200, settings.VoiceMicrophone!.Length);
+        Assert.Equal(200, settings.VoiceMicrophoneName!.Length);
+    }
+
+    /// <summary>This PC's settings as 0.16.1 reads them: the hotkey and the language, and what it does not know kept.</summary>
+    private sealed class OlderLocalSettings
+    {
+        public string? VoiceHotkey { get; set; }
+
+        public string? VoiceLanguage { get; set; }
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+    }
+
+    [Fact]
     public void Each_PC_that_uses_the_file_has_its_own_settings()
     {
         // A portable copy carried to another PC must not register its microphone hotkey there.

@@ -2364,7 +2364,7 @@ Details are in {1}.</value>
     <value>There is nothing on the bar with a name to say yet.</value>
   </data>
   <data name="Voice_Problem" xml:space="preserve">
-    <value>Listening did not work: {0} Check that a microphone is the default recording device.</value>
+    <value>Listening did not work: {0} Check the microphone under Settings → Voice.</value>
   </data>
   <data name="Voice_ShowBarPhrases" xml:space="preserve">
     <value>Show bar;Show the bar</value>
@@ -2430,7 +2430,7 @@ Details are in {1}.</value>
     <value>There is something to fix on the “{0}” tab.</value>
   </data>
   <data name="Settings_VoiceTabHint" xml:space="preserve">
-    <value>Hold the hotkey and say the name of an icon or a workspace. The bar listens only while you ask it to, on this PC, and only for the names on the bar. This hotkey is kept on this PC and is not synced.</value>
+    <value>Hold the hotkey and say the name of an icon or a workspace. The bar listens only while you ask it to, on this PC, and only for the names on the bar. The hotkey, language and microphone are kept on this PC and are not synced.</value>
   </data>
   <data name="Commands_Busy" xml:space="preserve">
     <value>The running bar has a dialog open and too many commands already wait for it, so it did not take these. Close the dialog and try again.</value>
@@ -3202,5 +3202,35 @@ The place was not changed; what was copied stays there.</value>
   </data>
   <data name="Settings_HideFromTaskbarHint" xml:space="preserve">
     <value>The bar can still be brought up from the tray icon or with the show/hide hotkey.</value>
+  </data>
+  <data name="Settings_VoiceMicrophone" xml:space="preserve">
+    <value>Microphone:</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneName" xml:space="preserve">
+    <value>Microphone for voice launch</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneDefault" xml:space="preserve">
+    <value>Windows default: {0}</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneDefaultUnnamed" xml:space="preserve">
+    <value>Windows default</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneNotConnected" xml:space="preserve">
+    <value>{0} (not connected)</value>
+  </data>
+  <data name="Settings_VoiceMicrophoneMissing" xml:space="preserve">
+    <value>This microphone is not connected; until it is, voice launch uses the Windows default.</value>
+  </data>
+  <data name="Settings_VoiceNoMicrophone" xml:space="preserve">
+    <value>No microphone is available on this PC right now.</value>
+  </data>
+  <data name="Voice_Microphone" xml:space="preserve">
+    <value>Microphone: {0}</value>
+  </data>
+  <data name="Voice_MicrophoneMissing" xml:space="preserve">
+    <value>“{0}” was not found; listening with the Windows default.</value>
+  </data>
+  <data name="Voice_MicrophoneGone" xml:space="preserve">
+    <value>The microphone was disconnected.</value>
   </data>
 </root>

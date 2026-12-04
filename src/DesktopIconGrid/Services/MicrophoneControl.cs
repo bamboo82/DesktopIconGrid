@@ -24,11 +24,6 @@ public readonly record struct AudioReading((bool Muted, double Volume)? State, b
 /// </summary>
 public static class MicrophoneControl
 {
-    private const int ECapture = 1;
-    private const int ERoleConsole = 0;
-    private const int ERoleCommunications = 2;
-    private const uint ClsCtxAll = 23;
-
     /// <summary><c>E_NOTFOUND</c> (<c>HRESULT_FROM_WIN32(ERROR_NOT_FOUND)</c>): what <c>GetDefaultAudioEndpoint</c> answers when there is no such device.</summary>
     private const int ENotFound = unchecked((int)0x80070490);
 
@@ -82,20 +77,19 @@ public static class MicrophoneControl
             return (!muted, Math.Clamp(level * 100.0, 0, 100)); // the tile redraws from this at once
         });
 
-    private const int ERender = 0;
-    private const int ERoleMultimedia = 1;
-
     private static AudioReading Use(bool speakers, Func<IAudioEndpointVolume, (bool Muted, double Volume)> work)
     {
         object? enumerator = null;
-        IMMDevice? device = null;
+        CoreAudio.IMMDevice? device = null;
         object? endpoint = null;
         try
         {
-            enumerator = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"), throwOnError: true)!);
-            var devices = (IMMDeviceEnumerator)enumerator!;
+            enumerator = CoreAudio.NewEnumerator();
+            var devices = (CoreAudio.IMMDeviceEnumerator)enumerator;
             // The microphone meetings use, else the general one; the speakers sound comes out of, else the media ones.
-            var (flow, first, second) = speakers ? (ERender, ERoleConsole, ERoleMultimedia) : (ECapture, ERoleCommunications, ERoleConsole);
+            var (flow, first, second) = speakers
+                ? (CoreAudio.ERender, CoreAudio.ERoleConsole, CoreAudio.ERoleMultimedia)
+                : (CoreAudio.ECapture, CoreAudio.ERoleCommunications, CoreAudio.ERoleConsole);
             var answer = devices.GetDefaultAudioEndpoint(flow, first, out device);
             if (answer != 0 || device is null)
             {
@@ -113,7 +107,7 @@ public static class MicrophoneControl
             }
 
             var iid = typeof(IAudioEndpointVolume).GUID;
-            Marshal.ThrowExceptionForHR(device.Activate(ref iid, ClsCtxAll, IntPtr.Zero, out endpoint));
+            Marshal.ThrowExceptionForHR(device.Activate(ref iid, CoreAudio.ClsCtxAll, IntPtr.Zero, out endpoint));
             var state = work((IAudioEndpointVolume)endpoint);
             _ = Interlocked.Exchange(ref LastProblem(speakers), null);
             return new AudioReading(state);
@@ -127,9 +121,9 @@ public static class MicrophoneControl
         }
         finally
         {
-            Release(endpoint);
-            Release(device);
-            Release(enumerator);
+            CoreAudio.Release(endpoint);
+            CoreAudio.Release(device);
+            CoreAudio.Release(enumerator);
         }
     }
 
@@ -153,35 +147,6 @@ public static class MicrophoneControl
         {
             AppLog.Default.Warning("Audio", text);
         }
-    }
-
-    private static void Release(object? com)
-    {
-        if (com is not null && Marshal.IsComObject(com))
-        {
-            Marshal.ReleaseComObject(com);
-        }
-    }
-
-    [ComImport]
-    [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDeviceEnumerator
-    {
-        [PreserveSig]
-        int EnumAudioEndpoints(int dataFlow, uint stateMask, out IntPtr devices);
-
-        [PreserveSig]
-        int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice? endpoint);
-    }
-
-    [ComImport]
-    [Guid("D666063F-1587-4E43-81F1-B948E807363F")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDevice
-    {
-        [PreserveSig]
-        int Activate(ref Guid iid, uint clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object instance);
     }
 
     /// <summary>The first methods of <c>IAudioEndpointVolume</c>, in vtable order, up to the last one used.</summary>
