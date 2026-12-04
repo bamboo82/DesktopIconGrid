@@ -1644,6 +1644,33 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Sending files to a Computer icon comes in a later version. Use a Send to PC icon [rest of string was truncated]";.
+        /// </summary>
+        public static string Computer_NoDrop {
+            get {
+                return ResourceManager.GetString("Computer_NoDrop", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This PC is not in Neighbors any more..
+        /// </summary>
+        public static string Computer_NotInNeighbors {
+            get {
+                return ResourceManager.GetString("Computer_NotInNeighbors", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to (this PC).
+        /// </summary>
+        public static string Computer_ThisPc {
+            get {
+                return ResourceManager.GetString("Computer_ThisPc", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Copy.
         /// </summary>
         public static string Data_Copy {
@@ -4259,6 +4286,24 @@ namespace DesktopIconGrid.Resources {
         public static string Names_Yesterday {
             get {
                 return ResourceManager.GetString("Names_Yesterday", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add to the bar as a Computer icon.
+        /// </summary>
+        public static string Neighbors_AddIcon {
+            get {
+                return ResourceManager.GetString("Neighbors_AddIcon", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This PC already has a Computer icon on the bar..
+        /// </summary>
+        public static string Neighbors_AlreadyOnBar {
+            get {
+                return ResourceManager.GetString("Neighbors_AlreadyOnBar", resourceCulture);
             }
         }
 
@@ -7553,6 +7598,24 @@ namespace DesktopIconGrid.Resources {
         public static string Sound_ToolTipHint {
             get {
                 return ResourceManager.GetString("Sound_ToolTipHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to One of your other PCs, from Neighbors..
+        /// </summary>
+        public static string Special_Computer_Desc {
+            get {
+                return ResourceManager.GetString("Special_Computer_Desc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Computer.
+        /// </summary>
+        public static string Special_Computer_Name {
+            get {
+                return ResourceManager.GetString("Special_Computer_Name", resourceCulture);
             }
         }
 

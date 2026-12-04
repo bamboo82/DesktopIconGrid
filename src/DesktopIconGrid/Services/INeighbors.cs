@@ -14,6 +14,9 @@ public interface INeighbors
     /// <summary>Whether a sync folder or a Google Drive sign-in is set up.</summary>
     bool HasPlace { get; }
 
+    /// <summary>The cards have been read once since the start (or found to have no place): what is not among them is not in Neighbors.</summary>
+    bool HasRead { get; }
+
     /// <summary>This PC's card as it would be written now.</summary>
     Task<NeighborCard> ThisPcAsync();
 

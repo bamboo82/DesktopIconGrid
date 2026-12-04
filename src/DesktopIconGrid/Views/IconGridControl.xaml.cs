@@ -982,7 +982,7 @@ public partial class IconGridControl : UserControl
         }
 
         host.Items.Clear();
-        foreach (var handler in List.Root.SpecialIcons.Handlers)
+        foreach (var handler in List.Root.SpecialIcons.Handlers.Where(handler => handler.IsOffered))
         {
             var entry = new MenuItem
             {

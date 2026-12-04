@@ -717,7 +717,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     {
         if (item is SpecialIconItem special)
         {
-            return new SearchCandidate(item.Id, item.Name, SpecialIcons.Resolve(special.Kind).DisplayName);
+            var handler = SpecialIcons.Resolve(special.Kind);
+            return new SearchCandidate(item.Id, item.Name, handler.OriginalName(special) ?? handler.DisplayName); // a Computer icon: its PC's name
         }
 
         var location = (item as ShortcutItem)?.EffectiveLocation ?? string.Empty;
@@ -2098,6 +2099,52 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
         AppLog.Default.Info("Inbox", $"{changed.Count} Send to PC icon(s) follow a PC renamed on its own Settings tab");
         Save();
+    }
+
+    /// <summary>
+    /// The bar's Computer icons follow the Neighbors cards (0.18.0 plan 42 WP3): what each keeps of its PC (name, addresses,
+    /// time; never its caption) takes what the card says, and every Computer icon is drawn and described again, faded or
+    /// not. What it keeps goes with the bar's next save: it is only what the icon shows when the card cannot be read, so
+    /// a card's change alone writes and syncs nothing.
+    /// </summary>
+    public void FollowNeighbors(IReadOnlyList<NeighborCard> cards)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        foreach (var icon in Model.SpecialIconsOf(SpecialIconKinds.Computer).ToList())
+        {
+            if (ComputerIcons.IdOf(icon) is { } id && cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase)) is { } card)
+            {
+                ComputerIcons.Follow(icon, card);
+            }
+
+            if (_viewModels.TryGetValue(icon.Id, out var viewModel))
+            {
+                viewModel.RefreshFromModel();
+            }
+        }
+    }
+
+    /// <summary>A Computer icon for the PC <paramref name="id"/> is on the bar or in one of its groups.</summary>
+    public bool HasComputerIcon(string id) =>
+        Model.SpecialIconsOf(SpecialIconKinds.Computer).Any(icon => string.Equals(ComputerIcons.IdOf(icon), id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The Neighbors map's <em>Add to the bar as a Computer icon</em> (WP3): at the end of the bar, saved and synced at once,
+    /// whatever Settings' Save or Cancel does then. False when the PC already has one.
+    /// </summary>
+    public bool AddComputerIcon(NeighborCard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (HasComputerIcon(card.Id))
+        {
+            return false;
+        }
+
+        Model.Add(ComputerIcons.Make(card));
+        RootItems.Sync();
+        Save();
+        AppLog.Default.Info("Neighbors", $"A Computer icon was added for {card.Id[..8]}");
+        return true;
     }
 
     /// <summary>Whether a Send to PC icon of the bar has a PC to send to, whose name it may follow.</summary>

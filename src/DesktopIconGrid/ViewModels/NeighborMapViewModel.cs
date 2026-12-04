@@ -187,6 +187,18 @@ public sealed class NeighborMapViewModel : ObservableObject, IDisposable
         return removed;
     }
 
+    /// <summary>Whether the bar has a Computer icon for a PC (WP3); set by the dialog service, none in tests that do not give it.</summary>
+    public Func<string, bool>? HasIcon { get; set; }
+
+    /// <summary>Adds a Computer icon for a PC to the bar at once (WP3); set by the dialog service.</summary>
+    public Func<NeighborCard, bool>? AddIcon { get; set; }
+
+    /// <summary>The row's PC can be added as a Computer icon: there is a bar to add it to, and it has none there yet.</summary>
+    public bool CanAddIcon(NeighborRow row) => row is not null && AddIcon is not null && HasIcon?.Invoke(row.Id) != true;
+
+    /// <summary><em>Add to the bar as a Computer icon</em>: at once, kept whatever Settings' Save or Cancel does.</summary>
+    public bool AddIconFor(NeighborRow row) => row is not null && CanAddIcon(row) && AddIcon!(row.Card);
+
     public void Dispose() => _source.CardsChanged -= OnCardsChanged;
 
     private void OnCardsChanged(object? sender, EventArgs e) => Reload();

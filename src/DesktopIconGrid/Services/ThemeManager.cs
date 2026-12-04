@@ -56,6 +56,9 @@ public static class ThemeManager
     /// <summary>A missing shortcut's picture, and its text icon outside High Contrast, are drawn at this opacity.</summary>
     public const double MissingPictureOpacity = 0.5;
 
+    /// <summary>A Computer icon's glyph while its PC is not in Neighbors (0.18.0 plan 42 WP3).</summary>
+    public const double FadedGlyphOpacity = 0.45;
+
     /// <summary>Id of the palette used under Windows High Contrast (never stored in settings).</summary>
     public const string HighContrastId = "high-contrast";
 

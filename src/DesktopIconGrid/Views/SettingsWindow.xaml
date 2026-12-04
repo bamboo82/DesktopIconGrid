@@ -895,6 +895,8 @@
                       </ListBox.ItemTemplate>
                       <ListBox.ContextMenu>
                         <ContextMenu>
+                          <MenuItem x:Name="AddNeighborIconItem" Header="{x:Static r:Strings.Neighbors_AddIcon}" Click="AddNeighborIcon_Click"
+                                    ToolTipService.ShowOnDisabled="True" />
                           <MenuItem x:Name="CopyNeighborAddressItem" Header="{x:Static r:Strings.Neighbors_CopyAddress}" Click="CopyNeighborAddress_Click" />
                           <MenuItem x:Name="ForgetNeighborItem" Header="{x:Static r:Strings.Neighbors_Forget}" Click="ForgetNeighbor_Click" />
                         </ContextMenu>

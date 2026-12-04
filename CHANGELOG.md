@@ -25,6 +25,10 @@ is added.
   each a row with its name, its first address and when its card was updated (every address in its tooltip). Four rows
   in view, then it scrolls. ↻ reads the cards again. A row's menu copies its address or removes the PC from Neighbors
   (asked first; it comes back when the program runs on it again). Before sync is set up, a hint and the Sync button.
+- The Computer icon, added from a row's menu on the Neighbors map (*Add to the bar as a Computer icon*): one of your
+  other PCs on the bar, with the PC glyph, its name and its addresses in the tooltip, and a click that shows them with a
+  Copy button. It follows the PC's card (a new name, new addresses) and is drawn faded once the PC is no longer in
+  Neighbors. Files dropped on it are refused for now with a notice; use a Send to PC icon.
 
 ## [0.17.1] – 2026-12-04
 

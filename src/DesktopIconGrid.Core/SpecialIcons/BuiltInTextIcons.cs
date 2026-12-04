@@ -16,6 +16,9 @@ public static class BuiltInTextIcons
     /// <summary>Voice: the microphone (E720).</summary>
     public static TextIcon Voice { get; } = SymbolCatalog.Icon(SymbolCatalog.Find("")!);
 
+    /// <summary>Computer: the PC (E977), as on the Neighbors map (0.18.0 plan 42 WP3).</summary>
+    public static TextIcon Computer { get; } = SymbolCatalog.Icon(SymbolCatalog.Find("\uE977")!);
+
     /// <summary>What 0.10.0 and 0.11.0 stored for a new Send to PC icon: the outbox emoji at 22.</summary>
     private static readonly TextIcon OlderSendToDevice = new("\U0001F4E4", "Segoe UI Emoji", 22);
 
@@ -27,6 +30,7 @@ public static class BuiltInTextIcons
     {
         SpecialIconKinds.SendToDevice => SendToDevice,
         SpecialIconKinds.Voice => Voice,
+        SpecialIconKinds.Computer => Computer,
         _ => null,
     };
 

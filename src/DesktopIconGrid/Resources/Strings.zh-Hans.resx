@@ -3294,4 +3294,25 @@ SHA-256：{3}
   <data name="Neighbors_Refresh" xml:space="preserve">
     <value>重新读取</value>
   </data>
+  <data name="Neighbors_AddIcon" xml:space="preserve">
+    <value>以电脑图标加入工具栏</value>
+  </data>
+  <data name="Neighbors_AlreadyOnBar" xml:space="preserve">
+    <value>这台电脑已有电脑图标在工具栏上。</value>
+  </data>
+  <data name="Special_Computer_Name" xml:space="preserve">
+    <value>电脑</value>
+  </data>
+  <data name="Special_Computer_Desc" xml:space="preserve">
+    <value>您的其他电脑之一，来自邻居。</value>
+  </data>
+  <data name="Computer_NotInNeighbors" xml:space="preserve">
+    <value>这台电脑已不在邻居中。</value>
+  </data>
+  <data name="Computer_ThisPc" xml:space="preserve">
+    <value>（这台电脑）</value>
+  </data>
+  <data name="Computer_NoDrop" xml:space="preserve">
+    <value>向电脑图标发送文件的功能将在以后的版本提供。目前请使用“发送到电脑”图标。</value>
+  </data>
 </root>

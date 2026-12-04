@@ -366,7 +366,7 @@ public sealed class NameTableViewModel : ObservableObject
         {
             ShortcutItem shortcut => new NameRowViewModel(item, ShortcutItem.SuggestName(shortcut.EffectiveLocation), Strings.Names_KindShortcut, groupName, shortcut.EffectiveLocation, UsageOf(shortcut)),
             GroupItem group => new NameRowViewModel(item, Strings.Common_Group, Strings.Common_Group, groupName, string.Format(Strings.Names_GroupItems, group.Items.Count(i => i is not SeparatorItem))),
-            SpecialIconItem special => new NameRowViewModel(item, _root.SpecialIcons.Resolve(special.Kind).DisplayName, _root.SpecialIcons.Resolve(special.Kind).DisplayName, groupName, special.GetSetting("folderName") ?? special.GetSetting("drive") ?? string.Empty),
+            SpecialIconItem special => new NameRowViewModel(item, _root.SpecialIcons.Resolve(special.Kind) is var handler && handler.OriginalName(special) is { } original ? original : handler.DisplayName, _root.SpecialIcons.Resolve(special.Kind).DisplayName, groupName, special.GetSetting("folderName") ?? special.GetSetting("drive") ?? string.Empty),
             _ => new NameRowViewModel(item, item.Name, Strings.Names_KindItem, groupName, string.Empty),
         };
     }

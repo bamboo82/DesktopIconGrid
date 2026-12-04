@@ -15,6 +15,8 @@ internal sealed class FakeNeighbors : INeighbors
 
     public bool HasPlace { get; set; } = true;
 
+    public bool HasRead { get; set; } = true;
+
     public NeighborCard ThisPc { get; set; } = new(Id('0'), "STUDY", ["192.168.1.20"], DateTimeOffset.UtcNow);
 
     public int Refreshes { get; private set; }

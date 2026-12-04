@@ -391,7 +391,10 @@ public partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>The row menu (right-click, Shift+F10, the Menu key) only on a row; Copy address only when it has one.</summary>
+    /// <summary>
+    /// The row menu (right-click, Shift+F10, the Menu key) only on a row; Add greyed, with why, when the PC has its icon
+    /// already; Copy address only when it has one.
+    /// </summary>
     private void NeighborMenu_Opening(object sender, ContextMenuEventArgs e)
     {
         if (ViewModel?.NeighborMap?.SelectedRow is not { } row)
@@ -401,6 +404,18 @@ public partial class SettingsWindow : Window
         }
 
         CopyNeighborAddressItem.IsEnabled = row.FirstAddress is not null;
+        var map = ViewModel!.NeighborMap!;
+        AddNeighborIconItem.IsEnabled = map.CanAddIcon(row);
+        AddNeighborIconItem.ToolTip = !AddNeighborIconItem.IsEnabled && map.HasIcon?.Invoke(row.Id) == true ? Strings.Neighbors_AlreadyOnBar : null;
+    }
+
+    /// <summary><em>Add to the bar as a Computer icon</em> (0.18.0 plan 42 WP3): on the bar at once, as the names table's Save is.</summary>
+    private void AddNeighborIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.NeighborMap is { SelectedRow: { } row } map)
+        {
+            map.AddIconFor(row);
+        }
     }
 
     private void CopyNeighborAddress_Click(object sender, RoutedEventArgs e)

@@ -36,6 +36,9 @@ public static class SpecialIconKinds
 
     /// <summary>Runs a command on a timer or a click and shows its output (0.9.0).</summary>
     public const string CommandTile = "command-tile";
+
+    /// <summary>One of the user's other PCs, from Neighbors (0.18.0 plan 42 WP3): added only from the map's menu.</summary>
+    public const string Computer = "computer";
 }
 
 /// <summary>How a gauge icon draws its percentage.</summary>

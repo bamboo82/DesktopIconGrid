@@ -405,6 +405,20 @@ first line, is cut with `…` at its own size (0.11.0).
 - **Voice** (0.11.0) — a click makes the bar listen for one spoken name, as the voice hotkey does (see *Voice
   launch* in §6.1). Nothing to set; its tooltip shows the language it listens in.
 
+- **Computer** (0.18.0, plan 42 WP3) — one of the user's other PCs, from Neighbors (see *Neighbors* in §2.4's Send to PC
+  part). It is not in the menus' list of special icons: the map's *Add to the bar as a Computer icon* adds it, at the end
+  of the bar, at once. It keeps the PC's device id (its identity: one icon per PC) and what it last saw of the PC (name,
+  addresses, when the card was updated; `deviceId`, `deviceName`, `addresses`, `updated` in its settings), and syncs with
+  the bar. Its caption is the PC's name when added and the user's after that (the names table renames it; its original
+  name there is the PC's name as last seen). The tile is the PC glyph (E977) in the tile's text colour. Two states:
+  known, and *not in Neighbors* when the cards were read and its PC's is not among them (the glyph at 45 %, a line in
+  the tooltip); nothing tells whether the PC is on, and nothing is sent to it. It follows its PC's card at once (what
+  it keeps, its tooltip, its look), never its caption; what it keeps goes with the bar's next save. Tooltip: the name;
+  on its own PC *(this PC)*; each address (or *No address*); *updated* …. A click (or a double-click, as set), and the
+  voice saying its name, open a small window: the name, the addresses in a read-only box with Copy, when the card was
+  updated. Properties does nothing more. Files dropped on it are refused with a notice (sending to it comes later); they
+  do not go to a Send to PC icon's PC.
+
 - **Send to PC** (0.10.0; through Google Drive since 0.11.0) — drop files on it (or `Ctrl+V` with it
   focused) to send them to another PC that uses the same sync folder, or is signed in to the same Google
   account with the app's credentials; its properties pick the PC. The icon shows an outbox tray (📤), also an
@@ -511,6 +525,9 @@ first line, is cut with `…` at its own size (0.11.0).
   - A row's menu (right-click, Shift+F10, the Menu key): *Copy address* (the first; greyed without one) and *Remove
     from Neighbors…*, which asks first (Cancel is the default) and then deletes that PC's card from the sync place at
     once, not undone by Settings' Cancel; the PC shows itself again the next time the program runs there.
+  - A row's menu also has *Add to the bar as a Computer icon* (WP3, first): the icon is on the bar at once, whatever
+    Settings' Save or Cancel does then; greyed, with a tooltip that says so, when the PC has its icon already. Removing a
+    PC from Neighbors leaves its Computer icon, which then shows *not in Neighbors*.
   - The map follows the cards while Settings is open, and reads them again after the Sync window closes over it.
 
 - **Clock** (0.10.0) — the time (`14:05`) on this PC or in a time zone you pick. *On a click* can be

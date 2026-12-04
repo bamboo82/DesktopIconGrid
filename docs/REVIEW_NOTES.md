@@ -9,6 +9,59 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (198) — Plan 42 WP3: the Computer icon
+
+- **Run 309** (`180ae72`, entry 197) green.
+- **What WP3 does:**
+  - Core `SpecialIcons/ComputerIcons.cs`: kind `computer`; `Make(card)` (caption the PC's name, the PC glyph E977 from
+    the symbol table, `BuiltInTextIcons.Computer`); settings `deviceId`, `deviceName`, `addresses` (space-separated),
+    `updated` (UTC, "O"); `IdOf` (a device id, on a Computer icon only); `LastSeen` reads them by the card's rules
+    (`NameFitToShow`, `Clean`), since a synced bar may hold anything; `Follow(icon, card)` takes name, addresses and time
+    when any differs, never the caption.
+  - App `SpecialIcons/ComputerHandler.cs`: `IsOffered` false (a new `ISpecialIconHandler` member; the menus' list skips
+    it), so only the map adds one. `View(item)`: the live card, else what it last saw; `IsThisPc` by `syncService.Settings.DeviceId`;
+    `IsAway` (= *not in Neighbors*) when the cards were read (`INeighbors.HasRead`, new) and its PC's is not among them,
+    never on its own PC. `IsFaded` (new member) draws the glyph at `ThemeManager.FadedGlyphOpacity` 0.45 (a style
+    trigger on the tile's `TextIconTile`; the name stays as it is). Tooltip: name; *(this PC)* on its own PC;
+    each address or *No address*; *updated* … (the map's words); *not in Neighbors* when away. `OriginalName` (new member)
+    gives the names table's original name and the search's other name: the PC's name as last seen. Click or the voice:
+    `ComputerWindow` (name, addresses one per line in a read-only box, Copy, the *updated* line with the full time as its
+    tooltip, the away line, Close). `ShowProperties` is `isNew` (as the Voice icon's). Drops are taken and refused with
+    `Computer_NoDrop` as a notice, so they neither become shortcuts nor go to a Send to PC icon.
+  - `LauncherViewModel.FollowNeighbors(cards)` on every `CardsChanged`: each Computer icon follows its card and is drawn
+    and described again; **no save** for it (the plan: "with the next layout save"). `AddComputerIcon(card)`: at the end
+    of the bar, saved at once; false when the PC has one (`HasComputerIcon`).
+  - The map's menu: `Neighbors_AddIcon` first; greyed with `Neighbors_AlreadyOnBar` as its tooltip
+    (`ShowOnDisabled`) when the PC has an icon; Settings' Save and Cancel leave it.
+- **Where I chose (please check):**
+  - `Neighbors_AlreadyOnBar` is mine: "This PC already has a Computer icon on the bar." / 這台電腦已有電腦圖示在工具列上。 /
+    这台电脑已有电脑图标在工具栏上。
+  - The caption does **not** follow a renamed PC; only the original name does, so 使用原始名稱 in the names table brings the
+    new name. The Send to PC icon's caption follows while it is the one made from the old name (`SendToNames.Follow`); if
+    you want the same here, it is a few lines.
+  - The icon keeps `updated` too (the plan said id, name and addresses), so the tooltip of an icon whose card is gone can
+    still say when it was last updated.
+  - On its own PC the icon shows what it last saw (its own card is not among `Cards`, which are the others'); the other
+    PCs keep it fresh through the synced bar. It is never faded there.
+  - *(this PC)* is a line of its own under the name in the tooltip (the name line is the bar's); in the window it follows
+    the name.
+  - Before the first look after a start (or while Drive cannot be read), no icon is faded: unknown is not *away*.
+  - The window's Copy copies every address, one per line (`Data_Copy`, the word the program already has); greyed without
+    one. The window has no label for the box: its automation name is the PC's name.
+  - A version before 0.18.0 shows a Computer icon as an unknown kind and keeps it.
+- **Costly or wrong in the code:** nothing. One limit: the tooltip's words (*today 14:02*) are made when the cards
+  change, not each time the tooltip opens, so after midnight it can say *today* for a card of yesterday until the next
+  change; the window always says it as of its opening.
+- **Tests:** Core `ComputerIconsTests` (make, read a synced icon by the card's rules, follow without the caption, the
+  voice phrase); App `ComputerIconTests` (added once from the map, greyed after; follows a renamed card with the caption
+  kept and the original name new; away and faded, unknown before the first read; the glyph at 1.0 and 0.45 on a real tile,
+  the name at 1.0; on its own PC *(this PC)*, never away; not offered; drops refused with the notice; the window both ways).
+  Core 1486.
+- **Not tested:** anything on screen; the voice opening the window (the phrase is in the vocabulary, the click path is
+  the same); a Computer icon arriving through sync; Properties from its menu; the names table's original-name column with it.
+
+---
+
 ## 2026-12-05 (197) — Run 308: the map's list and its "none" line shared a cell
 
 - **Run 308** (`ccb8518`, entry 196) red: Core 1482/1482, App 810/811. `Every_tab_of_Settings_gives_each_control_a_cell_of_its_own`

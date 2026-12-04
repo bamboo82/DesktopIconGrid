@@ -94,6 +94,12 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         viewModel.UseDataFolders(DataFolders.Current);
         viewModel.UseThisPc(ThisPcNow?.Invoke());
         using var map = Neighbors is { } neighbors ? new NeighborMapViewModel(neighbors) : null; // unsubscribed when the dialog has closed
+        if (map is not null && names is not null)
+        {
+            map.HasIcon = names.HasComputerIcon; // the map's menu adds a Computer icon to this bar at once (WP3)
+            map.AddIcon = names.AddComputerIcon;
+        }
+
         viewModel.UseNeighbors(map);
         var window = new SettingsWindow { DataContext = viewModel, Owner = Owner };
         viewModel.OpenSync = () =>

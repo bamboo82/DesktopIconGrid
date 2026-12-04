@@ -50,6 +50,18 @@ public interface ISpecialIconHandler
     string? GetToolTip(SpecialIconItem item) => null;
 
     /// <summary>
+    /// The kind is in the menus' list of special icons. The Computer icon is not: it is added only from the Neighbors map,
+    /// for a PC there (0.18.0 plan 42 WP3).
+    /// </summary>
+    bool IsOffered => true;
+
+    /// <summary>The icon's glyph is drawn faded (45 %): a Computer icon whose PC is not in Neighbors any more.</summary>
+    bool IsFaded(SpecialIconItem item) => false;
+
+    /// <summary>The names table's original name and the search's other name; <see langword="null"/> for the kind's name.</summary>
+    string? OriginalName(SpecialIconItem item) => null;
+
+    /// <summary>
     /// The icon draws text of its own on its tile, whose look (font, size, bold, colour, plate, up or down) can be set:
     /// 文字外觀… in its menu and in its own window (0.15.0 WP7b, <see cref="SpecialIconItem.TextLook"/>). The clock, the
     /// monitors and the command tile; the icons that draw a glyph or a picture do not.

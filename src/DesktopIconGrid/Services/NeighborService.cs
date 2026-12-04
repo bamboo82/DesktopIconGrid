@@ -40,6 +40,7 @@ public sealed class NeighborService : IDisposable, INeighbors
     private readonly List<TaskCompletionSource> _waiting = [];
     private IReadOnlyList<NeighborCard> _cards = [];
     private bool _busy;
+    private bool _hasRead;
     private bool _lookAgain;
     private bool _started;
     private bool _disposed;
@@ -69,6 +70,9 @@ public sealed class NeighborService : IDisposable, INeighbors
 
     /// <summary>Whether a sync folder or a Google Drive sign-in is set up, so that there is a place for the cards.</summary>
     public bool HasPlace => Place() is not null;
+
+    /// <summary>A look has ended since the start: until then no PC is said to be missing from Neighbors (WP3).</summary>
+    public bool HasRead => _hasRead;
 
     /// <summary>This PC's card as it would be written now: its id, its name and its addresses at this moment.</summary>
     public NeighborCard ThisPc() =>
@@ -329,7 +333,9 @@ public sealed class NeighborService : IDisposable, INeighbors
             }
 
             _book.Clear();
-            if (_cards.Count > 0)
+            var firstLook = !_hasRead;
+            _hasRead = true;
+            if (_cards.Count > 0 || firstLook)
             {
                 _cards = [];
                 CardsChanged?.Invoke(this, EventArgs.Empty);
@@ -376,7 +382,9 @@ public sealed class NeighborService : IDisposable, INeighbors
             }
 
             _forgetAfterLook.Clear();
-            if (changed && !_disposed)
+            var first = !_hasRead;
+            _hasRead = true;
+            if ((changed || first) && !_disposed)
             {
                 _cards = _book.Cards;
                 CardsChanged?.Invoke(this, EventArgs.Empty);
