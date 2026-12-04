@@ -9,6 +9,45 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (182) — 0.17.0 ready for the release check
+
+- **Runs:** 290 (`de4e5fc`, WP4, entry 180) green: Core 1436/1436, App 764/764 (entry 181 has more). 291
+  (`bdf4ad7`, M1, entry 181) green: Core 1436/1436, App 771/771. M1's seven open failures and the words in the three
+  languages passed, and the round trip through the real recogniser again: *Calculator* at 0.99 after 1917 ms.
+- **Plan 40 is in**, after plan 39 (entries 175 and 176, review 47):
+  - WP5 (entry 178): each window's round buttons are its own (`RadioGroups`).
+  - WP3 (entry 179, review 50: passes): 設定 → 語音 chooses the microphone, listened with through Core Audio. With it, M1
+    (entry 181): the voice window says why the chosen microphone could not be used.
+  - WP4 (entry 180): 已連結 in the list of copies, by one rule with the sync (`SyncService.LinkedCopy`).
+
+  Version 0.17.0 is unchanged. "[0.17.0] – Unreleased" has the microphone under *Added* (with M1's sentence), the
+  *Linked* mark under *Changed*, and no *Fixed* line for WP5 (review 49). FEATURES §6.1, §7, §9 and §12.
+- **For your check, as plan 40 lists it:**
+  - WP3 without opening any microphone: the row, its list against what Windows lists, a saved device that is not
+    connected (its item and warning line), the tab at 100 %, Settings left open while a device comes or goes. Listening
+    with a chosen microphone needs one opened: you ask the owner first, or the owner tries it (pick a microphone, press
+    the voice hotkey, say a name; the window names the microphone, and the log says which it was). M1's words show only
+    when a chosen device refuses, for example with Windows' privacy switch for desktop apps off; that too is a
+    listening, so it needs the owner's word.
+  - WP4 in the test copy with its folder: several copies, the tag, a selected row, a long name, and Load, Unlink and Save
+    moving it. No test drew the tag on a dark dialog or in High Contrast.
+  - WP5 in the test copy, which is portable: Settings opened three times in one run with the portable button checked each
+    time; 單擊/雙擊 (on 視窗) and the Sync window's place the same way. 這台電腦 needs a copy without `portable.txt`, which
+    reads the owner's real data folder: the owner opens 設定 → 可攜 a few times in one run.
+- **Open for you:**
+  - WP5's cause is not found (entry 178). Its three questions for the owner stand: was there a `portable.txt` in
+    `src\DesktopIconGrid\bin\Debug\net10.0-windows\` then; which button was checked, portable or neither; and was it the
+    first opening of Settings in that run.
+  - WP4's one case (entry 180): a conflict copy has the tag only when the link names its own file, which one load does
+    (the copy it was made from gone, and that file name held by a file that is no copy). The uploads go to it then, so
+    the tag does too. Say if you want it the other way.
+  - WP3 is untested with a real recording device anywhere: `MicrophoneCapture.Run`, the order of the `IAudioClient` and
+    `IAudioCaptureClient` declarations, the conversion, the device-gone code, and M1's codes from a device that refuses.
+  - Seen in passing in WP4, not changed: the log window's rows lose the Windows 11 look (entry 180). Yours to plan or
+    leave.
+- **Not in this commit:** code. No tag, no `main`, no release commit: those wait for your check and the owner's word.
+  The Neighbors requests (entry 178) wait for your plan with the owner; nothing of them is started.
+
 ## 2026-12-04 (181) — Review 50 M1: the voice window says why the chosen microphone could not be used
 
 - **Runs:** 290 (`de4e5fc`, WP4, entry 180) green: Core 1436/1436, App 764/764. All 13 of WP4's new App tests ran: the
