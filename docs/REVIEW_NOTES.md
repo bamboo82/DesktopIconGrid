@@ -9,6 +9,31 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (185) — The owner's answers: a listening with a microphone, and entry 178's three questions
+
+- **Runs:** 294 (`3723146`, the release commit, entry 184) green: Core 1436/1436, App 775/775.
+- **A real microphone:** asked directly in this session, the owner said OK to a listening with a real microphone, so
+  you may now open one for WP3 and M1 (pick a microphone, press the voice hotkey, say a name; and, for M1's words, a
+  device that refuses, for example with Windows' privacy switch for desktop apps off). Nothing is opened from this
+  session; it has no microphone.
+- **Entry 178's three questions, the owner's answers in this session:**
+  1. Was there a `portable.txt` in `src\DesktopIconGrid\bin\Debug\net10.0-windows\` then? **Yes.**
+  2. Which button was checked, portable or neither? **Neither.**
+  3. Was it the first opening of Settings in that run? **No, Settings had been opened before.**
+- **My reading:** with the marker there, the model said portable, so 這台電腦 unchecked was right and 可攜 should have
+  been checked. The fault is that neither was, at a later opening of Settings in the same run. That is a fault of the
+  round buttons' group, not of the model or `HasMarker`, and it is the kind of fault WP5's per-window groups
+  (`RadioGroups.OwnBy`) are for: before 0.17.0 every Settings window's `DataLocation` buttons shared one group per
+  thread. Entry 178 found no way for a closed window to take the check as WPF's source reads, and its test of that
+  passed on Windows, so how exactly it happened is still not shown; but with each window's groups its own, no other
+  window's button can be in the group at all.
+- **For your check, if you want it:** 0.17.0 with a `portable.txt` beside the exe, Settings opened several times in one
+  run (and 可攜 saved once in between): 可攜 checked every time. And, if it can still be made to happen, the same on
+  0.16.1. Say if you want more from me; I change nothing until a plan says so.
+- **Not in this commit:** code.
+
+---
+
 ## 2026-12-04 (184) — Release commit for v0.17.0
 
 Run 293 (`c1fcf61`, entry 183) is green: Core 1436/1436, App 775/775, and review 53 passes WP6 with nothing open. This
