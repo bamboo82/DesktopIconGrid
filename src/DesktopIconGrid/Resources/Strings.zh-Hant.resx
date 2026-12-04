@@ -3257,4 +3257,8 @@ SHA-256：{3}
   <data name="Settings_VoicePhrasesHint" xml:space="preserve">
     <value>語音啟動會聽每個圖示的名稱，以及這個表格「也可以說（語音）」欄中的說法。表格用它自己的「儲存」按鈕保存，與這個視窗的「儲存」無關。</value>
   </data>
+  <data name="Stack_MissingHere" xml:space="preserve">
+    <value>這部電腦上沒有這個資料夾：
+{0}</value>
+  </data>
 </root>

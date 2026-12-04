@@ -8,6 +8,11 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - The Settings tab *Send to PC* is called *Send to PC / Sync* (傳送到電腦/同步, 发送到电脑/同步).
+- A shortcut missing on this PC is drawn grey: its picture in grey at half strength, a text icon in the hint colour, its
+  name fainter, the "?" at full strength (in High Contrast, grey text without fading). The bar looks again for every tile
+  of a layout that arrives, when it is activated or comes out of auto-hide (at most once a minute), after a repair or an
+  edit, and when a drive comes or goes. A folder stack whose folder is not on this PC is marked the same way; a click
+  says so, and it has no *Repair…*.
 - The sync window's list of copies shows four copies, not two and a half, and its *Name* column takes the width the
   other two leave, so no horizontal scroll bar lies over the last row when the vertical one comes.
 

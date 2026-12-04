@@ -4,6 +4,7 @@
              xmlns:r="clr-namespace:DesktopIconGrid.Resources"
              xmlns:vm="clr-namespace:DesktopIconGrid.ViewModels"
              xmlns:views="clr-namespace:DesktopIconGrid.Views"
+             xmlns:services="clr-namespace:DesktopIconGrid.Services"
              Focusable="False">
   <UserControl.Resources>
     <!-- An icon: a shortcut, a group or a special icon -->
@@ -51,7 +52,7 @@
             <MenuItem Header="{x:Static r:Strings.Health_ApproveMenu}" Command="{Binding ApproveHealthCheckCommand}"
                       Visibility="{Binding IsHealthPaused, Converter={StaticResource BoolToVisibility}}" />
             <MenuItem Header="{x:Static r:Strings.Menu_Repair}" Command="{Binding RepairCommand}"
-                      Visibility="{Binding IsMissing, Converter={StaticResource BoolToVisibility}}" />
+                      Visibility="{Binding CanRepair, Converter={StaticResource BoolToVisibility}}" />
             <MenuItem Header="{x:Static r:Strings.Menu_Workspaces}" Tag="workspaces"
                       Visibility="{Binding IsShortcut, Converter={StaticResource BoolToVisibility}}" />
             <MenuItem Header="{x:Static r:Strings.Menu_ColorTag}" Tag="color-tags" />
@@ -71,13 +72,25 @@
 
           <Grid Width="{Binding Root.IconSize}" Height="{Binding Root.IconSize}"
                 HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Image Source="{Binding Image, TargetNullValue={StaticResource PlaceholderIconImage}}"
+            <!-- Missing on this PC (0.17.1 plan 43 WP2): the picture grey (DrawnImage) at half opacity, in High Contrast too -->
+            <Image x:Name="TilePicture"
+                   Source="{Binding DrawnImage, TargetNullValue={StaticResource PlaceholderIconImage}}"
                    Stretch="Uniform"
                    RenderOptions.BitmapScalingMode="HighQuality"
                    SnapsToDevicePixels="True"
-                   Visibility="{Binding ShowsImage, Converter={StaticResource BoolToVisibility}}" />
-            <!-- One drawing of text icons everywhere (0.12.0 WP3): fit, tile colour, a missing symbol -->
-            <views:TextIconTile Icon="{Binding DrawnTextIcon}" TileSize="{Binding Root.IconSize}"
+                   Visibility="{Binding ShowsImage, Converter={StaticResource BoolToVisibility}}">
+              <Image.Style>
+                <Style TargetType="Image">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                      <Setter Property="Opacity" Value="{x:Static services:ThemeManager.MissingPictureOpacity}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Image.Style>
+            </Image>
+            <!-- One drawing of text icons everywhere (0.12.0 WP3): fit, tile colour, a missing symbol; muted while missing -->
+            <views:TextIconTile Icon="{Binding DrawnTextIcon}" TileSize="{Binding Root.IconSize}" Muted="{Binding IsMissing}"
                                 Visibility="{Binding HasTextIcon, Converter={StaticResource BoolToVisibility}}" />
             <Viewbox Stretch="Uniform" Visibility="{Binding ShowsGauge, Converter={StaticResource BoolToVisibility}}">
               <Grid Width="100" Height="100" DataContext="{Binding Gauge}">
@@ -363,6 +376,11 @@
                 <Style.Triggers>
                   <DataTrigger Binding="{Binding HasLookedName}" Value="True">
                     <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                  <!-- Missing on this PC: faded; under High Contrast unfaded in the system's grey text colour -->
+                  <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Theme.MissingCaption}" />
+                    <Setter Property="Opacity" Value="{DynamicResource Theme.MissingCaptionOpacity}" />
                   </DataTrigger>
                 </Style.Triggers>
               </Style>

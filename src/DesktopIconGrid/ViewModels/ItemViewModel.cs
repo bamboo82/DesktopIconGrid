@@ -23,6 +23,8 @@ public sealed class ItemViewModel : ObservableObject
     private bool _isSearchSelected;
     private bool _isLaunching;
     private bool _isMissing;
+    private ImageSource? _greyImage;
+    private ImageSource? _greyOf;
     private HealthLight? _health;
     private string? _healthKey;
 
@@ -41,7 +43,7 @@ public sealed class ItemViewModel : ObservableObject
         AddAppAfterCommand = new RelayCommand(() => Root.AddAppAfter(this));
         ImportAfterCommand = new RelayCommand(() => Root.ImportAfter(this));
         ShowLogCommand = new RelayCommand(() => Root.ShowLog(this), () => CapturesLog);
-        RepairCommand = new RelayCommand(() => Root.RepairItem(this), () => IsShortcut);
+        RepairCommand = new RelayCommand(() => Root.RepairItem(this), () => IsShortcut && !IsStack);
         ApproveHealthCheckCommand = new RelayCommand(() => Root.ApproveHealthCheck(this), () => IsHealthPaused);
         RebuildGauge();
         RebuildHealth();
@@ -161,7 +163,10 @@ public sealed class ItemViewModel : ObservableObject
     /// <summary>The tag's name in the UI language; empty without a (known) tag.</summary>
     public string ColorTagName => ColorTagNames.Of(Model.ColorTag);
 
-    /// <summary>The shortcut's target is not on this PC (a local path that names nothing): drawn faded with a "?".</summary>
+    /// <summary>
+    /// The shortcut's target, or the folder stack's folder, is not on this PC (a local path that names nothing): drawn
+    /// grey with a "?" (0.17.1 plan 43 WP2).
+    /// </summary>
     public bool IsMissing
     {
         get => _isMissing;
@@ -170,9 +175,23 @@ public sealed class ItemViewModel : ObservableObject
             if (SetProperty(ref _isMissing, value))
             {
                 OnPropertyChanged(nameof(ToolTipText));
+                OnPropertyChanged(nameof(HelpText));
+                OnPropertyChanged(nameof(CanRepair));
+                if (value)
+                {
+                    MakeGreyImage();
+                }
+
+                OnPropertyChanged(nameof(DrawnImage));
             }
         }
     }
+
+    /// <summary>A folder shown as a stack: missing, it has nothing to repair; its click says the folder is not here.</summary>
+    public bool IsStack => Model is ShortcutItem { OpenAsStack: true };
+
+    /// <summary>Repair… is offered for a missing shortcut, not for a missing folder stack (0.17.1 plan 43 WP2).</summary>
+    public bool CanRepair => IsMissing && !IsStack;
 
     /// <summary>Set for a few seconds after the item was started from the bar, while the program comes up: the icon pulses.</summary>
     public bool IsLaunching
@@ -306,7 +325,59 @@ public sealed class ItemViewModel : ObservableObject
     public ImageSource? Image
     {
         get => _image;
-        private set => SetProperty(ref _image, value);
+        private set
+        {
+            if (SetProperty(ref _image, value))
+            {
+                _greyImage = null;
+                if (_isMissing)
+                {
+                    MakeGreyImage();
+                }
+
+                OnPropertyChanged(nameof(DrawnImage));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The picture the tile draws: the item's own, or while it is missing its grey copy (<see cref="MissingLook.Grey"/>)
+    /// once the icon worker has made it, once per picture. Until then the own picture, which the tile fades as well.
+    /// </summary>
+    public ImageSource? DrawnImage => _isMissing && _greyImage is { } grey ? grey : _image;
+
+    /// <summary>The grey copy of <see cref="Image"/> (tests).</summary>
+    internal ImageSource? GreyImage => _greyImage;
+
+    /// <summary>Done when the grey copy asked last is there (tests wait for it).</summary>
+    internal Task GreyImageMade { get; private set; } = Task.CompletedTask;
+
+    private void MakeGreyImage()
+    {
+        if (_image is not { } image || _greyImage is not null || ReferenceEquals(_greyOf, image))
+        {
+            return;
+        }
+
+        _greyOf = image;
+        var scheduler = Root.UiScheduler;
+        GreyImageMade = IconWorker.Shared.RunAsync(() => MissingLook.Grey(image))
+            .ContinueWith(
+                task =>
+                {
+                    if (ReferenceEquals(_image, image) && task.IsCompletedSuccessfully)
+                    {
+                        _greyImage = task.Result;
+                        OnPropertyChanged(nameof(DrawnImage));
+                    }
+                    else if (ReferenceEquals(_greyOf, image))
+                    {
+                        _greyOf = null;
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                scheduler);
     }
 
     /// <summary>Set while something is being dragged over this group.</summary>

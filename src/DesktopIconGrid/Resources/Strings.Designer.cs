@@ -7512,6 +7512,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This folder is not on this PC: [rest of string was truncated]";.
+        /// </summary>
+        public static string Stack_MissingHere {
+            get {
+                return ResourceManager.GetString("Stack_MissingHere", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} more in the folder..
         /// </summary>
         public static string Stack_More {

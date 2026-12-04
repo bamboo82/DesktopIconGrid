@@ -155,11 +155,23 @@ text on its tile.
 (`U:\E\WinSCP\WinSCP.exe` here, `C:\Program Files (x86)\WinSCP\WinSCP.exe` there):
 
 - *Missing here*: a shortcut whose location is a path on a local fixed drive that names neither a file
-  nor a folder is drawn faded with a small "?" and says so in its tooltip. The check is a quick
+  nor a folder is drawn grey with a small "?" and says so in its tooltip and to a screen reader (the tile's help text
+  ends with *Not found on this PC: click to look for it*). The check is a quick
   existence test on the icon worker; links, `shell:`/`special:` locations, bare program names, UNC paths
   and network, removable or optical drives are never checked. A drive letter this PC does not have at all
   (another PC's `D:`, a stick that is not plugged in) is not a slow drive: Windows says so without touching
-  any drive, so such a shortcut is marked.
+  any drive, so such a shortcut is marked. Since 0.17.1 (plan 43 WP2):
+  - *The look.* The picture is its own pixels in grey, where it was see-through still see-through, at half opacity
+    (made once per picture on the icon worker); a text or symbol icon has its text in the theme's hint colour and a
+    tile colour in a fainter one, at half opacity; the name under it is at 0.6. The "?" stays at full strength, and the
+    tile's background, hover, press and focus are as for any tile. A search that fades the tile fades it whole, the
+    "?" too. Under Windows High Contrast no text is faded: the name and a text icon are in the system's grey text
+    colour, the picture grey. The same on the bar, in a group's window and in the window at the pointer.
+  - *When it looks.* As before when the picture loads and at a click; for every tile of a layout that arrives (a
+    sync load, the start, *Restore an earlier layout*, an import), since each is drawn anew; when the bar is activated
+    or comes out of auto-hide, every shown tile, on the icon worker, at most once a minute; and after *Repair…*, an
+    edit of the location, or a drive Windows reports as arrived or removed (a second after the last such message).
+  - The names table's *Missing on this PC* filter has the same answers, folder stacks among them.
 - *Repair…* (the context menu of a missing shortcut, or a click on it) looks for the program: the same
   file in a sibling folder that differs only by its version number, newest first
   (`app-1.0.9172` → `app-1.0.9203`, also a level or two up the path); the program's `App Paths` entry;
@@ -196,7 +208,10 @@ opens an entry and closes the stack, a drag takes the real file out (to Explorer
 changes in a local folder; a network share or mapped network drive is read when the stack opens, in the
 background, and a folder that cannot be read says so instead of looking empty. The list is not
 refreshed while the pointer is over it, so rows do not move under a click. Shift+click or a middle click
-on the icon opens the folder in File Explorer as before, as does a click when the folder is not there.
+on the icon opens the folder in File Explorer as before. A folder on a local fixed drive that is not there is
+drawn as a missing shortcut is (§2.1, 0.17.1): a click says *This folder is not on this PC* with its path, and the menu
+has no *Repair…*, since there is no program to look for; a folder on a removable or network drive that is not there
+opens in File Explorer, as before.
 Drag a file inside the stack onto a program, a batch file or a shortcut there to open the file with it
 (0.11.0); it goes the way a drop onto a shortcut of the bar goes, with the same checks. A shortcut to a
 folder takes no drop: the shortcut file says so itself, so its target is not asked.
@@ -549,7 +564,7 @@ version does not know is kept but not drawn.
 | Drop files/folders/URLs from Explorer or a browser | Creates one shortcut per dropped path at the drop position. |
 | Drop files onto a special icon that accepts them (e.g. a Google Drive Bucket) | Handled by the icon: the bucket uploads them. |
 | Press on empty background | Moves the bar, like the grip. |
-| Click a shortcut missing on this PC (0.8.0) | Checks again, and if it is still not there opens *Repair…* (§2.1) instead of failing. |
+| Click a shortcut missing on this PC (0.8.0) | Checks again, and if it is still not there opens *Repair…* (§2.1) instead of failing; a folder stack whose folder is not there says so instead (0.17.1). |
 | After a launch (0.7.0) | The icon (or the group it was in) is framed and pulses until the bar loses the foreground — usually when the program's window appears — or for five seconds at most. Without Windows animations it is only framed. |
 | Type a name (0.7.0) | Opens the search box under the icons. Shortcuts and special icons that match, also inside groups, stay lit with the groups that hold them; everything else fades. Ranking: the name on the bar whole, at its start, at the start of a word, by word initials (`vsc` → Visual Studio Code), anywhere in it; then the original name (from the location) and the file name. Case and width are ignored, and Chinese is typed through the IME (no pinyin table). The best match is framed, and the group holding it with it; its name shows beside the box. `↓`/`↑` move the frame round the matches, `Enter` opens it (Shift and Ctrl+Shift as for a click), `Esc` clears and then closes. Only the bar's own items are searched: no web, calculator or file index. |
 | Mouse wheel | Scrolls when the bar is shorter than its content. |
@@ -570,7 +585,7 @@ Add separator           ▸   Line / Gap / Label…   (0.7.0)
 Remove                (Undo for ten seconds in a banner under the icons)
 Add to Multi Launch group    (becomes "Remove from Multi Launch group" when it is a member; hidden for groups)
 Open file location
-Repair…                 (only for a shortcut missing on this PC, 0.8.0)
+Repair…                 (only for a shortcut missing on this PC, 0.8.0; not for a folder stack, 0.17.1)
 Colour tag              ▸   seven colours / None  (0.7.0)
 ────────────────────────
 Properties

@@ -40,6 +40,22 @@ public static class ThemeManager
     /// <summary>The keyboard focus border, the selected match's border and the drop marker (0.15.0 WP4b); else the accent.</summary>
     public const string FocusKey = "Theme.Focus";
 
+    /// <summary>
+    /// A shortcut missing on this PC (0.17.1 plan 43 WP2): its name's colour and opacity, a text icon's text and tile, and
+    /// the text's opacity. Under High Contrast no text is faded and the system's grey text colour is used.
+    /// </summary>
+    public const string MissingCaptionKey = "Theme.MissingCaption";
+    public const string MissingCaptionOpacityKey = "Theme.MissingCaptionOpacity";
+    public const string MissingTextKey = "Theme.MissingText";
+    public const string MissingTileKey = "Theme.MissingTile";
+    public const string MissingTextOpacityKey = "Theme.MissingTextOpacity";
+
+    /// <summary>The name of a missing shortcut is drawn at this opacity, outside High Contrast.</summary>
+    public const double MissingCaptionOpacity = 0.6;
+
+    /// <summary>A missing shortcut's picture, and its text icon outside High Contrast, are drawn at this opacity.</summary>
+    public const double MissingPictureOpacity = 0.5;
+
     /// <summary>Id of the palette used under Windows High Contrast (never stored in settings).</summary>
     public const string HighContrastId = "high-contrast";
 
@@ -76,6 +92,33 @@ public static class ThemeManager
         resources[PointerOverKey] = ToBrush(palette.PointerOver);
         resources[PointerOverBorderKey] = ToBrush(palette.PointerOverBorder);
         resources[FocusKey] = ToBrush(palette.Focus);
+        ApplyMissing(palette, resources);
+    }
+
+    /// <summary>
+    /// The missing look's resources: the hint brush for a text icon's text and its tile (the tile at half the hint's
+    /// strength, so the text stays apart from it), faded; under High Contrast the system's grey text colour, at full
+    /// opacity, and no tile.
+    /// </summary>
+    private static void ApplyMissing(ThemePalette palette, ResourceDictionary resources)
+    {
+        if (palette.Id == HighContrastId)
+        {
+            var grey = new SolidColorBrush(SystemColors.GrayTextColor);
+            grey.Freeze();
+            resources[MissingCaptionKey] = grey;
+            resources[MissingCaptionOpacityKey] = 1.0;
+            resources[MissingTextKey] = grey;
+            resources[MissingTileKey] = Brushes.Transparent;
+            resources[MissingTextOpacityKey] = 1.0;
+            return;
+        }
+
+        resources[MissingCaptionKey] = resources[ForegroundKey];
+        resources[MissingCaptionOpacityKey] = MissingCaptionOpacity;
+        resources[MissingTextKey] = resources[HintKey];
+        resources[MissingTileKey] = ToBrush(palette.Foreground, opacity: 0.65 / 2);
+        resources[MissingTextOpacityKey] = MissingPictureOpacity;
     }
 
     /// <summary>The group popup's background: a tint when its window got a backdrop, otherwise the solid theme colour.</summary>

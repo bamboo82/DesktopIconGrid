@@ -33,6 +33,9 @@ public sealed class TextIconTile : Decorator
     public static readonly DependencyProperty MaxFontSizeProperty = DependencyProperty.Register(
         nameof(MaxFontSize), typeof(double), typeof(TextIconTile), new FrameworkPropertyMetadata(double.PositiveInfinity, Rebuild));
 
+    public static readonly DependencyProperty MutedProperty = DependencyProperty.Register(
+        nameof(Muted), typeof(bool), typeof(TextIconTile), new FrameworkPropertyMetadata(false, Rebuild));
+
     /// <summary>The corner radius of a tile of 32 px; a tile colour's square scales it with the tile.</summary>
     public const double CornerAt32 = 6;
 
@@ -80,6 +83,17 @@ public sealed class TextIconTile : Decorator
         set => SetValue(MaxFontSizeProperty, value);
     }
 
+    /// <summary>
+    /// The item is missing on this PC (0.17.1 plan 43 WP2): the text in the hint brush and a tile colour in a weaker one,
+    /// the whole at half opacity; under High Contrast the system's grey text colour, no tile and no fading
+    /// (<see cref="ThemeManager.MissingTextKey"/> and its neighbours). Text over a picture is faded with the picture.
+    /// </summary>
+    public bool Muted
+    {
+        get => (bool)GetValue(MutedProperty);
+        set => SetValue(MutedProperty, value);
+    }
+
     /// <summary>The tile behind the text (tests).</summary>
     internal Border TileBorder => _tile;
 
@@ -107,6 +121,15 @@ public sealed class TextIconTile : Decorator
     private void Build()
     {
         var icon = Icon;
+        if (Muted)
+        {
+            SetResourceReference(OpacityProperty, ThemeManager.MissingTextOpacityKey);
+        }
+        else
+        {
+            ClearValue(OpacityProperty);
+        }
+
         if (icon is null)
         {
             Child = null;
@@ -132,7 +155,22 @@ public sealed class TextIconTile : Decorator
 
         DrawTile(icon);
         DrawText(icon);
+        if (Muted)
+        {
+            Mute();
+        }
+
         Child = _tile;
+    }
+
+    /// <summary>A missing item's look: the text in the missing text brush, a tile colour in the missing tile brush.</summary>
+    private void Mute()
+    {
+        _text.SetResourceReference(TextBlock.ForegroundProperty, ThemeManager.MissingTextKey);
+        if (Icon?.Background is { } background && LauncherSettings.IsValidColor(background))
+        {
+            _tile.SetResourceReference(Border.BackgroundProperty, ThemeManager.MissingTileKey);
+        }
     }
 
     private void DrawTile(TextIcon icon)

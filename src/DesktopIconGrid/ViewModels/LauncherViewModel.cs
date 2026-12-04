@@ -28,6 +28,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     private readonly Dictionary<Guid, ItemViewModel> _viewModels = [];
     private readonly TaskScheduler _uiScheduler;
+
+    /// <summary>Where work for the view models goes back to: the UI thread's scheduler (the items' grey pictures).</summary>
+    internal TaskScheduler UiScheduler => _uiScheduler;
     private readonly LayoutStorage _storage;
     private readonly IDialogService _dialogs;
     private readonly ILaunchService _launcher;
@@ -508,6 +511,69 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
                 _uiScheduler);
     }
 
+    private readonly MissingRecheck _missingRecheck = new();
+
+    /// <summary>Done when the last re-check of the shown tiles has set their marks (tests wait for it).</summary>
+    internal Task MissingRechecked { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// The bar came into use (activated, or out of auto-hide): its shown shortcuts and folder stacks are checked again
+    /// on the icon worker, at most once a minute (<see cref="MissingRecheck"/>), so a drive or a program that came or
+    /// went since shows without a click (0.17.1 plan 43 WP2). False when the minute has not passed.
+    /// </summary>
+    public bool RecheckMissingOnUse()
+    {
+        if (!_missingRecheck.TryStart(Now()))
+        {
+            return false;
+        }
+
+        RecheckMissing();
+        return true;
+    }
+
+    /// <summary>
+    /// Every shown shortcut and folder stack is checked again now: after a drive change Windows reports, or when a layout
+    /// arrived. The bar's next use then waits its minute from here.
+    /// </summary>
+    public void RecheckMissing()
+    {
+        _missingRecheck.Checked(Now());
+        var shown = _viewModels.Values
+            .Where(viewModel => viewModel.Model is ShortcutItem)
+            .Select(viewModel => (ViewModel: viewModel, Shortcut: (ShortcutItem)viewModel.Model))
+            .ToList();
+        if (shown.Count == 0)
+        {
+            MissingRechecked = Task.CompletedTask;
+            return;
+        }
+
+        AppLog.Default.Debug("Icons", $"Checking {shown.Count} shortcut(s) for targets missing on this PC");
+        MissingRechecked = IconWorker.Shared.RunAsync(() => shown.Select(entry => _isMissing(entry.Shortcut)).ToList())
+            .ContinueWith(
+                task =>
+                {
+                    if (!task.IsCompletedSuccessfully)
+                    {
+                        return;
+                    }
+
+                    for (var i = 0; i < shown.Count; i++)
+                    {
+                        // A tile replaced or edited meanwhile has had its own check.
+                        if (_viewModels.TryGetValue(shown[i].ViewModel.Id, out var current) && ReferenceEquals(current, shown[i].ViewModel)
+                            && ReferenceEquals(current.Model, shown[i].Shortcut))
+                        {
+                            current.IsMissing = task.Result[i];
+                        }
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                _uiScheduler);
+    }
+
     /// <summary>
     /// Resolves the icons of the Add Windows item menu on the icon worker ahead of time, one at a time after the
     /// bar's own icons, so opening the menu for the first time does not wait for twenty shell lookups.
@@ -760,7 +826,16 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
             item.IsMissing = _isMissing(shortcutToLaunch);
             if (item.IsMissing)
             {
-                RepairItem(item);
+                if (item.IsStack)
+                {
+                    // A folder stack has nothing to repair: its folder is simply not on this PC (0.17.1 plan 43 WP2).
+                    _dialogs.Notify(item.Name, string.Format(Strings.Stack_MissingHere, shortcutToLaunch.EffectiveLocation));
+                }
+                else
+                {
+                    RepairItem(item);
+                }
+
                 return LaunchOutcome.Cancelled;
             }
         }
@@ -2206,6 +2281,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         RefreshKeys();
         NotifyAppearanceChanged();
         Save(contentChanged: false);
+        // Every tile of the arrived bar is new and checks its target as it loads its picture (LoadImageAsync); the bar's
+        // next use waits its minute from here (0.17.1 plan 43 WP2).
+        _missingRecheck.Checked(Now());
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 

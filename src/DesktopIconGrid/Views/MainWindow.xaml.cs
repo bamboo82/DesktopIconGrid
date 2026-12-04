@@ -59,6 +59,8 @@ public partial class MainWindow : Window
 
         viewModel.GroupActivated += OnGroupActivated;
         viewModel.ItemActivated += (_, _) => CloseSearch();
+        // The bar in use again: missing targets looked at again, at most once a minute (0.17.1 plan 43 WP2).
+        Activated += (_, _) => _viewModel.RecheckMissingOnUse();
         viewModel.ExitRequested += (_, _) => ExitApplication();
         viewModel.RestartRequested += (_, _) =>
         {
@@ -588,7 +590,43 @@ public partial class MainWindow : Window
             AppLog.Default.Debug("App", "Docked bar not minimised");
         }
 
+        if (IsDriveChange(msg, wParam))
+        {
+            DrivesChanged();
+        }
+
         return IntPtr.Zero;
+    }
+
+    private const int WmDeviceChange = 0x0219;
+    private const int DbtDeviceArrival = 0x8000;
+    private const int DbtDeviceRemoveComplete = 0x8004;
+
+    /// <summary>A device Windows reports as arrived or removed (a stick, a drive, a mapped volume): drives may have come or gone.</summary>
+    internal static bool IsDriveChange(int msg, IntPtr wParam) =>
+        msg == WmDeviceChange && wParam.ToInt64() is DbtDeviceArrival or DbtDeviceRemoveComplete;
+
+    private DispatcherTimer? _drivesChangedTimer;
+
+    /// <summary>
+    /// After a drive change Windows reports, the shown shortcuts are checked again (0.17.1 plan 43 WP2): once, a second
+    /// after the last of the messages, which come several at a time for one stick.
+    /// </summary>
+    private void DrivesChanged()
+    {
+        if (_drivesChangedTimer is null)
+        {
+            _drivesChangedTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromSeconds(1) };
+            _drivesChangedTimer.Tick += (_, _) =>
+            {
+                _drivesChangedTimer.Stop();
+                AppLog.Default.Debug("Icons", "Drives changed: shortcuts checked again");
+                _viewModel.RecheckMissing();
+            };
+        }
+
+        _drivesChangedTimer.Stop();
+        _drivesChangedTimer.Start();
     }
 
     /// <summary>

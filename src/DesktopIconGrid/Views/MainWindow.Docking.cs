@@ -300,6 +300,7 @@ public partial class MainWindow
         MinWidth = _baseMinWidth;
         MinHeight = _baseMinHeight;
         Move(AppBar.ProposedRect(_dockedEdge, _dockThickness, _appBar.MonitorBounds()));
+        _viewModel.RecheckMissingOnUse(); // out of auto-hide: missing targets looked at again, at most once a minute (0.17.1 plan 43 WP2)
     }
 
     /// <summary>

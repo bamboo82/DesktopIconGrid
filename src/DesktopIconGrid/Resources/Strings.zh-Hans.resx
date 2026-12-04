@@ -3257,4 +3257,8 @@ SHA-256：{3}
   <data name="Settings_VoicePhrasesHint" xml:space="preserve">
     <value>语音启动会听每个图标的名称，以及这个表格“也可以说（语音）”栏中的说法。表格用它自己的“保存”按钮保存，与此窗口的“保存”无关。</value>
   </data>
+  <data name="Stack_MissingHere" xml:space="preserve">
+    <value>这台电脑上没有这个文件夹：
+{0}</value>
+  </data>
 </root>

@@ -3257,4 +3257,8 @@ The place was not changed; what was copied stays there.</value>
   <data name="Settings_VoicePhrasesHint" xml:space="preserve">
     <value>Voice launch listens for each icon's name and for the phrases in this table's "Also say (voice)" column. The table saves with its own Save button, not with this window's.</value>
   </data>
+  <data name="Stack_MissingHere" xml:space="preserve">
+    <value>This folder is not on this PC:
+{0}</value>
+  </data>
 </root>

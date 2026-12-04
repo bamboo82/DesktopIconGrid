@@ -9,6 +9,69 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (189) — Plan 43 WP2: a shortcut missing on this PC is drawn grey
+
+- **Runs:** the run of `d615844` (entries 187 and 188) was still going when I pushed this; the next entry has both.
+- **The look** (`IconGridControl.xaml`, `Styles.xaml`, `TextIconTile.Muted`, `MissingLook.Grey`, theme keys
+  `Theme.Missing*` in `ThemeManager`):
+  - the fade is off `Root`; the parts fade instead, so the "?" badge is at full strength. Background, hover, press and
+    focus are the tile's own, as for any tile. The search's dimming (`Root` at 0.3) is unchanged and still wins: a tile
+    that does not match fades whole, badge and all (the test checks 0.3 and 0.15);
+  - a bitmap: `FormatConvertedBitmap` to `Gray8`, in a `DrawingGroup` whose opacity mask is an `ImageBrush` of the
+    original, frozen, as a `DrawingImage`; made on the icon worker once per picture when the tile is marked (the item
+    keeps it until its picture changes), drawn through `ItemViewModel.DrawnImage`; the `Image` is at 0.5 by a trigger, so
+    the placeholder and the moment before the grey copy is there are faded too. A picture that is not a bitmap (none of a
+    shortcut's) is drawn as it is, at 0.5;
+  - a text or symbol icon: the text in the hint brush (`Theme.Hint`, the text colour at 0.65); a tile colour in the same
+    colour at half the hint's strength (0.325), so the text stays apart from its tile: both "in the hint brush" would put
+    the text on its own colour. The whole at 0.5. The theme's frame of a text icon drawn at its size keeps its look, as
+    the plan says for the background. Text over a picture fades with the picture;
+  - the name under the tile at 0.6 (a widget with a name look is never a shortcut);
+  - High Contrast: the keys hold opacity 1 and the system's `GrayTextColor` for the name and a text icon's text, and no
+    tile colour; the picture is grey at 0.5 as elsewhere (the plan says only "grey"; say if it should be 1 there);
+  - the bar, a group's window and the window at the pointer use the same template, so the same look.
+- **What is checked:** shortcuts by `EffectiveLocation`, as before. A folder stack is a shortcut with `OpenAsStack`, so it
+  was already marked by the same rule; what is new is its click: still missing, it says *This folder is not on this PC:*
+  and the path (`Stack_MissingHere`, new, three languages) instead of opening *Repair…*, and *Repair…* is neither in its
+  menu (`CanRepair`) nor runs by its command. A stack's folder on a removable or network drive is never marked and, not
+  there, opens in Explorer as before. The path rule (`LocationProbe`) is unchanged.
+- **Other items that hold a path, not added (for you to decide):**
+  - an item's own icon file (`iconPath`, any item): a missing one already draws the placeholder; marking the item would
+    say the program is gone when only its picture is. I would leave it;
+  - a shortcut's *Start in* (`startIn`): already falls back to the program's folder when not there (0.8.1); no mark;
+  - a command tile's command and a health check's target: text run by the trusted path, not a location; a health check
+    already has its own light. No mark;
+  - Send to PC's receive folder (this PC's `sync.json`) and the background picture (`backgrounds\`): settings, not tiles;
+    each already says when it is missing (one notice, the colour until the picture is there);
+  - a Drive bucket holds a Drive folder id, no path.
+- **When:** at picture load and a click, as before. A layout that arrives (`ReplaceLayout`: a sync load, a restore; the
+  start and an import build their tiles the same way) makes every tile anew, and each checks as it loads its picture, so
+  no extra pass is needed; `ReplaceLayout` notes the time so the bar's next use waits its minute. On `Activated` and on
+  coming out of auto-hide (`Expand`), `RecheckMissingOnUse`: every shown shortcut and stack, one batch on the icon worker,
+  at most once every 60 s (`MissingRecheck`, Core). After *Repair…* and an edit of the location, as before (they reload
+  the picture). A drive change: `WM_DEVICECHANGE` with `DBT_DEVICEARRIVAL` or `DBT_DEVICEREMOVECOMPLETE` on the bar's
+  window, gathered for a second, then `RecheckMissing` (not limited, and it starts the minute again).
+- **Words:** `Item_MissingHere` and `Grid_Missing` stay. Today a tile's automation name is its name and its help text is
+  its tooltip, which ends with `Item_MissingHere` ("Not found on this PC: click to look for it") while missing; the badge's
+  tooltip is `Grid_Missing`. The help text now also changes when the mark does. For a stack, "click to look for it" is not
+  quite what a click does; I left the key as the plan says.
+- **Names table:** it already asks the bar's own check (`IsMissingAsync`) for every row whose item is a shortcut, so stacks
+  are in its *Missing on this PC* filter with the same answers.
+- **Tests:** App `MissingHereTests`: the grey picture keeps clear pixels clear and half-clear ones half clear, grey
+  where it was red or green, frozen, and a drawing comes back as it is; a tile in the grid with its picture at 0.5 and grey,
+  the badge at 1.0, the name at 0.6, its neighbour untouched, the search's 0.3 over both, and all back when found; a text
+  icon muted (hint text, the weaker tile, 0.5) and back, and the High Contrast keys; a layout that arrives through
+  `ReplaceLayout` marks its missing shortcut with no click and a re-check clears it when the path appears; the bar's use
+  checks at most once a minute and a drive change starts the minute again; a missing stack's click gives the notice, no
+  Repair, no launch, while a shortcut beside it still opens Repair. Core `MissingRecheckTests`: the minute, a clock that
+  went back, UNC, `\\?\`, `shell:`, a CLSID, a bare name and a URL never missing (a stack too), a removable or network
+  drive never missing. Core 1446/1446.
+- **Not tested:** a real stick or drive arriving (`WM_DEVICECHANGE` itself); activation of a real bar and auto-hide;
+  High Contrast drawn; the look over a see-through or picture background; English and zh-Hans wording of the new notice
+  on screen.
+
+---
+
 ## 2026-12-04 (188) — Plan 43 WP1: the tab 傳送到電腦/同步; version 0.17.1
 
 - **Runs:** none read yet for `4ca4a29` (entry 187); this commit is pushed with it, so the next run covers both.
