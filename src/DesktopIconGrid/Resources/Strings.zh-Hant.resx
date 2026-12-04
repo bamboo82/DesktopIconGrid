@@ -3239,4 +3239,13 @@ SHA-256：{3}
   <data name="Sync_LinkedRowName" xml:space="preserve">
     <value>{0}，已連結</value>
   </data>
+  <data name="Voice_MicrophoneBlocked" xml:space="preserve">
+    <value>Windows 不允許桌面應用程式使用麥克風：Windows 設定 → 隱私權與安全性 → 麥克風。</value>
+  </data>
+  <data name="Voice_MicrophoneInUse" xml:space="preserve">
+    <value>另一個程式正在獨占使用這個麥克風。</value>
+  </data>
+  <data name="Voice_MicrophoneNoAnswer" xml:space="preserve">
+    <value>麥克風在 5 秒內沒有回應。</value>
+  </data>
 </root>

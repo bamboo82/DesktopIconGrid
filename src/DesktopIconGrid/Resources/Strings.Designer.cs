@@ -9186,6 +9186,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Windows does not let desktop apps use the microphone: Windows Settings → Privacy [rest of string was truncated]";.
+        /// </summary>
+        public static string Voice_MicrophoneBlocked {
+            get {
+                return ResourceManager.GetString("Voice_MicrophoneBlocked", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The microphone was disconnected..
         /// </summary>
         public static string Voice_MicrophoneGone {
@@ -9195,11 +9204,29 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Another program is using this microphone on its own..
+        /// </summary>
+        public static string Voice_MicrophoneInUse {
+            get {
+                return ResourceManager.GetString("Voice_MicrophoneInUse", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to “{0}” was not found; listening with the Windows default..
         /// </summary>
         public static string Voice_MicrophoneMissing {
             get {
                 return ResourceManager.GetString("Voice_MicrophoneMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The microphone did not respond within 5 seconds..
+        /// </summary>
+        public static string Voice_MicrophoneNoAnswer {
+            get {
+                return ResourceManager.GetString("Voice_MicrophoneNoAnswer", resourceCulture);
             }
         }
 

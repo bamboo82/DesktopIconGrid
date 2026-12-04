@@ -21,8 +21,10 @@ as before.
   or any recording device of this PC by the name Windows gives it. The list is read when the tab is shown and again
   when the box opens, so a headset plugged in meanwhile is there. It is this PC's setting, like the voice hotkey and
   language, and is not synced. While the chosen device is not connected, voice launch listens with Windows' default and
-  says so in Settings and in the voice window, which now also names the microphone it listens with. The device is
-  opened only while the bar listens, as before.
+  says so in Settings and in the voice window, which now also names the microphone it listens with. When the chosen one
+  cannot be used, the voice window says why in the program's language: Windows' privacy switch for desktop apps,
+  another program using it on its own, a microphone that is gone or does not answer. The device is opened only while
+  the bar listens, as before.
 
 ### Changed
 

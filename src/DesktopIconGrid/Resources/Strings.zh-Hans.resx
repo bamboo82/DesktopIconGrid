@@ -3239,4 +3239,13 @@ SHA-256：{3}
   <data name="Sync_LinkedRowName" xml:space="preserve">
     <value>{0}，已链接</value>
   </data>
+  <data name="Voice_MicrophoneBlocked" xml:space="preserve">
+    <value>Windows 不允许桌面应用使用麦克风：Windows 设置 → 隐私和安全性 → 麦克风。</value>
+  </data>
+  <data name="Voice_MicrophoneInUse" xml:space="preserve">
+    <value>另一个程序正在独占使用这个麦克风。</value>
+  </data>
+  <data name="Voice_MicrophoneNoAnswer" xml:space="preserve">
+    <value>麦克风在 5 秒内没有响应。</value>
+  </data>
 </root>

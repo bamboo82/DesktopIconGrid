@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Speech.AudioFormat;
 using System.Speech.Recognition;
 using System.Speech.Synthesis;
+using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Voice;
 using DesktopIconGrid.Resources;
 using DesktopIconGrid.Services;
@@ -361,16 +362,86 @@ public sealed class VoiceEarTests(ITestOutputHelper output)
         EndedInOrder(setup.Journal);
     }
 
-    [Fact]
-    public async Task A_device_that_cannot_be_opened_is_said_as_the_problem()
+    /// <summary>
+    /// Review 50 M1: a chosen device that cannot be opened is said in the program's language where Windows' reason is a
+    /// known one, and as Windows gives it otherwise; the log keeps Windows' own words. Each case is the exception the open
+    /// throws: Windows' codes as <c>Marshal.ThrowExceptionForHR</c> makes them (the privacy switch's E_ACCESSDENIED becomes
+    /// an <see cref="UnauthorizedAccessException"/>, "Access is denied."), and the capture's own two. Nothing is listened to.
+    /// </summary>
+    [Theory]
+    [InlineData("privacy switch", nameof(Strings.Voice_MicrophoneBlocked))]
+    [InlineData("in exclusive use", nameof(Strings.Voice_MicrophoneInUse))]
+    [InlineData("device invalidated", nameof(Strings.Voice_MicrophoneGone))]
+    [InlineData("not found", nameof(Strings.Voice_MicrophoneGone))]
+    [InlineData("no device for the id", nameof(Strings.Voice_MicrophoneGone))]
+    [InlineData("no answer within 5 s", nameof(Strings.Voice_MicrophoneNoAnswer))]
+    [InlineData("another reason", null)]
+    public async Task A_device_that_cannot_be_opened_is_said_in_the_programs_words_where_Windows_reason_is_a_known_one(string reason, string? said)
     {
-        var setup = Ear(open: _ => throw new COMException("The device is in use by another program.", unchecked((int)0x8889000A)));
+        var thrown = reason switch
+        {
+            "privacy switch" => Marshal.GetExceptionForHR(unchecked((int)0x80070005))!,
+            "in exclusive use" => Marshal.GetExceptionForHR(unchecked((int)0x8889000A))!,
+            "device invalidated" => Marshal.GetExceptionForHR(unchecked((int)0x88890004))!,
+            "not found" => Marshal.GetExceptionForHR(unchecked((int)0x80070490))!,
+            "no device for the id" => MicrophoneCapture.NoSuchDevice(),
+            "no answer within 5 s" => MicrophoneCapture.NoAnswer(),
+            _ => new COMException("The audio service is not running.", unchecked((int)0x88890010)),
+        };
+        var zhHant = CultureInfo.GetCultureInfo("zh-Hant");
+        var before = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = zhHant; // the ear says it on a thread of its own: the language flows there
+        try
+        {
+            var since = DateTimeOffset.Now;
+            var setup = Ear(open: _ => throw thrown);
 
-        var result = await Listen(setup, setup.Ear.FindMicrophone(Headset.Id, Headset.Name));
+            var result = await Listen(setup, setup.Ear.FindMicrophone(Headset.Id, Headset.Name));
 
-        Assert.Equal("The device is in use by another program.", result.Problem);
-        Assert.Empty(result.Heard);
-        setup.Journal.IndexOf("engine disposed");
+            Assert.Equal(said is null ? thrown.Message : Strings.ResourceManager.GetString(said, zhHant), result.Problem);
+            Assert.Equal(MicrophoneCapture.ProblemOf(thrown), result.Problem); // the same words as a failure while listening
+            Assert.Empty(result.Heard);
+            Assert.DoesNotContain(setup.Journal.Lines, line => line is "stream" or "listen" or "default microphone");
+            setup.Journal.IndexOf("engine disposed");
+            Assert.Contains(AppLog.Default.Snapshot(), entry =>
+                entry.Time >= since && entry.Level == LogLevel.Warning && entry.Category == "Voice"
+                && entry.Message.Contains(Headset.Name, StringComparison.Ordinal)
+                && entry.Message.EndsWith($"{thrown.GetType().Name} 0x{thrown.HResult:X8}: {thrown.Message}", StringComparison.Ordinal));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+        }
+    }
+
+    [Fact]
+    public void Windows_reasons_are_said_in_the_programs_words_in_each_language()
+    {
+        var before = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-Hant");
+            Assert.Equal("Windows 不允許桌面應用程式使用麥克風：Windows 設定 → 隱私權與安全性 → 麥克風。", MicrophoneCapture.ProblemOf(new UnauthorizedAccessException()));
+            Assert.Equal("另一個程式正在獨占使用這個麥克風。", MicrophoneCapture.ProblemOf(Marshal.GetExceptionForHR(unchecked((int)0x8889000A))!));
+            Assert.Equal("麥克風在 5 秒內沒有回應。", MicrophoneCapture.ProblemOf(MicrophoneCapture.NoAnswer()));
+            Assert.Equal("麥克風已中斷連接。", MicrophoneCapture.ProblemOf(MicrophoneCapture.NoSuchDevice()));
+
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-Hans");
+            Assert.Equal("Windows 不允许桌面应用使用麦克风：Windows 设置 → 隐私和安全性 → 麦克风。", MicrophoneCapture.ProblemOf(new UnauthorizedAccessException()));
+            Assert.Equal("另一个程序正在独占使用这个麦克风。", MicrophoneCapture.ProblemOf(Marshal.GetExceptionForHR(unchecked((int)0x8889000A))!));
+            Assert.Equal("麦克风在 5 秒内没有响应。", MicrophoneCapture.ProblemOf(MicrophoneCapture.NoAnswer()));
+
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("Windows does not let desktop apps use the microphone: Windows Settings → Privacy & security → Microphone.", MicrophoneCapture.ProblemOf(new UnauthorizedAccessException()));
+            Assert.Equal("Another program is using this microphone on its own.", MicrophoneCapture.ProblemOf(Marshal.GetExceptionForHR(unchecked((int)0x8889000A))!));
+            Assert.Equal("The microphone did not respond within 5 seconds.", MicrophoneCapture.ProblemOf(MicrophoneCapture.NoAnswer()));
+            Assert.Equal("The microphone was disconnected.", MicrophoneCapture.ProblemOf(Marshal.GetExceptionForHR(unchecked((int)0x88890004))!));
+            Assert.Equal("Exception from HRESULT: 0x88890008", MicrophoneCapture.ProblemOf(new COMException("Exception from HRESULT: 0x88890008", unchecked((int)0x88890008))));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+        }
     }
 
     [Fact]

@@ -144,7 +144,17 @@ public sealed class VoiceEar : IVoiceEar
 
                 if (microphone.Id is { } id)
                 {
-                    capture = _open(id);
+                    try
+                    {
+                        capture = _open(id);
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        // Said in the program's words where Windows' reason is a known one (review 50 M1); the log keeps Windows' own.
+                        AppLog.Default.Warning("Voice", $"The chosen microphone \"{microphone.Name}\" could not be opened: {ex.GetType().Name} 0x{ex.HResult:X8}: {ex.Message}");
+                        return new VoiceListenResult([], MicrophoneCapture.ProblemOf(ex));
+                    }
+
                     engine.UseStream(capture.Stream);
                 }
                 else
@@ -184,8 +194,8 @@ public sealed class VoiceEar : IVoiceEar
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // No recogniser for the language after all, no recording device, the device in use, the audio service stopped, a
-            // COM failure: said to the user as it is, never thrown at the bar.
+            // No recogniser for the language after all, no default recording device or one in use (SAPI's own words, as
+            // before 0.17.0), the audio service stopped, a COM failure: said to the user as it is, never thrown at the bar.
             AppLog.Default.Warning("Voice", $"Listening failed: {ex.GetType().Name}: {ex.Message}");
             return new VoiceListenResult([], ex.Message);
         }

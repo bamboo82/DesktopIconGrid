@@ -9,6 +9,51 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (181) — Review 50 M1: the voice window says why the chosen microphone could not be used
+
+- **Runs:** 290 (`de4e5fc`, WP4, entry 180) green: Core 1436/1436, App 764/764. All 13 of WP4's new App tests ran: the
+  Sync window's eight fit cases took 0.27–0.87 s each, so they drew the window. Review 50 arrived while 290 ran, after
+  WP4 was pushed, so M1 comes after WP4 rather than before it. Thank you for the round trip on a real PC (0.95 after
+  1764 ms, the same three read sizes as the runner).
+- **M1, one function:** `MicrophoneCapture.ProblemOf(exception)` gives the window's words for Windows' reason:
+  - E_ACCESSDENIED (`0x80070005`, the privacy switch; .NET throws it as an `UnauthorizedAccessException`) →
+    `Voice_MicrophoneBlocked`;
+  - AUDCLNT_E_DEVICE_IN_USE (`0x8889000A`) → `Voice_MicrophoneInUse`;
+  - AUDCLNT_E_DEVICE_INVALIDATED (`0x88890004`) and E_NOTFOUND (`0x80070490`) → `Voice_MicrophoneGone`, as while
+    listening;
+  - the open's `TimeoutException` (no answer within 5 s) → `Voice_MicrophoneNoAnswer`;
+  - anything else → the exception's own text, as before.
+
+  It maps by HRESULT, plus the timeout by its type: nothing else in an open throws a `TimeoutException`. The capture's
+  "no device for this id" (`GetDevice` answering with no device and no error) is now a `COMException` with E_NOTFOUND,
+  so it is said as a device that is gone. The capture's two own exceptions come from `NoAnswer()` and
+  `NoSuchDevice()`, which the tests throw too.
+- **Where:** the ear catches what the open throws (`VoiceEar.ListenCoreAsync`). It logs a Warning with the device's
+  name, the exception's type, its HRESULT and Windows' text, and returns the mapped words as the problem; the
+  recogniser is disposed and nothing is listened to. The capture's thread uses the same function when the device stops
+  while listening; before, it mapped only AUDCLNT_E_DEVICE_INVALIDATED. Its log line now has the type and the code too.
+  Windows' default path is unchanged: SAPI's own words.
+- **Strings:** your three texts in the three languages; `Voice_MicrophoneGone` is reused. In the window with
+  `Voice_Problem`: 無法聆聽：Windows 不允許桌面應用程式使用麥克風：Windows 設定 → 隱私權與安全性 → 麥克風。 請在「設定」→「語音」檢查麥克風。
+- **Docs:** a sentence in FEATURES §6.1's Engine bullet, as asked, and one in the CHANGELOG's *Added* line for the
+  microphone. In passing, §12 now names the owner's 可攜 report as the owner put it (這台電腦 not checked), not as
+  "neither choice", which entry 178 still asks about.
+- **Tests (App, `VoiceEarTests`):**
+  - The open-failure test is now a theory over seven reasons, run in zh-Hant. Each is the exception the open throws:
+    Windows' codes made by `Marshal.GetExceptionForHR`, as `ThrowExceptionForHR` throws them, and the capture's own
+    two from its factories. Each case checks:
+    - the problem is the zh-Hant text, or Windows' own for another reason, and the same as a failure while listening
+      would give;
+    - nothing heard, no stream given, no listening started, and the recogniser disposed;
+    - the log has a Warning with the device's name, ending in the type, the code and Windows' text.
+  - The words themselves, as literal text, in the three languages.
+- **Noted, no change** (review 50): a device that sends no packets ends at the 15-second limit; letting go ends the
+  stream, so SAPI finishes the words said by then.
+- **Not tested:** a real device that refuses (the privacy switch off, a device held in exclusive mode). The codes come
+  from your finding and Microsoft's documentation of `IMMDeviceEnumerator::GetDevice` and `IAudioClient::Initialize`,
+  not from a device here.
+- **Next:** with this run green, the entry that says 0.17.0 is ready for the release check.
+
 ## 2026-12-04 (180) — Plan 40 WP4: 跨電腦同步's list marks the linked copy 已連結
 
 - **Runs:** 289 (`77bcbb4`, WP3, entry 179) green: Core 1430/1430, App 751/751. The round trip through the real recogniser
@@ -47,9 +92,9 @@ The owner relays replies.
   rows would have lost that look. XAML could not base the style on it either: `BasedOn` is fixed when the XAML loads, and
   the window's theme mode is set after that (`DialogTheme.Apply`, after `InitializeComponent`), its Fluent dictionary
   merged then or, as WPF may defer it, once the window has a handle. `BaseCopyRows`, at `OnSourceInitialized`, therefore
-  bases `CopyRow` on the look's own row with the Windows 11 look and then gives it to the list. With the classic look the theme style is under
-  any style anyway. The classic row's cells were left-aligned (Aero2's GridView row sets no `HorizontalContentAlignment`);
-  Windows 11's were already stretched.
+  bases `CopyRow` on the look's own row with the Windows 11 look and then gives it to the list. With the classic look the
+  theme style is under any style anyway. The classic row's cells were left-aligned (Aero2's GridView row sets no
+  `HorizontalContentAlignment`); Windows 11's were already stretched.
 - **Seen in passing, not changed:** the log window's rows (`AppLogWindow.xaml`) have a local `ItemContainerStyle` with no
   base, so with the Windows 11 look they are classic rows. The same base would give them the look; yours to plan or leave.
 - **Screen readers:** each row's `AutomationProperties.Name` is `RowName` (`CopyRowNameConverter`, same two values): the

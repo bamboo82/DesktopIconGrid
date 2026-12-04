@@ -753,7 +753,12 @@ paused command tile still asks, and a shortcut's questions still come).
   time; it holds at most 2 MB unread, the oldest going first. Every way a listening ends (an answer, silence, the
   15-second limit, Cancel, letting go of the hotkey, an error) stops the capture and ends the stream before the
   recogniser goes, so no read is left waiting. A device that goes away while listening ends it with *The microphone
-  was disconnected.* as a problem.
+  was disconnected.* as a problem. When a chosen device cannot be opened, or stops while listening, the window gives
+  Windows' reason in the program's language where it is one of these (review 50 M1): Windows' privacy switch keeping
+  desktop apps from the microphone (*Windows does not let desktop apps use the microphone: Windows Settings → Privacy &
+  security → Microphone.*), another program using the device on its own (exclusive mode), a device that is gone (*The
+  microphone was disconnected.*), or one that did not answer within 5 seconds; any other reason as Windows words it.
+  The log keeps Windows' words and code either way. With Windows' default, the recogniser's own words, as before.
 
 **Voice spike (0.7.0).** The question: does `Windows.Media.SpeechRecognition.SpeechRecognizer` with a list
 constraint recognise these names in zh-TW from an unpackaged app on Windows 11 — yes or no?
@@ -1249,7 +1254,7 @@ account line's state kept clear of its arrow).
 unless Settings keeps it off them; the tray icon working when the program runs as administrator. Then three more (plan
 40): the microphone voice launch listens with, chosen under Settings ▸ Voice; the copy this device is linked to marked
 *Linked* in the sync window's list; and each window's round buttons kept to that window (the owner's report of 設定 →
-可攜 showing neither choice waits for its cause).
+可攜 without 這台電腦 checked waits for its cause).
 
 **Next** — nothing planned yet.
 

@@ -3239,4 +3239,13 @@ The place was not changed; what was copied stays there.</value>
   <data name="Sync_LinkedRowName" xml:space="preserve">
     <value>{0}, linked</value>
   </data>
+  <data name="Voice_MicrophoneBlocked" xml:space="preserve">
+    <value>Windows does not let desktop apps use the microphone: Windows Settings → Privacy &amp; security → Microphone.</value>
+  </data>
+  <data name="Voice_MicrophoneInUse" xml:space="preserve">
+    <value>Another program is using this microphone on its own.</value>
+  </data>
+  <data name="Voice_MicrophoneNoAnswer" xml:space="preserve">
+    <value>The microphone did not respond within 5 seconds.</value>
+  </data>
 </root>

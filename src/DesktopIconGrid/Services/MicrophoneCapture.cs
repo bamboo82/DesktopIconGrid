@@ -45,6 +45,15 @@ public sealed class MicrophoneCapture : IMicrophoneCapture
     /// <summary><c>AUDCLNT_E_DEVICE_INVALIDATED</c>: the device was unplugged or turned off while in use.</summary>
     private const int DeviceInvalidated = unchecked((int)0x88890004);
 
+    /// <summary><c>AUDCLNT_E_DEVICE_IN_USE</c>: another program holds the device in exclusive mode.</summary>
+    private const int DeviceInUse = unchecked((int)0x8889000A);
+
+    /// <summary><c>E_ACCESSDENIED</c>: what Windows answers while its privacy switch keeps desktop apps from the microphone.</summary>
+    private const int AccessDenied = unchecked((int)0x80070005);
+
+    /// <summary><c>E_NOTFOUND</c>: Windows has no device with this id (any more).</summary>
+    private const int NotFound = unchecked((int)0x80070490);
+
     /// <summary>The shared buffer Windows fills between two looks: 200 ms, in 100-nanosecond units.</summary>
     private const long BufferDuration = 2_000_000;
 
@@ -71,7 +80,9 @@ public sealed class MicrophoneCapture : IMicrophoneCapture
 
     /// <summary>
     /// Opens <paramref name="id"/>'s device and starts capturing, or throws with Windows' reason (no such device, one in
-    /// exclusive use, the privacy switch); the caller says it in the window as a problem.
+    /// exclusive use, the privacy switch), or a <see cref="TimeoutException"/> when the device does not answer within 5
+    /// seconds; the caller says it in the window as a problem, in the program's words where <see cref="ProblemOf"/> has
+    /// them.
     /// </summary>
     public static MicrophoneCapture Open(string id)
     {
@@ -81,7 +92,7 @@ public sealed class MicrophoneCapture : IMicrophoneCapture
         if (!capture._ready.Wait(OpenLimit))
         {
             capture.Dispose();
-            throw new TimeoutException("The microphone did not open within 5 seconds.");
+            throw NoAnswer();
         }
 
         if (capture._openFailure is { } failure)
@@ -92,6 +103,40 @@ public sealed class MicrophoneCapture : IMicrophoneCapture
 
         return capture;
     }
+
+    /// <summary>
+    /// What the voice window says when a chosen device could not be opened, or stopped while listening (review 50 M1).
+    /// Windows' own words for these are English or a bare code under a Chinese interface, so the usual reasons are said
+    /// in the program's language instead: the privacy switch for desktop apps (<c>E_ACCESSDENIED</c>), another program
+    /// holding the device on its own (<c>AUDCLNT_E_DEVICE_IN_USE</c>), a device that is gone (<c>AUDCLNT_E_DEVICE_INVALIDATED</c>,
+    /// <c>E_NOTFOUND</c>) and one that did not answer (the <see cref="TimeoutException"/> of <see cref="Open"/>; nothing
+    /// else in an open throws one). Any other reason is said as Windows gives it. The log keeps Windows' words either way.
+    /// </summary>
+    public static string ProblemOf(Exception ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        if (ex is TimeoutException)
+        {
+            return Strings.Voice_MicrophoneNoAnswer;
+        }
+
+        return ex.HResult switch
+        {
+            AccessDenied => Strings.Voice_MicrophoneBlocked,
+            DeviceInUse => Strings.Voice_MicrophoneInUse,
+            DeviceInvalidated or NotFound => Strings.Voice_MicrophoneGone,
+            _ => ex.Message,
+        };
+    }
+
+    /// <summary>What <see cref="Open"/> throws when the device does not answer within 5 seconds (tests throw it too).</summary>
+    internal static TimeoutException NoAnswer() => new("The microphone did not open within 5 seconds.");
+
+    /// <summary>
+    /// What the open throws when Windows answers with no device and no error: Windows' own <c>E_NOTFOUND</c>, so it is said
+    /// as a device that is gone (tests throw it too).
+    /// </summary>
+    internal static COMException NoSuchDevice() => new("Windows has no recording device with this id.", NotFound);
 
     public void Stop()
     {
@@ -126,7 +171,7 @@ public sealed class MicrophoneCapture : IMicrophoneCapture
             Marshal.ThrowExceptionForHR(((CoreAudio.IMMDeviceEnumerator)enumerator).GetDevice(_id, out device));
             if (device is null)
             {
-                throw new InvalidOperationException("Windows has no recording device with this id.");
+                throw NoSuchDevice();
             }
 
             var clientId = typeof(CoreAudio.IAudioClient).GUID;
@@ -165,8 +210,8 @@ public sealed class MicrophoneCapture : IMicrophoneCapture
             }
             else
             {
-                AppLog.Default.Warning("Voice", $"The microphone stopped while listening: {ex.Message}");
-                Stream.End(ex.HResult == DeviceInvalidated ? Strings.Voice_MicrophoneGone : ex.Message);
+                AppLog.Default.Warning("Voice", $"The microphone stopped while listening: {ex.GetType().Name} 0x{ex.HResult:X8}: {ex.Message}");
+                Stream.End(ProblemOf(ex));
             }
         }
         finally
