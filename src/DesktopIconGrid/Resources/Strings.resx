@@ -3261,4 +3261,10 @@ The place was not changed; what was copied stays there.</value>
     <value>This folder is not on this PC:
 {0}</value>
   </data>
+  <data name="Neighbors_Title" xml:space="preserve">
+    <value>Neighbors</value>
+  </data>
+  <data name="Neighbors_Share" xml:space="preserve">
+    <value>Show this PC and its network addresses to my other PCs</value>
+  </data>
 </root>

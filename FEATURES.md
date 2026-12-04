@@ -472,6 +472,27 @@ first line, is cut with `…` at its own size (0.11.0).
   - *Sync across PCs* says how sync is set up (a sync folder, Google Drive, or not), with the button that opens the
     Sync window over Settings; when it is not set up, a hint says sending and receiving need it.
   - A Send to PC icon's own properties say, on their last line, that the receive folder is in Settings ▸ Send to PC / Sync.
+  - *Neighbors* (0.18.0) has *Show this PC and its network addresses to my other PCs* (see Neighbors below).
+
+  **Neighbors** (0.18.0, plan 42) — each PC's card in the sync place, so the others can show it and its addresses. The
+  addresses are shown, never used: nothing is sent to them, no socket is opened, nothing is fetched from the web.
+  - The card is `neighbors\<device id>.json` in the sync folder, or in a `neighbors` folder in the app's folder on Google
+    Drive (the oldest when two were made at once), with `id`, `name`, `addresses`, `updated` (UTC) and `version`.
+  - Its addresses come from the interfaces that are up, not loopback and not tunnels: IPv4 without 169.254, IPv6 global
+    and unique-local (fc00::/7) without link-local and temporary ones; IPv4 first; at most 8.
+  - It is written at start once sync is set up, when the place or this PC's name changes (the Sync window closed,
+    Settings saved), and 5 s after the last change of the network's addresses; and only when the name or the addresses
+    differ from the card there, so a start does not rewrite it and `updated` is the time of the last real change. Through
+    Drive a failed look waits 1, 2, 5, then 15 minutes, as the inbox's does.
+  - *Show this PC and its network addresses to my other PCs* (Settings ▸ Send to PC / Sync ▸ *Neighbors*) is on unless
+    turned off; it is this PC's (`shareNeighbors` in `sync.json`), never synced. Off, this PC's card is deleted at once
+    (once per place) and not written again; this PC still reads the others.
+  - The others' cards are read once a minute, and on a sync folder also 2 s after the folder reports a change. Only the
+    cards whose size or time changed are read again; on Drive the others are not downloaded. At most 64 cards, the newest
+    first. A card is taken only when it is at most 16 KB, its `id` is a device id and its file's name; its name is trimmed,
+    cut to 60 characters and shown as written, else the id's first 8 characters; an address only when it parses (IPv4 in
+    its plain dotted form only) and as the parsed value writes it. A card that fails is passed over and logged once,
+    never deleted.
 
 - **Clock** (0.10.0) — the time (`14:05`) on this PC or in a time zone you pick. *On a click* can be
   nothing, a countdown of N minutes, or a Pomodoro (N minutes of work, a break, and again until
@@ -1288,9 +1309,11 @@ of copies four rows high without a horizontal scroll bar, the log viewer's rows 
 window's choices named for screen readers; and what the review found (a missing folder stack's tooltip without "click
 to look for it").
 
-**Next** — 0.18.0 "Neighbors" (plan 42): each PC's network addresses in the sync place, the Neighbors map under
-Settings ▸ Send to PC / Sync, and the Computer icon; nothing is sent to an address, no socket is opened, no package is
-added. Then 0.19.0: sending to a Computer icon directly (WebRTC, signalled through the sync place) and its Online
+**0.18.0 "Neighbors"** *(in progress)* — plan 42: each PC's network addresses in the sync place (WP1), the Neighbors
+map under Settings ▸ Send to PC / Sync (WP2), and the Computer icon (WP3); nothing is sent to an address, no socket is
+opened, no package is added.
+
+**Next** — 0.19.0: sending to a Computer icon directly (WebRTC, signalled through the sync place) and its Online
 state.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with

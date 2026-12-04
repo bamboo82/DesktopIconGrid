@@ -4263,6 +4263,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Show this PC and its network addresses to my other PCs.
+        /// </summary>
+        public static string Neighbors_Share {
+            get {
+                return ResourceManager.GetString("Neighbors_Share", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Neighbors.
+        /// </summary>
+        public static string Neighbors_Title {
+            get {
+                return ResourceManager.GetString("Neighbors_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The clipboard holds text, not a file. Send it to “{0}” as a text file? [rest of string was truncated]";.
         /// </summary>
         public static string Paste_TextQuestion {

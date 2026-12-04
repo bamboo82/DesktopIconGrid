@@ -1,0 +1,176 @@
+using System.IO;
+using System.Net.Http;
+using DesktopIconGrid.Core.Models;
+using DesktopIconGrid.Core.Sync;
+using DesktopIconGrid.Services;
+using DesktopIconGrid.ViewModels;
+
+namespace DesktopIconGrid.App.Tests;
+
+/// <summary>0.18.0 plan 42 WP1: each PC's card in a sync folder, written, read, watched and taken away.</summary>
+[Collection(WpfWindowsCollection.Name)]
+public sealed class NeighborServiceTests(WpfThread wpf) : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "dig-neighbors-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
+    public void This_PC_writes_its_card_reads_the_others_follows_the_folder_and_takes_its_card_away_when_turned_off()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var cards = Path.Combine(_folder, NeighborCards.FolderName);
+        Directory.CreateDirectory(cards);
+        var other = SyncSettings.NewDeviceId();
+        Write(cards, NeighborCards.Make(other, "Laptop", ["192.168.1.20"], DateTimeOffset.UtcNow, "0.18.0"));
+        var settings = new SyncSettings { SyncFolder = _folder, DeviceName = "Study" };
+        var own = Path.Combine(cards, NeighborCards.FileName(settings.DeviceId));
+        NeighborService? service = null;
+        var told = 0;
+        var quiet = NeighborService.FolderQuiet;
+        NeighborService.FolderQuiet = TimeSpan.FromMilliseconds(200);
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                service = new NeighborService(Sync(settings), System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                service.CardsChanged += (_, _) => told++;
+                service.Start();
+            });
+
+            Assert.True(Until(() => File.Exists(own) && Holds(() => service!.Cards.Count == 1)), "this PC's card was not written or the other's not read");
+            var mine = NeighborCards.Read(Path.GetFileName(own), File.ReadAllBytes(own), out _);
+            Assert.Equal(("Study", settings.DeviceId), (mine?.Name, mine?.Id));
+            Assert.Equal(("Laptop", other), Holds2(() => (service!.Cards[0].Name, service.Cards[0].Id)));
+            Assert.Equal(1, Holds2(() => told));
+
+            // A third PC's card comes: the folder says so, and the map follows without waiting for the minute.
+            var third = SyncSettings.NewDeviceId();
+            Write(cards, NeighborCards.Make(third, "Den", ["fd00::5"], DateTimeOffset.UtcNow, "0.18.0"));
+            Assert.True(Until(() => Holds(() => service!.Cards.Count == 2)), "the folder's change was not followed");
+            Assert.NotNull(Holds2(() => service!.Find(third)));
+
+            // Turned off: this PC's card goes; the others are still seen.
+            wpf.Invoke(() => service!.ShareSetting = false);
+            Assert.True(Until(() => !File.Exists(own)), "this PC's card was not taken away");
+            Assert.False(settings.ShareNeighbors);
+            Assert.Equal(2, Holds2(() => service!.Cards.Count));
+
+            // One removed here goes from the map at once.
+            wpf.Invoke(() => service!.Forget(third));
+            Assert.Null(Holds2(() => service!.Find(third)));
+        }
+        finally
+        {
+            NeighborService.FolderQuiet = quiet;
+            wpf.Invoke(() => service?.Dispose());
+        }
+    }
+
+    [Fact]
+    public void Without_a_sync_place_there_is_no_card_and_no_map()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var settings = new SyncSettings { DeviceName = "Study" };
+        NeighborService? service = null;
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                service = new NeighborService(Sync(settings), System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                service.Start();
+            });
+            wpf.Settle();
+
+            Assert.Equal((false, 0), Holds2(() => (service!.HasPlace, service.Cards.Count)));
+            Assert.True(settings.ShareNeighbors); // on unless turned off
+        }
+        finally
+        {
+            wpf.Invoke(() => service?.Dispose());
+        }
+    }
+
+    [Fact]
+    public void The_Send_to_PC_tab_carries_the_switch_to_Save()
+    {
+        var viewModel = new SettingsViewModel(new LauncherSettings());
+        viewModel.UseThisPc(new ThisPcSettings("Study", false, null, @"C:\Users\Bo\Downloads", @"C:\Data", @"D:\Sync", SyncSetup.Folder, ShareNeighbors: true));
+
+        Assert.True(viewModel.ShareNeighbors);
+        viewModel.ShareNeighbors = false;
+        Assert.Equal(new ThisPcChoice("Study", false, null, ShareNeighbors: false), viewModel.ToThisPc());
+
+        viewModel.UseThisPc(new ThisPcSettings("Study", false, null, @"C:\Users\Bo\Downloads", @"C:\Data", null, SyncSetup.None, ShareNeighbors: false));
+        Assert.False(viewModel.ShareNeighbors);
+    }
+
+    private static void Write(string folder, NeighborCard card) =>
+        File.WriteAllBytes(Path.Combine(folder, NeighborCards.FileName(card.Id)), NeighborCards.Serialize(card));
+
+    private static SyncService Sync(SyncSettings settings)
+    {
+        var auth = new GoogleAuthorization(new HttpClient(), new InMemoryTokenStore(), () => settings.Credentials, _ => throw new GoogleAuthException("No browser in tests."));
+        return new SyncService(auth, new NoDrive(), settings, () => { });
+    }
+
+    private bool Holds(Func<bool> check)
+    {
+        var holds = false;
+        wpf.Invoke(() => holds = check());
+        return holds;
+    }
+
+    private T Holds2<T>(Func<T> read)
+    {
+        T value = default!;
+        wpf.Invoke(() => value = read());
+        return value;
+    }
+
+    private static bool Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            Thread.Sleep(50);
+        }
+
+        return condition();
+    }
+
+    private sealed class NoDrive : IDriveClient
+    {
+        public Task<DriveUser> GetUserAsync(CancellationToken cancellationToken) => throw new InvalidOperationException();
+
+        public Task<IReadOnlyList<DriveFile>> ListFilesAsync(CancellationToken cancellationToken) => throw new InvalidOperationException();
+
+        public Task<DriveFile> UploadJsonAsync(string fileName, string json, IReadOnlyDictionary<string, string> appProperties, string? existingFileId, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException();
+
+        public Task<string> DownloadTextAsync(string fileId, CancellationToken cancellationToken) => throw new InvalidOperationException();
+
+        public Task DeleteAsync(string fileId, CancellationToken cancellationToken) => throw new InvalidOperationException();
+    }
+}

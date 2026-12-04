@@ -36,6 +36,7 @@ public partial class App : Application
     private EventWaitHandle? _showEvent;
     private CommandPipe? _commandPipe;
     private InboxService? _inbox;
+    private NeighborService? _neighbors;
     private RegisteredWaitHandle? _showWait;
     private ProcessTracker? _tracker;
     private SystemMonitor? _monitor;
@@ -217,6 +218,8 @@ public partial class App : Application
         var cacheDirectory = AppPaths.DriveCacheDirectory;
         var trust = new CommandTrust(Path.Combine(AppPaths.DataDirectory, CommandTrust.FileName)); // command tiles and health checks
         _inbox = new InboxService(syncService, dialogs.Show, Dispatcher);
+        _neighbors = new NeighborService(syncService, Dispatcher); // 0.18.0 plan 42: each PC's card in the sync place
+        dialogs.SyncClosed = _neighbors.Nudge;
         var specialIcons = new SpecialIconRegistry([
             new CpuUsageHandler(_monitor, owner),
             new DiskUsageHandler(_monitor, owner),
@@ -338,7 +341,12 @@ public partial class App : Application
         // 0.14.0 WP5, A3: Settings' Send to PC tab (this PC's name, receiving, the receive folder), and icons that follow a renamed PC.
         _inbox.HasSendTargets = viewModel.HasSendTargets;
         _inbox.FollowNames = viewModel.FollowDeviceNames;
-        viewModel.ApplyThisPc = _inbox.ApplyThisPc;
+        viewModel.ApplyThisPc = choice =>
+        {
+            _inbox.ApplyThisPc(choice);
+            _neighbors.ShareSetting = choice.ShareNeighbors;
+            _neighbors.Nudge(); // this PC's name may be new: its card says it
+        };
         dialogs.ThisPcNow = () => new ThisPcSettings(
             syncService.Settings.DeviceName,
             syncService.Settings.ReceiveFiles,
@@ -346,7 +354,8 @@ public partial class App : Application
             InboxService.DownloadsPath(),
             DataFolders.Current.Directory,
             syncService.UsesFolder ? syncService.Settings.SyncFolder : null,
-            syncService.UsesFolder ? SyncSetup.Folder : syncService.IsGoogleConnected ? SyncSetup.Drive : SyncSetup.None);
+            syncService.UsesFolder ? SyncSetup.Folder : syncService.IsGoogleConnected ? SyncSetup.Drive : SyncSetup.None,
+            syncService.Settings.ShareNeighbors);
         var window = new MainWindow(viewModel) { Inbox = _inbox };
         MainWindow = window;
         SessionEnding += (_, _) => window.EndSession(); // sign-out or shutdown: what waits is written first (review 28 U1)
@@ -376,6 +385,7 @@ public partial class App : Application
 
         ListenForShowRequests(window);
         _inbox.Start();
+        _neighbors.Start();
         _commandPipe = new CommandPipe(received => Dispatcher.Invoke(() => window.Take(received))); // the answer the sender gets
         _commandPipe.Start();
         if (commands.Count > 0)
@@ -427,6 +437,7 @@ public partial class App : Application
         SystemEvents.TimeChanged -= OnTimeChanged;
         _commandPipe?.Dispose();
         _inbox?.Dispose();
+        _neighbors?.Dispose();
         CommandTileRunner.StopAll(); // a command tile's run must not outlive the bar
         _showWait?.Unregister(null);
         _showEvent?.Dispose();

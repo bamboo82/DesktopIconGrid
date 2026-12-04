@@ -3,6 +3,25 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] – Unreleased
+
+"Neighbors": each PC's card in the sync place (plan 42). Nothing is sent to an address, no socket is opened, no package
+is added.
+
+### Added
+
+- Each PC puts a small card in the sync place (`neighbors\<device id>.json` in the sync folder, or `neighbors` in the
+  app's folder on Google Drive) with its name and its network addresses: from interfaces that are up, not loopback and
+  not tunnels; IPv4 first without 169.254, IPv6 global and unique-local without link-local and temporary ones; at most
+  eight, read from Windows only. The card is written at start once sync is set up, when the place or the PC's name
+  changes, and 5 s after the network's addresses change, and only when the name or the addresses differ. The other
+  PCs' cards are read once a minute and, on a sync folder, 2 s after it says one changed. A card over 16 KB, one whose
+  id is not its file name, or an address that does not parse is passed over and logged once; nothing of another PC's is
+  deleted.
+- Settings ▸ Send to PC / Sync ▸ *Neighbors*: *Show this PC and its network addresses to my other PCs*, on by default,
+  this PC's own (`shareNeighbors` in `sync.json`, never synced). Turned off, this PC's card is deleted and not written
+  again; it still sees the others.
+
 ## [0.17.1] – 2026-12-04
 
 ### Changed

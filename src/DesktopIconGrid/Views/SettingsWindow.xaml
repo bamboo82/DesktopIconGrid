@@ -740,6 +740,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
 
           <!-- This PC's name (A3): the one name everywhere; the Sync window shows the same -->
@@ -783,6 +784,12 @@
             </DockPanel>
             <TextBlock Style="{StaticResource DialogHint}" Margin="0,4,0,0" Text="{x:Static r:Strings.Settings_SendToNeedsSync}"
                        Visibility="{Binding NeedsSync, Converter={StaticResource BoolToVisibility}}" />
+          </StackPanel>
+
+          <!-- Neighbors (0.18.0 plan 42): this PC's card in the sync place for its other PCs; this PC's setting, on by default -->
+          <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource DialogLabel}" Text="{x:Static r:Strings.Neighbors_Title}" Margin="0,0,12,10" VerticalAlignment="Top" />
+          <StackPanel x:Name="NeighborsBlock" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10">
+            <CheckBox x:Name="ShareNeighborsBox" ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Neighbors_Share}" IsChecked="{Binding ShareNeighbors}" />
           </StackPanel>
         </Grid>
       </ScrollViewer>

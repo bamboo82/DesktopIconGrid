@@ -87,6 +87,13 @@ public sealed class SyncSettings
     public string? ReceiveFolder { get; set; }
 
     /// <summary>
+    /// This PC puts its card (its name and network addresses) in the sync place for its other PCs to see (0.18.0 plan 42
+    /// WP1). On unless the user turns it off; this PC's alone, in <c>sync.json</c>, never synced. Off, the card is taken
+    /// away and not written again, and this PC still sees the others'.
+    /// </summary>
+    public bool ShareNeighbors { get; set; } = true;
+
+    /// <summary>
     /// These settings stand in for a <c>sync.json</c> that is there but could not be read (another program held it).
     /// They are kept in memory only: <see cref="SyncSettingsStore.Save"/> never writes them over the file, so the link,
     /// the folder, the Google client and the device id in it are all there at the next start.

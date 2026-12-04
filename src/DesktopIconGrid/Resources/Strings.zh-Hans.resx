@@ -3261,4 +3261,10 @@ SHA-256：{3}
     <value>这台电脑上没有这个文件夹：
 {0}</value>
   </data>
+  <data name="Neighbors_Title" xml:space="preserve">
+    <value>邻居</value>
+  </data>
+  <data name="Neighbors_Share" xml:space="preserve">
+    <value>让我的其他电脑看到这台电脑及其网络地址</value>
+  </data>
 </root>

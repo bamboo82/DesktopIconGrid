@@ -71,7 +71,11 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
 
         var window = new SyncWindow { DataContext = SyncViewModelFactory(), Owner = owner };
         window.ShowDialog();
+        SyncClosed?.Invoke(); // the place may have changed: the neighbours' cards follow it at once (0.18.0 plan 42 WP1)
     }
+
+    /// <summary>After the Sync window closed, whatever was done in it.</summary>
+    public Action? SyncClosed { get; set; }
 
     /// <summary>Taipei Sans TC Light on this PC, for the Settings row (0.12.0 WP5); none in tests.</summary>
     public IChineseFontInstall? ChineseFonts { get; set; }

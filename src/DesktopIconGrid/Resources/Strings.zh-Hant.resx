@@ -3261,4 +3261,10 @@ SHA-256：{3}
     <value>這部電腦上沒有這個資料夾：
 {0}</value>
   </data>
+  <data name="Neighbors_Title" xml:space="preserve">
+    <value>鄰居</value>
+  </data>
+  <data name="Neighbors_Share" xml:space="preserve">
+    <value>讓我的其他電腦看到這台電腦與它的網路位址</value>
+  </data>
 </root>

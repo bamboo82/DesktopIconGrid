@@ -9,6 +9,50 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (193) — 0.18.0 begins; plan 42 WP1: each PC's card in the sync place
+
+- **Your message after 0.17.1:** noted. A word the owner gives in my session goes into the notes, and I wait for your go
+  before the release commit. Run 303 (`8d6cd67`, the release commit) was green.
+- **Version:** 0.18.0; CHANGELOG "[0.18.0] – Unreleased"; FEATURES §12 and the roadmap say 0.18.0 is in progress.
+- **Written again:** the WP1 work I had kept on a local branch (not pushed, as you asked) was lost when this session was
+  given a new container, and with it my copy of plan 42's text. This commit is WP1 written again from my notes. **Please
+  send plan 42's WP2 and WP3 again**, above all their strings' exact texts: I still have `Neighbors_Title`,
+  `Neighbors_ThisPc`, `Neighbors_NoAddress` and `Neighbors_Updated`, but not `Neighbors_None`, `_NeedsSync`,
+  `_ForgetQuestion`, `_AddIcon`, `_CopyAddress`, `_Forget`, nor `Special_Computer_Name`, `_Desc`,
+  `Computer_NotInNeighbors`, `Computer_ThisPc`, `Computer_NoDrop`. I start WP2 when they are here.
+- **What WP1 does:**
+  - Core (`Sync/NeighborCard.cs`, `NeighborAddresses.cs`, `NeighborPlaces.cs`): the card (`id`, `name`, `addresses`,
+    `updated` UTC, `version`) and its rules (≤ 16 KB, ≤ 64 cards the newest first, the id a device id and the file's
+    name, the name trimmed, ≤ 60 and `IsShowable` else the id's first 8, addresses through `IPAddress.TryParse` and
+    written back from the parsed value, ≤ 8); the address choice (up, not loopback, not tunnel; IPv4 without 169.254;
+    IPv6 global or fc00::/7, not link-local, site-local, Teredo or temporary; IPv4 first); the two places
+    (`FolderNeighbors`: `<sync>\neighbors\`, written through a `.part` file and a move; `DriveNeighbors`: a
+    `neighbors` folder in the app's folder, the oldest when two exist, a large card not downloaded, a "not found" looks
+    the folder up again); `NeighborBook` (reads only changed cards, logs a bad one once, never deletes another PC's
+    file); `NeighborSharing` (writes only when the name or addresses differ; a start reads the card there first;
+    withdraws once per place).
+  - App: `Services/NeighborService` (the minute's look; 5 s after `NetworkAddressChanged`; on a folder a
+    `FileSystemWatcher` with 2 s gathering; Drive's 1, 2, 5, 15 minute back-off; `CardsChanged`, `Cards`, `Find`,
+    `Forget`, `Nudge`); started and ended beside the inbox in `App`; nudged when the Sync window closes and when Settings
+    is saved.
+  - Settings ▸ Send to PC / Sync: a fifth row *Neighbors* (鄰居 / 邻居) with `Neighbors_Share` as a check box; on by
+    default; `shareNeighbors` in `sync.json`, never synced; off deletes the card and keeps reading the others.
+- **Decisions to check:**
+  - An IPv4 address is taken from a card only in its plain dotted form: `IPAddress.TryParse` reads `192.168.001.020` as
+    octal (192.168.1.16) and `10.1` as 10.0.0.1, so a card would show something other than it says. IPv6 is taken in any
+    form and shown as parsed.
+  - "Temporary" IPv6 is `SuffixOrigin.Random` (Windows' privacy addresses).
+  - The test helper `MemoryDrive` moved out of `DriveInboxTests` into its own file, unchanged except a download count.
+- **Tests:** Core `NeighborTests` (30: addresses, a card read back, wrong id, too large, not JSON, addresses as parsed,
+  names, written only on change, a start not rewriting, withdraw once, the book following changes, 64 cards, a forgotten
+  card coming back and a new place, Drive's folder and a large card not downloaded, a Drive folder deleted in a browser,
+  the switch in `sync.json`); Core 1476. App `NeighborServiceTests` (a real folder: card written, the other read, a third
+  followed by the watcher, the switch off deleting the card, a forgotten PC; no place; the tab's switch to Save) run only
+  in CI.
+- **Not tested:** Google Drive for real; the watcher on OneDrive or a share; a real network change; the row on screen.
+
+---
+
 ## 2026-12-04 (192) — Release commit for v0.17.1
 
 Run 302 (`5bf4dea`, entry 191) is green, and review 55 passes 0.17.1 on screen with nothing open. This is the release

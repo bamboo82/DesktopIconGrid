@@ -27,6 +27,7 @@ public enum SyncSetup
 /// <param name="DownloadsPath">Windows' Downloads folder on this PC.</param>
 /// <param name="DataDirectory">The bar's data folder, which the receive folder must keep out of.</param>
 /// <param name="SyncFolder">The sync folder when one is used, which the receive folder must keep out of.</param>
+/// <param name="ShareNeighbors">This PC's card is in the sync place for its other PCs to see (0.18.0 plan 42 WP1).</param>
 public sealed record ThisPcSettings(
     string DeviceName,
     bool ReceiveFiles,
@@ -34,11 +35,13 @@ public sealed record ThisPcSettings(
     string DownloadsPath,
     string DataDirectory,
     string? SyncFolder,
-    SyncSetup Setup);
+    SyncSetup Setup,
+    bool ShareNeighbors = true);
 
 /// <summary>What Save keeps of the Send to PC tab, for <c>sync.json</c>.</summary>
 /// <param name="ReceiveFolder">As stored: <see langword="null"/> for Downloads; in a portable copy a path on the program's drive with <c>%APPDRIVE%</c>.</param>
-public sealed record ThisPcChoice(string DeviceName, bool ReceiveFiles, string? ReceiveFolder);
+/// <param name="ShareNeighbors">Neighbors' <em>Show this PC and its network addresses to my other PCs</em> (0.18.0 plan 42 WP1).</param>
+public sealed record ThisPcChoice(string DeviceName, bool ReceiveFiles, string? ReceiveFolder, bool ShareNeighbors = true);
 
 /// <summary>Settings ▸ Send to PC (0.14.0 WP5, A3): this PC's name, whether it receives, where, and how far sync is set up.</summary>
 public sealed partial class SettingsViewModel
@@ -46,6 +49,7 @@ public sealed partial class SettingsViewModel
     private ThisPcSettings? _thisPc;
     private string _pcName = string.Empty;
     private bool _receiveFiles;
+    private bool _shareNeighbors = true;
     private string _receiveFolderText = string.Empty;
     private string? _receiveFolderRefusal;
 
@@ -70,10 +74,12 @@ public sealed partial class SettingsViewModel
 
         _pcName = thisPc.DeviceName;
         _receiveFiles = thisPc.ReceiveFiles;
+        _shareNeighbors = thisPc.ShareNeighbors;
         _receiveFolderText = ReceiveFolder.Expand(thisPc.ReceiveFolder) ?? thisPc.DownloadsPath;
         _receiveFolderRefusal = null;
         OnPropertyChanged(nameof(PcName));
         OnPropertyChanged(nameof(ReceiveFiles));
+        OnPropertyChanged(nameof(ShareNeighbors));
         OnSyncSetupChanged();
         OnReceiveFolderChanged();
     }
@@ -92,6 +98,16 @@ public sealed partial class SettingsViewModel
     {
         get => _receiveFiles;
         set => SetProperty(ref _receiveFiles, value);
+    }
+
+    /// <summary>
+    /// Neighbors' switch (0.18.0 plan 42 WP1): this PC's card, with its name and network addresses, is in the sync place.
+    /// This PC's setting, kept in <c>sync.json</c> at Save; on unless turned off.
+    /// </summary>
+    public bool ShareNeighbors
+    {
+        get => _shareNeighbors;
+        set => SetProperty(ref _shareNeighbors, value);
     }
 
     /// <summary>The folder in use as the box shows and edits it: Downloads' real name when none was chosen.</summary>
@@ -200,7 +216,8 @@ public sealed partial class SettingsViewModel
         : new ThisPcChoice(
             _pcName.Trim(),
             _receiveFiles,
-            ChosenReceiveFolder is null ? null : DataLocation.ForStorage(_receiveFolderText.Trim().Trim('"').Trim()));
+            ChosenReceiveFolder is null ? null : DataLocation.ForStorage(_receiveFolderText.Trim().Trim('"').Trim()),
+            _shareNeighbors);
 
     private void OnSyncSetupChanged()
     {
