@@ -7,7 +7,8 @@ namespace DesktopIconGrid.Core.SpecialIcons;
 /// <summary>
 /// The Computer icon (0.18.0 plan 42 WP3): one of the user's other PCs, added from the Neighbors map. It keeps the PC's
 /// device id, which is what it stands for, and what was last seen of it (name, addresses, when its card was updated), so
-/// it can say something when the card is gone or has not been read yet. It syncs with the bar like any icon. What it
+/// it can say something when the card is gone or has not been read yet, and so that its caption can follow a renamed PC
+/// until the user renames it. It syncs with the bar like any icon. What it
 /// keeps is read as a card is read (<see cref="NeighborCards"/>' rules), since a synced bar may hold anything.
 /// </summary>
 public static class ComputerIcons
@@ -60,8 +61,10 @@ public static class ComputerIcons
     }
 
     /// <summary>
-    /// The icon follows its PC's card: the name it keeps (not its caption, which is the user's), the addresses and the
-    /// time, when any of them differs. Returns whether anything changed; the bar keeps it with its next save.
+    /// The icon follows its PC's card: the name it keeps, the addresses and the time, when any of them differs; and its
+    /// caption while that is still the PC's name as the icon last saw it, as a Send to PC icon's does (one name for each
+    /// PC, 0.14.0 A3; review 57 Q2). A caption the user changed stays. Returns whether anything changed; the bar keeps it
+    /// with its next save.
     /// </summary>
     public static bool Follow(SpecialIconItem icon, NeighborCard card)
     {
@@ -75,6 +78,11 @@ public static class ComputerIcons
         if (card.SaysTheSameAs(seen) && card.Updated == seen?.Updated && string.Equals(icon.GetSetting(NameKey), card.Name, StringComparison.Ordinal))
         {
             return false;
+        }
+
+        if (seen is not null && string.Equals(icon.Name, seen.Name, StringComparison.Ordinal))
+        {
+            icon.Name = card.Name;
         }
 
         Keep(icon, card);

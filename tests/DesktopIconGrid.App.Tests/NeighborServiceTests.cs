@@ -139,6 +139,46 @@ public sealed class NeighborServiceTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
+    public async Task A_removal_names_only_another_PC_by_its_device_id()
+    {
+        // Review 57 Q4: this PC's card goes by the switch, and anything that is not a device id names no card.
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var cards = Path.Combine(_folder, NeighborCards.FolderName);
+        Directory.CreateDirectory(cards);
+        var other = SyncSettings.NewDeviceId();
+        Write(cards, NeighborCards.Make(other, "Laptop", ["192.168.1.20"], DateTimeOffset.UtcNow, "0.18.0"));
+        var settings = new SyncSettings { SyncFolder = _folder, DeviceName = "Study" };
+        var own = Path.Combine(cards, NeighborCards.FileName(settings.DeviceId));
+        NeighborService? service = null;
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                service = new NeighborService(Sync(settings), System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                service.Start();
+            });
+            Assert.True(Until(() => File.Exists(own) && Holds(() => service!.Cards.Count == 1)), "the cards were not written and read");
+
+            foreach (var id in new[] { settings.DeviceId, settings.DeviceId.ToUpperInvariant(), "not-an-id", "..\\" + other, string.Empty })
+            {
+                Assert.False(await Holds2(() => service!.RemoveAsync(id)).WaitAsync(TimeSpan.FromSeconds(10)), $"\"{id}\" was taken");
+            }
+
+            Assert.True(File.Exists(own));
+            Assert.True(File.Exists(Path.Combine(cards, NeighborCards.FileName(other))));
+            Assert.Equal(1, Holds2(() => service!.Cards.Count));
+        }
+        finally
+        {
+            wpf.Invoke(() => service?.Dispose());
+        }
+    }
+
+    [Fact]
     public void Without_a_sync_place_there_is_no_card_and_no_map()
     {
         if (!OperatingSystem.IsWindows())

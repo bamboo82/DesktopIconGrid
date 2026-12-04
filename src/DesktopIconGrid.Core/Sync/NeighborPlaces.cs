@@ -33,6 +33,19 @@ public sealed class FolderNeighbors(string syncFolder) : INeighborPlace
 {
     private readonly string _folder = Path.Combine(syncFolder, NeighborCards.FolderName);
 
+    /// <summary>
+    /// A sync folder that is not there (a share that dropped, a drive not plugged in) is a failed look, not "no cards":
+    /// the map keeps what it last read and no Computer icon is said to be gone (review 57 Q3). Nothing is made there
+    /// either, so a sync folder that went away is not made again by a card.
+    /// </summary>
+    private void SyncFolderIsThere()
+    {
+        if (!Directory.Exists(syncFolder))
+        {
+            throw new DirectoryNotFoundException($"The sync folder \"{syncFolder}\" is not there.");
+        }
+    }
+
     public string Key => "folder:" + Path.GetFullPath(_folder).ToUpperInvariant();
 
     /// <summary>The <c>neighbors</c> folder itself, which the app watches.</summary>
@@ -40,9 +53,10 @@ public sealed class FolderNeighbors(string syncFolder) : INeighborPlace
 
     public Task<IReadOnlyList<NeighborStamp>> ListAsync(CancellationToken cancellationToken)
     {
+        SyncFolderIsThere();
         if (!Directory.Exists(_folder))
         {
-            return Task.FromResult<IReadOnlyList<NeighborStamp>>([]);
+            return Task.FromResult<IReadOnlyList<NeighborStamp>>([]); // a sync folder without cards yet: none
         }
 
         var stamps = new List<NeighborStamp>();
@@ -75,6 +89,7 @@ public sealed class FolderNeighbors(string syncFolder) : INeighborPlace
     public Task WriteAsync(NeighborCard card, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
+        SyncFolderIsThere();
         Directory.CreateDirectory(_folder);
         var target = Path.Combine(_folder, NeighborCards.FileName(card.Id));
         var part = target + ".part";
@@ -85,6 +100,7 @@ public sealed class FolderNeighbors(string syncFolder) : INeighborPlace
 
     public Task<bool> DeleteAsync(string id, CancellationToken cancellationToken)
     {
+        SyncFolderIsThere(); // "deleted" only where it was looked for
         var target = Path.Combine(_folder, NeighborCards.FileName(id));
         if (!File.Exists(target))
         {

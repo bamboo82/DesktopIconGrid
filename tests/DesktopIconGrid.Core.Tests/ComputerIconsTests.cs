@@ -54,7 +54,7 @@ public class ComputerIconsTests
     }
 
     [Fact]
-    public void The_icon_follows_its_PCs_card_but_not_another_and_never_changes_its_caption()
+    public void The_icon_follows_its_PCs_card_but_not_another_and_keeps_a_caption_the_user_gave()
     {
         var icon = ComputerIcons.Make(Card());
         icon.Name = "My desk";
@@ -70,6 +70,21 @@ public class ComputerIconsTests
         Assert.True(ComputerIcons.Follow(icon, new NeighborCard(Id, "Study", [], null)));
         Assert.Null(icon.GetSetting(ComputerIcons.AddressesKey));
         Assert.Null(icon.GetSetting(ComputerIcons.UpdatedKey));
+    }
+
+    [Fact]
+    public void The_caption_follows_a_renamed_PC_while_it_is_the_PCs_old_name()
+    {
+        // Review 57 Q2: one name for each PC, as a Send to PC icon's caption (0.14.0 A3); a caption the user gave stays.
+        var icon = ComputerIcons.Make(Card());
+        Assert.True(ComputerIcons.Follow(icon, Card("Study")));
+        Assert.Equal("Study", icon.Name);
+        Assert.True(ComputerIcons.Follow(icon, Card("Study", When.AddHours(1), "10.0.0.9"))); // not renamed: the caption stays as it is
+        Assert.Equal("Study", icon.Name);
+
+        icon.Name = "Upstairs";
+        Assert.True(ComputerIcons.Follow(icon, Card("Den")));
+        Assert.Equal(("Upstairs", "Den"), (icon.Name, ComputerIcons.LastSeen(icon)!.Name));
     }
 
     [Fact]

@@ -2103,24 +2103,35 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     /// <summary>
     /// The bar's Computer icons follow the Neighbors cards (0.18.0 plan 42 WP3): what each keeps of its PC (name, addresses,
-    /// time; never its caption) takes what the card says, and every Computer icon is drawn and described again, faded or
-    /// not. What it keeps goes with the bar's next save: it is only what the icon shows when the card cannot be read, so
-    /// a card's change alone writes and syncs nothing.
+    /// time) takes what the card says, its caption too while it is still the PC's old name (review 57 Q2), and every
+    /// Computer icon is drawn and described again, faded or not. A caption that changed is a layout change like any other,
+    /// saved and synced once, as a Send to PC icon's (every PC that sees the same card writes the same icon). The rest goes
+    /// with the bar's next save: it is only what the icon shows when the card cannot be read, so it alone writes and syncs
+    /// nothing.
     /// </summary>
     public void FollowNeighbors(IReadOnlyList<NeighborCard> cards)
     {
         ArgumentNullException.ThrowIfNull(cards);
+        var renamed = 0;
         foreach (var icon in Model.SpecialIconsOf(SpecialIconKinds.Computer).ToList())
         {
             if (ComputerIcons.IdOf(icon) is { } id && cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase)) is { } card)
             {
+                var caption = icon.Name;
                 ComputerIcons.Follow(icon, card);
+                renamed += string.Equals(caption, icon.Name, StringComparison.Ordinal) ? 0 : 1;
             }
 
             if (_viewModels.TryGetValue(icon.Id, out var viewModel))
             {
                 viewModel.RefreshFromModel();
             }
+        }
+
+        if (renamed > 0)
+        {
+            AppLog.Default.Info("Neighbors", $"{renamed} Computer icon(s) follow a PC renamed on its own Settings tab");
+            Save();
         }
     }
 

@@ -3307,7 +3307,7 @@ The place was not changed; what was copied stays there.</value>
     <value>One of your other PCs, from Neighbors.</value>
   </data>
   <data name="Computer_NotInNeighbors" xml:space="preserve">
-    <value>This PC is not in Neighbors any more.</value>
+    <value>Not in Neighbors any more.</value>
   </data>
   <data name="Computer_ThisPc" xml:space="preserve">
     <value>(this PC)</value>

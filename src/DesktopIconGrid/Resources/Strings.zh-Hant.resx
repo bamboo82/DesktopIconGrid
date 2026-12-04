@@ -3307,7 +3307,7 @@ SHA-256：{3}
     <value>您的其他電腦之一，來自鄰居。</value>
   </data>
   <data name="Computer_NotInNeighbors" xml:space="preserve">
-    <value>這台電腦已不在鄰居中。</value>
+    <value>已不在鄰居中。</value>
   </data>
   <data name="Computer_ThisPc" xml:space="preserve">
     <value>（這台電腦）</value>

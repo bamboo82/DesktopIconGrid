@@ -861,16 +861,19 @@
                   <views:NeighborTrunk x:Name="NeighborLines" Grid.Column="0" Rows="{Binding NeighborMap.Rows.Count}" />
                   <!-- The list, or the line that says no other PC has shown itself: one at a time, in one cell -->
                   <StackPanel Grid.Column="1">
-                    <ListBox x:Name="NeighborList" ItemsSource="{Binding NeighborMap.Rows}" SelectedItem="{Binding NeighborMap.SelectedRow}"
+                    <ListView x:Name="NeighborList" ItemsSource="{Binding NeighborMap.Rows}" SelectedItem="{Binding NeighborMap.SelectedRow}"
                              SelectionMode="Single" BorderThickness="0" Padding="0" Margin="0,0,0,-6" Background="Transparent" TextSearch.TextPath="Name"
-                             ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False" VirtualizingPanel.IsVirtualizing="False"
                              AutomationProperties.Name="{x:Static r:Strings.Neighbors_Title}" ContextMenuOpening="NeighborMenu_Opening"
                              Visibility="{Binding NeighborMap.HasRows, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
-                      <ListBox.Resources>
-                        <!-- A neighbour's row on top of the look's own row (its selected look is the list's, nothing more is drawn). -->
-                        <Style x:Key="NeighborRowStyle" TargetType="ListBoxItem">
+                      <ListView.Resources>
+                        <!-- A neighbour's row on top of the look's own list row, as the Sync window's copies: selected, a pale fill and the
+                             accent mark at its left (review 57 Q5; a list box's own row is filled solid). Nothing more is drawn. -->
+                        <Style x:Key="NeighborRowStyle" TargetType="ListViewItem">
                           <Setter Property="Height" Value="48" />
                           <Setter Property="MinHeight" Value="0" />
+                          <Setter Property="MinWidth" Value="0" />
+                          <Setter Property="BorderThickness" Value="0" />
                           <Setter Property="Margin" Value="0,0,0,6" />
                           <Setter Property="Padding" Value="0" />
                           <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -878,8 +881,8 @@
                           <Setter Property="ToolTip" Value="{Binding ToolTip}" />
                           <Setter Property="AutomationProperties.Name" Value="{Binding SpokenName}" />
                         </Style>
-                      </ListBox.Resources>
-                      <ListBox.ItemTemplate>
+                      </ListView.Resources>
+                      <ListView.ItemTemplate>
                         <DataTemplate>
                           <Border BorderThickness="1" CornerRadius="4" Padding="10,6" BorderBrush="{DynamicResource SwatchBorderBrush}">
                             <DockPanel>
@@ -892,16 +895,16 @@
                             </DockPanel>
                           </Border>
                         </DataTemplate>
-                      </ListBox.ItemTemplate>
-                      <ListBox.ContextMenu>
+                      </ListView.ItemTemplate>
+                      <ListView.ContextMenu>
                         <ContextMenu>
                           <MenuItem x:Name="AddNeighborIconItem" Header="{x:Static r:Strings.Neighbors_AddIcon}" Click="AddNeighborIcon_Click"
                                     ToolTipService.ShowOnDisabled="True" />
                           <MenuItem x:Name="CopyNeighborAddressItem" Header="{x:Static r:Strings.Neighbors_CopyAddress}" Click="CopyNeighborAddress_Click" />
                           <MenuItem x:Name="ForgetNeighborItem" Header="{x:Static r:Strings.Neighbors_Forget}" Click="ForgetNeighbor_Click" />
                         </ContextMenu>
-                      </ListBox.ContextMenu>
-                    </ListBox>
+                      </ListView.ContextMenu>
+                    </ListView>
                     <TextBlock x:Name="NeighborsNone" Style="{StaticResource DialogHint}" Margin="0"
                                Text="{x:Static r:Strings.Neighbors_None}"
                                Visibility="{Binding NeighborMap.ShowsNone, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />

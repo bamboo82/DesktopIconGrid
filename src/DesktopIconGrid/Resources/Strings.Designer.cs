@@ -1653,7 +1653,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to This PC is not in Neighbors any more..
+        ///   Looks up a localized string similar to Not in Neighbors any more..
         /// </summary>
         public static string Computer_NotInNeighbors {
             get {

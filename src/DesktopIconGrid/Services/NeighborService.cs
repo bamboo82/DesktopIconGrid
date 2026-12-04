@@ -41,6 +41,7 @@ public sealed class NeighborService : IDisposable, INeighbors
     private IReadOnlyList<NeighborCard> _cards = [];
     private bool _busy;
     private bool _hasRead;
+    private bool _lookFailed;
     private bool _lookAgain;
     private bool _started;
     private bool _disposed;
@@ -141,6 +142,13 @@ public sealed class NeighborService : IDisposable, INeighbors
     /// </summary>
     public async Task<bool> RemoveAsync(string id)
     {
+        // Only another PC's card, by its device id: this PC's goes by the switch, and anything else names no card (review 57 Q4).
+        if (!FolderInbox.IsDeviceId(id) || string.Equals(id, _sync.Settings.DeviceId, StringComparison.OrdinalIgnoreCase))
+        {
+            AppLog.Default.Warning("Neighbors", "A removal was refused: it named no other PC");
+            return false;
+        }
+
         Forget(id);
         if (Place() is not { } place)
         {
@@ -382,6 +390,7 @@ public sealed class NeighborService : IDisposable, INeighbors
             }
 
             _forgetAfterLook.Clear();
+            _lookFailed = false;
             var first = !_hasRead;
             _hasRead = true;
             if ((changed || first) && !_disposed)
@@ -400,10 +409,13 @@ public sealed class NeighborService : IDisposable, INeighbors
                     AppLog.Default.Warning("Neighbors", $"The cards on Google Drive could not be looked at: {ex.Message}");
                 }
             }
-            else
+            else if (!_lookFailed)
             {
+                // Once until a look works again: a share that dropped fails every minute (review 57 Q3).
                 AppLog.Default.Warning("Neighbors", $"The cards in the sync folder could not be looked at: {ex.Message}");
             }
+
+            _lookFailed = true;
         }
         finally
         {

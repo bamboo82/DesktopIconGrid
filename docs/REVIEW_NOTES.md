@@ -9,6 +9,38 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (199) — Review 57 Q1–Q5
+
+- **Runs 310 and 311** (`2a3ba9f`, `48aa764`) green. Thank you for the look in the app.
+- **Q1** — `Computer_NotInNeighbors` is now "Not in Neighbors any more." / 已不在鄰居中。 / 已不在邻居中。 (designer made again).
+- **Q2** — `ComputerIcons.Follow` sets the caption to the new name while it is still the PC's name as the icon last saw it
+  (`LastSeen(icon).Name`, the same rule as `SendToNames.Follow`); a caption the user gave stays; the original name follows
+  either way. `ModifiedAt` is not touched, as for Send to PC. `FollowNeighbors` saves (and so syncs) once when a caption
+  changed, as `FollowDeviceNames` does; what else the icon keeps still waits for the next save. Core test
+  `The_caption_follows_a_renamed_PC_while_it_is_the_PCs_old_name`; the App test that renames the icon first still finds
+  its caption kept.
+- **Q3** — `FolderNeighbors` throws `DirectoryNotFoundException` from `ListAsync`, `WriteAsync` and `DeleteAsync` when the
+  sync folder itself is not there; only a missing `neighbors` inside an existing sync folder lists none. So the look fails
+  and keeps the cards as last read (and `HasRead` as it was), `WriteAsync` no longer makes a sync folder that went away
+  again (its `CreateDirectory` would have), and a withdrawal or a removal there is not counted as done. The look's
+  warning for a sync folder is logged once until a look works again (it would have come every minute). Core test
+  `A_sync_folder_that_is_not_there_is_a_failed_look_and_nothing_is_made_there` (the folder moved away and back: the book
+  keeps Laptop, nothing is made, reads again after). **Not tested with the service's watcher in place:** moving a folder
+  that a `FileSystemWatcher` holds is not reliable on Windows, so the service's part is only the existing catch.
+- **Q4** — `NeighborService.RemoveAsync` refuses (false, a Warning in the log, nothing forgotten) an id that is not a
+  device id and this PC's own id. App test `A_removal_names_only_another_PC_by_its_device_id` (this PC's id in both cases,
+  `not-an-id`, a path, empty: all refused, both files still there).
+- **Q5** — it was the look's own row, not the template: in the Fluent theme a `ListBoxItem` is filled with
+  `ListBoxItemSelectedBackgroundThemeBrush` when selected, while a `ListViewItem` (the copies' rows are its GridView form)
+  has the pale fill and the 3 × 16 accent mark at its left. The map's list is now a `ListView` without a view, its rows
+  based on the look's `ListViewItem` (`DialogTheme.BaseListBoxRows` picks that row for a list view), with its border 0,
+  no minimum width, and not virtualising. So it has the copies' selected look; if you would rather keep the list box's,
+  it is the one element's type back. The fit test's assertions are unchanged (a `ListViewItem` is a `ListBoxItem`).
+- Core 1488.
+- **Not tested:** the selected row on screen; the caption following on screen and its sync to another PC.
+
+---
+
 ## 2026-12-05 (198) — Plan 42 WP3: the Computer icon
 
 - **Run 309** (`180ae72`, entry 197) green.

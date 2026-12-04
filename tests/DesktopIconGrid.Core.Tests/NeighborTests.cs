@@ -245,6 +245,32 @@ public sealed class NeighborTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sync_folder_that_is_not_there_is_a_failed_look_and_nothing_is_made_there()
+    {
+        // Review 57 Q3: a share that dropped or a drive not plugged in is not "no cards".
+        var share = Path.Combine(_sync, "share");
+        var place = new FolderNeighbors(share);
+        Directory.CreateDirectory(share);
+        Assert.Empty(await place.ListAsync(default)); // there, without cards yet: none
+        Directory.CreateDirectory(place.Folder);
+        File.WriteAllText(Path.Combine(place.Folder, NeighborCards.FileName(Laptop)), Json(Laptop, "Laptop", "192.168.1.20"));
+        var book = new NeighborBook();
+        Assert.True(await book.RefreshAsync(place, Me, default));
+
+        Directory.Move(share, share + "-away"); // unplugged
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => book.RefreshAsync(place, Me, default));
+        Assert.Equal(["Laptop"], book.Cards.Select(card => card.Name)); // the cards as last read
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => place.WriteAsync(NeighborCards.Make(Me, "Study", [], Noon, null), default));
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => place.DeleteAsync(Laptop, default));
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => new NeighborSharing().ShareAsync(place, NeighborCards.Make(Me, "Study", [], Noon, null), default));
+        Assert.False(Directory.Exists(share)); // a card does not make the sync folder again
+
+        Directory.Move(share + "-away", share); // back
+        Assert.False(await book.RefreshAsync(place, Me, default));
+        Assert.Equal(["Laptop"], book.Cards.Select(card => card.Name));
+    }
+
+    [Fact]
     public async Task At_most_sixty_four_cards_are_read_the_newest_first()
     {
         var place = new FolderNeighbors(_sync);

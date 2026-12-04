@@ -409,11 +409,12 @@ first line, is cut with `…` at its own size (0.11.0).
   part). It is not in the menus' list of special icons: the map's *Add to the bar as a Computer icon* adds it, at the end
   of the bar, at once. It keeps the PC's device id (its identity: one icon per PC) and what it last saw of the PC (name,
   addresses, when the card was updated; `deviceId`, `deviceName`, `addresses`, `updated` in its settings), and syncs with
-  the bar. Its caption is the PC's name when added and the user's after that (the names table renames it; its original
-  name there is the PC's name as last seen). The tile is the PC glyph (E977) in the tile's text colour. Two states:
+  the bar. Its caption is the PC's name, and follows a renamed PC while it is still the PC's old name (saved and synced
+  once, as a Send to PC icon's); a caption the user gave in the names table stays, and the original name there is the
+  PC's name as last seen. The tile is the PC glyph (E977) in the tile's text colour. Two states:
   known, and *not in Neighbors* when the cards were read and its PC's is not among them (the glyph at 45 %, a line in
   the tooltip); nothing tells whether the PC is on, and nothing is sent to it. It follows its PC's card at once (what
-  it keeps, its tooltip, its look), never its caption; what it keeps goes with the bar's next save. Tooltip: the name;
+  it keeps, its tooltip, its look); what it keeps goes with the bar's next save. Tooltip: the name;
   on its own PC *(this PC)*; each address (or *No address*); *updated* …. A click (or a double-click, as set), and the
   voice saying its name, open a small window: the name, the addresses in a read-only box with Copy, when the card was
   updated. Properties does nothing more. Files dropped on it are refused with a notice (sending to it comes later); they
@@ -500,7 +501,10 @@ first line, is cut with `…` at its own size (0.11.0).
     Settings saved), and 5 s after the last change of the network's addresses; and only when the name or the addresses
     differ from the card there, so a start does not rewrite it and `updated` is the time of the last real change. Every
     touch of the sync folder (the card, the listing, the watcher) is made off the bar's thread, so a share that does not
-    answer does not freeze the bar; a watcher that fails is made again at the next look. Through
+    answer does not freeze the bar; a watcher that fails is made again at the next look. A sync folder that is not
+    there (a share that dropped, a drive not plugged in) is a failed look, logged once until one works again: the map
+    keeps what it last read, no Computer icon is said to be gone, and nothing is made there; only a sync folder without
+    a `neighbors` folder has no cards. Through
     Drive a failed look waits 1, 2, 5, then 15 minutes, as the inbox's does.
   - *Show this PC and its network addresses to my other PCs* (Settings ▸ Send to PC / Sync ▸ *Neighbors*) is on unless
     turned off; it is this PC's (`shareNeighbors` in `sync.json`), never synced. Off, this PC's card is deleted at once

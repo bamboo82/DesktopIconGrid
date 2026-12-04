@@ -39,10 +39,15 @@ public static class DialogTheme
         list.ItemContainerStyle = rows;
     }
 
-    /// <summary>A list box's rows with <paramref name="rows"/>'s setters on top of the look's own row (the Windows 11 row in Fluent).</summary>
+    /// <summary>
+    /// A list's rows with <paramref name="rows"/>'s setters on top of the look's own row (the Windows 11 row in Fluent): a
+    /// list view's row for a <see cref="System.Windows.Controls.ListView"/> (a pale fill and the accent mark when selected,
+    /// as the copies in the Sync window), else a list box's.
+    /// </summary>
     internal static void BaseListBoxRows(System.Windows.Controls.ListBox list, Style rows)
     {
-        if (!rows.IsSealed && UseFluent && list.TryFindResource(typeof(System.Windows.Controls.ListBoxItem)) is Style look)
+        var row = list is System.Windows.Controls.ListView ? typeof(System.Windows.Controls.ListViewItem) : typeof(System.Windows.Controls.ListBoxItem);
+        if (!rows.IsSealed && UseFluent && list.TryFindResource(row) is Style look)
         {
             rows.BasedOn = look;
         }

@@ -19,8 +19,8 @@ public sealed record ComputerView(NeighborCard? Card, bool IsThisPc, bool IsAway
 
 /// <summary>
 /// The Computer icon (0.18.0 plan 42 WP3): one of the user's other PCs, added from the Neighbors map's menu only. Its
-/// identity is the PC's device id; its caption is the user's (the PC's name when added, renamed in the names table, whose
-/// original name is the PC's name as last seen). Two states: known, and not in Neighbors (the glyph at 45 %, a line in
+/// identity is the PC's device id; its caption is the PC's name, following a renamed PC until the user renames the icon
+/// (review 57 Q2) in the names table, whose original name is the PC's name as last seen. Two states: known, and not in Neighbors (the glyph at 45 %, a line in
 /// the tooltip). Nothing is sent to an address and nothing probes the network: whether the PC is on comes later (0.19.0).
 /// </summary>
 public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId, Func<Window?> ownerProvider) : ISpecialIconHandler
