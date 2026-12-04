@@ -309,9 +309,9 @@ public sealed class NeighborService : IDisposable
     /// Watches the sync folder's <c>neighbors</c> folder for cards that come, change or go; the minute's look stays as the
     /// safety net (a share does not always report). A folder that is not there yet is watched once a card made it.
     /// </summary>
-    private void Watch(string? syncFolder)
+    /// <param name="folder">The cards' folder itself (<see cref="FolderNeighbors.Folder"/>), or none.</param>
+    private void Watch(string? folder)
     {
-        var folder = syncFolder is null ? null : Path.Combine(syncFolder, NeighborCards.FolderName);
         if (string.Equals(folder, _watched, StringComparison.OrdinalIgnoreCase) && (_watcher is not null || folder is null))
         {
             return;

@@ -9,6 +9,16 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (194) — Run 305: the folder's watcher watched the wrong folder
+
+- **Run 305** (`92d3532`, entry 193) red: Core 1476/1476, App 797/798. `NeighborServiceTests`' first test found this PC's
+  card written and the other read, then waited 10 s in vain for a third card the folder should have reported.
+- **The cause:** `NeighborService.Watch` added `neighbors` to a path that already ended in it, found no such folder and
+  watched nothing, so on a sync folder only the minute's look saw changes. It now takes `FolderNeighbors.Folder` as it
+  is. The test is unchanged.
+
+---
+
 ## 2026-12-04 (193) — 0.18.0 begins; plan 42 WP1: each PC's card in the sync place
 
 - **Your message after 0.17.1:** noted. A word the owner gives in my session goes into the notes, and I wait for your go
