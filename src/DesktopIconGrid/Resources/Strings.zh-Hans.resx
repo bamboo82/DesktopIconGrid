@@ -2793,7 +2793,7 @@ SHA-256：{3}
     <value>便携</value>
   </data>
   <data name="Settings_TabSendTo" xml:space="preserve">
-    <value>发送到电脑</value>
+    <value>发送到电脑/同步</value>
   </data>
   <data name="Settings_PcName" xml:space="preserve">
     <value>这台电脑的名称：</value>

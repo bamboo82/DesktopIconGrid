@@ -2793,7 +2793,7 @@ SHA-256：{3}
     <value>可攜</value>
   </data>
   <data name="Settings_TabSendTo" xml:space="preserve">
-    <value>傳送到電腦</value>
+    <value>傳送到電腦/同步</value>
   </data>
   <data name="Settings_PcName" xml:space="preserve">
     <value>這台電腦的名稱：</value>

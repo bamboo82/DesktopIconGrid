@@ -6882,7 +6882,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Send to PC.
+        ///   Looks up a localized string similar to Send to PC / Sync.
         /// </summary>
         public static string Settings_TabSendTo {
             get {

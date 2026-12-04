@@ -419,7 +419,7 @@ first line, is cut with `…` at its own size (0.11.0).
   what waits (at most 20 files and 4 GB per look, and never leaving less than 1 GB free on that drive; a
   file that has to wait for space is announced once, with its size and the space there is, after the notice of
   the files received in the same look) into its
-  receive folder under a free name (Downloads unless another was chosen in Settings ▸ Send to PC, below; until
+  receive folder under a free name (Downloads unless another was chosen in Settings ▸ Send to PC / Sync, below; until
   0.14.0 always Downloads), marks it as downloaded from another computer
   (so SmartScreen and Protected View apply), and shows a notification that names that folder. Nothing received is opened. A file
   arrives once, as a plain file: read-only and hidden attributes do not travel, it is marked before it
@@ -431,7 +431,7 @@ first line, is cut with `…` at its own size (0.11.0).
   Whoever can write to the sync folder can send, as they can change the synced bar. Not in: a click
   that opens the received file's folder.
 
-  **Settings ▸ Send to PC** (0.14.0) is this PC's own tab; nothing on it travels with the bar:
+  **Settings ▸ Send to PC / Sync** (0.14.0; *Send to PC* until 0.17.1) is this PC's own tab; nothing on it travels with the bar:
   - *This PC's name* (A3) is the one name the others use for this PC: in their Send to PC lists and the captions
     made from it (`Send to {0}`), in the notices for files it sent, for the copies it saved ("saved by"), and in the
     log. It is the Sync window's *Device name* (the same value, kept in `sync.json`, at most 64 characters, Windows'
@@ -456,7 +456,7 @@ first line, is cut with `…` at its own size (0.11.0).
     the log has a Warning, and the setting stays. The free-space rule counts on the folder's drive.
   - *Sync across PCs* says how sync is set up (a sync folder, Google Drive, or not), with the button that opens the
     Sync window over Settings; when it is not set up, a hint says sending and receiving need it.
-  - A Send to PC icon's own properties say, on their last line, that the receive folder is in Settings ▸ Send to PC.
+  - A Send to PC icon's own properties say, on their last line, that the receive folder is in Settings ▸ Send to PC / Sync.
 
 - **Clock** (0.10.0) — the time (`14:05`) on this PC or in a time zone you pick. *On a click* can be
   nothing, a countdown of N minutes, or a Pomodoro (N minutes of work, a break, and again until
@@ -721,7 +721,7 @@ paused command tile still asks, and a shortcut's questions still come).
   that came from another PC, a warning line. A bar along the bottom empties over the 20 seconds the choice waits. No
   button is the default; Cancel closes without a word. A button whose item is gone or now reads differently (a sync
   load meanwhile) starts nothing and the window says *The bar changed. Say it again.* A screen reader reads each choice
-  by its name, with the line of what it is as its help text, both on the button and on its row of the list (0.18.0).
+  by its name, with the line of what it is as its help text, both on the button and on its row of the list (0.17.1).
 - A small window near the bottom of the main screen shows *Listening…* with Cancel, then what was started (only
   once it did start: an approval may be declined) or why nothing is; it never takes the keyboard. Cancel says
   nothing, and an answer that arrives after it is dropped. Listening ends with the utterance, after 6 seconds of silence, or
@@ -883,7 +883,7 @@ newest entry in view; a details pane shows the selected entry in full; *Copy* co
 lines, `Ctrl+C` the selected ones, double-click one line; *Save as…* (`Ctrl+S`) writes the
 visible entries to a text file; *Open log file* opens `app.log`; the context menu offers *Copy
 line*, *Copy message*, *Show only this category* and *Reset filters*; the status line counts
-warnings and errors. The rows are the Windows 11 look's own (0.18.0), in grey for Debug, the warning colour and the
+warnings and errors. The rows are the Windows 11 look's own (0.17.1), in grey for Debug, the warning colour and the
 error colour in semibold, the message as a tooltip. The last 2000 entries stay in memory and all of them are appended to
 `%LocalAppData%\DesktopIconGrid\logs\app.log` (rotated to `app.previous.log` at 2 MB).
 
@@ -940,7 +940,7 @@ size, spacing, labels, Chinese text, then *Bar text* and *Dialog and menu text*,
 sample, since 0.14.0), *Window* (open with, the window check boxes, start with
 Windows, dock to an edge), *Keys* (the show/hide and show-at-pointer hotkeys, the keys in the bar), *Voice* (the voice
 hotkey and language, since 0.17.0 the microphone under them and the button to the names table under that, the box filling the field column, a long name cut with an
-ellipsis in the closed box and whole in its list; one hint), *General* (language), *Send to PC* (this PC's name, receiving, the receive folder and
+ellipsis in the closed box and whole in its list; one hint), *General* (language), *Send to PC / Sync* (*Send to PC* until 0.17.1; this PC's name, receiving, the receive folder and
 sync, since 0.14.0) and *Portable* (the data location: on *General* in 0.13.0, a tab of its own, the last, since
 0.14.0). Save and Cancel stay under every tab. A tab with a value that cannot be saved shows ⚠ before
 its name, and the line beside Save names the first such tab. Ctrl+Tab and Ctrl+Shift+Tab change the tab and put the
@@ -1096,7 +1096,7 @@ Keeps named copies of the settings and icons where several PCs can share them: o
   once after *Save*, *Overwrite*, *Load*, *Unlink*, a change of place and *Refresh*; no row has it while the device is not
   linked or the linked copy is not in the list (another PC deleted it). A screen reader reads each row by its copy's
   name, the linked one's as *Work, linked* (工作，已連結; 工作，已链接); typing a name's first letters in the list finds
-  it. The line under the buttons is unchanged. Since 0.18.0 the list is four rows high, measured on a row as the look
+  it. The line under the buttons is unchanged. Since 0.17.1 the list is four rows high, measured on a row as the look
   draws it, and the *Name* column takes the width the other two leave with the vertical scroll bar's width kept free,
   so no horizontal scroll bar comes and nothing moves when a fifth copy arrives.
 - **Account access**: Google's OAuth flow for installed apps (browser sign-in, loopback
@@ -1267,13 +1267,15 @@ unless Settings keeps it off them; the tray icon working when the program runs a
 可攜 without 這台電腦 checked waits for its cause). Then (plan 41) the names table opened from Settings ▸ Voice; and what
 the release check found (the voice window saying why a chosen microphone could not be used).
 
-**0.18.0 "Neighbors"** *(in progress)* — the owner's requests after 0.17.0 (plan 42): each PC's network addresses in
-the sync place, the Neighbors map under Settings ▸ Send to PC, and the Computer icon; nothing is sent to an address,
-no socket is opened, no package is added. First three small items from the 0.17.0 checks: the sync window's list of
-copies four rows high without a horizontal scroll bar, the log viewer's rows in the Windows 11 look, and the voice
+**0.17.1** *(in progress)* — the owner's requests after 0.17.0 (plan 43) and three small items from the 0.17.0 checks
+(plan 42 WP4): the Settings tab *Send to PC / Sync*; a shortcut missing on this PC drawn grey; the sync window's list
+of copies four rows high without a horizontal scroll bar, the log viewer's rows in the Windows 11 look, and the voice
 window's choices named for screen readers.
 
-**Next** — 0.19.0: sending to a Computer icon directly (WebRTC, signalled through the sync place) and its Online state.
+**Next** — 0.18.0 "Neighbors" (plan 42): each PC's network addresses in the sync place, the Neighbors map under
+Settings ▸ Send to PC / Sync, and the Computer icon; nothing is sent to an address, no socket is opened, no package is
+added. Then 0.19.0: sending to a Computer icon directly (WebRTC, signalled through the sync place) and its Online
+state.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.

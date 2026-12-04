@@ -2793,7 +2793,7 @@ The place was not changed; what was copied stays there.</value>
     <value>Portable</value>
   </data>
   <data name="Settings_TabSendTo" xml:space="preserve">
-    <value>Send to PC</value>
+    <value>Send to PC / Sync</value>
   </data>
   <data name="Settings_PcName" xml:space="preserve">
     <value>This PC's name:</value>

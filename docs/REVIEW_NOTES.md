@@ -9,6 +9,31 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (188) — Plan 43 WP1: the tab 傳送到電腦/同步; version 0.17.1
+
+- **Runs:** none read yet for `4ca4a29` (entry 187); this commit is pushed with it, so the next run covers both.
+- **Version:** 0.17.1 (`Directory.Build.props`), before plan 42's 0.18.0. CHANGELOG's top section is "[0.17.1] –
+  Unreleased" with plan 42 WP4's three items and this tab (*Changed*: the tab, the list of copies; *Fixed*: the log's rows,
+  the voice choices); the Neighbors line is gone from it. FEATURES §12 and ROADMAP: 0.17.1 in progress, then 0.18.0
+  "Neighbors" (plan 42), then 0.19.0. Plan 42's WP1–WP3 stay off the branch (kept locally) until you say 0.17.1 is
+  released.
+- **The tab:** `Settings_TabSendTo` is "Send to PC / Sync", 「傳送到電腦/同步」, 「发送到电脑/同步」. Only the tab's header
+  and its page's automation name change (both read that key); the tab's content, its key name and the Send to PC icon's
+  words are as they were. FEATURES says the new name wherever it names the tab (§2 Send to PC, the receive folder, the
+  icon's last line), with "*Send to PC* until 0.17.1" once; the release history keeps the old name where it tells what
+  0.14.0 did. The text of plan 42 WP2 that names the tab (FEATURES §12's *Next*) says *Send to PC / Sync*.
+- **One line, measured:** `DialogFitTests.The_Send_to_PC_and_Portable_tabs_fit_and_the_seven_tabs_stay_in_one_row`
+  already holds the seven tabs to one row in the three languages at 90 %, 100 % and 150 % dialog text (150 is the
+  largest). A new `SettingsTabWidthsTests` opens Settings in each language at 100 % and 150 % and writes every tab's width,
+  where the tabs end and what is left to the test output; I read them from the run's results and put them in the next
+  entry. If English does not fit, that test and `DialogFitTests` fail, and I report the widths without shortening or
+  wrapping anything.
+- **Also:** FEATURES' WP4 lines say 0.17.1 where they said 0.18.0.
+- **Tests:** `SettingsTabWidthsTests` (six cases); Core 1436/1436.
+- **Not tested:** the tab row at a display scale other than 100 % (the dialog text size is what the tests vary).
+
+---
+
 ## 2026-12-04 (187) — Plan 42 WP4, second fix: the list's fit follows only the rows area
 
 - **Runs:** 297 (`b2a8be5`) red on my list test, six of six (entry 186 called it 295: it was 297). 298 (`107d2ff`, the
