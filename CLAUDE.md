@@ -102,13 +102,16 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   (tag `v0.12.0` on `ca7b1c6`, entry 91), 0.11.0 (tag `v0.11.0` on `10dec5a`), and 0.10.0 (tag `v0.10.0` on `254c55c`).
 - Released too: 0.16.1 on 2026-11-27 (release commit `e8e241b`, annotated tag `v0.16.1` on it, `main` there; entry 174
   has its table), the owner's requests after 0.16.0 (plan 38: WP1, WP2; review 45: W1).
-- 0.17.0 "On the taskbar", the owner's requests after 0.16.1 (WP1, WP2; plan 40: WP3–WP5, review 50: M1; plan 41: WP6),
-  has its release commit, dated 2026-12-04 (REVIEW_NOTES entry 184 has its table). It came after the review session's
-  checks (reviews 47–53, nothing open), on the owner's word to this session. The tag `v0.17.0` and `main` are the review
-  session's, on the owner's word. Still with the owner: a listening with a chosen microphone, and the three questions
-  of entry 178 (設定 → 可攜 without 這台電腦 checked).
-- In progress: nothing. After 0.17.0 nothing is planned (the Neighbors requests and the small items wait for a plan); 1.0.0 keeps the installer, code signing and the Windows toast
-  with actions.
+- Released too: 0.17.0 "On the taskbar" on 2026-12-04 (release commit `3723146`, annotated tag `v0.17.0` on it, `main`
+  there; entry 184 has its table), the owner's requests after 0.16.1 (WP1, WP2; plan 40: WP3–WP5, review 50: M1; plan 41:
+  WP6).
+- 0.17.1, the owner's requests after 0.17.0 (plan 43: WP1, WP2) and plan 42 WP4 (the list of copies, the log's rows, the
+  voice choices' names), has its release commit, dated 2026-12-04 (REVIEW_NOTES entry 192 has its table). It came after
+  the review session's checks (reviews 54 and 55, nothing open), on the owner's word to this session. The tag `v0.17.1`
+  and `main` are the review session's, on the owner's word.
+- In progress: nothing on the branch. Next is 0.18.0 "Neighbors" (plan 42 WP1–WP3), which waits until the review session
+  says 0.17.1 is released. Plan 42 WP1's earlier local work was lost with a container (never pushed) and is written
+  again then. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
     has NoResize and no resize border, so its edge is its own (no resize cursor; Size, Maximize and Minimize greyed; no

@@ -9,6 +9,40 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (192) — Release commit for v0.17.1
+
+Run 302 (`5bf4dea`, entry 191) is green, and review 55 passes 0.17.1 on screen with nothing open. This is the release
+commit, made on the owner's word to me in this session ("yes", after I said 0.17.1 waits only for their word).
+
+- **What this commit changes (documents only, no code, no strings, no test):**
+  - `CHANGELOG.md`: "[0.17.1] – Unreleased" becomes "[0.17.1] – 2026-12-04" (the date in UTC, as the entries; in Taipei
+    it is already 2026-12-05).
+  - `FEATURES.md` §12: 0.17.1 is done, released 2026-12-04, with what review 54 found (the stack's tooltip).
+  - `docs/ROADMAP.md`: 0.17.1 released 2026-12-04; *Next* stays 0.18.0 "Neighbors".
+  - `CLAUDE.md` State, as in each release commit: 0.17.0 released (`3723146`, tag `v0.17.0` on it, `main` there, checked
+    on GitHub); 0.17.1 with its release commit, the tag and `main` yours; plan 42 WP1–WP3 next, once you say 0.17.1 is
+    released.
+- **The version:** `Directory.Build.props` says 0.17.1. The release workflow takes its notes from the "[0.17.1]"
+  section.
+- **Not in this commit:** the tag `v0.17.1` and `main`, yours on the owner's word.
+- **Plan 42 WP1:** the local branch with its Core part and the app's service (not pushed, as you asked) was lost when
+  this session was given a new container. I write it again once you say 0.17.1 is released.
+
+| What | Entry | Commit | Run |
+| --- | --- | --- | --- |
+| Plan 42 WP4, the list of copies, the log's rows, the voice choices | 186 | `b2a8be5` | 297 (red) |
+| WP4, the Name column counts the rows' own padding | 186 | `107d2ff` | 298 (hung, cancelled) |
+| WP4, the list's fit follows only the rows area | 187 | `4ca4a29` | with 299 |
+| Plan 43 WP1, the tab 傳送到電腦/同步; version 0.17.1 | 188 | `d615844` | 299 |
+| Plan 43 WP2, a shortcut missing on this PC drawn grey | 189 | `0953bb0` | 300 (red) |
+| WP2, two tests wait for the tile's own check | 190 | `7278d27` | 301 |
+| Review 54, a missing stack's tooltip | 191 | `5bf4dea` | 302 |
+| Release commit | 192 | this | — |
+
+This entry claims no run for its own commit; I read it after the push and say it in this session.
+
+---
+
 ## 2026-12-04 (191) — Review 54: a missing folder stack's tooltip line; run 301
 
 - **Run 301** (`7278d27`, entry 190) green: Core 1446/1446, App 795/795.

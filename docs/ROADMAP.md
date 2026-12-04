@@ -287,7 +287,7 @@ folder.
   entry for the bar unless Settings keeps it off them, the tray icon when the program runs as administrator, the
   microphone voice launch listens with, the linked copy marked in the sync window, each window's round buttons its own,
   and the names table opened from Settings ▸ Voice.
-- **0.17.1** (in progress): the owner's requests after 0.17.0 — the Settings tab *Send to PC / Sync*, and a shortcut
+- **0.17.1** (released 2026-12-04): the owner's requests after 0.17.0 — the Settings tab *Send to PC / Sync*, and a shortcut
   missing on this PC drawn grey; and three small items from the 0.17.0 checks.
 - **Next**: 0.18.0 "Neighbors" — each PC's network addresses in the sync place, the Neighbors map under Settings ▸
   Send to PC / Sync, and the Computer icon. Then 0.19.0 — sending to a Computer icon directly over WebRTC (signalled through the sync place, a STUN server

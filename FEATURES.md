@@ -1282,10 +1282,11 @@ unless Settings keeps it off them; the tray icon working when the program runs a
 可攜 without 這台電腦 checked waits for its cause). Then (plan 41) the names table opened from Settings ▸ Voice; and what
 the release check found (the voice window saying why a chosen microphone could not be used).
 
-**0.17.1** *(in progress)* — the owner's requests after 0.17.0 (plan 43) and three small items from the 0.17.0 checks
+**0.17.1** *(done, released 2026-12-04)* — the owner's requests after 0.17.0 (plan 43) and three small items from the 0.17.0 checks
 (plan 42 WP4): the Settings tab *Send to PC / Sync*; a shortcut missing on this PC drawn grey; the sync window's list
 of copies four rows high without a horizontal scroll bar, the log viewer's rows in the Windows 11 look, and the voice
-window's choices named for screen readers.
+window's choices named for screen readers; and what the review found (a missing folder stack's tooltip without "click
+to look for it").
 
 **Next** — 0.18.0 "Neighbors" (plan 42): each PC's network addresses in the sync place, the Neighbors map under
 Settings ▸ Send to PC / Sync, and the Computer icon; nothing is sent to an address, no socket is opened, no package is
