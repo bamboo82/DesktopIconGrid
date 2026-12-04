@@ -76,6 +76,42 @@ public sealed class NameLookWidthConverter : IMultiValueConverter
 }
 
 /// <summary>
+/// The 已連結 tag in the sync window's list of copies (0.17.0 WP4): visible on the linked copy's row only. The values are
+/// the row's copy and the dialog's <see cref="ViewModels.SyncViewModel.LinkedCopy"/>.
+/// </summary>
+public sealed class LinkedTagVisibilityConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        return values.Length >= 2 && ViewModels.SyncViewModel.IsLinkedRow(values[0] as Core.Sync.RemoteProfile, values[1] as Core.Sync.RemoteProfile)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// A row's name for screen readers in the sync window's list of copies (0.17.0 WP4,
+/// <see cref="ViewModels.SyncViewModel.RowName"/>): the values are the row's copy and the dialog's linked copy.
+/// </summary>
+public sealed class CopyRowNameConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        return values.Length >= 1 && values[0] is Core.Sync.RemoteProfile row
+            ? ViewModels.SyncViewModel.RowName(row, values.Length >= 2 ? values[1] as Core.Sync.RemoteProfile : null)
+            : string.Empty;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
 /// A line's height for its font size (0.16.0 WP4): what a widget's name moves up or down by a percent of
 /// (<see cref="Views.LookedText.LineFactor"/>).
 /// </summary>

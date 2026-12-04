@@ -24,6 +24,31 @@ public partial class SyncWindow : Window
 
     private SyncViewModel? ViewModel => DataContext as SyncViewModel;
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        BaseCopyRows();
+    }
+
+    /// <summary>
+    /// The copies' rows (0.17.0 WP4) take the setters of <c>CopyRow</c> (the name cell stretched to its column so the tag
+    /// stands at its right end, and each row named for screen readers) on top of the look's own GridView row. A list's own
+    /// item style replaces the one the Windows 11 look gives a GridView, so the style is based on that one; it comes with
+    /// the window's theme mode, set after the XAML loads (<see cref="DialogTheme.Apply"/>) and merged then or, as WPF may
+    /// defer it, once the window has a handle, so the base is taken here: in XAML, BasedOn would be fixed at load, to the
+    /// classic row. With the classic look the row is the theme style under any style anyway, so nothing is taken then.
+    /// </summary>
+    private void BaseCopyRows()
+    {
+        var rows = (Style)CopiesList.Resources["CopyRow"];
+        if (!rows.IsSealed && DialogTheme.UseFluent && TryFindResource(GridView.GridViewItemContainerStyleKey) is Style look)
+        {
+            rows.BasedOn = look;
+        }
+
+        CopiesList.ItemContainerStyle = rows;
+    }
+
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         if (ViewModel is { } viewModel)

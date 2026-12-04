@@ -9,6 +9,76 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (180) — Plan 40 WP4: 跨電腦同步's list marks the linked copy 已連結
+
+- **Runs:** 289 (`77bcbb4`, WP3, entry 179) green: Core 1430/1430, App 751/751. The round trip through the real recogniser
+  ran rather than returning early. The runner has an en-US recogniser and five en-US voices (Microsoft David Desktop, Zira
+  Desktop, David, Mark, Zira); David Desktop said *Calculator* in 1915 ms of sound, played into the stream in 20 ms pieces
+  at real-time pace, and SAPI answered *Calculator* at 0.99 after 2025 ms with no problem; its reads asked for 3040, 1920
+  and 1280 bytes (42 reads). The seven ways a listening ends each logged their order, for example Cancel: capture
+  stopped, cancel, read to the end, capture stopped, capture closed, engine disposed.
+- **One rule for the sync and the list** (`SyncService.LinkedCopy(copies, linkedName, linkedFileId)`, static, and
+  `LinkedCopyAmong(copies)` with this device's link, none while it is not linked): the copy with the linked file id, else
+  the first that is not a sync program's conflict copy and has the linked name, in any case. `FindLinkedAsync` (uploads,
+  the start-up check) calls it now, and the dialog's `LinkedCopy` is `LinkedCopyAmong(Profiles)`. The list's first
+  selection is that copy too; it was the first copy of the linked name, which could be a copy of another one kept under
+  that file name, or the other of two copies with one name on Drive.
+- **One case for you**, since the plan says a conflict copy never has the tag: the rule takes the copy with the linked
+  file id whatever it is, and one load does link a conflict copy's own file. When a conflict copy is loaded, the copy it
+  was made from is gone, and that copy's file name is held by a file that is no copy (another program's `config.json`),
+  the conflict copy is linked (`LoadAsync`, since 0.8.1). The uploads then go to it, and so does the tag. Every other
+  conflict copy is untagged, after loading one too (the link stays on the original). Never tagging a conflict copy would
+  need a case of its own, and then the tag and the uploads would disagree there, so I kept one rule, as the plan asks.
+  Say if you want it the other way.
+- **The view model:** `LinkedCopy` is told after every listing (`RefreshProfilesAsync`) and in `NotifyStateChanged`, which
+  ends every operation: save, overwrite, load, delete, unlink, sign-in, sign-out, and a change of place (the list is
+  cleared first). `IsLinkedRow` and `RowName` are static. Save as, Overwrite, Load, Unlink and Refresh are `internal` so
+  tests await them (the commands do not), as `ChooseFolderAsync` and `ConnectAsync` were.
+- **The cell** (`SyncWindow.xaml`): the 名稱 column's `CellTemplate` is a `DockPanel`: the tag (`LinkedTag`) docked right,
+  with border 1, corner radius 3, padding `5,0,5,1`, 8 units clear of the name, no fill, and its `BorderBrush` bound to its
+  text's `Foreground`, which comes from the row; a hidden copy of the tag at width 0; and the name (`CopyName`,
+  `CharacterEllipsis`) in the rest. The hidden copy keeps the tag's height in every row. The framed tag is 3 units taller
+  than a line, and 已連結 may fall back to a font whose line is taller than a Latin name's, so padding the name alone would
+  not have kept the rows level. The tag's visibility is a `MultiBinding` of the row's copy and the list's
+  `DataContext.LinkedCopy` (`LinkedTagVisibilityConverter`). The columns keep 230, 160 and 140.
+- **The row style and the Windows 11 look.** The plan's `HorizontalContentAlignment="Stretch"` and the rows' names are a
+  style (`CopyRow`, in the list's resources). A local `ItemContainerStyle` replaces the one the Windows 11 look gives a
+  GridView: its `ListView` style sets `ItemContainerStyle` to the `GridView.GridViewItemContainerStyleKey` resource, so the
+  rows would have lost that look. XAML could not base the style on it either: `BasedOn` is fixed when the XAML loads, and
+  the window's theme mode is set after that (`DialogTheme.Apply`, after `InitializeComponent`), its Fluent dictionary
+  merged then or, as WPF may defer it, once the window has a handle. `BaseCopyRows`, at `OnSourceInitialized`, therefore
+  bases `CopyRow` on the look's own row with the Windows 11 look and then gives it to the list. With the classic look the theme style is under
+  any style anyway. The classic row's cells were left-aligned (Aero2's GridView row sets no `HorizontalContentAlignment`);
+  Windows 11's were already stretched.
+- **Seen in passing, not changed:** the log window's rows (`AppLogWindow.xaml`) have a local `ItemContainerStyle` with no
+  base, so with the Windows 11 look they are classic rows. The same base would give them the look; yours to plan or leave.
+- **Screen readers:** each row's `AutomationProperties.Name` is `RowName` (`CopyRowNameConverter`, same two values): the
+  copy's name, or en `{0}, linked`, zh-Hant `{0}，已連結`, zh-Hans `{0}，已链接` on the linked one. Before, a row read as the
+  record's `ToString()` (`RemoteProfile { Name = Work, FileId = …, SavedAt = … }`). In passing too:
+  `TextSearch.TextPath="Name"`. Typing in the list searched that same text, which begins with `RemoteProfile` on every row.
+- **Strings:** `Sync_LinkedTag` (Linked / 已連結 / 已链接) and `Sync_LinkedRowName`. **Docs:** CHANGELOG [0.17.0]
+  *Changed*; FEATURES §9 *Linked copy*, and §12's 0.17.0 paragraph now names plan 40's three items.
+- **Tests:** Core 1436 (6 new, `LinkedCopyTests`): by file id whatever the name, the id winning over the name; by name in
+  any case without an id or with one no copy has; never a conflict copy by its name (`Work-LAPTOP`, or a copy of Home kept
+  under Work's file name); of two copies with one name, the one with the id; nothing without a name; and the service on a
+  folder finds the copy the list tags, and none after Unlink. App, new:
+  - `SyncLinkedTagTests`: the tag through Save as twice, Overwrite, Load, a sync program's copy listed and loaded (the tag
+    stays on Home and the notice says so), Refresh with the linked copy deleted by another PC (no row tagged, the line
+    under the buttons unchanged) and back, the first selection, Unlink, and a change of folder (no copy there tagged
+    until one is saved there); the view model and the rule agreeing on four copies; the tag's text and the rows' names in
+    the three languages, and both converters, unset values included.
+  - `DialogFitTests`: the Sync window at 100 % and 150 % in the three languages with the Windows 11 look, plus two cases in
+    the classic look. Two copies are saved through the dialog, Home and a 61-character name, which ends up linked. The tag
+    is on the linked row only, whole, at the column's right end, in the row's text colour, frame 1, no fill, inside its
+    row. The long name is cut with an ellipsis 8 units before the tag; Home is whole; both rows are as high. The rows'
+    names are checked as set and as the list's automation peer gives them. The row's template is the look's own, and the
+    tag stays when the row is selected.
+- **Not tested:** High Contrast, the dark look and a disabled list in the app (the frame takes the text's colour by binding,
+  checked for a normal and a selected row); Google Drive's list for real; Narrator or NVDA reading the rows (the peers'
+  names are checked); a column dragged narrower than the tag (the tag is then cut with the column; the plan keeps the
+  widths). For your look, as plan 40 lists it: the test copy with its folder, with several copies, the tag, a selected
+  row, a long name, and Load, Unlink and Save moving it.
+
 ## 2026-12-04 (179) — Plan 40 WP3: 設定 → 語音 chooses the microphone voice launch listens with
 
 - **Runs:** 288 (`830dfbe`, the correction of entry 178) green: Core 1409/1409, App 721/721. Its new test passed: Settings

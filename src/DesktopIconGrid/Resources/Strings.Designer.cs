@@ -7944,6 +7944,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0}, linked.
+        /// </summary>
+        public static string Sync_LinkedRowName {
+            get {
+                return ResourceManager.GetString("Sync_LinkedRowName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Linked.
+        /// </summary>
+        public static string Sync_LinkedTag {
+            get {
+                return ResourceManager.GetString("Sync_LinkedTag", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to This device is linked to "{0}".{1}.
         /// </summary>
         public static string Sync_LinkedTo {

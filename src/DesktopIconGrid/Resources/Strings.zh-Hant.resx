@@ -3233,4 +3233,10 @@ SHA-256：{3}
   <data name="Voice_MicrophoneGone" xml:space="preserve">
     <value>麥克風已中斷連接。</value>
   </data>
+  <data name="Sync_LinkedTag" xml:space="preserve">
+    <value>已連結</value>
+  </data>
+  <data name="Sync_LinkedRowName" xml:space="preserve">
+    <value>{0}，已連結</value>
+  </data>
 </root>

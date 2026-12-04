@@ -3233,4 +3233,10 @@ The place was not changed; what was copied stays there.</value>
   <data name="Voice_MicrophoneGone" xml:space="preserve">
     <value>The microphone was disconnected.</value>
   </data>
+  <data name="Sync_LinkedTag" xml:space="preserve">
+    <value>Linked</value>
+  </data>
+  <data name="Sync_LinkedRowName" xml:space="preserve">
+    <value>{0}, linked</value>
+  </data>
 </root>

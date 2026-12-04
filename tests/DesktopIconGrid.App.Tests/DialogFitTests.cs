@@ -1172,6 +1172,106 @@ public sealed class DialogFitTests(WpfThread wpf)
         });
     }
 
+    [Theory]
+    [InlineData("en-US", 1.0, true)]
+    [InlineData("en-US", 1.5, true)]
+    [InlineData("zh-Hant", 1.0, true)]
+    [InlineData("zh-Hant", 1.5, true)]
+    [InlineData("zh-Hans", 1.0, true)]
+    [InlineData("zh-Hans", 1.5, true)]
+    [InlineData("zh-Hant", 1.0, false)]
+    [InlineData("en-US", 1.5, false)]
+    public void Sync_shows_the_linked_copys_tag_whole_at_the_names_end_and_a_long_name_cut_before_it(string language, double scale, bool fluent)
+    {
+        // 0.17.0 WP4: 已連結 in a thin frame at the right end of the 名稱 column, in the row's own text colour; the name ends
+        // with an ellipsis 8 units before it; every row as high; each row named for screen readers; the look's own row kept.
+        const string longName = "Work and everything else I keep on the laptop for the weekends";
+        wpf.Invoke(() =>
+        {
+            var before = System.Threading.Thread.CurrentThread.CurrentUICulture;
+            var wasFluent = DialogTheme.UseFluent;
+            System.Threading.Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            DialogTheme.Configure(fluent);
+            Services.UiFonts.Configure(null, null, scale);
+            var folder = System.IO.Directory.CreateTempSubdirectory("dig-sync-tag-").FullName;
+            var dialog = SyncWindowStates.Make(SyncWindowStates.Folder, folder);
+            var viewModel = dialog.ViewModel;
+            var window = new SyncWindow { DataContext = viewModel };
+            try
+            {
+                window.Show();
+                SyncWindowStates.Settle(window);
+                foreach (var copy in new[] { "Home", longName })
+                {
+                    viewModel.NewProfileName = copy;
+                    var save = viewModel.SaveAsAsync(); // the last one saved is the linked one
+                    SyncWindowStates.Settle(window, () => save.IsCompleted && !viewModel.IsBusy);
+                }
+
+                var what = $"{language} at {scale:P0}, {(fluent ? "Windows 11" : "classic")} look";
+                var linked = Assert.IsType<Core.Sync.RemoteProfile>(viewModel.LinkedCopy);
+                Assert.Equal(longName, linked.Name);
+                var home = viewModel.Profiles.Single(p => p.Name == "Home");
+                var linkedRow = Assert.IsType<ListViewItem>(window.CopiesList.ItemContainerGenerator.ContainerFromItem(linked));
+                var homeRow = Assert.IsType<ListViewItem>(window.CopiesList.ItemContainerGenerator.ContainerFromItem(home));
+
+                // The tag: on the linked row only, whole, at the column's right end, in the row's text colour.
+                var tag = Visuals(linkedRow).OfType<Border>().Single(b => b.Name == "LinkedTag");
+                var tagText = Visuals(tag).OfType<TextBlock>().Single();
+                Assert.True(tag.IsVisible, $"{what}: the linked row has no tag");
+                Assert.False(Visuals(homeRow).OfType<Border>().Single(b => b.Name == "LinkedTag").IsVisible, $"{what}: Home has the tag");
+                Assert.Equal(Strings.Sync_LinkedTag, tagText.Text);
+                Assert.True(tagText.ActualWidth >= WholeWidth(tagText) - 0.5, $"{what}: the tag is cut: {tagText.ActualWidth} of {WholeWidth(tagText)}");
+                Assert.Same(tagText.Foreground, tag.BorderBrush);
+                Assert.Equal(((System.Windows.Media.SolidColorBrush)linkedRow.Foreground).Color, ((System.Windows.Media.SolidColorBrush)tagText.Foreground).Color);
+                Assert.Equal(new Thickness(1), tag.BorderThickness);
+                Assert.Null(tag.Background); // no fill
+
+                var cells = Visuals(linkedRow).OfType<GridViewRowPresenter>().Single();
+                var column = ((GridView)window.CopiesList.View).Columns[0];
+                var tagLeft = tag.TranslatePoint(default, cells).X;
+                var tagRight = tag.TranslatePoint(new Point(tag.ActualWidth, 0), cells).X;
+                Assert.True(tagRight <= column.ActualWidth + 0.5 && tagRight >= column.ActualWidth - 8, $"{what}: the tag ends at {tagRight}, the column at {column.ActualWidth}");
+                var tagTop = tag.TranslatePoint(default, linkedRow).Y;
+                Assert.True(tagTop >= 0 && tagTop + tag.ActualHeight <= linkedRow.ActualHeight + 0.5, $"{what}: the tag ({tagTop}, {tag.ActualHeight} high) is out of its row ({linkedRow.ActualHeight})");
+
+                // The long name: cut with an ellipsis, 8 units clear of the tag; Home whole.
+                var name = Visuals(linkedRow).OfType<TextBlock>().Single(t => t.Name == "CopyName");
+                Assert.Equal(TextTrimming.CharacterEllipsis, name.TextTrimming);
+                Assert.True(name.ActualWidth < WholeWidth(name) - 1, $"{what}: the long name is not cut: {name.ActualWidth} of {WholeWidth(name)}");
+                var nameRight = name.TranslatePoint(new Point(name.ActualWidth, 0), cells).X;
+                Assert.True(tagLeft - nameRight >= 8 - 0.5, $"{what}: the name ends at {nameRight}, the tag starts at {tagLeft}");
+                var homeName = Visuals(homeRow).OfType<TextBlock>().Single(t => t.Name == "CopyName");
+                Assert.True(homeName.ActualWidth >= WholeWidth(homeName) - 0.5, $"{what}: Home is cut");
+                Assert.True(Math.Abs(homeRow.ActualHeight - linkedRow.ActualHeight) < 0.5, $"{what}: the rows are {homeRow.ActualHeight} and {linkedRow.ActualHeight} high");
+
+                // Screen readers: the copy's name, and the linked one says so; the row is the look's own.
+                Assert.Equal(string.Format(Strings.Sync_LinkedRowName, longName), System.Windows.Automation.AutomationProperties.GetName(linkedRow));
+                Assert.Equal("Home", System.Windows.Automation.AutomationProperties.GetName(homeRow));
+                var rows = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(window.CopiesList).GetChildren()
+                    .OfType<System.Windows.Automation.Peers.ItemAutomationPeer>(); // not the header
+                Assert.Equal(["Home", string.Format(Strings.Sync_LinkedRowName, longName)], rows.Select(row => row.GetName())); // in the list's order
+                var look = Assert.IsType<Style>(window.CopiesList.TryFindResource(GridView.GridViewItemContainerStyleKey));
+                Assert.Same(look.Setters.OfType<Setter>().Single(s => s.Property == Control.TemplateProperty).Value, linkedRow.Template);
+
+                // Selected, it stays in the row's text colour.
+                viewModel.SelectedProfile = linked;
+                SyncWindowStates.Settle(window);
+                Assert.True(linkedRow.IsSelected);
+                Assert.Same(tagText.Foreground, tag.BorderBrush);
+                Assert.True(tag.IsVisible);
+            }
+            finally
+            {
+                window.Close();
+                Services.UiFonts.Configure(null);
+                DialogTheme.Configure(wasFluent);
+                System.Threading.Thread.CurrentThread.CurrentUICulture = before;
+                System.IO.Directory.Delete(folder, recursive: true);
+            }
+        });
+    }
+
     [Fact]
     public void Sync_scrolls_on_a_short_screen_with_Close_in_sight()
     {

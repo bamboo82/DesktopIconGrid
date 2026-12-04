@@ -107,10 +107,52 @@
         <!-- Copies -->
         <GroupBox Header="{x:Static r:Strings.Sync_Copies}" Margin="0,10,0,0" Padding="8" IsEnabled="{Binding IsConnected}">
           <StackPanel>
-            <ListView Height="150" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}">
+            <ListView x:Name="CopiesList" Height="150" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                      TextSearch.TextPath="Name">
+              <ListView.Resources>
+                <!-- The rows (0.17.0 WP4): the name cell stretched to its column, so the tag stands at its right end, and
+                     each row named for screen readers by its copy's name (", linked" on the linked one's). Given to the list
+                     in SyncWindow.BaseCopyRows, on top of the look's own row. -->
+                <Style x:Key="CopyRow" TargetType="ListViewItem">
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                  <Setter Property="AutomationProperties.Name">
+                    <Setter.Value>
+                      <MultiBinding Converter="{StaticResource CopyRowName}">
+                        <Binding />
+                        <Binding Path="DataContext.LinkedCopy" RelativeSource="{RelativeSource AncestorType=ListView}" />
+                      </MultiBinding>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </ListView.Resources>
               <ListView.View>
                 <GridView>
-                  <GridViewColumn Header="{x:Static r:Strings.Common_Name}" Width="230" DisplayMemberBinding="{Binding Name}" />
+                  <GridViewColumn Header="{x:Static r:Strings.Common_Name}" Width="230">
+                    <GridViewColumn.CellTemplate>
+                      <DataTemplate>
+                        <!-- The linked copy's row: 已連結 in a thin frame at the column's right end, frame and text in the
+                             row's own text colour; the name ends with an ellipsis 8 units before it, and the tag is never
+                             cut. Every row holds the tag's height at no width (hidden), so the tag makes no row higher,
+                             whatever font its text falls back to. -->
+                        <DockPanel>
+                          <Border x:Name="LinkedTag" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="5,0,5,1" BorderThickness="1"
+                                  CornerRadius="3" VerticalAlignment="Center" BorderBrush="{Binding Foreground, ElementName=LinkedTagText}">
+                            <Border.Visibility>
+                              <MultiBinding Converter="{StaticResource LinkedTagVisibility}">
+                                <Binding />
+                                <Binding Path="DataContext.LinkedCopy" RelativeSource="{RelativeSource AncestorType=ListView}" />
+                              </MultiBinding>
+                            </Border.Visibility>
+                            <TextBlock x:Name="LinkedTagText" Text="{x:Static r:Strings.Sync_LinkedTag}" />
+                          </Border>
+                          <Border DockPanel.Dock="Right" Width="0" Visibility="Hidden" Padding="0,0,0,1" BorderThickness="0,1">
+                            <TextBlock Text="{x:Static r:Strings.Sync_LinkedTag}" />
+                          </Border>
+                          <TextBlock x:Name="CopyName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                      </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                  </GridViewColumn>
                   <GridViewColumn Header="{x:Static r:Strings.Sync_Saved}" Width="160" DisplayMemberBinding="{Binding SavedAtLocal, StringFormat=g}" />
                   <GridViewColumn Header="{x:Static r:Strings.Sync_SavedBy}" Width="140" DisplayMemberBinding="{Binding SavedBy}" />
                 </GridView>

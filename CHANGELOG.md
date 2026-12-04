@@ -31,6 +31,10 @@ as before.
   icon and a second start bring a minimised bar back too. A floating bar with *Lock grid* on keeps a minimise box for
   this, and still cannot be resized. A bar docked to a screen edge is not minimised: its button only brings it forward.
 - An auto-hidden bar comes out whenever it is activated: from its taskbar button, and when a dialog of its own closes.
+- Sync across PCs: the copy this device is linked to is marked *Linked* in the list of copies, at the right of its name,
+  so it is found without reading the line under the buttons. The mark moves at once with a save, an overwrite, a load
+  and an unlink, and shows the copy the uploads go to (a sync program's conflict copy of it is not marked). A screen
+  reader reads each row by its copy's name, with ", linked" on that one, rather than as the copy's internal record.
 
 ### Fixed
 

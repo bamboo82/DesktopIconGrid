@@ -1071,6 +1071,19 @@ Keeps named copies of the settings and icons where several PCs can share them: o
   automatically a few seconds after they happen, and at startup the app offers to load the
   copy when another device saved a newer version. Auto-upload never overwrites a newer copy
   from another device; it reports the conflict instead so the user chooses in the dialog.
+  Since 0.17.0 (the owner's request) the list marks it: in the *Name* cell of its row, at the column's right end, a tag
+  *Linked* (已連結, 已链接) in a thin frame (border 1, corner radius 3, no fill), frame and text in the row's own text
+  colour so a selected row, a disabled list and High Contrast stay readable, in the list's font. The name takes the rest
+  of the cell and ends with an ellipsis at least 8 units before the tag, which is never cut; every row keeps the tag's
+  height, so the tag makes no row higher. The columns keep their widths. Which row: the copy whose file is the linked
+  file, else the first copy of the linked name that is not a sync program's conflict copy (any case) — one rule
+  (`SyncService.LinkedCopy`) that the uploads and the start-up check use too, so the mark is always on the copy the
+  uploads go to; the list's first selection is that copy as well. A conflict copy of it (`Work-LAPTOP`) is not marked,
+  and loading one keeps the mark on the copy it was made from, as the link stays there. The mark follows the link at
+  once after *Save*, *Overwrite*, *Load*, *Unlink*, a change of place and *Refresh*; no row has it while the device is not
+  linked or the linked copy is not in the list (another PC deleted it). A screen reader reads each row by its copy's
+  name, the linked one's as *Work, linked* (工作，已連結; 工作，已链接); typing a name's first letters in the list finds
+  it. The line under the buttons is unchanged.
 - **Account access**: Google's OAuth flow for installed apps (browser sign-in, loopback
   redirect, PKCE) with the `drive.file` scope. Tokens are stored encrypted (DPAPI) and renewed
   automatically; the user signs in again only if Google revokes the refresh token.
@@ -1233,7 +1246,10 @@ too; the sync window shows only what belongs to the place chosen for the copies;
 account line's state kept clear of its arrow).
 
 **0.17.0 "On the taskbar"** *(in progress)* — the owner's requests after 0.16.1: the bar on the taskbar and in Alt+Tab
-unless Settings keeps it off them; the tray icon working when the program runs as administrator.
+unless Settings keeps it off them; the tray icon working when the program runs as administrator. Then three more (plan
+40): the microphone voice launch listens with, chosen under Settings ▸ Voice; the copy this device is linked to marked
+*Linked* in the sync window's list; and each window's round buttons kept to that window (the owner's report of 設定 →
+可攜 showing neither choice waits for its cause).
 
 **Next** — nothing planned yet.
 

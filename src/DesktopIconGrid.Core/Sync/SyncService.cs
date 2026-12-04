@@ -427,6 +427,44 @@ public sealed class SyncService
     public async Task<RemoteProfile?> FindLinkedProfileAsync(CancellationToken cancellationToken) =>
         (await ExclusiveAsync(copies => FindLinkedAsync(copies, cancellationToken), cancellationToken).ConfigureAwait(false)).Linked;
 
+    /// <summary>
+    /// Which of <paramref name="copies"/> is the copy linked as <paramref name="linkedName"/>: the one whose file id is
+    /// <paramref name="linkedFileId"/>, else the first that is not a sync program's conflict copy and has that name, in any
+    /// case; none when no name is linked or no copy is it. One rule for the sync (uploads, the startup check) and for the
+    /// dialog's list (its 已連結 tag, its first selection), so the two cannot disagree (0.17.0 WP4).
+    /// </summary>
+    public static RemoteProfile? LinkedCopy(IEnumerable<RemoteProfile> copies, string? linkedName, string? linkedFileId)
+    {
+        ArgumentNullException.ThrowIfNull(copies);
+        if (string.IsNullOrWhiteSpace(linkedName))
+        {
+            return null;
+        }
+
+        RemoteProfile? byName = null;
+        foreach (var copy in copies)
+        {
+            if (linkedFileId is not null && string.Equals(copy.FileId, linkedFileId, StringComparison.Ordinal))
+            {
+                return copy;
+            }
+
+            if (byName is null && !copy.IsConflictCopy && string.Equals(copy.Name, linkedName, StringComparison.OrdinalIgnoreCase))
+            {
+                byName = copy;
+            }
+        }
+
+        return byName;
+    }
+
+    /// <summary>
+    /// The copy among <paramref name="copies"/> this device is linked to, by
+    /// <see cref="LinkedCopy(IEnumerable{RemoteProfile}, string?, string?)"/>; none while it is not linked.
+    /// </summary>
+    public RemoteProfile? LinkedCopyAmong(IEnumerable<RemoteProfile> copies) =>
+        IsLinked ? LinkedCopy(copies, Settings.LinkedProfile, Settings.LinkedFileId) : null;
+
     /// <summary>The linked copy and the copies a sync program kept of it, read while the link cannot change.</summary>
     private async Task<(RemoteProfile? Linked, IReadOnlyList<RemoteProfile> ConflictCopies)> FindLinkedAsync(IDriveClient copies, CancellationToken cancellationToken)
     {
@@ -436,8 +474,7 @@ public sealed class SyncService
         }
 
         var profiles = await ListAsync(copies, cancellationToken).ConfigureAwait(false);
-        var linked = profiles.FirstOrDefault(p => Settings.LinkedFileId is not null && string.Equals(p.FileId, Settings.LinkedFileId, StringComparison.Ordinal))
-                     ?? profiles.FirstOrDefault(p => !p.IsConflictCopy && string.Equals(p.Name, Settings.LinkedProfile, StringComparison.OrdinalIgnoreCase));
+        var linked = LinkedCopy(profiles, Settings.LinkedProfile, Settings.LinkedFileId);
         var conflictCopies = profiles
             .Where(p => p.IsConflictCopy && p != linked && string.Equals(p.NameInside, Settings.LinkedProfile, StringComparison.OrdinalIgnoreCase))
             .ToList();

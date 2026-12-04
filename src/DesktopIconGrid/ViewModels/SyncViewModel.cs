@@ -307,6 +307,27 @@ public sealed class SyncViewModel : ObservableObject
 
     public ObservableCollection<RemoteProfile> Profiles { get; } = [];
 
+    /// <summary>
+    /// The copy in the list this device is linked to (0.17.0 WP4): its row says 已連結. Found by the rule the sync itself
+    /// uses (<see cref="SyncService.LinkedCopy(IEnumerable{RemoteProfile}, string?, string?)"/>), so the tag and the
+    /// uploads cannot disagree; none while this device is not linked or that copy is not in the list. Told again after
+    /// every listing and every operation of the dialog.
+    /// </summary>
+    public RemoteProfile? LinkedCopy => Service.LinkedCopyAmong(Profiles);
+
+    /// <summary>The row of <paramref name="row"/> is the linked copy's (<see cref="LinkedCopy"/>).</summary>
+    internal static bool IsLinkedRow(RemoteProfile? row, RemoteProfile? linkedCopy) => row is not null && row == linkedCopy;
+
+    /// <summary>
+    /// A row's name for screen readers (0.17.0 WP4): the copy's name, with ", linked" on the linked copy's row. Before, a
+    /// row read as the record itself, its file id included.
+    /// </summary>
+    internal static string RowName(RemoteProfile row, RemoteProfile? linkedCopy)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return IsLinkedRow(row, linkedCopy) ? string.Format(Strings.Sync_LinkedRowName, row.Name) : row.Name;
+    }
+
     public RemoteProfile? SelectedProfile
     {
         get => _selectedProfile;
@@ -491,7 +512,8 @@ public sealed class SyncViewModel : ObservableObject
         });
     }
 
-    private Task RefreshAsync() => RunAsync(Strings.Sync_LoadingCopies, async ct =>
+    /// <summary>Lists the copies again (tests await it; the command does not).</summary>
+    internal Task RefreshAsync() => RunAsync(Strings.Sync_LoadingCopies, async ct =>
     {
         await RefreshProfilesAsync(ct);
         StatusText = Profiles.Count switch
@@ -502,7 +524,8 @@ public sealed class SyncViewModel : ObservableObject
         };
     });
 
-    private Task SaveAsAsync()
+    /// <summary>Saves the bar as the copy named in the box (tests await it; the command does not).</summary>
+    internal Task SaveAsAsync()
     {
         string name;
         try
@@ -525,7 +548,8 @@ public sealed class SyncViewModel : ObservableObject
         return SaveToAsync(name, existing?.FileId);
     }
 
-    private Task OverwriteAsync()
+    /// <summary>Replaces the selected copy with the bar, after asking (tests await it; the command does not).</summary>
+    internal Task OverwriteAsync()
     {
         if (SelectedProfile is not { } selected)
         {
@@ -554,7 +578,8 @@ public sealed class SyncViewModel : ObservableObject
         StatusText = string.Format(Strings.Sync_SavedLinked, saved.Name);
     });
 
-    private Task LoadAsync()
+    /// <summary>Loads the selected copy, after asking (tests await it; the command does not).</summary>
+    internal Task LoadAsync()
     {
         if (SelectedProfile is not { } selected)
         {
@@ -597,7 +622,8 @@ public sealed class SyncViewModel : ObservableObject
         });
     }
 
-    private Task UnlinkAsync() => RunAsync(WaitingStatus(), async ct =>
+    /// <summary>Unlinks this device (tests await it; the command does not).</summary>
+    internal Task UnlinkAsync() => RunAsync(WaitingStatus(), async ct =>
     {
         await Service.UnlinkAsync(ct); // after an upload that is running, which would link this device again
         StatusText = Strings.Sync_Unlinked;
@@ -628,8 +654,8 @@ public sealed class SyncViewModel : ObservableObject
             Profiles.Add(profile);
         }
 
-        SelectedProfile = Profiles.FirstOrDefault(p => p.FileId == selectedId)
-                          ?? Profiles.FirstOrDefault(p => string.Equals(p.Name, Settings.LinkedProfile, StringComparison.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(LinkedCopy));
+        SelectedProfile = Profiles.FirstOrDefault(p => p.FileId == selectedId) ?? LinkedCopy; // first the tagged one (0.17.0 WP4)
     }
 
     /// <summary>How an operation of the dialog ended.</summary>
@@ -690,6 +716,7 @@ public sealed class SyncViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGoogleNotConnected));
         OnPropertyChanged(nameof(ConnectionText));
         OnPropertyChanged(nameof(LinkedText));
+        OnPropertyChanged(nameof(LinkedCopy)); // a save, a load, an unlink or a change of place moves it
         OnPropertyChanged(nameof(HasCredentials));
         OnPropertyChanged(nameof(ShowCredentials));
         CommandManager.InvalidateRequerySuggested();
