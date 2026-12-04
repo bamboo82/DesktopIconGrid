@@ -109,9 +109,9 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   voice choices' names), has its release commit, dated 2026-12-04 (REVIEW_NOTES entry 192 has its table). It came after
   the review session's checks (reviews 54 and 55, nothing open), on the owner's word to this session. The tag `v0.17.1`
   and `main` are the review session's, on the owner's word.
-- In progress: nothing on the branch. Next is 0.18.0 "Neighbors" (plan 42 WP1–WP3), which waits until the review session
-  says 0.17.1 is released. Plan 42 WP1's earlier local work was lost with a container (never pushed) and is written
-  again then. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
+- In progress: 0.18.0 "Neighbors" (plan 42): WP1 (entries 193–195, review 56 N1–N4), WP2 the map (entries 196–197) and
+  WP3 the Computer icon (entry 198) are on the branch, run 310 green; waiting for the review session's findings. No
+  release commit before its go. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
     has NoResize and no resize border, so its edge is its own (no resize cursor; Size, Maximize and Minimize greyed; no
