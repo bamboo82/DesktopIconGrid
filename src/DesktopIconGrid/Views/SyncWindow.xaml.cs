@@ -21,9 +21,11 @@ public partial class SyncWindow : Window
         DataContextChanged += (_, _) => PlaceAccount();
         AccountLine.SizeChanged += (_, _) => FitAccountLineHeader();
         CopiesList.SizeChanged += (_, _) => FitCopiesList();
+        // Only what the columns' widths cannot change: the rows area's width (the vertical bar coming or going) and its
+        // height. Following the extent as well went round in a loop, the column changing the extent it was sized from.
         CopiesList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, e) =>
         {
-            if (e.ExtentWidthChange != 0 || e.ViewportWidthChange != 0 || e.ExtentHeightChange != 0)
+            if (e.ViewportWidthChange != 0 || e.ViewportHeightChange != 0)
             {
                 FitCopiesList();
             }
@@ -32,11 +34,11 @@ public partial class SyncWindow : Window
             Dispatcher.BeginInvoke(FitCopiesList, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
-    /// <summary>The copies the list shows at once (0.18.0 plan 42 WP4): more scroll.</summary>
+    /// <summary>The copies the list shows at once (0.17.1, plan 42 WP4): more scroll.</summary>
     internal const int CopiesShown = 4;
 
     /// <summary>
-    /// Sizes the list of copies (0.18.0 plan 42 WP4): four rows high, measured on a row as the look draws it (before
+    /// Sizes the list of copies (0.17.1, plan 42 WP4): four rows high, measured on a row as the look draws it (before
     /// there is one, a line of the list's font with the look's padding stands in), and the 名稱 column taking the width
     /// the other two leave, with the vertical scroll bar's width kept free whether it shows or not, so no horizontal
     /// scroll bar comes with the vertical one and nothing moves when the fifth copy arrives. Run when the list's size,
@@ -51,12 +53,17 @@ public partial class SyncWindow : Window
             return;
         }
 
-        // The rows are wider than their columns by the look's padding and margins: with rows, the scroll viewer's own
-        // extent says by how much; without, nothing can scroll sideways, and the columns only have to fit.
+        // The rows are wider than their columns by the look's margins and padding: where the first row's cells start in
+        // the rows area, taken on both sides. The rows area's width less the bar's room is the same with the bar or
+        // without, and none of it follows the columns, so setting the width changes nothing it was measured from.
         var bar = scroller.ComputedVerticalScrollBarVisibility == Visibility.Visible ? 0 : SystemParameters.VerticalScrollBarWidth;
-        var name = CopiesList.Items.Count > 0 && scroller.ExtentWidth > 0
-            ? Math.Floor(view.Columns[0].ActualWidth + scroller.ViewportWidth - bar - scroller.ExtentWidth - 1)
-            : Math.Floor(rowsArea.ActualWidth - bar - view.Columns.Skip(1).Sum(column => column.ActualWidth) - 2);
+        var inset = CopiesList.Items.Count > 0
+            && CopiesList.ItemContainerGenerator.ContainerFromIndex(0) is ListViewItem firstRow
+            && VisualSearch.FirstOf<GridViewRowPresenter>(firstRow) is { } cells
+            && cells.IsVisible
+                ? Math.Max(0, cells.TranslatePoint(default, rowsArea).X + scroller.HorizontalOffset)
+                : 0;
+        var name = Math.Floor(rowsArea.ActualWidth - bar - view.Columns.Skip(1).Sum(column => column.ActualWidth) - (2 * inset) - 2);
         if (name > 80 && Math.Abs(view.Columns[0].Width - name) >= 1)
         {
             view.Columns[0].Width = name;

@@ -54,7 +54,7 @@
         </ContextMenu>
       </ListView.ContextMenu>
       <ListView.Resources>
-        <!-- The rows: the level's colour and the message as a tooltip, on top of the look's own row (0.18.0 plan 42 WP4),
+        <!-- The rows: the level's colour and the message as a tooltip, on top of the look's own row (0.17.1, plan 42 WP4),
              given to the list in AppLogWindow.OnSourceInitialized. -->
         <Style x:Key="LogRow" TargetType="ListViewItem">
           <Setter Property="ToolTip" Value="{Binding Message}" />

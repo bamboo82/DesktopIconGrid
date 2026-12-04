@@ -9,6 +9,24 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (187) — Plan 42 WP4, second fix: the list's fit follows only the rows area
+
+- **Runs:** 297 (`b2a8be5`) red on my list test, six of six (entry 186 called it 295: it was 297). 298 (`107d2ff`, the
+  first fix) stayed in the Test step for over 20 minutes; I cancelled it. My reading: that fix sized *Name* from the scroll
+  viewer's extent and ran again when the extent changed, and the extent follows *Name*'s own width, so the window's layout
+  never settled and the test's wait for an idle dispatcher never came. Nothing was read from it.
+- **Change** (`SyncWindow.FitCopiesList`): *Name* is the rows area's width less the room kept for the vertical bar, less
+  the other two columns, less twice the inset of the first row's cells in the rows area (the look's margin and padding,
+  taken as equal on both sides), less 2. None of that follows the columns: the rows area less the bar's room is the same
+  with the bar or without. The fit runs on the list's size, its rows being made, and a change of the viewport's width or
+  height only, no longer on the extent. The height part is unchanged.
+- **Also:** the WP4 comments and the test's summary say 0.17.1 where they said 0.18.0 (plan 43 puts WP4's three items
+  into 0.17.1); FEATURES and the version itself change in the next commit.
+- **Tests:** unchanged (`SmallItemsTests`); Core 1436/1436.
+- **Not tested:** a look whose row has unequal left and right insets (neither of ours).
+
+---
+
 ## 2026-12-04 (186) — Plan 42 WP4: the list of copies, the log's rows, the voice choices
 
 - **Runs:** 294 (`3723146`, the 0.17.0 release commit, entry 184) green: Core 1436/1436, App 775/775. Entry 185 has the

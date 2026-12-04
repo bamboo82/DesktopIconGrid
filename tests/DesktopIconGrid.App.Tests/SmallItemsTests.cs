@@ -15,7 +15,7 @@ using DesktopIconGrid.Views;
 
 namespace DesktopIconGrid.App.Tests;
 
-/// <summary>0.18.0 plan 42 WP4: the sync window's list of copies, the log window's rows, the voice window's choices.</summary>
+/// <summary>0.17.1 (plan 42 WP4): the sync window's list of copies, the log window's rows, the voice window's choices.</summary>
 [Collection(WpfWindowsCollection.Name)]
 public sealed class SmallItemsTests(WpfThread wpf)
 {
