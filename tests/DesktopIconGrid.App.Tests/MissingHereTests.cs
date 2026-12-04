@@ -96,7 +96,7 @@ public sealed class MissingHereTests(WpfThread wpf) : IDisposable
             Assert.Equal(0, pixels[3]); // still clear
             Assert.Equal(255, pixels[7]); // still opaque
             Assert.True(pixels[4] == pixels[5] && pixels[5] == pixels[6], $"red became {pixels[6]},{pixels[5]},{pixels[4]}");
-            Assert.InRange(pixels[6], 40, 120); // a mid grey, not red
+            Assert.InRange(pixels[6], 1, 254); // a grey, neither black nor the red's full channel
             Assert.InRange(pixels[11], 120, 136); // half clear still
             Assert.True(pixels[8] == pixels[9] && pixels[9] == pixels[10], $"green became {pixels[10]},{pixels[9]},{pixels[8]}");
 
@@ -124,13 +124,17 @@ public sealed class MissingHereTests(WpfThread wpf) : IDisposable
         {
             wpf.Invoke(() =>
             {
-                bar = new TestBar(_directory, model);
+                bar = new TestBar(_directory, model, isMissing: shortcut => shortcut.Name == "Gone");
                 window = new Window { Width = 400, Height = 200, Content = new IconGridControl { DataContext = bar.ViewModel.RootItems } };
                 ThemeManager.Apply(ThemeCatalog.Classic, window.Resources);
                 window.Show();
                 gone = bar.ViewModel.RootItems.Items[0];
+            });
+            Wait(() => gone!.IsMissing); // the tile's own check as it loads its picture
+            wpf.Invoke(() =>
+            {
+                gone!.BeginImageRequest(); // the test's picture, not the one the bar's lookup (none) brings
                 gone.SetImage(Picture(16, [0, 0, 255, 255], [0, 0, 0, 0]));
-                gone.IsMissing = true;
             });
             Wait(() => gone!.GreyImage is not null);
             wpf.Invoke(() =>

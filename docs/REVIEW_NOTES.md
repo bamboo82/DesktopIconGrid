@@ -9,6 +9,33 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (190) — Runs 299 and 300; the tab widths; two WP2 tests fixed
+
+- **Run 299** (`d615844`, entries 187 and 188) green: Core 1436/1436, App 783/783. The list of copies' six cases pass with
+  the second fix, and nothing hangs.
+- **The seven tabs, measured** (`SettingsTabWidthsTests`, in the dialog's units; a dialog text size scales the dialog
+  whole, so the row is the same at 150 % in its own units). All fit on one line:
+
+  | Language, text size | Tabs end at | Room | Widths |
+  | --- | --- | --- | --- |
+  | English 100 % | 435 of 476 | 41 | Appearance 77, Window 58, Keys 38, Voice 42, General 54, Send to PC / Sync 108, Portable 58 |
+  | English 150 % | 436 of 481 | 45 | the same, General 55 |
+  | zh-Hant 100 % / 150 % | 331 of 476 / 481 | 145 / 150 | five of 38, 傳送到電腦/同步 103, 可攜 38 |
+  | zh-Hans 100 % / 150 % | 331 of 476 / 481 | 145 / 150 | five of 38, 发送到电脑/同步 103, 便携 38 |
+
+  `DialogFitTests`' one-row check passes at 90, 100 and 150 % in the three languages. Nothing was shortened or wrapped.
+- **Run 300** (`0953bb0`, WP2, entry 189) red on two of my new tests, Core 1446/1446, App 793/795:
+  - `The_grey_picture_keeps_what_was_see_through_see_through`: WPF's grey of pure red is 127; I had guessed 40–120. The
+    test now asks for a grey (red, green and blue equal) that is neither black nor full; clear and half-clear stay as
+    they were asserted.
+  - `A_missing_tile_draws_…`: the test set the picture and the mark while the tile's own first picture lookup and check
+    were still on the icon worker; they came back after and put the bar's answers in (no picture, not missing). The test
+    now lets the tile's own check mark it (the bar's check says "Gone" is missing), then gives it a picture as a newer
+    lookup would. The code is unchanged: in the bar the picture and the mark arrive in either order and each asks for
+    the grey copy when the other is there.
+
+---
+
 ## 2026-12-04 (189) — Plan 43 WP2: a shortcut missing on this PC is drawn grey
 
 - **Runs:** the run of `d615844` (entries 187 and 188) was still going when I pushed this; the next entry has both.
