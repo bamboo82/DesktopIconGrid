@@ -40,7 +40,14 @@ internal sealed class RecordingDialogs : IDialogService
     /// <summary>What "the user" saves in Settings; <see langword="null"/> cancels.</summary>
     public Func<LauncherSettings, LocalSettings, SettingsResult?> SettingsAnswer { get; set; } = (_, _) => null;
 
-    public SettingsResult? ShowSettings(LauncherSettings current, LocalSettings local) => SettingsAnswer(current, local);
+    public SettingsResult? ShowSettings(LauncherSettings current, LocalSettings local, LauncherViewModel? names = null)
+    {
+        NamesForSettings = names;
+        return SettingsAnswer(current, local);
+    }
+
+    /// <summary>The bar whose names table Settings' Voice tab would open (0.17.0 plan 41 WP6).</summary>
+    public LauncherViewModel? NamesForSettings { get; private set; }
 
     /// <summary>The text of the last question asked.</summary>
     public string? LastMessage { get; private set; }

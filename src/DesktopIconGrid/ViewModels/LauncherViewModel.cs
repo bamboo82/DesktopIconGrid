@@ -1967,7 +1967,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     public void OpenSettings()
     {
-        var edited = _dialogs.ShowSettings(Model.Settings.Clone(), Local.Clone());
+        var edited = _dialogs.ShowSettings(Model.Settings.Clone(), Local.Clone(), this); // this bar's names table, from the Voice tab (plan 41 WP6)
         if (edited is null)
         {
             return;

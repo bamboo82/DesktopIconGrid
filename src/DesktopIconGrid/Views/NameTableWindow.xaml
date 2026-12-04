@@ -67,7 +67,7 @@
       <DataGrid.Columns>
         <DataGridTextColumn Header="{x:Static r:Strings.Names_Given}" Width="160" MinWidth="120" SortMemberPath="GivenName"
                             Binding="{Binding GivenName, UpdateSourceTrigger=PropertyChanged}" />
-        <DataGridTextColumn Header="{x:Static r:Strings.Names_AlsoSay}" Width="120" MinWidth="90" SortMemberPath="AlsoSay"
+        <DataGridTextColumn x:Name="AlsoSayColumn" Header="{x:Static r:Strings.Names_AlsoSay}" Width="120" MinWidth="90" SortMemberPath="AlsoSay"
                             Binding="{Binding AlsoSay, UpdateSourceTrigger=PropertyChanged}" />
         <DataGridTextColumn Header="{x:Static r:Strings.Names_Original}" Width="120" MinWidth="90" IsReadOnly="True" Binding="{Binding OriginalName}" />
         <DataGridTextColumn Header="{x:Static r:Strings.Names_Kind}" Width="110" MinWidth="72" IsReadOnly="True" Binding="{Binding Kind}" />

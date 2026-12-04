@@ -7188,6 +7188,33 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Voice phrases:.
+        /// </summary>
+        public static string Settings_VoicePhrases {
+            get {
+                return ResourceManager.GetString("Settings_VoicePhrases", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Edit names and phrases….
+        /// </summary>
+        public static string Settings_VoicePhrasesEdit {
+            get {
+                return ResourceManager.GetString("Settings_VoicePhrasesEdit", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Voice launch listens for each icon's name and for the phrases in this table's "A [rest of string was truncated]";.
+        /// </summary>
+        public static string Settings_VoicePhrasesHint {
+            get {
+                return ResourceManager.GetString("Settings_VoicePhrasesHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Hold the hotkey and say the name of an icon or a workspace. The bar listens only [rest of string was truncated]";.
         /// </summary>
         public static string Settings_VoiceTabHint {

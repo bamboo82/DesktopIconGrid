@@ -658,7 +658,9 @@ Both dialogs follow the reference layout: a labelled form, an icon preview with
 
 ### 6.1 Edit names table
 
-Options menu (▸) or tray → *Edit names…* lists every item on the bar in one grid: *Given
+Options menu (▸) or tray → *Edit names…*, or *Edit names and phrases…* under Settings ▸ Voice (0.17.0; there the
+table opens over Settings at the first row's *Also say (voice)* cell, its *Save* applies at once, and Settings' own
+*Save* or *Cancel* afterwards keeps it), lists every item on the bar in one grid: *Given
 name* (editable), *Original name* (what the item would be called automatically: the file name
 of a shortcut, the kind of a special icon), *Kind*, *In group*, *Colour tag* (0.7.0), *Modified*
 (when the item was added or last edited) and *Location*. *Show:* above the grid narrows it to the
@@ -740,6 +742,10 @@ paused command tile still asks, and a shortcut's questions still come).
   (*Microphone: name*), and, when the chosen one is not connected, says that Windows' default listens in its place.
   The log has one line per listening with the device's name and why that one: the chosen one, Windows' default, or
   Windows' default in place of the chosen one. The Microphone tile keeps acting on Windows' default microphone.
+- Voice phrases (0.17.0, the owner's request): *Voice phrases* in Settings ▸ Voice, under the microphone, a button
+  *Edit names and phrases…* (always enabled) with a hint: it opens the names table (§6.1) over Settings, the *Also say
+  (voice)* column in view and the first row's cell focused. What the table saves is saved at once and stays whatever
+  Settings is closed with; the next listening listens for it.
 - Engine: Windows' desktop recognisers (SAPI) through Microsoft's `System.Speech` package, on the device. No
   audio and nothing that was said is stored, logged or sent; the log has the number of answers and the best
   confidence. A name the recogniser has no pronunciation for is left out of the list (it needs an *Also say*
@@ -931,7 +937,7 @@ The dialog (0.11.0) has seven tabs: *Appearance* (theme, background, bar backgro
 size, spacing, labels, Chinese text, then *Bar text* and *Dialog and menu text*, each with a font, a text size and a
 sample, since 0.14.0), *Window* (open with, the window check boxes, start with
 Windows, dock to an edge), *Keys* (the show/hide and show-at-pointer hotkeys, the keys in the bar), *Voice* (the voice
-hotkey and language, since 0.17.0 the microphone under them, the box filling the field column, a long name cut with an
+hotkey and language, since 0.17.0 the microphone under them and the button to the names table under that, the box filling the field column, a long name cut with an
 ellipsis in the closed box and whole in its list; one hint), *General* (language), *Send to PC* (this PC's name, receiving, the receive folder and
 sync, since 0.14.0) and *Portable* (the data location: on *General* in 0.13.0, a tab of its own, the last, since
 0.14.0). Save and Cancel stay under every tab. A tab with a value that cannot be saved shows ⚠ before
@@ -1254,7 +1260,7 @@ account line's state kept clear of its arrow).
 unless Settings keeps it off them; the tray icon working when the program runs as administrator. Then three more (plan
 40): the microphone voice launch listens with, chosen under Settings ▸ Voice; the copy this device is linked to marked
 *Linked* in the sync window's list; and each window's round buttons kept to that window (the owner's report of 設定 →
-可攜 without 這台電腦 checked waits for its cause).
+可攜 without 這台電腦 checked waits for its cause). Then (plan 41) the names table opened from Settings ▸ Voice.
 
 **Next** — nothing planned yet.
 

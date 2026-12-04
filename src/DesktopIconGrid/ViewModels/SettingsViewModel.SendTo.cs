@@ -52,6 +52,13 @@ public sealed partial class SettingsViewModel
     /// <summary>Opens the Sync window over this dialog and gives this PC's settings as they are after it; set by the dialog service.</summary>
     internal Func<ThisPcSettings?>? OpenSync { get; set; }
 
+    /// <summary>
+    /// Opens the names table over this dialog, at its Also say (voice) column (0.17.0 plan 41 WP6); set by the dialog
+    /// service. The table saves with its own Save, on the bar's items, which this dialog holds no copy of: its Save and
+    /// Cancel leave what the table saved.
+    /// </summary>
+    internal Action? OpenNames { get; set; }
+
     /// <summary>The tab's values from <paramref name="thisPc"/>; without them (tests) it shows this PC's defaults and Save keeps nothing of it.</summary>
     public void UseThisPc(ThisPcSettings? thisPc)
     {

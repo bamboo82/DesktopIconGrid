@@ -83,7 +83,7 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         return window.ShowDialog() == true;
     }
 
-    public SettingsResult? ShowSettings(LauncherSettings current, DesktopIconGrid.Core.Storage.LocalSettings local)
+    public SettingsResult? ShowSettings(LauncherSettings current, DesktopIconGrid.Core.Storage.LocalSettings local, LauncherViewModel? names = null)
     {
         var viewModel = new SettingsViewModel(current, local);
         viewModel.UseChineseFont(ChineseFonts);
@@ -95,6 +95,11 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
             ShowSync(window); // over the Settings window, which waits for it
             return ThisPcNow?.Invoke();
         };
+        if (names is not null)
+        {
+            viewModel.OpenNames = () => ShowNameTable(names, window, startInAlsoSay: true); // over Settings, which waits (plan 41 WP6)
+        }
+
         return window.ShowDialog() == true
             ? new SettingsResult(viewModel.ToSettings(), viewModel.ToLocalSettings(), viewModel.PlannedMove, viewModel.ImportThisPcRequested, viewModel.ToThisPc())
             : null;
@@ -103,10 +108,16 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
     /// <summary>This PC's name, receiving and receive folder for Settings' Send to PC tab (0.14.0 WP5, A3); none in tests.</summary>
     public Func<ThisPcSettings>? ThisPcNow { get; set; }
 
-    public void ShowNameTable(LauncherViewModel launcher)
+    public void ShowNameTable(LauncherViewModel launcher) => ShowNameTable(launcher, Owner, startInAlsoSay: false);
+
+    /// <summary>
+    /// The names table over <paramref name="owner"/>; its Save applies at once, its Cancel changes nothing. From Settings ▸
+    /// Voice (0.17.0 plan 41 WP6) it starts in the first row's Also say (voice) cell.
+    /// </summary>
+    private static void ShowNameTable(LauncherViewModel launcher, Window? owner, bool startInAlsoSay)
     {
         var viewModel = new NameTableViewModel(launcher);
-        var window = new NameTableWindow { DataContext = viewModel, Owner = Owner };
+        var window = new NameTableWindow { DataContext = viewModel, Owner = owner, StartInAlsoSay = startInAlsoSay };
         if (window.ShowDialog() == true)
         {
             viewModel.Apply();

@@ -3248,4 +3248,13 @@ The place was not changed; what was copied stays there.</value>
   <data name="Voice_MicrophoneNoAnswer" xml:space="preserve">
     <value>The microphone did not respond within 5 seconds.</value>
   </data>
+  <data name="Settings_VoicePhrases" xml:space="preserve">
+    <value>Voice phrases:</value>
+  </data>
+  <data name="Settings_VoicePhrasesEdit" xml:space="preserve">
+    <value>Edit names and phrases…</value>
+  </data>
+  <data name="Settings_VoicePhrasesHint" xml:space="preserve">
+    <value>Voice launch listens for each icon's name and for the phrases in this table's "Also say (voice)" column. The table saves with its own Save button, not with this window's.</value>
+  </data>
 </root>

@@ -3248,4 +3248,13 @@ SHA-256：{3}
   <data name="Voice_MicrophoneNoAnswer" xml:space="preserve">
     <value>麥克風在 5 秒內沒有回應。</value>
   </data>
+  <data name="Settings_VoicePhrases" xml:space="preserve">
+    <value>語音說法：</value>
+  </data>
+  <data name="Settings_VoicePhrasesEdit" xml:space="preserve">
+    <value>編輯名稱與說法…</value>
+  </data>
+  <data name="Settings_VoicePhrasesHint" xml:space="preserve">
+    <value>語音啟動會聽每個圖示的名稱，以及這個表格「也可以說（語音）」欄中的說法。表格用它自己的「儲存」按鈕保存，與這個視窗的「儲存」無關。</value>
+  </data>
 </root>

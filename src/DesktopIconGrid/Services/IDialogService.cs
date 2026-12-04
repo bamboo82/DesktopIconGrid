@@ -15,7 +15,7 @@ public interface IDialogService
 
     /// <summary>Shows the Settings dialog; returns the edited settings or <see langword="null"/> on cancel.</summary>
     /// <summary>The Settings dialog over copies of the bar's settings and this PC's own; what was saved, or <see langword="null"/>.</summary>
-    SettingsResult? ShowSettings(LauncherSettings current, DesktopIconGrid.Core.Storage.LocalSettings local);
+    SettingsResult? ShowSettings(LauncherSettings current, DesktopIconGrid.Core.Storage.LocalSettings local, LauncherViewModel? names = null);
 
     bool Confirm(string title, string message);
 

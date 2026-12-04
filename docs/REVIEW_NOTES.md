@@ -9,6 +9,40 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (183) — Plan 41 WP6: 設定 → 語音 opens the names table
+
+- **Runs:** 292 (`9a6c180`, entry 182) green. This commit's run is for your check; I read it before reporting.
+- **What changed** (the owner's request: the voice command editor openable from 設定 → 語音):
+  - VoicePage has a row after the microphone and before the tab hint: the label 語音說法： (`Settings_VoicePhrases`), a
+    left-aligned button 編輯名稱與說法… (`Settings_VoicePhrasesEdit`, Padding 10,3, automation name its text, always
+    enabled) and the hint `Settings_VoicePhrasesHint` in the normal text colour, 6 under the button; the row's bottom
+    margin 10. Strings in en, zh-Hant and zh-Hans.
+  - The button calls `SettingsViewModel.OpenNames`, which `DialogService.ShowSettings` sets when it is given the bar
+    (`LauncherViewModel.OpenSettings` passes `this`): the names table opens modal with the Settings window as its owner,
+    as `ShowSync(window)` does. Without the bar (`OpenNames` null) the button does nothing.
+  - Opened from there (`NameTableWindow.StartInAlsoSay`), the table scrolls the Also say (voice) column into view at
+    `ContentRendered` and makes the first row's cell current and focused, not in edit mode (typing starts it). From the
+    menus and the tray it opens as before.
+- **Save and Cancel, what I checked:**
+  - The table's Save runs the same `NameTableViewModel.Apply` as from the menus: it renames and sets `AlsoSay` on the
+    items and saves the layout at once. Its Cancel returns false and nothing is applied.
+  - Settings holds no copy of the items: its result is applied by `Model.ApplySettings` (`Settings.CopyFrom`) only, so
+    neither Settings' Save nor its Cancel can write back the names or phrases. The new theory
+    `What_the_names_table_saved_from_Settings_stays_whether_Settings_is_saved_or_cancelled` (App tests, both cases) saves
+    a rename and an Also say through the table while Settings is open, then saves or cancels Settings: the item, the bar's
+    view, `VoiceVocabulary.PhrasesOf` and the layout file reloaded from disk all have them, and the icon size changed in
+    Settings is applied only when it was saved.
+  - Voice launch builds its vocabulary from the items at each listening, so the next one has the new phrases.
+- **Tests:** `DialogFitTests` (the Voice tab: the row under the microphone, the button's text whole and at the field's
+  left, the hint under it, the automation name, enabled with no devices); `NameTableWindowTests` (from Settings the
+  first row's Also say cell is current and focused, not editing; from the menus as before; the button calls `OpenNames`
+  and does nothing without it); `LauncherViewModelTests` (above). Core 1436/1436.
+- **Not tested:** the real `DialogService` wiring (Settings as owner, the table modal over it) is checked by reading
+  the code only, as for `ShowSync`; the row at 150 %, in English and zh-Hans on screen, and in High Contrast.
+- **Not in this commit:** no release commit, tag or `main`; the Neighbors requests are not started.
+
+---
+
 ## 2026-12-04 (182) — 0.17.0 ready for the release check
 
 - **Runs:** 290 (`de4e5fc`, WP4, entry 180) green: Core 1436/1436, App 764/764 (entry 181 has more). 291

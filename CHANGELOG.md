@@ -25,6 +25,9 @@ as before.
   cannot be used, the voice window says why in the program's language: Windows' privacy switch for desktop apps,
   another program using it on its own, a microphone that is gone or does not answer. The device is opened only while
   the bar listens, as before.
+- *Voice phrases* under Settings ▸ Voice: *Edit names and phrases…* opens the names table over Settings, at the first
+  row's *Also say (voice)* cell. The table's *Save* applies at once and its *Cancel* changes nothing; Settings' own *Save*
+  or *Cancel* afterwards keeps what the table saved. Voice launch uses the new phrases at its next listening.
 
 ### Changed
 

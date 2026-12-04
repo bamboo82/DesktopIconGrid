@@ -3248,4 +3248,13 @@ SHA-256：{3}
   <data name="Voice_MicrophoneNoAnswer" xml:space="preserve">
     <value>麦克风在 5 秒内没有响应。</value>
   </data>
+  <data name="Settings_VoicePhrases" xml:space="preserve">
+    <value>语音说法：</value>
+  </data>
+  <data name="Settings_VoicePhrasesEdit" xml:space="preserve">
+    <value>编辑名称与说法…</value>
+  </data>
+  <data name="Settings_VoicePhrasesHint" xml:space="preserve">
+    <value>语音启动会听每个图标的名称，以及这个表格“也可以说（语音）”栏中的说法。表格用它自己的“保存”按钮保存，与此窗口的“保存”无关。</value>
+  </data>
 </root>

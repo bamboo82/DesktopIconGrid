@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using DesktopIconGrid.Core;
 using DesktopIconGrid.Core.Models;
@@ -101,12 +102,92 @@ public sealed class NameTableWindowTests(WpfThread wpf) : IDisposable
         });
     }
 
-    private NameTableWindow Open()
+    [Fact]
+    public void Opened_from_Settings_the_table_starts_in_the_first_rows_Also_say_cell_and_from_the_menus_as_before()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Plan 41 WP6: from Settings ▸ Voice the Also say (voice) column is in view, its first row's cell current and
+        // focused (not in edit mode); from the ▸ or tray menu nothing of that.
+        wpf.Invoke(() =>
+        {
+            var fromSettings = Open(startInAlsoSay: true);
+            try
+            {
+                var first = fromSettings.Grid.Items[0];
+                Assert.Same(fromSettings.AlsoSayColumn, fromSettings.Grid.CurrentCell.Column);
+                Assert.Same(first, fromSettings.Grid.CurrentCell.Item);
+                Assert.Equal(Strings.Names_AlsoSay, fromSettings.AlsoSayColumn.Header);
+                var focused = Assert.IsType<DataGridCell>(FocusManager.GetFocusedElement(fromSettings));
+                Assert.Same(fromSettings.AlsoSayColumn, focused.Column);
+                Assert.Same(first, focused.DataContext);
+                Assert.False(focused.IsEditing);
+                Assert.True(focused.IsVisible);
+            }
+            finally
+            {
+                fromSettings.Close();
+            }
+
+            var fromMenu = Open();
+            try
+            {
+                Assert.False(fromMenu.StartInAlsoSay);
+                Assert.NotSame(fromMenu.AlsoSayColumn, fromMenu.Grid.CurrentCell.Column);
+                Assert.IsNotType<DataGridCell>(FocusManager.GetFocusedElement(fromMenu));
+            }
+            finally
+            {
+                fromMenu.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void The_Voice_tabs_button_opens_the_table_through_the_dialog_service_and_is_always_enabled()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            var viewModel = new SettingsViewModel(new LauncherSettings(), new DesktopIconGrid.Core.Storage.LocalSettings());
+            var opened = 0;
+            viewModel.OpenNames = () => opened++;
+            var window = new SettingsWindow { DataContext = viewModel };
+            try
+            {
+                window.Show();
+                window.Tabs.SelectedIndex = window.PageList.ToList().IndexOf(window.VoicePage);
+                Settle(window);
+                Assert.True(window.VoicePhrasesButton.IsVisible);
+                Assert.True(window.VoicePhrasesButton.IsEnabled);
+                window.VoicePhrasesButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.Equal(1, opened);
+
+                viewModel.OpenNames = null; // tests and a dialog service without a bar: nothing happens
+                window.VoicePhrasesButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.Equal(1, opened);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private NameTableWindow Open(bool startInAlsoSay = false)
     {
         var model = new LauncherModel();
         model.Add(new ShortcutItem { Name = "Notepad", Location = @"C:\Windows\notepad.exe" });
+        model.Add(new ShortcutItem { Name = "Paint", Location = @"C:\Windows\System32\mspaint.exe" });
         var bar = new TestBar(_directory, model);
-        var window = new NameTableWindow { DataContext = new NameTableViewModel(bar.ViewModel) };
+        var window = new NameTableWindow { DataContext = new NameTableViewModel(bar.ViewModel), StartInAlsoSay = startInAlsoSay };
         window.Closed += (_, _) => bar.Dispose();
         window.Show();
         Settle(window);

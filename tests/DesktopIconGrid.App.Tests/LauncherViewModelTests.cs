@@ -569,6 +569,47 @@ public sealed class LauncherViewModelTests : IDisposable
         Assert.False(item.HasColorTag);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_the_names_table_saved_from_Settings_stays_whether_Settings_is_saved_or_cancelled(bool settingsSaved)
+    {
+        // Plan 41 WP6: Settings ▸ Voice opens this bar's names table over Settings, whose Save applies at once. Settings
+        // holds only settings, no copy of the items from before the table opened, so its own Save or Cancel after it
+        // leaves the new name and Also say phrase; voice launch builds its phrases from the bar at the next listening.
+        var (viewModel, model, dialogs) = Create();
+        var layout = Path.Combine(_directory, "layout.json");
+        var before = model.Settings.IconSize;
+        dialogs.SettingsAnswer = (settings, local) =>
+        {
+            Assert.Same(viewModel, dialogs.NamesForSettings); // the button's table is this bar's
+            var table = new NameTableViewModel(dialogs.NamesForSettings!);
+            var row = table.Rows.Single(r => r.GivenName == "B");
+            row.GivenName = "Browser";
+            row.AlsoSay = "web; 網頁";
+            Assert.Equal(1, table.Apply()); // the table's own Save
+            Assert.Equal("Browser", model.Items[1].Name);
+
+            var changed = settings.Clone();
+            changed.IconSize = before == 48 ? 32 : 48;
+            return settingsSaved ? new SettingsResult(changed, local) : null;
+        };
+
+        viewModel.OpenSettings();
+
+        var item = model.Items[1];
+        Assert.Equal("Browser", item.Name);
+        Assert.Equal("web; 網頁", item.AlsoSay);
+        Assert.Equal("Browser", viewModel.RootItems.Items[1].Name);
+        Assert.Equal(settingsSaved ? (before == 48 ? 32 : 48) : before, model.Settings.IconSize);
+        Assert.Contains("網頁", DesktopIconGrid.Core.Voice.VoiceVocabulary.PhrasesOf(item));
+        Assert.Contains("Browser", DesktopIconGrid.Core.Voice.VoiceVocabulary.PhrasesOf(item));
+        viewModel.SaveNow();
+        var saved = new LayoutStorage(layout).Load().Layout;
+        Assert.Equal("Browser", saved.Items[1].Name);
+        Assert.Equal("web; 網頁", saved.Items[1].AlsoSay);
+    }
+
     [Fact]
     public void The_names_table_leaves_separators_out_and_filters_by_colour_tag()
     {

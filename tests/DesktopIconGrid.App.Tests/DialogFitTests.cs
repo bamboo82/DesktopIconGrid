@@ -637,6 +637,23 @@ public sealed class DialogFitTests(WpfThread wpf)
                 Assert.True(window.MicrophoneBox.ActualWidth >= 260, $"{what}: the box is {window.MicrophoneBox.ActualWidth} wide");
                 Assert.Equal(Strings.Settings_VoiceMicrophoneName, System.Windows.Automation.AutomationProperties.GetName(window.MicrophoneBox));
 
+                // Plan 41 WP6: the names table's row under the microphone's, its label in the same column, the button at the
+                // field's left and whole, the hint wrapped within the field; enabled whatever the devices.
+                var phrasesLabel = LogicalDescendants<TextBlock>(window.VoicePage).First(t => t.Text == Strings.Settings_VoicePhrases);
+                Assert.Same(grid, phrasesLabel.Parent);
+                Assert.Equal(Grid.GetRow(microphoneLabel) + 1, Grid.GetRow(phrasesLabel));
+                Assert.Equal(languageLabel.TranslatePoint(default, grid).X, phrasesLabel.TranslatePoint(default, grid).X, 1);
+                var phrasesField = Assert.IsType<StackPanel>(window.VoicePhrasesButton.Parent);
+                Assert.Equal(Grid.GetRow(phrasesLabel), Grid.GetRow(phrasesField));
+                Assert.Equal(field.TranslatePoint(default, grid).X, window.VoicePhrasesButton.TranslatePoint(default, grid).X, 1);
+                var buttonText = Visuals(window.VoicePhrasesButton).OfType<TextBlock>().Single(t => t.Text == Strings.Settings_VoicePhrasesEdit);
+                Assert.True(buttonText.ActualWidth >= WholeWidth(buttonText) - 0.5, $"{what}: the button's text is cut: {buttonText.ActualWidth} of {WholeWidth(buttonText)}");
+                Assert.True(window.VoicePhrasesButton.ActualWidth < phrasesField.ActualWidth, $"{what}: the button fills the field");
+                Assert.True(window.VoicePhrasesHint.ActualWidth <= phrasesField.ActualWidth + 0.5, $"{what}: the hint is wider than its field");
+                Assert.True(window.VoicePhrasesHint.TranslatePoint(default, grid).Y >= window.VoicePhrasesButton.TranslatePoint(new Point(0, window.VoicePhrasesButton.ActualHeight), grid).Y + 5.5, $"{what}: the hint is not under the button");
+                Assert.Equal(Strings.Settings_VoicePhrasesEdit, System.Windows.Automation.AutomationProperties.GetName(window.VoicePhrasesButton));
+                Assert.True(window.VoicePhrasesButton.IsEnabled);
+
                 // Plugged in while Settings is open: the box reads the list as it opens, and the drop-down has the whole name.
                 devices.Connected = [realtek, docked];
                 window.MicrophoneBox.IsDropDownOpen = true;
@@ -657,6 +674,7 @@ public sealed class DialogFitTests(WpfThread wpf)
                 viewModel.ReadMicrophones();
                 Settle(window);
                 Assert.True(window.NoMicrophoneText.IsVisible, $"{what}: no line for no microphone");
+                Assert.True(window.VoicePhrasesButton.IsEnabled, $"{what}: the names table's button is off without a microphone");
                 Assert.False(window.MicrophoneMissingText.IsVisible);
                 FitsAcross(window.VoicePage, what + ", none");
             }
