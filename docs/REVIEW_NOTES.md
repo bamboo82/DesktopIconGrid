@@ -16,15 +16,26 @@ The owner relays replies.
   version is unchanged.
 - **The cause, as you thought** (read in WPF's source, release/10.0): `RadioButton` keeps one `[ThreadStatic]` list per
   `GroupName`; `OnChecked` → `UpdateRadioButtonGroup` unchecks every other checked button of that name whose
-  `KeyboardNavigation.GetVisualRoot` equals its own; that is the `PresentationSource`'s root visual, else null, so null
-  both for a window not shown yet and for a closed one. Every dialog here gets its `DataContext` in the object
-  initializer, before it is shown.
-- **Proved before the fix, in the same run:** `RadioGroupTests.The_cause_…` makes two plain windows of 可攜's shape (two
-  buttons in different parents, bound two-way to one model's two choices), shows the first, closes it and keeps it
-  alive, then gives the second its model: with one shared `GroupName` the second window's checked button is unchecked
-  or a model has changed (the test asserts that it goes wrong); with `RadioGroups` nothing does. The App tests run only in
-  CI, so this is the proof and the guard in one run, without a red commit. Had WPF not done this, the test would have
-  failed and said so.
+  `KeyboardNavigation.GetVisualRoot` equals its own; that is the `PresentationSource`'s root visual, else null: null for
+  a closed window, for one not shown yet, and for a shown window's button on a tab that is not open (a tab's content is
+  in the visual tree only while it is open). The bindings are made in `InitializeComponent`, before the `DataContext`
+  exists, so they attach when the bind engine runs, at DataBind priority inside `ShowDialog`; in Settings, 一般 and 可攜
+  are not the open tab then, so their buttons are checked with a null root, as a closed Settings window's are. As I read
+  the code (not run as a whole chain): through the two-way bindings the closed window's unchecked button changes its old
+  model, which notifies both choices (`OnDataChanged`), so the closed window's other button is checked and unchecks the
+  new window's.
+- **Run 286 was red, and the cause test had not proved it** (corrected here before your review): my first tests read the
+  buttons right after the window got its data, but a binding made before its `DataContext` existed attaches only when
+  the bind engine runs (`BindingExpression.AttachToContext`: "if the data context is default null, try again later";
+  `DataBindEngine.RequestRun` posts the run at DataBind priority). So all nine read two unchecked buttons, and the cause
+  test's shared half "went wrong" for that reason, not for the one it claimed. The fix itself is unchanged; only the
+  tests are:
+  - the cause test uses plain buttons without bindings (with two-way bindings two windows' models can check and uncheck
+    each other in turn, which a test should not depend on): a button checked in a window not shown yet, and in a shown
+    window on a tab that is not open, takes the check from a closed window's button of the same name, and both have no
+    `PresentationSource`; with `RadioGroups` the closed window keeps its check;
+  - the dialogs' tests let the dispatcher run before they read anything; the first two openings are bound before they
+    are shown (every button with a null root, the strictest case), the third inside `Show`, as the program does.
 - **The fix, one way for every group** (`Views/RadioGroups.cs`): `RadioGroups.OwnBy(window)`, right after
   `InitializeComponent` in `SettingsWindow`, `SyncWindow`, `TextIconWindow` and `RepairWindow`, before any data, gives
   every named group in the window's logical tree a name ending in `#<n>`, a number of that window's own. Dropping
@@ -33,9 +44,10 @@ The owner relays replies.
   buttons could go wrong), `WidgetPart` and `Place` (the text-look window), `Scope` (Repair). The app has no other
   `GroupName`.
 - **Docs:** CHANGELOG *Fixed*, with your sentence.
-- **Tests (App, `RadioGroupTests`):** the cause, both ways; for each group three openings in one run, each window kept
-  alive after it closes, checked before it is shown, after, and all three again at the end: the checked buttons are the
-  model's choice and no model changed. 可攜 without and with the marker (`DataLocationChanged` stays false, so Save would
+- **Tests (App, `RadioGroupTests`):** the cause, both ways, in a window not shown yet and on a tab not open; for each
+  group three openings in one run, each window kept alive after it closes, read once bound (the first two before they
+  are shown), after it is shown, and all three again at the end: the checked buttons are the model's choice and no model
+  changed. 可攜 without and with the marker (`DataLocationChanged` stays false, so Save would
   plan no move), single and double click, Sync with Google Drive and with a folder, the widget's part, the place
   bottom-right, Repair's scope. Two Settings windows have group names of their own.
 - **Not tested:** the owner's copy without `portable.txt` (it reads the owner's data folder, as you said); clicks between
@@ -51,6 +63,11 @@ The owner relays replies.
   "unreachable"; a TCP probe needs a listener, which the security rules would have to allow); when (opening the tab and a
   Refresh, not in the background); which addresses (the local network only, nothing fetched from the web); how the map
   looks. I told the owner I go on with plan 40 meanwhile.
+
+  Later the same day the owner narrowed it: "If remote machine is in config, should have a map to show it. (call
+  neightbors)". So the map shows every PC that is in the config, reachable or not (reachability, if any, is only what it
+  shows about each), and it is called *Neighbors*. The Chinese name is yours to settle with the owner (鄰居 / 邻居 would be
+  the plain words).
 
 ## 2026-11-27 (177) — 0.17.0 ready for the release check
 

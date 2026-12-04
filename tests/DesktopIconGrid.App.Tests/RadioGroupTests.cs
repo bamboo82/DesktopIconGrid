@@ -1,10 +1,6 @@
-using System.ComponentModel;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DesktopIconGrid.Core.Models;
@@ -17,9 +13,11 @@ namespace DesktopIconGrid.App.Tests;
 
 /// <summary>
 /// 0.17.0 WP5: a dialog's round buttons show its model's choice at every opening. WPF keeps one list of radio buttons per
-/// GroupName for the whole UI thread and tells two windows apart only by their visual root, null for a closed window and
-/// for one not shown yet; every dialog here gets its data before it is shown, so an earlier one, closed but not collected,
-/// shared its groups. <see cref="RadioGroups"/> gives each window its own.
+/// GroupName for the whole UI thread and tells two windows apart only by their visual root: null for a closed window, for
+/// one not shown yet, and for a shown window's button on a tab that is not open (Settings' 一般 and 可攜). A button checked
+/// with a null root unchecks every other checked button of its name with a null root, in any window, and through a two-way
+/// binding that reaches the earlier window's model, whose other choice then unchecks this one. <see cref="RadioGroups"/>
+/// gives each window groups of its own.
 /// </summary>
 [Collection(WpfWindowsCollection.Name)]
 public sealed class RadioGroupTests(WpfThread wpf) : IDisposable
@@ -28,58 +26,41 @@ public sealed class RadioGroupTests(WpfThread wpf) : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    /// <summary>Two choices of one model, bound two-way as the dialogs' are (這台電腦 and 可攜 have this shape).</summary>
-    private sealed class Choice : INotifyPropertyChanged
+    /// <summary>
+    /// A window with two buttons of one name in different parents, as 可攜's are, not bound (a binding would answer back);
+    /// with <paramref name="onClosedTab"/> they sit on the second tab while the first is open.
+    /// </summary>
+    private static (Window Window, RadioButton First) Plain(string group, bool ownGroups, bool onClosedTab)
     {
-        private bool _first = true;
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public bool First
-        {
-            get => _first;
-            set
-            {
-                if (_first != value)
-                {
-                    _first = value;
-                    Changed();
-                    Changed(nameof(Second));
-                }
-            }
-        }
-
-        public bool Second
-        {
-            get => !_first;
-            set => First = !value;
-        }
-
-        private void Changed([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-    }
-
-    /// <summary>A window with the two buttons in different parents, as 可攜's are, given its data before it is shown.</summary>
-    private static (Window Window, RadioButton First) Dialog(Choice choice, bool ownGroups)
-    {
-        var first = new RadioButton { GroupName = "Shared", Content = "first" };
-        first.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(Choice.First)) { Mode = BindingMode.TwoWay });
-        var second = new RadioButton { GroupName = "Shared", Content = "second" };
-        second.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(Choice.Second)) { Mode = BindingMode.TwoWay });
+        var first = new RadioButton { GroupName = group, Content = "first" };
         var row = new DockPanel();
-        row.Children.Add(second);
+        row.Children.Add(new RadioButton { GroupName = group, Content = "second" });
         var panel = new StackPanel();
         panel.Children.Add(first);
         panel.Children.Add(row);
-        var window = new Window { Content = panel, Width = 200, Height = 120, ShowActivated = false, ShowInTaskbar = false };
+        object content = panel;
+        if (onClosedTab)
+        {
+            var tabs = new TabControl();
+            tabs.Items.Add(new TabItem { Header = "open", Content = new TextBlock { Text = "the open tab" } });
+            tabs.Items.Add(new TabItem { Header = "closed", Content = panel });
+            tabs.SelectedIndex = 0;
+            content = tabs;
+        }
+
+        var window = new Window { Content = content, Width = 240, Height = 160, ShowActivated = false, ShowInTaskbar = false };
         if (ownGroups)
         {
             RadioGroups.OwnBy(window);
         }
 
-        window.DataContext = choice;
         return (window, first);
     }
 
+    /// <summary>
+    /// Lets the window take its last change and the dispatcher run what waits: a binding made before its data context was
+    /// set attaches only when the bind engine runs, at DataBind priority (WPF's <c>BindingExpression.AttachToContext</c>).
+    /// </summary>
     private static void Settle(Window window)
     {
         window.UpdateLayout();
@@ -88,32 +69,44 @@ public sealed class RadioGroupTests(WpfThread wpf) : IDisposable
         Dispatcher.PushFrame(frame);
     }
 
-    [Fact]
-    public void The_cause_a_closed_window_and_one_not_shown_yet_share_a_named_group()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_cause_a_check_takes_the_choice_of_a_closed_window_with_buttons_of_the_same_name(bool ownGroups)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        // What the owner saw, with plain windows: the second window's button or a model goes wrong when the first is
-        // closed and still alive. With a group of each window's own, nothing does.
         wpf.Invoke(() =>
         {
-            foreach (var ownGroups in new[] { false, true })
+            // A window not shown yet, and a shown one whose buttons are on a tab that is not open: in neither have its
+            // buttons a visual root, as in a closed window. A group's name per case keeps the cases apart.
+            foreach (var (group, onClosedTab) in new[] { ("Cause-unshown", false), ("Cause-closed-tab", true) })
             {
-                var earlier = new Choice();
-                var (first, _) = Dialog(earlier, ownGroups);
-                first.Show();
-                Settle(first);
-                first.Close(); // closed, not collected
+                var (earlier, earlierFirst) = Plain(group, ownGroups, onClosedTab: false);
+                earlier.Show();
+                Settle(earlier);
+                earlierFirst.IsChecked = true;
+                earlier.Close(); // closed, not collected
+                Assert.Null(PresentationSource.FromVisual(earlierFirst));
 
-                var later = new Choice();
-                var (second, laterFirst) = Dialog(later, ownGroups);
-                var wrong = laterFirst.IsChecked != true || !later.First || !earlier.First;
-                Assert.Equal(!ownGroups, wrong);
-                GC.KeepAlive(first);
-                GC.KeepAlive(second);
+                var (later, laterFirst) = Plain(group, ownGroups, onClosedTab);
+                if (onClosedTab)
+                {
+                    later.Show();
+                    Settle(later);
+                }
+
+                Assert.Null(PresentationSource.FromVisual(laterFirst));
+                laterFirst.IsChecked = true; // what a binding does when the window gets its data
+
+                Assert.True(laterFirst.IsChecked, group);
+                Assert.Equal(ownGroups, earlierFirst.IsChecked == true); // one name for both: the later check took it
+                later.Close();
+                GC.KeepAlive(earlier);
+                GC.KeepAlive(later);
             }
         });
     }
@@ -141,7 +134,11 @@ public sealed class RadioGroupTests(WpfThread wpf) : IDisposable
 
     private static bool Group(RadioButton button, string name) => button.GroupName.StartsWith(name + "#", StringComparison.Ordinal);
 
-    /// <summary>Opens a dialog three times in one run, each kept alive after it closes, checking each opening.</summary>
+    /// <summary>
+    /// Opens a dialog three times in one run, each kept alive after it closes, checking each opening. The first two get
+    /// their bindings before they are shown, so every button is checked with no visual root (as on a tab not open); the
+    /// third as the program's dialogs do, inside Show.
+    /// </summary>
     private void ThreeOpenings<TModel>(Func<TModel> model, Func<TModel, Window> window, Action<Window, TModel, string> check)
     {
         wpf.Invoke(() =>
@@ -152,7 +149,12 @@ public sealed class RadioGroupTests(WpfThread wpf) : IDisposable
                 var data = model();
                 var dialog = window(data);
                 var what = $"opening {opening}";
-                check(dialog, data, what + ", before it is shown");
+                if (opening < 3)
+                {
+                    Settle(dialog);
+                    check(dialog, data, what + ", bound before it is shown");
+                }
+
                 dialog.Show();
                 Settle(dialog);
                 check(dialog, data, what);
