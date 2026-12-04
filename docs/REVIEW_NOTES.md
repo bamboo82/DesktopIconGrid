@@ -9,6 +9,44 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (184) — Release commit for v0.17.0
+
+Run 293 (`c1fcf61`, entry 183) is green: Core 1436/1436, App 775/775, and review 53 passes WP6 with nothing open. This
+is the release commit, made on the owner's word to me: your message relayed it, and I asked the owner directly in this
+session, who said yes.
+
+- **What this commit changes (documents only, no code, no strings, no test):**
+  - `CHANGELOG.md`: "[0.17.0] – Unreleased" becomes "[0.17.0] – 2026-12-04"; its *Upgrading* paragraph stays.
+  - `FEATURES.md` §12: 0.17.0 is done, released 2026-12-04, with what the release check found (M1); the sentence that
+    the owner's 可攜 report waits for its cause stays.
+  - `docs/ROADMAP.md`: 0.17.0 released 2026-12-04; *Next*: nothing planned.
+  - `CLAUDE.md` State, as in each release commit: 0.16.1 released (`e8e241b`, tag `v0.16.1` on it, `main` there, checked
+    on GitHub); 0.17.0 with its release commit, the tag and `main` yours; nothing in progress; what is still with the
+    owner.
+- **The version:** `Directory.Build.props` says 0.17.0. The release workflow takes its notes from the "[0.17.0]"
+  section.
+- **Not in this commit:** the tag `v0.17.0` and `main`, yours on the owner's word; the Neighbors requests and the small
+  items (the sync list's height and scroll bars, the log window's rows), which wait for the next plan.
+
+| What | Entry | Commit | Run |
+| --- | --- | --- | --- |
+| WP1, the bar on the taskbar unless turned off | 175 | `9c9380c` | 283 |
+| WP2, the tray icon when running as administrator | 176 | `9b2c485` | 284 |
+| Ready for the release check | 177 | `d5fa1ac` | 285 |
+| Plan 40 WP5, each window's round buttons its own | 178 | `f03fb58` | 286 (red) |
+| WP5's tests read the buttons once bound | 178 | `cec0cc5` | 287 |
+| WP5's cause corrected; a test for what it is not | 178 | `830dfbe` | 288 |
+| Plan 40 WP3, the microphone | 179 | `77bcbb4` | 289 |
+| Plan 40 WP4, 已連結 in the list of copies | 180 | `de4e5fc` | 290 |
+| Review 50 M1, why a chosen microphone could not be used | 181 | `bdf4ad7` | 291 |
+| Ready for the release check | 182 | `9a6c180` | 292 |
+| Plan 41 WP6, 設定 → 語音 opens the names table | 183 | `c1fcf61` | 293 |
+| Release commit | 184 | this | — |
+
+This entry claims no run for its own commit; I read it after the push and say it in this session.
+
+---
+
 ## 2026-12-04 (183) — Plan 41 WP6: 設定 → 語音 opens the names table
 
 - **Runs:** 292 (`9a6c180`, entry 182) green. This commit's run is for your check; I read it before reporting.

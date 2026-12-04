@@ -3,7 +3,7 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
-## [0.17.0] – Unreleased
+## [0.17.0] – 2026-12-04
 
 "On the taskbar": the owner's requests after 0.16.1.
 

@@ -1256,11 +1256,12 @@ check found (the caption inside a widget's tile taking the name look field by fi
 too; the sync window shows only what belongs to the place chosen for the copies; and what the release check found (the
 account line's state kept clear of its arrow).
 
-**0.17.0 "On the taskbar"** *(in progress)* — the owner's requests after 0.16.1: the bar on the taskbar and in Alt+Tab
+**0.17.0 "On the taskbar"** *(done, released 2026-12-04)* — the owner's requests after 0.16.1: the bar on the taskbar and in Alt+Tab
 unless Settings keeps it off them; the tray icon working when the program runs as administrator. Then three more (plan
 40): the microphone voice launch listens with, chosen under Settings ▸ Voice; the copy this device is linked to marked
 *Linked* in the sync window's list; and each window's round buttons kept to that window (the owner's report of 設定 →
-可攜 without 這台電腦 checked waits for its cause). Then (plan 41) the names table opened from Settings ▸ Voice.
+可攜 without 這台電腦 checked waits for its cause). Then (plan 41) the names table opened from Settings ▸ Voice; and what
+the release check found (the voice window saying why a chosen microphone could not be used).
 
 **Next** — nothing planned yet.
 

@@ -100,11 +100,14 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   (tag `v0.14.0` on `fab4172`, entry 134), 0.13.0 "Where it lives, how it reads" (tag `v0.13.0` on `361beb4`, entry 119),
   0.12.2 (tag `v0.12.2` on `85b2f04`, entry 107), 0.12.1 (tag `v0.12.1` on `0326f82`, entry 100), 0.12.0 "Find it, see it"
   (tag `v0.12.0` on `ca7b1c6`, entry 91), 0.11.0 (tag `v0.11.0` on `10dec5a`), and 0.10.0 (tag `v0.10.0` on `254c55c`).
-- 0.16.1, the owner's requests after 0.16.0 (plan 38: WP1, WP2; review 45: W1), has its release commit, dated
-  2026-11-27 (REVIEW_NOTES entry 174 has its table). It came after the review session's release check (review 45) and its
-  look at W1 (review 46, nothing open), on the owner's word. The tag `v0.16.1` and `main` are the review session's, on the
-  owner's word.
-- In progress: nothing. After 0.16.1 nothing is planned; 1.0.0 keeps the installer, code signing and the Windows toast
+- Released too: 0.16.1 on 2026-11-27 (release commit `e8e241b`, annotated tag `v0.16.1` on it, `main` there; entry 174
+  has its table), the owner's requests after 0.16.0 (plan 38: WP1, WP2; review 45: W1).
+- 0.17.0 "On the taskbar", the owner's requests after 0.16.1 (WP1, WP2; plan 40: WP3–WP5, review 50: M1; plan 41: WP6),
+  has its release commit, dated 2026-12-04 (REVIEW_NOTES entry 184 has its table). It came after the review session's
+  checks (reviews 47–53, nothing open), on the owner's word to this session. The tag `v0.17.0` and `main` are the review
+  session's, on the owner's word. Still with the owner: a listening with a chosen microphone, and the three questions
+  of entry 178 (設定 → 可攜 without 這台電腦 checked).
+- In progress: nothing. After 0.17.0 nothing is planned (the Neighbors requests and the small items wait for a plan); 1.0.0 keeps the installer, code signing and the Windows toast
   with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
