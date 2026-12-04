@@ -15,6 +15,7 @@ public partial class SyncWindow : Window
     public SyncWindow()
     {
         InitializeComponent();
+        RadioGroups.OwnBy(this); // its round-button groups its own, before it has data (0.17.0 WP5)
         DialogTheme.Apply(this);
         WorkAreaFit.Attach(this);
         DataContextChanged += (_, _) => PlaceAccount();

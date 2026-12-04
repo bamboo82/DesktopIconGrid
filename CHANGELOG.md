@@ -28,6 +28,7 @@ as before.
 
 ### Fixed
 
+- Settings ▸ Portable and the other choices with round buttons show the current choice when a dialog is opened again.
 - Run as administrator (for example started from an elevated terminal), the tray icon works: a click on it or its menu
   did nothing, and it did not come back after Explorer restarted. A docked bar gets the shell's notifications then too.
   Files still cannot be dropped on the bar from Explorer while it runs as administrator (Windows does not allow it), and

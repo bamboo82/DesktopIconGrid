@@ -9,6 +9,49 @@ The owner relays replies.
 
 ---
 
+## 2026-12-04 (178) — Plan 40 WP5: each window's round buttons are its own
+
+- **Runs:** 285 (`d5fa1ac`, entry 177) green: Core 1409/1409, App 709/709. After your review 47 I asked the owner about the
+  0.17.0 release commit; the answer was "Not yet", so none was made. Plan 40 starts here; 0.17.0 stays unreleased and the
+  version is unchanged.
+- **The cause, as you thought** (read in WPF's source, release/10.0): `RadioButton` keeps one `[ThreadStatic]` list per
+  `GroupName`; `OnChecked` → `UpdateRadioButtonGroup` unchecks every other checked button of that name whose
+  `KeyboardNavigation.GetVisualRoot` equals its own; that is the `PresentationSource`'s root visual, else null, so null
+  both for a window not shown yet and for a closed one. Every dialog here gets its `DataContext` in the object
+  initializer, before it is shown.
+- **Proved before the fix, in the same run:** `RadioGroupTests.The_cause_…` makes two plain windows of 可攜's shape (two
+  buttons in different parents, bound two-way to one model's two choices), shows the first, closes it and keeps it
+  alive, then gives the second its model: with one shared `GroupName` the second window's checked button is unchecked
+  or a model has changed (the test asserts that it goes wrong); with `RadioGroups` nothing does. The App tests run only in
+  CI, so this is the proof and the guard in one run, without a red commit. Had WPF not done this, the test would have
+  failed and said so.
+- **The fix, one way for every group** (`Views/RadioGroups.cs`): `RadioGroups.OwnBy(window)`, right after
+  `InitializeComponent` in `SettingsWindow`, `SyncWindow`, `TextIconWindow` and `RepairWindow`, before any data, gives
+  every named group in the window's logical tree a name ending in `#<n>`, a number of that window's own. Dropping
+  `GroupName` was not open to all: 可攜's two buttons sit in different parents.
+- **The groups:** 一般's `Launch` and 可攜's `DataLocation` (Settings), `Storage` (Sync; one-way bindings, so only its
+  buttons could go wrong), `WidgetPart` and `Place` (the text-look window), `Scope` (Repair). The app has no other
+  `GroupName`.
+- **Docs:** CHANGELOG *Fixed*, with your sentence.
+- **Tests (App, `RadioGroupTests`):** the cause, both ways; for each group three openings in one run, each window kept
+  alive after it closes, checked before it is shown, after, and all three again at the end: the checked buttons are the
+  model's choice and no model changed. 可攜 without and with the marker (`DataLocationChanged` stays false, so Save would
+  plan no move), single and double click, Sync with Google Drive and with a folder, the widget's part, the place
+  bottom-right, Repair's scope. Two Settings windows have group names of their own.
+- **Not tested:** the owner's copy without `portable.txt` (it reads the owner's data folder, as you said); clicks between
+  two dialogs open at once.
+- **The owner's new request, given to me directly today, for you to plan:** "設定 ->傳送到電腦 should save each computer's IP
+  to config and sync config", and, when I asked what the address is for: "If remote machine is reachable, should have a
+  map to show it." My reading:
+  - each PC writes its own local network addresses beside its name where the others read it (its inbox in the sync
+    place), so they travel with sync;
+  - 傳送到電腦 shows a map of this PC and the others, each with its name and address, and whether it can be reached now;
+  - sending stays as it is, through the sync place.
+  Open for the plan: how reachability is checked (Windows Firewall drops ICMP echo by default, so "no answer" is not
+  "unreachable"; a TCP probe needs a listener, which the security rules would have to allow); when (opening the tab and a
+  Refresh, not in the background); which addresses (the local network only, nothing fetched from the web); how the map
+  looks. I told the owner I go on with plan 40 meanwhile.
+
 ## 2026-11-27 (177) — 0.17.0 ready for the release check
 
 - **Runs:** 283 (`9c9380c`, WP1, entry 175) and 284 (`9b2c485`, WP2, entry 176) green: Core 1409/1409, App 709/709.

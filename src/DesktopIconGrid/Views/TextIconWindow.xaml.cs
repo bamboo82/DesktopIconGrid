@@ -13,6 +13,7 @@ public partial class TextIconWindow : Window
     public TextIconWindow()
     {
         InitializeComponent();
+        RadioGroups.OwnBy(this); // its round-button groups its own, before it has data (0.17.0 WP5)
         DialogTheme.Apply(this);
         Loaded += (_, _) => ShowChosenSymbol();
     }

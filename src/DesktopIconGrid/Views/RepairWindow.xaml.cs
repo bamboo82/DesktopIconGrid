@@ -18,6 +18,7 @@ public partial class RepairWindow : Window
     public RepairWindow()
     {
         InitializeComponent();
+        RadioGroups.OwnBy(this); // its round-button groups its own, before it has data (0.17.0 WP5)
         DialogTheme.Apply(this);
     }
 
