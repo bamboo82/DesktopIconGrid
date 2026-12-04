@@ -63,6 +63,18 @@ public sealed partial class SettingsViewModel
     /// </summary>
     internal Action? OpenNames { get; set; }
 
+    /// <summary>
+    /// The Neighbors map on the tab (0.18.0 plan 42 WP2); none in tests that do not give one, and then the group shows
+    /// only its switch. The dialog service makes it and disposes of it when the window closes.
+    /// </summary>
+    public NeighborMapViewModel? NeighborMap { get; private set; }
+
+    public void UseNeighbors(NeighborMapViewModel? map)
+    {
+        NeighborMap = map;
+        OnPropertyChanged(nameof(NeighborMap));
+    }
+
     /// <summary>The tab's values from <paramref name="thisPc"/>; without them (tests) it shows this PC's defaults and Save keeps nothing of it.</summary>
     public void UseThisPc(ThisPcSettings? thisPc)
     {

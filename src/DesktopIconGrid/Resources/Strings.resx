@@ -3267,4 +3267,31 @@ The place was not changed; what was copied stays there.</value>
   <data name="Neighbors_Share" xml:space="preserve">
     <value>Show this PC and its network addresses to my other PCs</value>
   </data>
+  <data name="Neighbors_ThisPc" xml:space="preserve">
+    <value>This PC</value>
+  </data>
+  <data name="Neighbors_NoAddress" xml:space="preserve">
+    <value>No address</value>
+  </data>
+  <data name="Neighbors_Updated" xml:space="preserve">
+    <value>updated {0}</value>
+  </data>
+  <data name="Neighbors_None" xml:space="preserve">
+    <value>No other PC has shown itself yet. Start Desktop Icon Grid on your other PCs with the same sync place.</value>
+  </data>
+  <data name="Neighbors_NeedsSync" xml:space="preserve">
+    <value>Neighbors are the PCs that share your sync place. Set up sync first.</value>
+  </data>
+  <data name="Neighbors_ForgetQuestion" xml:space="preserve">
+    <value>Remove "{0}" from Neighbors? It shows itself again the next time Desktop Icon Grid runs on that PC.</value>
+  </data>
+  <data name="Neighbors_CopyAddress" xml:space="preserve">
+    <value>Copy address</value>
+  </data>
+  <data name="Neighbors_Forget" xml:space="preserve">
+    <value>Remove from Neighbors…</value>
+  </data>
+  <data name="Neighbors_Refresh" xml:space="preserve">
+    <value>Read the cards again</value>
+  </data>
 </root>

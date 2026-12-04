@@ -786,9 +786,125 @@
                        Visibility="{Binding NeedsSync, Converter={StaticResource BoolToVisibility}}" />
           </StackPanel>
 
-          <!-- Neighbors (0.18.0 plan 42): this PC's card in the sync place for its other PCs; this PC's setting, on by default -->
-          <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource DialogLabel}" Text="{x:Static r:Strings.Neighbors_Title}" Margin="0,0,12,10" VerticalAlignment="Top" />
-          <StackPanel x:Name="NeighborsBlock" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10">
+          <!-- Neighbors (0.18.0 plan 42): the map of the PCs whose cards are in the sync place (WP2), and this PC's switch (WP1),
+               a group across the tab's width under what it had. Before sync is set up: one hint and the way to the Sync window. -->
+          <StackPanel x:Name="NeighborsBlock" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,4,0,10">
+            <StackPanel.Style>
+              <Style TargetType="StackPanel">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding NeighborMap.IsBusy}" Value="True">
+                    <Setter Property="Cursor" Value="Wait" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </StackPanel.Style>
+            <DockPanel Margin="0,0,0,6">
+              <Button x:Name="RefreshNeighborsButton" DockPanel.Dock="Right" Padding="6,2" Click="RefreshNeighbors_Click"
+                      FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE72C;"
+                      ToolTip="{x:Static r:Strings.Neighbors_Refresh}" AutomationProperties.Name="{x:Static r:Strings.Neighbors_Refresh}"
+                      Visibility="{Binding NeighborMap.HasPlace, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                      IsEnabled="{Binding NeighborMap.IsBusy, Converter={StaticResource InverseBool}, FallbackValue=False}" />
+              <TextBlock Style="{StaticResource DialogLabel}" Text="{x:Static r:Strings.Neighbors_Title}" VerticalAlignment="Center" FontWeight="SemiBold" />
+            </DockPanel>
+
+            <StackPanel x:Name="NeighborsNeedSync" Margin="0,0,0,8" Visibility="{Binding NeighborMap.NeedsSync, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+              <TextBlock Style="{StaticResource DialogHint}" Margin="0,0,0,6" Text="{x:Static r:Strings.Neighbors_NeedsSync}" />
+              <Button HorizontalAlignment="Left" Content="{x:Static r:Strings.Menu_Sync}" Padding="10,2" Click="OpenSync_Click" />
+            </StackPanel>
+
+            <!-- The map: this PC (132), the lines in the gap (44, the trunk at 22), the neighbours' list; at most four rows
+                 (210) high, then all of it scrolls. -->
+            <ScrollViewer x:Name="NeighborMapView" MaxHeight="210" Margin="0,0,0,8" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False" Visibility="{Binding NeighborMap.HasPlace, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+              <Grid x:Name="NeighborMapGrid">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="132" />
+                  <ColumnDefinition Width="44" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="ThisPcCard" Grid.Column="0" BorderThickness="1" CornerRadius="4" Padding="10,6"
+                        BorderBrush="{DynamicResource SwatchBorderBrush}" AutomationProperties.Name="{x:Static r:Strings.Neighbors_ThisPc}">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="VerticalAlignment" Value="Center" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding NeighborMap.Scrolls}" Value="True">
+                          <Setter Property="VerticalAlignment" Value="Top" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Border.Style>
+                  <StackPanel>
+                    <DockPanel>
+                      <views:DecorativeText DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE977;" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Center" />
+                      <TextBlock x:Name="ThisPcName" Text="{Binding NeighborMap.ThisPcName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="{x:Static r:Strings.Neighbors_ThisPc}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                    <TextBlock x:Name="ThisPcAddress" Text="{Binding NeighborMap.ThisPcAddress}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Border>
+                <Grid x:Name="NeighborRowsArea" Grid.Column="1" Grid.ColumnSpan="2">
+                  <Grid.Style>
+                    <Style TargetType="Grid">
+                      <Setter Property="VerticalAlignment" Value="Center" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding NeighborMap.Scrolls}" Value="True">
+                          <Setter Property="VerticalAlignment" Value="Top" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Grid.Style>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <views:NeighborTrunk x:Name="NeighborLines" Grid.Column="0" Rows="{Binding NeighborMap.Rows.Count}" />
+                  <ListBox x:Name="NeighborList" Grid.Column="1" ItemsSource="{Binding NeighborMap.Rows}" SelectedItem="{Binding NeighborMap.SelectedRow}"
+                           SelectionMode="Single" BorderThickness="0" Padding="0" Margin="0,0,0,-6" Background="Transparent" TextSearch.TextPath="Name"
+                           ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                           AutomationProperties.Name="{x:Static r:Strings.Neighbors_Title}" ContextMenuOpening="NeighborMenu_Opening"
+                           Visibility="{Binding NeighborMap.HasRows, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ListBox.Resources>
+                      <!-- A neighbour's row on top of the look's own row (its selected look is the list's, nothing more is drawn). -->
+                      <Style x:Key="NeighborRowStyle" TargetType="ListBoxItem">
+                        <Setter Property="Height" Value="48" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="Margin" Value="0,0,0,6" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                        <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding SpokenName}" />
+                      </Style>
+                    </ListBox.Resources>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderThickness="1" CornerRadius="4" Padding="10,6" BorderBrush="{DynamicResource SwatchBorderBrush}">
+                          <DockPanel>
+                            <views:DecorativeText DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE977;" FontSize="20" Margin="0,0,10,0"
+                                       VerticalAlignment="Center" />
+                            <StackPanel VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Text="{Binding Line2}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                          </DockPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                    <ListBox.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem x:Name="CopyNeighborAddressItem" Header="{x:Static r:Strings.Neighbors_CopyAddress}" Click="CopyNeighborAddress_Click" />
+                        <MenuItem x:Name="ForgetNeighborItem" Header="{x:Static r:Strings.Neighbors_Forget}" Click="ForgetNeighbor_Click" />
+                      </ContextMenu>
+                    </ListBox.ContextMenu>
+                  </ListBox>
+                  <TextBlock x:Name="NeighborsNone" Grid.Column="1" Style="{StaticResource DialogHint}" Margin="0" VerticalAlignment="Center"
+                             Text="{x:Static r:Strings.Neighbors_None}"
+                             Visibility="{Binding NeighborMap.ShowsNone, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+                </Grid>
+              </Grid>
+            </ScrollViewer>
+
             <CheckBox x:Name="ShareNeighborsBox" ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Neighbors_Share}" IsChecked="{Binding ShareNeighbors}" />
           </StackPanel>
         </Grid>

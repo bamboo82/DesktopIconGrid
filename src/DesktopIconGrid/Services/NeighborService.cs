@@ -15,7 +15,7 @@ namespace DesktopIconGrid.Services;
 /// heartbeat). The others' cards are read once a minute and, on a sync folder, 2 s after the folder says one changed.
 /// Through Google Drive a failed look waits 1, 2, 5, then 15 minutes, as the inbox's does.
 /// </summary>
-public sealed class NeighborService : IDisposable
+public sealed class NeighborService : IDisposable, INeighbors
 {
     /// <summary>How long after the last address change this PC's card is looked at again: a network coming up changes several.</summary>
     internal static TimeSpan AddressQuiet { get; set; } = TimeSpan.FromSeconds(5);
@@ -37,6 +37,7 @@ public sealed class NeighborService : IDisposable
     private DriveNeighbors? _drive;
     private string? _driveFor;
     private readonly List<string> _forgetAfterLook = [];
+    private readonly List<TaskCompletionSource> _waiting = [];
     private IReadOnlyList<NeighborCard> _cards = [];
     private bool _busy;
     private bool _lookAgain;
@@ -104,6 +105,57 @@ public sealed class NeighborService : IDisposable
         _dispatcher.InvokeAsync(Look, DispatcherPriority.Background);
     }
 
+    /// <summary>
+    /// Reads the cards again now (the map's ↻, plan 42 WP2); done when that look ended, or at once when there is no place or
+    /// Drive waits after a failure (a refresh resets the wait, so it is tried).
+    /// </summary>
+    public Task RefreshAsync()
+    {
+        if (!_started || _disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _waiting.Add(done);
+        Nudge();
+        return done.Task;
+    }
+
+    /// <summary>This PC's card as it would be written now, made on a worker (the interfaces are read there).</summary>
+    public Task<NeighborCard> ThisPcAsync()
+    {
+        var id = _sync.Settings.DeviceId;
+        var name = _sync.Settings.DeviceName;
+        return Task.Run(() => NeighborCards.Make(id, name, NeighborAddresses.OfThisPc(), DateTimeOffset.UtcNow, Version));
+    }
+
+    /// <summary>
+    /// Removes a PC from Neighbors (plan 42 WP2): gone from the map at once, and its card deleted from the sync place, so
+    /// it stays gone until that PC writes its card again (the next time the program runs there). False when the card could
+    /// not be deleted (it is gone from the map all the same until the next look finds it).
+    /// </summary>
+    public async Task<bool> RemoveAsync(string id)
+    {
+        Forget(id);
+        if (Place() is not { } place)
+        {
+            return false;
+        }
+
+        try
+        {
+            await Task.Run(() => place.DeleteAsync(id, CancellationToken.None));
+            AppLog.Default.Info("Neighbors", $"The card of {id[..Math.Min(8, id.Length)]} was removed from the sync place");
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Default.Warning("Neighbors", $"The card of {id[..Math.Min(8, id.Length)]} could not be removed: {ex.Message}");
+            return false;
+        }
+    }
+
     /// <summary>One PC dropped from what this PC shows at once, until its card is read again.</summary>
     public void Forget(string id)
     {
@@ -145,6 +197,8 @@ public sealed class NeighborService : IDisposable
         }
 
         _disposed = true;
+        _waiting.ForEach(done => done.TrySetResult());
+        _waiting.Clear();
         NetworkChange.NetworkAddressChanged -= OnAddressChanged;
         _minute.Stop();
         _addressesSettle.Stop();
@@ -234,8 +288,26 @@ public sealed class NeighborService : IDisposable
         return null;
     }
 
-    /// <summary>The look: this PC's card written or taken away, then the others' read. Never more than one at a time.</summary>
+    /// <summary>The look, and then what waits for it (<see cref="RefreshAsync"/>) is told once no further look follows.</summary>
     private async void Look()
+    {
+        try
+        {
+            await LookAsync();
+        }
+        finally
+        {
+            if (!_busy && _waiting.Count > 0)
+            {
+                var waiting = _waiting.ToList();
+                _waiting.Clear();
+                waiting.ForEach(done => done.TrySetResult());
+            }
+        }
+    }
+
+    /// <summary>The look: this PC's card written or taken away, then the others' read. Never more than one at a time.</summary>
+    private async Task LookAsync()
     {
         if (_disposed)
         {

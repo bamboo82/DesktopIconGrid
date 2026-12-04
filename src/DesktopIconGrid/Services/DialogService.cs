@@ -93,6 +93,8 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         viewModel.UseChineseFont(ChineseFonts);
         viewModel.UseDataFolders(DataFolders.Current);
         viewModel.UseThisPc(ThisPcNow?.Invoke());
+        using var map = Neighbors is { } neighbors ? new NeighborMapViewModel(neighbors) : null; // unsubscribed when the dialog has closed
+        viewModel.UseNeighbors(map);
         var window = new SettingsWindow { DataContext = viewModel, Owner = Owner };
         viewModel.OpenSync = () =>
         {
@@ -108,6 +110,9 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
             ? new SettingsResult(viewModel.ToSettings(), viewModel.ToLocalSettings(), viewModel.PlannedMove, viewModel.ImportThisPcRequested, viewModel.ToThisPc())
             : null;
     }
+
+    /// <summary>The other PCs' cards for Settings' Neighbors map (0.18.0 plan 42 WP2); none in tests.</summary>
+    public INeighbors? Neighbors { get; set; }
 
     /// <summary>This PC's name, receiving and receive folder for Settings' Send to PC tab (0.14.0 WP5, A3); none in tests.</summary>
     public Func<ThisPcSettings>? ThisPcNow { get; set; }

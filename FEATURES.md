@@ -498,6 +498,20 @@ first line, is cut with `…` at its own size (0.11.0).
     its plain dotted form only), when it is one this PC would put on its own card (no loopback, 0.0.0.0, multicast,
     link-local or IPv4-mapped IPv6 address), and as the parsed value writes it. A card that fails is passed over and logged once,
     never deleted.
+  - **The map** (Settings ▸ Send to PC / Sync ▸ *Neighbors*, WP2): this PC's card at the left (132 units wide: the PC
+    glyph, its name, *This PC* and its first address), a line from its middle to a trunk 22 units to its right, and a
+    branch to each other PC's row. The rows are a list (one selected, the keys a list has, read by a screen reader as
+    the name and its second line); the lines and the glyphs say nothing to it. A row is 48 high, 6 apart, a 1-unit border
+    with corners of 4: the PC glyph, the name (cut with an ellipsis), then the first address (or *No address*) · *updated*
+    today with the time, yesterday, so many days ago up to 30, then the date. Its tooltip has every address, one per
+    line, and the full date and time. By name, ignoring case; this PC is never a row. Four rows are in view (210 units),
+    then the map scrolls, lines and all, and this PC's card stands at the top instead of the rows' middle. No other PC
+    yet: one line says so. Before sync is set up: one hint and the button to the Sync window instead of the map. ↻ at
+    the group's top right reads the cards again; the group waits (the wait cursor, ↻ greyed) while it does.
+  - A row's menu (right-click, Shift+F10, the Menu key): *Copy address* (the first; greyed without one) and *Remove
+    from Neighbors…*, which asks first (Cancel is the default) and then deletes that PC's card from the sync place at
+    once, not undone by Settings' Cancel; the PC shows itself again the next time the program runs there.
+  - The map follows the cards while Settings is open, and reads them again after the Sync window closes over it.
 
 - **Clock** (0.10.0) — the time (`14:05`) on this PC or in a time zone you pick. *On a click* can be
   nothing, a countdown of N minutes, or a Pomodoro (N minutes of work, a break, and again until

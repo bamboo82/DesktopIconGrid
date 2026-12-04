@@ -3267,4 +3267,31 @@ SHA-256：{3}
   <data name="Neighbors_Share" xml:space="preserve">
     <value>讓我的其他電腦看到這台電腦與它的網路位址</value>
   </data>
+  <data name="Neighbors_ThisPc" xml:space="preserve">
+    <value>這台電腦</value>
+  </data>
+  <data name="Neighbors_NoAddress" xml:space="preserve">
+    <value>沒有位址</value>
+  </data>
+  <data name="Neighbors_Updated" xml:space="preserve">
+    <value>{0}更新</value>
+  </data>
+  <data name="Neighbors_None" xml:space="preserve">
+    <value>還沒有其他電腦出現。請在其他電腦上以相同的同步位置啟動 Desktop Icon Grid。</value>
+  </data>
+  <data name="Neighbors_NeedsSync" xml:space="preserve">
+    <value>鄰居是與您共用同步位置的電腦。請先設定同步。</value>
+  </data>
+  <data name="Neighbors_ForgetQuestion" xml:space="preserve">
+    <value>要從鄰居移除「{0}」嗎？下次在那台電腦上執行 Desktop Icon Grid 時，它會再次出現。</value>
+  </data>
+  <data name="Neighbors_CopyAddress" xml:space="preserve">
+    <value>複製位址</value>
+  </data>
+  <data name="Neighbors_Forget" xml:space="preserve">
+    <value>從鄰居移除…</value>
+  </data>
+  <data name="Neighbors_Refresh" xml:space="preserve">
+    <value>重新讀取</value>
+  </data>
 </root>

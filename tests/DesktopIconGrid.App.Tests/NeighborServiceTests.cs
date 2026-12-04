@@ -25,7 +25,7 @@ public sealed class NeighborServiceTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
-    public void This_PC_writes_its_card_reads_the_others_follows_the_folder_and_takes_its_card_away_when_turned_off()
+    public async Task This_PC_writes_its_card_reads_the_others_follows_the_folder_and_takes_its_card_away_when_turned_off()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -78,6 +78,17 @@ public sealed class NeighborServiceTests(WpfThread wpf) : IDisposable
             // One removed here goes from the map at once.
             wpf.Invoke(() => service!.Forget(third));
             Assert.Null(Holds2(() => service!.Find(third)));
+
+            // The map's ↻ (plan 42 WP2): done when the look ended, which read the third again (its card is still there).
+            await Holds2(() => service!.RefreshAsync()).WaitAsync(TimeSpan.FromSeconds(10)); // throws when it did not end
+            Assert.NotNull(Holds2(() => service!.Find(third)));
+
+            // Remove from Neighbors: gone from the map and its card deleted from the folder, so the next look leaves it gone.
+            Assert.True(await Holds2(() => service!.RemoveAsync(third)).WaitAsync(TimeSpan.FromSeconds(10)), "the card was not removed");
+            Assert.False(File.Exists(Path.Combine(cards, NeighborCards.FileName(third))));
+            await Holds2(() => service!.RefreshAsync()).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(["Laptop"], Holds2(() => service!.Cards.Select(card => card.Name).ToList()));
+            Assert.Equal("Study", (await Holds2(() => service!.ThisPcAsync()).WaitAsync(TimeSpan.FromSeconds(10))).Name);
         }
         finally
         {

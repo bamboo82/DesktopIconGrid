@@ -1,0 +1,25 @@
+using DesktopIconGrid.Core.Sync;
+
+namespace DesktopIconGrid.Services;
+
+/// <summary>What the Neighbors map (0.18.0 plan 42 WP2) needs of <see cref="NeighborService"/>; tests give their own.</summary>
+public interface INeighbors
+{
+    /// <summary>The other PCs' cards changed; raised on the dispatcher's thread.</summary>
+    event EventHandler? CardsChanged;
+
+    /// <summary>The other PCs' cards as last read, by name.</summary>
+    IReadOnlyList<NeighborCard> Cards { get; }
+
+    /// <summary>Whether a sync folder or a Google Drive sign-in is set up.</summary>
+    bool HasPlace { get; }
+
+    /// <summary>This PC's card as it would be written now.</summary>
+    Task<NeighborCard> ThisPcAsync();
+
+    /// <summary>Reads the cards again; done when that look ended.</summary>
+    Task RefreshAsync();
+
+    /// <summary>Removes a PC from the map and deletes its card from the sync place; false when the card could not be deleted.</summary>
+    Task<bool> RemoveAsync(string id);
+}

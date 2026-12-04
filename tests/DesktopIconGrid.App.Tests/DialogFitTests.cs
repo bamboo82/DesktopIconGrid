@@ -1087,6 +1087,108 @@ public sealed class DialogFitTests(WpfThread wpf)
     }
 
     /// <summary>Lets the window take the size and place its last change asks for.</summary>
+    [Theory]
+    [InlineData("en-US", 1.0)]
+    [InlineData("en-US", 1.5)]
+    [InlineData("zh-Hant", 1.0)]
+    [InlineData("zh-Hant", 1.5)]
+    [InlineData("zh-Hans", 1.0)]
+    [InlineData("zh-Hans", 1.5)]
+    public void The_Neighbors_map_fits_its_tab_with_four_rows_in_view_and_this_PC_joined_at_its_middle(string language, double scale)
+    {
+        // 0.18.0 plan 42 WP2: this PC 132 wide, the gap 44 with the trunk at 22, rows 48 high 6 apart; three rows with this PC
+        // at their middle, five scrolling in a view of at most 210 with this PC at the top; long names and an IPv6 address
+        // cut with an ellipsis inside the tab; the lines and the glyphs say nothing to a screen reader; before sync, the hint
+        // and the way to the Sync window; the switch is the group's last line.
+        wpf.Invoke(() =>
+        {
+            var before = System.Threading.Thread.CurrentThread.CurrentUICulture;
+            System.Threading.Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            Services.UiFonts.Configure(null, null, scale);
+            var neighbors = new FakeNeighbors { ThisPc = new(FakeNeighbors.Id('0'), "THE-LONGEST-WORKSTATION-NAME-ON-THIS-DESK", ["2001:db8:85a3:1234:5678:8a2e:370:7334"], DateTimeOffset.UtcNow) };
+            var now = DateTimeOffset.UtcNow;
+            neighbors.List.Add(FakeNeighbors.Card('a', "Study", now.AddHours(-1), "192.168.100.200"));
+            neighbors.List.Add(FakeNeighbors.Card('b', new string('W', 60), now.AddDays(-3), "2001:db8:85a3:1234:5678:8a2e:370:7334", "10.0.0.2"));
+            neighbors.List.Add(FakeNeighbors.Card('c', "書房的電腦", now.AddDays(-40)));
+            using var map = new NeighborMapViewModel(neighbors);
+            var viewModel = new SettingsViewModel(new LauncherSettings());
+            viewModel.UseThisPc(new ThisPcSettings("STUDY", false, null, @"C:\Users\somebody\Downloads", @"C:\Users\somebody\AppData\Local\DesktopIconGrid", @"D:\Sync", SyncSetup.Folder));
+            viewModel.UseNeighbors(map);
+            var window = new SettingsWindow { DataContext = viewModel };
+            try
+            {
+                window.Show();
+                window.Tabs.SelectedIndex = window.PageList.ToList().IndexOf(window.SendToPage);
+                Settle(window);
+                var what = $"{language} at {scale:P0}";
+                Assert.True(window.NeighborMapView.IsVisible && window.NeighborList.IsVisible, $"{what}: no map");
+                Assert.False(window.NeighborsNeedSync.IsVisible);
+                Assert.Same(window.ShareNeighborsBox, window.NeighborsBlock.Children[^1]);
+                Assert.Equal(132, window.ThisPcCard.ActualWidth, 1);
+                Assert.Equal(176, window.NeighborList.TranslatePoint(default, window.NeighborMapGrid).X, 1);
+                Assert.Equal(132, window.NeighborLines.TranslatePoint(default, window.NeighborMapGrid).X, 1);
+                FitsAcross(window.SendToPage, what);
+                RowsFit(window, 3, what);
+                Assert.True(window.NeighborMapView.ExtentHeight <= window.NeighborMapView.ViewportHeight + 0.5, $"{what}: three rows scroll");
+                var cardMiddle = window.ThisPcCard.TranslatePoint(new Point(0, window.ThisPcCard.ActualHeight / 2), window.NeighborMapGrid).Y;
+                var listMiddle = window.NeighborList.TranslatePoint(new Point(0, (3 * 54 - 6) / 2.0), window.NeighborMapGrid).Y;
+                Assert.Equal(listMiddle, cardMiddle, 1);
+                Assert.Equal(cardMiddle, window.NeighborLines.JoinY + window.NeighborLines.TranslatePoint(default, window.NeighborMapGrid).Y, 1);
+
+                var peers = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(window.NeighborList).GetChildren();
+                Assert.Equal(map.Rows.Select(row => row.SpokenName), peers.Select(peer => peer.GetName()));
+                Assert.Null(System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(window.NeighborLines));
+                Assert.All(Visuals(window.NeighborList).OfType<DecorativeText>(), glyph => Assert.Null(System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(glyph)));
+
+                neighbors.List.Add(FakeNeighbors.Card('d', "Den", now));
+                neighbors.List.Add(FakeNeighbors.Card('e', "Attic", now));
+                neighbors.Raise();
+                Settle(window);
+                RowsFit(window, 5, what);
+                Assert.True(window.NeighborMapView.ActualHeight <= 210.5, $"{what}: the view is {window.NeighborMapView.ActualHeight} high");
+                Assert.True(window.NeighborMapView.ExtentHeight > window.NeighborMapView.ViewportHeight, $"{what}: five rows do not scroll");
+                Assert.Equal(window.NeighborList.TranslatePoint(default, window.NeighborMapGrid).Y, window.ThisPcCard.TranslatePoint(default, window.NeighborMapGrid).Y, 1);
+
+                neighbors.HasPlace = false;
+                neighbors.Raise();
+                Settle(window);
+                Assert.True(window.NeighborsNeedSync.IsVisible, $"{what}: no hint before sync");
+                Assert.False(window.NeighborMapView.IsVisible);
+                Assert.False(window.RefreshNeighborsButton.IsVisible);
+                FitsAcross(window.SendToPage, what + ", before sync");
+            }
+            finally
+            {
+                window.Close();
+                Services.UiFonts.Configure(null);
+                System.Threading.Thread.CurrentThread.CurrentUICulture = before;
+            }
+        });
+    }
+
+    /// <summary>The map's rows: 48 high, 6 apart, each text inside the tab and cut rather than wider than its row.</summary>
+    private static void RowsFit(SettingsWindow window, int count, string what)
+    {
+        var items = Visuals(window.NeighborList).OfType<ListBoxItem>().ToList();
+        Assert.Equal(count, items.Count);
+        var page = window.SendToPage;
+        for (var i = 0; i < items.Count; i++)
+        {
+            Assert.Equal(48, items[i].ActualHeight, 1);
+            if (i > 0)
+            {
+                Assert.Equal(54, items[i].TranslatePoint(default, page).Y - items[i - 1].TranslatePoint(default, page).Y, 1);
+            }
+
+            foreach (var text in Visuals(items[i]).OfType<TextBlock>())
+            {
+                var right = text.TranslatePoint(new Point(text.ActualWidth, 0), page).X;
+                Assert.True(right <= page.ViewportWidth + 0.5, $"{what}: \"{text.Text}\" ends at {right} of {page.ViewportWidth}");
+                Assert.True(right <= items[i].TranslatePoint(new Point(items[i].ActualWidth, 0), page).X + 0.5, $"{what}: \"{text.Text}\" leaves its row");
+            }
+        }
+    }
+
     private static void Settle(Window window)
     {
         window.UpdateLayout();

@@ -9,6 +9,53 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (196) — Plan 42 WP2: the Neighbors map
+
+- **Run 307** (`14f1e79`, entry 195) green.
+- **What WP2 does:** Settings ▸ Send to PC / Sync ▸ *Neighbors* is now a group across the tab's width under its four
+  rows: the title with ↻ at its right; before sync one hint (`Neighbors_NeedsSync`) and the tab's *Sync…* button; then
+  the map; the switch (`Neighbors_Share`) last.
+  - The map (`NeighborMapViewModel`, `NeighborRow`, `Views/NeighborTrunk`): this PC's card 132 wide (glyph E977, name,
+    *This PC*, first address, made on a worker); a gap of 44 with the trunk at 22; the rows a `ListBox` (single
+    selection, its own keys, each item read as "name, line 2" through `AutomationProperties.Name`); row 48 high, 6 apart,
+    radius 4, 1-unit border, padding 10,6, the glyph at 20; line 2 is the first address or *No address* · *updated* …
+    (the names table's words: today with the time, yesterday, N days ago up to 30, then the date; lower-cased inside the
+    sentence); tooltip every address per line and the full date and time ("F"). By name ignoring case, then id; this PC
+    never a row. More than 4 rows: the view stops at 210 and scrolls, lines with it, this PC at the top; otherwise this PC
+    at the rows' middle. None: `Neighbors_None`.
+  - The lines: one `FrameworkElement` that draws them (no automation peer, no hit test), 1 px snapped to device pixels.
+    The join is at this PC's card's middle as layout put it (`TranslatePoint` on the grid's `LayoutUpdated`; set only
+    when it changes).
+  - The glyphs are `DecorativeText`, a `TextBlock` without an automation peer: WPF has no `AccessibilityView`.
+  - Row menu (right-click, Shift+F10, Menu key; nothing off a row): *Copy address* (greyed without one) and *Remove from
+    Neighbors…* (`ChoiceWindow`, Cancel the default; then `NeighborService.RemoveAsync`: gone from the map at once and the
+    card deleted from the place on a worker; logged). It acts at once; Settings' Cancel does not bring it back.
+  - The map follows `CardsChanged` while Settings is open; ↻ and the Sync window closing over Settings call
+    `NeighborService.RefreshAsync`, which ends when the look it asked for has ended (a look already running counts only
+    if no other follows it).
+- **Where I chose (please check):**
+  - `Neighbors_Refresh` is mine ("Read the cards again" / 重新讀取 / 重新读取), the ↻ button's tooltip and name.
+  - "The control border brush": the dialogs have no such key; the rows and this PC's card use `SwatchBorderBrush` (the
+    colour swatches' border), which follows the light, dark and High Contrast looks.
+  - "Hint text brush" for the lines and line 2: hints take the dialog's text colour (entry 109), so both are in it.
+  - "A busy look": Settings had none, so the group shows the wait cursor and ↻ is greyed while it reads.
+  - The row's selected look is the list's own (`DialogTheme.BaseListBoxRows`, like the copies' rows in Sync).
+  - *Add to the bar as a Computer icon* is not in the menu yet: it needs the icon kind, so it comes with WP3.
+  - A failed removal says nothing on screen (it is logged); the PC comes back at the next look while its card is there.
+- **Where the code makes the plan costly:** nothing so far. The one thing to know: the card's middle is not known until
+  layout, so the join is found after it and the trunk draws again once — the first frame may show the join at 0 for a
+  frame.
+- **Tests:** App: `NeighborMapTests` (rows, words, tooltip, states, follow and selection kept, refresh busy, remove);
+  `DialogFitTests.The_Neighbors_map_fits_its_tab_…` at 100 % and 150 % in en-US, zh-Hant and zh-Hans (widths 132/44,
+  rows 48 and 54 apart, every text inside its row and the tab, three rows with the join at the card's middle, five that
+  scroll in ≤ 210 with this PC at the top, the list's peers named, no peer for the lines or glyphs, the hint before
+  sync, the switch last); `NeighborServiceTests` now also refreshes, removes a card from the folder and makes this PC's
+  card on a worker.
+- **Not tested:** anything on screen (no Windows here): the look of the rows and lines, Shift+F10 and the Menu key, the
+  clipboard, the ↻ wait cursor, High Contrast.
+
+---
+
 ## 2026-12-05 (195) — Review 56 N1–N4: the watcher off the bar's thread, made again; a card's addresses
 
 - **Run 306** (`0a15372`, entry 194) green: Core 1476/1476, App 798/798.

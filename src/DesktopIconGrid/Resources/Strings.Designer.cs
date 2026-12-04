@@ -4263,6 +4263,69 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Copy address.
+        /// </summary>
+        public static string Neighbors_CopyAddress {
+            get {
+                return ResourceManager.GetString("Neighbors_CopyAddress", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove from Neighbors….
+        /// </summary>
+        public static string Neighbors_Forget {
+            get {
+                return ResourceManager.GetString("Neighbors_Forget", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove "{0}" from Neighbors? It shows itself again the next time Desktop Icon Gr [rest of string was truncated]";.
+        /// </summary>
+        public static string Neighbors_ForgetQuestion {
+            get {
+                return ResourceManager.GetString("Neighbors_ForgetQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Neighbors are the PCs that share your sync place. Set up sync first..
+        /// </summary>
+        public static string Neighbors_NeedsSync {
+            get {
+                return ResourceManager.GetString("Neighbors_NeedsSync", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No address.
+        /// </summary>
+        public static string Neighbors_NoAddress {
+            get {
+                return ResourceManager.GetString("Neighbors_NoAddress", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No other PC has shown itself yet. Start Desktop Icon Grid on your other PCs with [rest of string was truncated]";.
+        /// </summary>
+        public static string Neighbors_None {
+            get {
+                return ResourceManager.GetString("Neighbors_None", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Read the cards again.
+        /// </summary>
+        public static string Neighbors_Refresh {
+            get {
+                return ResourceManager.GetString("Neighbors_Refresh", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Show this PC and its network addresses to my other PCs.
         /// </summary>
         public static string Neighbors_Share {
@@ -4272,11 +4335,29 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This PC.
+        /// </summary>
+        public static string Neighbors_ThisPc {
+            get {
+                return ResourceManager.GetString("Neighbors_ThisPc", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Neighbors.
         /// </summary>
         public static string Neighbors_Title {
             get {
                 return ResourceManager.GetString("Neighbors_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to updated {0}.
+        /// </summary>
+        public static string Neighbors_Updated {
+            get {
+                return ResourceManager.GetString("Neighbors_Updated", resourceCulture);
             }
         }
 

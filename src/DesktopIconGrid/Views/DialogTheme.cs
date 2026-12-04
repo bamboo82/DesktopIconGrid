@@ -39,6 +39,17 @@ public static class DialogTheme
         list.ItemContainerStyle = rows;
     }
 
+    /// <summary>A list box's rows with <paramref name="rows"/>'s setters on top of the look's own row (the Windows 11 row in Fluent).</summary>
+    internal static void BaseListBoxRows(System.Windows.Controls.ListBox list, Style rows)
+    {
+        if (!rows.IsSealed && UseFluent && list.TryFindResource(typeof(System.Windows.Controls.ListBoxItem)) is Style look)
+        {
+            rows.BasedOn = look;
+        }
+
+        list.ItemContainerStyle = rows;
+    }
+
     public static bool UseFluent { get; private set; } = true;
 
     /// <summary>True while dialogs are drawn on dark surfaces (Fluent on and Windows in dark mode).</summary>

@@ -17,6 +17,8 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         RadioGroups.OwnBy(this); // its round-button groups its own, before it has data (0.17.0 WP5)
         DialogTheme.Apply(this);
+        DialogTheme.BaseListBoxRows(NeighborList, (Style)NeighborList.Resources["NeighborRowStyle"]); // the look's own row, selection and all
+        NeighborMapGrid.LayoutUpdated += (_, _) => JoinNeighborLines();
         WorkAreaFit.Attach(this);
         PaintCustomThemeBlock();
         DataContextChanged += (sender, e) =>
@@ -354,6 +356,90 @@ public partial class SettingsWindow : Window
         if (ViewModel is { OpenSync: { } open } viewModel && open() is { } now)
         {
             viewModel.RefreshFromSync(now);
+        }
+
+        if (ViewModel?.NeighborMap is { } map)
+        {
+            _ = map.RefreshAsync(); // the place may be new: the map shows it, or the hint again (0.18.0 plan 42 WP2)
+        }
+    }
+
+    /// <summary>↻ beside Neighbors: reads the cards again; the group waits while it does.</summary>
+    private async void RefreshNeighbors_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.NeighborMap is { } map)
+        {
+            await map.RefreshAsync();
+        }
+    }
+
+    /// <summary>
+    /// The line from this PC's card joins the trunk at the card's middle, wherever layout put the card (the list's middle,
+    /// or the top once the map scrolls). Setting the same value again draws nothing, so this is cheap on every layout pass.
+    /// </summary>
+    private void JoinNeighborLines()
+    {
+        if (!ThisPcCard.IsVisible || !NeighborLines.IsVisible)
+        {
+            return;
+        }
+
+        var join = ThisPcCard.TranslatePoint(new Point(0, ThisPcCard.ActualHeight / 2), NeighborLines).Y;
+        if (Math.Abs(NeighborLines.JoinY - join) > 0.01)
+        {
+            NeighborLines.JoinY = join;
+        }
+    }
+
+    /// <summary>The row menu (right-click, Shift+F10, the Menu key) only on a row; Copy address only when it has one.</summary>
+    private void NeighborMenu_Opening(object sender, ContextMenuEventArgs e)
+    {
+        if (ViewModel?.NeighborMap?.SelectedRow is not { } row)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        CopyNeighborAddressItem.IsEnabled = row.FirstAddress is not null;
+    }
+
+    private void CopyNeighborAddress_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.NeighborMap?.SelectedRow is { FirstAddress: { } address })
+        {
+            try
+            {
+                Clipboard.SetText(address);
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                // another program holds the clipboard: nothing is copied, as anywhere else in the program
+            }
+        }
+    }
+
+    /// <summary>
+    /// <em>Remove from Neighbors</em>: asked first (Cancel is the default), then the PC's card is deleted from the sync
+    /// place at once, as the names table's Save acts at once; Settings' Save and Cancel do not undo it. Its Computer icon
+    /// stays (WP3).
+    /// </summary>
+    private async void ForgetNeighbor_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.NeighborMap is not { SelectedRow: { } row } map)
+        {
+            return;
+        }
+
+        var answer = ChoiceWindow.Ask(
+            this,
+            Strings.Neighbors_Title,
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.Neighbors_ForgetQuestion, row.Name),
+            [Strings.Common_Remove, Strings.Common_Cancel],
+            defaultButton: 1,
+            cancelButton: 1);
+        if (answer == 0)
+        {
+            await map.RemoveAsync(row);
         }
     }
 

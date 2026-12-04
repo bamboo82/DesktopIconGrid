@@ -220,6 +220,7 @@ public partial class App : Application
         _inbox = new InboxService(syncService, dialogs.Show, Dispatcher);
         _neighbors = new NeighborService(syncService, Dispatcher); // 0.18.0 plan 42: each PC's card in the sync place
         dialogs.SyncClosed = _neighbors.Nudge;
+        dialogs.Neighbors = _neighbors; // Settings' map (WP2)
         var specialIcons = new SpecialIconRegistry([
             new CpuUsageHandler(_monitor, owner),
             new DiskUsageHandler(_monitor, owner),

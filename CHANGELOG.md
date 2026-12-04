@@ -21,6 +21,10 @@ is added.
 - Settings ▸ Send to PC / Sync ▸ *Neighbors*: *Show this PC and its network addresses to my other PCs*, on by default,
   this PC's own (`shareNeighbors` in `sync.json`, never synced). Turned off, this PC's card is deleted and not written
   again; it still sees the others.
+- The Neighbors map above that switch: this PC at the left, a line to each other PC whose card is in the sync place,
+  each a row with its name, its first address and when its card was updated (every address in its tooltip). Four rows
+  in view, then it scrolls. ↻ reads the cards again. A row's menu copies its address or removes the PC from Neighbors
+  (asked first; it comes back when the program runs on it again). Before sync is set up, a hint and the Sync button.
 
 ## [0.17.1] – 2026-12-04
 
