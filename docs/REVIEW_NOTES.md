@@ -21,6 +21,11 @@ The owner relays replies.
   width, kept free whether the bar shows or not, so no horizontal bar comes and nothing moves when the fifth copy
   arrives. Run on the list's `SizeChanged` and after its rows are made. The other columns keep 160 and 140. The window's
   existing short-screen test (`Sync_scrolls_on_a_short_screen_with_Close_in_sight`) is unchanged.
+- **Run 295 (`b2a8be5`) was red on my list test:** six of six cases had the horizontal bar with two copies already. The
+  rows are wider than their columns by the look's padding and margins (both looks), which I had not counted. Since the
+  next commit the *Name* column is sized from the scroll viewer's own numbers once there are rows (its width plus the
+  viewport, less the bar kept free, less the extent), and the fit runs again when the scroll viewer's extent or viewport
+  changes; without rows nothing scrolls sideways and the columns only have to fit. The test is unchanged.
 - **2. The log viewer's rows:** the row style is now keyed (`LogRow`) and given in `OnSourceInitialized` on top of the
   look's own GridView row, as the copies' rows are; one helper for both, `DialogTheme.BaseGridViewRows` (the copies' code
   moved there unchanged).
