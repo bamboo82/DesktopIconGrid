@@ -3312,14 +3312,41 @@ The place was not changed; what was copied stays there.</value>
   <data name="Computer_ThisPc" xml:space="preserve">
     <value>(this PC)</value>
   </data>
-  <data name="Computer_NoDrop" xml:space="preserve">
-    <value>Sending files to a Computer icon comes in a later version. Use a Send to PC icon for now.</value>
-  </data>
   <data name="About_Notices" xml:space="preserve">
     <value>Third-party notices</value>
   </data>
   <data name="About_NoticesMissing" xml:space="preserve">
     <value>The third-party notices are not next to the program:
 {0}</value>
+  </data>
+  <data name="Computer_SentDirect" xml:space="preserve">
+    <value>Sent {0} to {1} directly.</value>
+  </data>
+  <data name="Computer_SentBySync" xml:space="preserve">
+    <value>{1} is not online: {0} goes through the sync place.</value>
+  </data>
+  <data name="Computer_NotReachable" xml:space="preserve">
+    <value>This PC is not online and does not take files through the sync place.</value>
+  </data>
+  <data name="Computer_Files" xml:space="preserve">
+    <value>{0} files</value>
+  </data>
+  <data name="Computer_Sending" xml:space="preserve">
+    <value>Sending {0}… {1} %</value>
+  </data>
+  <data name="Computer_ProblemThisPc" xml:space="preserve">
+    <value>This icon stands for this PC: files are not sent to it.</value>
+  </data>
+  <data name="Computer_ProblemNoRoom" xml:space="preserve">
+    <value>that PC does not have enough free space.</value>
+  </data>
+  <data name="Computer_ProblemNotKept" xml:space="preserve">
+    <value>that PC could not keep it ({0}); nothing of it stays there.</value>
+  </data>
+  <data name="Computer_ProblemClosed" xml:space="preserve">
+    <value>the connection closed before it arrived; nothing of it stays there.</value>
+  </data>
+  <data name="Computer_ProblemCancelledThere" xml:space="preserve">
+    <value>it was cancelled on that PC.</value>
   </data>
 </root>

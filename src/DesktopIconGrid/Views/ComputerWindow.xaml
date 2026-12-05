@@ -21,6 +21,12 @@
              MaxHeight="160" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
     <TextBlock x:Name="UpdatedLine" Margin="0,8,0,0" TextWrapping="Wrap" />
     <TextBlock x:Name="AwayLine" Margin="0,4,0,0" TextWrapping="Wrap" Text="{x:Static r:Strings.Computer_NotInNeighbors}" />
+    <!-- While files go to it directly (0.19.0 plan 44 WP4): how far, and Cancel -->
+    <DockPanel x:Name="SendingRow" Margin="0,8,0,0" Visibility="Collapsed">
+      <Button x:Name="CancelSendingButton" DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}"
+              Margin="8,0,0,0" Click="CancelSending_Click" />
+      <TextBlock x:Name="SendingLine" TextWrapping="Wrap" VerticalAlignment="Center" />
+    </DockPanel>
     <DockPanel Margin="0,14,0,0" LastChildFill="False">
       <Button x:Name="CopyButton" DockPanel.Dock="Left" Content="{x:Static r:Strings.Data_Copy}" Style="{StaticResource DialogButton}" Margin="0" Click="Copy_Click" />
       <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Close}" Style="{StaticResource DialogButton}"

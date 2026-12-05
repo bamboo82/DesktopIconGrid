@@ -100,6 +100,12 @@ public sealed class DirectService : IDisposable
     /// <summary>The online connection to <paramref name="id"/>, for sending (WP4); <see langword="null"/> when not online.</summary>
     public DirectPeer? Online(string? id) => id is not null && _entries.TryGetValue(id, out var entry) && entry.Peer.IsOnline ? entry.Peer : null;
 
+    /// <summary>The files to and from <paramref name="id"/> over its online connection (WP4); <see langword="null"/> when not online.</summary>
+    public FileTransfers? Files(string? id) => id is not null && _entries.TryGetValue(id, out var entry) && entry.Peer.IsOnline ? entry.Files : null;
+
+    /// <summary>This PC's receiving rules for files that come directly (the inbox's own); none refuses them all.</summary>
+    public IDirectInbox? Inbox { get; set; }
+
     /// <summary>The PCs online now.</summary>
     public IReadOnlyList<string> OnlineIds => _entries.Where(pair => pair.Value.Peer.IsOnline).Select(pair => pair.Key).ToList();
 
@@ -509,6 +515,7 @@ public sealed class DirectService : IDisposable
     {
         _entries[entry.Id] = entry;
         var peer = entry.Peer;
+        entry.Files = new FileTransfers(peer, Inbox); // before the channel opens: no file message comes before it
         peer.OnlineChanged += (_, _) => _dispatcher.InvokeAsync(() => OnPeerOnlineChanged(entry), DispatcherPriority.Normal);
         peer.Closed += (_, _) => _dispatcher.InvokeAsync(() => OnPeerClosed(entry), DispatcherPriority.Normal);
         PeerMade?.Invoke(this, peer);
@@ -571,6 +578,7 @@ public sealed class DirectService : IDisposable
         _desk?.Forget(id);
         var wasOnline = entry.Peer.IsOnline;
         entry.Peer.Dispose();
+        entry.Files?.Dispose(); // what was arriving is deleted, what was going ends as closed
         if (failed)
         {
             _backOff.Failed(id, entry.Started);
@@ -599,5 +607,8 @@ public sealed class DirectService : IDisposable
     private sealed record Entry(string Id, string Session, bool Offerer, DateTime Started, DirectPeer Peer)
     {
         public bool WasOnline { get; set; }
+
+        /// <summary>The files both ways on this connection (WP4), made with it.</summary>
+        public FileTransfers? Files { get; set; }
     }
 }

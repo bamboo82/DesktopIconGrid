@@ -1662,11 +1662,11 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Sending files to a Computer icon comes in a later version. Use a Send to PC icon [rest of string was truncated]";.
+        ///   Looks up a localized string similar to {0} files.
         /// </summary>
-        public static string Computer_NoDrop {
+        public static string Computer_Files {
             get {
-                return ResourceManager.GetString("Computer_NoDrop", resourceCulture);
+                return ResourceManager.GetString("Computer_Files", resourceCulture);
             }
         }
 
@@ -1676,6 +1676,87 @@ namespace DesktopIconGrid.Resources {
         public static string Computer_NotInNeighbors {
             get {
                 return ResourceManager.GetString("Computer_NotInNeighbors", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This PC is not online and does not take files through the sync place..
+        /// </summary>
+        public static string Computer_NotReachable {
+            get {
+                return ResourceManager.GetString("Computer_NotReachable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to it was cancelled on that PC..
+        /// </summary>
+        public static string Computer_ProblemCancelledThere {
+            get {
+                return ResourceManager.GetString("Computer_ProblemCancelledThere", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the connection closed before it arrived; nothing of it stays there..
+        /// </summary>
+        public static string Computer_ProblemClosed {
+            get {
+                return ResourceManager.GetString("Computer_ProblemClosed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to that PC does not have enough free space..
+        /// </summary>
+        public static string Computer_ProblemNoRoom {
+            get {
+                return ResourceManager.GetString("Computer_ProblemNoRoom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to that PC could not keep it ({0}); nothing of it stays there..
+        /// </summary>
+        public static string Computer_ProblemNotKept {
+            get {
+                return ResourceManager.GetString("Computer_ProblemNotKept", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This icon stands for this PC: files are not sent to it..
+        /// </summary>
+        public static string Computer_ProblemThisPc {
+            get {
+                return ResourceManager.GetString("Computer_ProblemThisPc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sending {0}… {1} %.
+        /// </summary>
+        public static string Computer_Sending {
+            get {
+                return ResourceManager.GetString("Computer_Sending", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {1} is not online: {0} goes through the sync place..
+        /// </summary>
+        public static string Computer_SentBySync {
+            get {
+                return ResourceManager.GetString("Computer_SentBySync", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sent {0} to {1} directly..
+        /// </summary>
+        public static string Computer_SentDirect {
+            get {
+                return ResourceManager.GetString("Computer_SentDirect", resourceCulture);
             }
         }
 

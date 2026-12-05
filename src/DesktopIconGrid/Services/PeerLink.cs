@@ -74,6 +74,8 @@ public sealed class PeerLink : IPeerLink
 
     public bool IsOpen => Volatile.Read(ref _opened) == 1 && Volatile.Read(ref _closed) == 0 && _channel?.readyState == RTCDataChannelState.open;
 
+    private readonly object _sendLock = new();
+
     public long BufferedAmount => (long)(_channel?.bufferedAmount ?? 0);
 
     public event EventHandler? Opened;
@@ -122,18 +124,24 @@ public sealed class PeerLink : IPeerLink
     public void Send(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (IsOpen)
+        lock (_sendLock) // a file's bytes and a keep-alive come from two threads
         {
-            _channel!.send(text);
+            if (IsOpen)
+            {
+                _channel!.send(text);
+            }
         }
     }
 
     public void Send(byte[] data, int offset, int count)
     {
         ArgumentNullException.ThrowIfNull(data);
-        if (IsOpen)
+        lock (_sendLock)
         {
-            _channel!.send(data, offset, count);
+            if (IsOpen)
+            {
+                _channel!.send(data, offset, count);
+            }
         }
     }
 

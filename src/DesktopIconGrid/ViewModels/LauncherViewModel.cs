@@ -2109,6 +2109,18 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// with the bar's next save: it is only what the icon shows when the card cannot be read, so it alone writes and syncs
     /// nothing.
     /// </summary>
+    /// <summary>The Computer icons are drawn and told again: a PC came online or went, or files to one moved on (0.19.0).</summary>
+    public void RefreshComputerIcons()
+    {
+        foreach (var icon in Model.SpecialIconsOf(SpecialIconKinds.Computer))
+        {
+            if (_viewModels.TryGetValue(icon.Id, out var viewModel))
+            {
+                viewModel.RefreshFromModel();
+            }
+        }
+    }
+
     public void FollowNeighbors(IReadOnlyList<NeighborCard> cards)
     {
         ArgumentNullException.ThrowIfNull(cards);

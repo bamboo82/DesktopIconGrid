@@ -222,6 +222,9 @@ public partial class App : Application
         _neighbors = new NeighborService(syncService, Dispatcher); // 0.18.0 plan 42: each PC's card in the sync place
         _direct = new DirectService(syncService, _neighbors, Dispatcher); // 0.19.0 plan 44: the direct connection, off unless turned on
         _neighbors.UseDirect(_direct);
+        _direct.Inbox = _inbox; // files that come directly are taken by the inbox's own rules (WP4)
+        _inbox.NameOfPc = id => _neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase))?.Name;
+        var computerSends = new ComputerSends(_direct.Files, _inbox, dialogs, Dispatcher); // a Computer icon's files (WP4)
         dialogs.SyncClosed = () =>
         {
             _neighbors.Nudge();
@@ -242,7 +245,7 @@ public partial class App : Application
             new ClockTileHandler(dialogs.Show, owner, Dispatcher), // a timer's phases are notices that show the bar
             new CommandTileHandler(trust, owner, Dispatcher),
             new VoiceHandler(() => (MainWindow as MainWindow)?.ListenForVoice(), () => (MainWindow as MainWindow)?.VoiceLanguageInUse),
-            new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner), // added from the Neighbors map only (0.18.0 plan 42 WP3)
+            new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner, computerSends), // added from the Neighbors map only (0.18.0 plan 42 WP3)
         ]);
         var launcher = new LaunchService(_tracker, dialogs);
         _windows = new WindowSwitcher();
@@ -304,6 +307,7 @@ public partial class App : Application
         viewModel.FlushBeforeExit = () => Task.WhenAll(_sync.FlushPendingAsync(TimeSpan.FromSeconds(5)), usageSaver.FlushAsync());
         viewModel.FlushData = usageSaver.FlushAsync; // before the data is copied to a new folder (0.13.0 WP1)
         _neighbors.CardsChanged += (_, _) => viewModel.FollowNeighbors(_neighbors.Cards); // the Computer icons follow their PCs' cards (WP3)
+        computerSends.Changed += (_, _) => viewModel.RefreshComputerIcons(); // "sending … 42 %" in the tooltip (0.19.0 plan 44 WP4)
         _ = Task.Run(() => DriveCache.Purge(cacheDirectory, TimeSpan.FromDays(1)));
 
         // A portable copy never adds a Run entry by itself on the PCs it visits: only when the option is turned on there.

@@ -3312,14 +3312,41 @@ SHA-256：{3}
   <data name="Computer_ThisPc" xml:space="preserve">
     <value>（这台电脑）</value>
   </data>
-  <data name="Computer_NoDrop" xml:space="preserve">
-    <value>向电脑图标发送文件的功能将在以后的版本提供。目前请使用“发送到电脑”图标。</value>
-  </data>
   <data name="About_Notices" xml:space="preserve">
     <value>第三方声明</value>
   </data>
   <data name="About_NoticesMissing" xml:space="preserve">
     <value>第三方声明不在程序旁边：
 {0}</value>
+  </data>
+  <data name="Computer_SentDirect" xml:space="preserve">
+    <value>已直接发送 {0} 到 {1}。</value>
+  </data>
+  <data name="Computer_SentBySync" xml:space="preserve">
+    <value>{1} 不在线：{0} 会通过同步位置发送。</value>
+  </data>
+  <data name="Computer_NotReachable" xml:space="preserve">
+    <value>这部电脑不在线，也不通过同步位置接收文件。</value>
+  </data>
+  <data name="Computer_Files" xml:space="preserve">
+    <value>{0} 个文件</value>
+  </data>
+  <data name="Computer_Sending" xml:space="preserve">
+    <value>正在发送 {0}… {1}%</value>
+  </data>
+  <data name="Computer_ProblemThisPc" xml:space="preserve">
+    <value>这个图标代表这台电脑本身：文件不会发送给它。</value>
+  </data>
+  <data name="Computer_ProblemNoRoom" xml:space="preserve">
+    <value>那台电脑的可用空间不足。</value>
+  </data>
+  <data name="Computer_ProblemNotKept" xml:space="preserve">
+    <value>那台电脑无法保存它（{0}），那里不会留下任何部分。</value>
+  </data>
+  <data name="Computer_ProblemClosed" xml:space="preserve">
+    <value>文件送达前连接就中断了，那里不会留下任何部分。</value>
+  </data>
+  <data name="Computer_ProblemCancelledThere" xml:space="preserve">
+    <value>已在那台电脑上取消。</value>
   </data>
 </root>

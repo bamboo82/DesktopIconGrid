@@ -17,6 +17,11 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - *Online*: two PCs with the direct connection on keep one connection while both run; each says hello first, a
   keep-alive goes every 20 s, and 60 s of silence close it. Off by default on each PC; a PC without a card in
   Neighbors is not connected to.
+- Files dropped on a Computer icon go to that PC: directly while it is online, checked by their SHA-256 and taken by
+  the same rules as through the sync place (receiving on, 2 GB at most, room on the disk, the receive folder, the mark
+  of a downloaded file); else through the sync place while that PC takes files there; else the notice says it is not
+  reachable now. The notice says which way. While files go directly, the icon's tooltip and window show how far, and
+  the window can cancel.
 
 ### Changed
 

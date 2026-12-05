@@ -340,31 +340,55 @@ public sealed class FolderInbox : IInbox
         Directory.CreateDirectory(destinationFolder);
         var destination = Unique(destinationFolder, PlainName(file.Name));
         var arriving = destination + PartSuffix;
-        bool marked;
         try
         {
             File.Copy(file.Path, arriving, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            RemoveArriving(arriving);
+            throw;
+        }
+
+        var marked = Deliver(arriving, destination, mark);
+        return (destination, marked, Clear(file.Path));
+    }
+
+    /// <summary>
+    /// The last steps of every delivery, from the inbox or over the direct connection (0.19.0 plan 44 WP4): the arrived
+    /// <c>.part</c> file is made a plain file, handed to <paramref name="mark"/>, and only then given its name, which is
+    /// never taken from a file that came in its way meanwhile (the move fails). On a failure nothing half-arrived stays.
+    /// </summary>
+    /// <returns>Whether the file was marked.</returns>
+    public static bool Deliver(string arriving, string destination, Func<string, bool>? mark)
+    {
+        try
+        {
             File.SetAttributes(arriving, FileAttributes.Normal);
-            marked = mark?.Invoke(arriving) ?? false;
+            var marked = mark?.Invoke(arriving) ?? false;
             File.Move(arriving, destination);
+            return marked;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Nothing half-arrived stays behind: the next look delivers it under the same name, not "name (2)" (review 25 L2).
-            try
-            {
-                File.SetAttributes(arriving, FileAttributes.Normal);
-                File.Delete(arriving);
-            }
-            catch (Exception again) when (again is IOException or UnauthorizedAccessException)
-            {
-                // Held by a scanner: it is a .part file, which nothing opens and Unique() steps around.
-            }
-
+            RemoveArriving(arriving);
             throw;
         }
+    }
 
-        return (destination, marked, Clear(file.Path));
+    /// <summary>A <c>.part</c> file that will not be delivered is deleted, when it can be.</summary>
+    public static void RemoveArriving(string arriving)
+    {
+        try
+        {
+            File.SetAttributes(arriving, FileAttributes.Normal);
+            File.Delete(arriving);
+        }
+        catch (Exception again) when (again is IOException or UnauthorizedAccessException)
+        {
+            // Held by a scanner: it is a .part file, which nothing opens and Unique() steps around.
+        }
     }
 
     /// <summary>A delivered file that could only be set aside is removed once it is a day old, when it can be.</summary>

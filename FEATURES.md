@@ -417,8 +417,12 @@ first line, is cut with `…` at its own size (0.11.0).
   it keeps, its tooltip, its look); what it keeps goes with the bar's next save. Tooltip: the name;
   on its own PC *(this PC)*; each address (or *No address*); *updated* …. A click (or a double-click, as set), and the
   voice saying its name, open a small window: the name, the addresses in a read-only box with Copy, when the card was
-  updated. Properties does nothing more. Files dropped on it are refused with a notice (sending to it comes later); they
-  do not go to a Send to PC icon's PC.
+  updated. Properties does nothing more. Files dropped on it go to its PC (0.19.0 plan 44 WP4, see *Direct connection*
+  in §2.4): directly while the PC is online; else through the sync place, as a Send to PC icon sends, while that PC
+  takes files there; else nowhere, and the notice says the PC is not online and does not take files through the sync
+  place. The notice always says which way (*Sent … to … directly.*, *… is not online: … goes through the sync place.*).
+  Folders are refused as a Send to PC icon refuses them; files dropped on this PC's own icon are refused. While files
+  go directly the tooltip's first line is *Sending report.pdf… 42 %*, and the icon's window has that line with *Cancel*.
 
 - **Send to PC** (0.10.0; through Google Drive since 0.11.0) — drop files on it (or `Ctrl+V` with it
   focused) to send them to another PC that uses the same sync folder, or is signed in to the same Google
@@ -576,6 +580,20 @@ first line, is cut with `…` at its own size (0.11.0).
     offer not answered in two minutes is taken back from the other PC's folder by its sender (only that file). A PC
     that offered and was not answered waits 1, 2, 5, then 15 minutes before it offers again; the answering PC cannot
     ask for a try.
+  - Files over the connection (WP4, `FileTransfers` in Core): JSON text messages and the bytes as binary messages of
+    at most 16 KB. `file` (`transfer`, 32 hex; `name`; `size`; `sha256`) → `accept` or `refuse` (`reason`: `off`,
+    `too-large`, `no-room`, `bad`, `disk`) → the bytes → `done` → `received` or `failed` (`reason`: `hash`, `size`,
+    `disk`); `cancel` from either side. One file at a time to each PC, the rest wait in order; the sender hashes the
+    file first and holds back while the channel has more than 1 MB waiting. The receiver takes a file by the inbox's
+    own rules and code: only while this PC takes files (receiving on, or a Send to PC icon here, as the inbox decides),
+    at most 2 GB, with room (`FolderInbox.HasRoom`, 1 GB always left), into the receive folder (Downloads when the
+    chosen one cannot be used, with the inbox's warning), the name through `PlainName` (a path is never a path: `\`
+    and `/` become `_`; `.lnk`, `.url`, `desktop.ini` … get `.received`), never over a file (`name (2)`), written as
+    `.part`, its SHA-256 checked at `done`, then marked as downloaded and named (`FolderInbox.Deliver`, the inbox's own
+    last steps) and announced with the inbox's notice and the sender's name from its card. A connection that closes, a
+    wrong hash, a short file or a cancel leaves nothing. More bytes than `size`, bytes with no file, a `done` with no
+    file, a second `file` before the first ended, or a text over 4 KB close the connection. A message type this
+    version does not know is left alone.
   - The licences of SIPSorcery and the eight packages it brings are in `THIRD-PARTY-NOTICES.md` (SIPSorcery's sections 1
     and 2 whole and unchanged), next to the program in both zips; *About* has *Third-party notices*, which opens it in
     Notepad. The small zip grows from about 1.6 MB to about 8.4 MB, mostly the cryptography library.

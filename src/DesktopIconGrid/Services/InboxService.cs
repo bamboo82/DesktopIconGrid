@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Core.Sync;
+using DesktopIconGrid.Core.Sync.Direct;
 using DesktopIconGrid.Resources;
 
 namespace DesktopIconGrid.Services;
@@ -34,7 +35,7 @@ public interface IReceiving
 /// (so SmartScreen and Office's Protected View treat it so), and announced. Nothing is opened. It also lets the bar's
 /// Send to PC icons follow the PCs they send to when those are renamed (0.14.0 A3).
 /// </summary>
-public sealed class InboxService : IDisposable, IReceiving
+public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
 {
     private static readonly Guid DownloadsFolder = new("374DE290-123F-4565-9164-39C4925E467B");
 
@@ -189,7 +190,67 @@ public sealed class InboxService : IDisposable, IReceiving
     /// Whether this PC announces itself and takes files now (<see cref="FolderInbox.TakesPart"/>): off unless its user
     /// turned receiving on or put a Send to PC icon on the bar.
     /// </summary>
-    public bool IsReceiving => FolderInbox.TakesPart(CanReceive, _sync.Settings.ReceiveFiles, HasSendIcon());
+    public bool IsReceiving => FolderInbox.TakesPart(CanReceive, _sync.Settings.ReceiveFiles, _hasSendIcon = HasSendIcon());
+
+    /// <summary>
+    /// Whether the bar held a Send to PC icon when the dispatcher last asked: the direct connection asks on the engine's
+    /// threads, which do not read the bar. Asked again at each look (every minute) and each change of receiving.
+    /// </summary>
+    private volatile bool _hasSendIcon;
+
+    /// <summary>The name of a PC by its id for the notice of a file that came directly (its card's); set once Neighbors exist.</summary>
+    public Func<string, string?>? NameOfPc { get; set; }
+
+    /// <summary>The inbox's own rule, as the last look on the dispatcher saw the bar (0.19.0 plan 44 WP4).</summary>
+    bool IDirectInbox.Receives => FolderInbox.TakesPart(CanReceive, _sync.Settings.ReceiveFiles, _hasSendIcon);
+
+    (string Folder, string? FellBackFrom) IDirectInbox.Target()
+    {
+        var (folder, chosen, problem) = ReceiveTarget();
+        if (problem != ReceiveFolderProblem.None)
+        {
+            AppLog.Default.Warning("Inbox", $"The receive folder \"{chosen}\" cannot be used ({problem}): a file that comes directly goes to Downloads, {folder}; the setting is kept");
+        }
+
+        return (folder, problem == ReceiveFolderProblem.None ? null : chosen);
+    }
+
+    long? IDirectInbox.FreeBytes(string folder) => FreeBytes(folder);
+
+    bool IDirectInbox.Mark(string path) => MarkAsDownloaded(path);
+
+    /// <summary>How long files that came directly are gathered into one notice per sender, as a look's are (WP1 F1).</summary>
+    internal static TimeSpan DirectNoticeQuiet { get; set; } = TimeSpan.FromSeconds(2);
+
+    private readonly List<(string Path, string Sender, bool Marked, string? FellBackFrom)> _cameDirectly = [];
+    private DispatcherTimer? _directNotices;
+
+    /// <summary>
+    /// A file that came directly (0.19.0 plan 44 WP4): the inbox's own notice, with the sender's name from its card. Files
+    /// that come within 2 s of each other are one notice per sender, as the files of one look are.
+    /// </summary>
+    void IDirectInbox.Delivered(string path, string fromId, bool marked, string? fellBackFrom) => _dispatcher.InvokeAsync(() =>
+    {
+        _cameDirectly.Add((path, FolderInbox.ShownName(NameOfPc?.Invoke(fromId), fromId), marked, fellBackFrom));
+        _directNotices ??= new DispatcherTimer(DirectNoticeQuiet, DispatcherPriority.Background, (_, _) => ShowCameDirectly(), _dispatcher);
+        _directNotices.Stop();
+        _directNotices.Start();
+    });
+
+    private void ShowCameDirectly()
+    {
+        _directNotices?.Stop();
+        var files = _cameDirectly.ToList();
+        _cameDirectly.Clear();
+        foreach (var same in files.GroupBy(file => file.FellBackFrom))
+        {
+            var received = same.Select(file => (file.Path, file.Sender, file.Marked)).ToList();
+            foreach (var notice in Notices(received, [], Path.GetDirectoryName(received[0].Path), same.Key))
+            {
+                _show(notice);
+            }
+        }
+    }
 
     /// <summary>This PC's inbox in the sync folder, or <see langword="null"/> when no sync folder is used.</summary>
     public IInbox? Current()

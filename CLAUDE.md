@@ -91,7 +91,11 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   session. The engine refuses a peer whose DTLS certificate does not match the SDP's fingerprint (`PeerLinkTests` shows
   it both ways); only `Services/PeerLink.cs` names the engine. On the channel the other PC's `hello` (its id and the
   session) comes first or the connection closes (`DirectPeer`); a PC without a card is not connected to, and its
-  connection closes when its card goes. Off by default (`directConnect`), this PC's alone, never synced.
+  connection closes when its card goes. Off by default (`directConnect`), this PC's alone, never synced. A file over
+  the channel (`FileTransfers`) is taken only by the inbox's own rules (`IDirectInbox`: receiving as the inbox decides,
+  2 GB, `HasRoom`, the receive folder, `PlainName`, `.part`, SHA-256 at `done`, `FolderInbox.Deliver`); a close, a
+  wrong hash or a cancel leaves no file; more bytes than said, bytes or `done` without a file, or a second file before
+  the first ended close the connection.
 - Voice launch listens only when asked (hotkey, Voice icon, `--voice`), for one utterance, against the bar's
   names only; it starts a target only at confidence 0.80 or more with one candidate, otherwise it offers or
   does nothing. What it starts goes through the same path as a click.

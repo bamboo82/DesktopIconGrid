@@ -9,6 +9,69 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (204) — Plan 44 WP4, sending to a Computer icon
+
+WP3 (`06e6813`) is green in run 318, `DirectServiceTests` included on Windows. The question in entry 203 (the answering
+PC cannot ask for a try; (a) a `ready` message, (b) the card) still waits for your choice; WP4 does not depend on it.
+
+- **What WP4 adds:**
+  - Core `FileTransfers` (one per connection, made with it): the protocol of the plan, `file` → `accept`/`refuse` →
+    bytes of at most 16 KB → `done` → `received`/`failed`, `cancel` from either side. Sending: one file at a time, the
+    rest in order (a chain of tasks, not a semaphore, so the order is the order given); the file's SHA-256 first, then
+    `file`; the bytes only after `accept`, holding back while `BufferedAmount` > 1 MB (looked at every 5 ms); progress
+    per chunk. A cancel here after the last byte went is not sent: the file is then the other PC's to keep or not.
+  - Receiving, by `IDirectInbox`, which `InboxService` implements with its own code: `Receives` is the inbox's own rule
+    (`FolderInbox.TakesPart`: receiving on **or a Send to PC icon here**; see below), `Target` is `ReceiveTarget` (the
+    chosen folder, else Downloads with the inbox's warning and its fell-back notice), `FreeBytes` and `HasRoom`, `Mark`
+    is `MarkAsDownloaded`. The name goes through `FolderInbox.PlainName` and `Unique`; it is written as `.part`
+    (`FileMode.CreateNew`); at `done` the count and the SHA-256 are checked, then `FolderInbox.Deliver`, which I took out
+    of `FolderInbox.Receive` (plain attributes, the mark, the move that never replaces a file that came in the way, and
+    the `.part` removed on failure); `Receive` now calls it, unchanged in what it does. The notice is the inbox's
+    `ReceivedNotice` with the sender's name from its card; files that come within 2 s are one notice per sender, as a
+    look's are (F1 of WP1 would have come back otherwise).
+  - What closes the connection: more bytes than `size`, bytes or a `done` without a file, a second `file` before the
+    first ended, a text over 4 KB or one that is not JSON with a type. A `file` with a bad name (empty, over 255),
+    size or hash is refused with `bad`. A type this version does not know is left alone (a later version may add one).
+    A wrong hash or a short file: `failed`, nothing kept, the connection stays.
+  - App `ComputerSends`: a Computer icon's drop. Folders first, refused with the Send to PC words. Online
+    (`DirectService.Files(id)`): over the channel. Else, when this PC has an inbox and the PC is listed in it as taking
+    files: `SendToDeviceHandler.SendAsync`, the Send to PC icon's own code. Else `Computer_NotReachable`. The notices:
+    `Computer_SentDirect` and `Computer_SentBySync` (one file by name, several as *N files*, new `Computer_Files`);
+    the problems as a Send to PC icon shows them, one line per file. Files dropped on this PC's own Computer icon are
+    refused (`Computer_ProblemThisPc`). `Computer_NoDrop` is gone. A connection that closes mid-send does not fall back
+    to the sync place: the file says *the connection closed before it arrived*, and a new drop goes the way that is
+    open then.
+  - `PeerLink.Send` takes a lock: a file's bytes and the keep-alive come from two threads.
+- **What Send to PC shows today, and what I did for progress:** nothing while it copies; after the copy one balloon,
+  *N file(s) on the way to X*, and the problems as the failure's lines. A tray balloon cannot hold a percent that moves
+  or a Cancel button. So: while files go directly, the Computer icon's tooltip has *Sending report.pdf… 42 %* as its
+  first line (the bar's Computer icons are refreshed when the percent moves, at most five times a second), and the
+  icon's window (its click) has that line with *Cancel*; Cancel stops the file going and those waiting for that PC.
+  The balloon at the end says which way. If you want the progress in a notice of its own, that is a small window and I
+  would rather you say so than have me guess its look.
+- **Two questions:** (1) the receiver takes files while the inbox would (`receiveFiles` **or** a Send to PC icon on
+  this bar), not only with `receiveFiles`: the plan says both "only while this PC receives files (`receiveFiles`)" and
+  "by the inbox's own code"; I chose the inbox's own decision so the two ways never disagree. Say if you want
+  `receiveFiles` alone. (2) Cancel on the receiving side is in Core (`CancelIncoming`, tested) but nothing in the app
+  shows a file arriving, so nothing calls it. Say if the receiving PC should show one.
+- **Where SIPSorcery costs something:** nothing new; `bufferedAmount` is what holding back needs.
+- **Not seen:** the Windows firewall question (no real PCs here); see *Not tested*.
+- **Tests:** Core `FileTransfersTests` (18, a memory link): the whole file (bytes equal, no `.part`, marked once,
+  progress to the end, every chunk ≤ 16 KB, a second of the same name as `report (2).pdf`); a wrong hash; too large;
+  receiving off; no room (exactly the 1 GB floor free); four names with paths (`..\..\evil.txt`, `C:\…\link.lnk`,
+  `../up/desktop.ini`, `desktop.ini`) kept as plain names in the folder and nothing beside it; more bytes than said;
+  bytes without a file; a second file before the first; cancel here and cancel there (each with the next file going
+  after it); bytes still on the way after a cancel here dropped; a close mid-file; two files in order with no message
+  of one between the other's; a folder not sent. App `DirectServiceTests` (CI): a 5 MB file and a folder dropped to an
+  online PC over a real loopback connection (the file whole, the folder's line, the direct notice, the connection
+  still online); not online and not taking files (not reachable), then taking files through the sync folder (the sync
+  notice, the file in its inbox); two files that came directly in one notice with the card's name.
+  `ComputerIconTests`: a drop on this PC's own icon. Core 1528 pass here.
+- **Not tested:** two real PCs, a NAT, Drive as the sync place for the fallback, a 2 GB file, a full disk while
+  writing, the tooltip and window while sending (no screen here), Cancel clicked in the window, the firewall question.
+
+---
+
 ## 2026-12-05 (203) — Plan 44 WP3, the connection and Online
 
 WP2 (`1934dda`) is green in run 317.

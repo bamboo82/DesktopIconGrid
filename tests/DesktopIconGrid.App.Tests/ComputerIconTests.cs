@@ -160,7 +160,7 @@ public sealed class ComputerIconTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
-    public async Task On_its_own_PC_it_says_this_PC_and_is_never_gone_and_dropped_files_are_refused_with_the_notice()
+    public async Task On_its_own_PC_it_says_this_PC_and_is_never_gone_and_dropped_files_are_refused()
     {
         var neighbors = new FakeNeighbors();
         var handler = Handler(neighbors);
@@ -176,7 +176,7 @@ public sealed class ComputerIconTests(WpfThread wpf) : IDisposable
         Assert.False(handler.ShowProperties(own, isNew: false));
         Assert.True(handler.AcceptsFileDrops(own));
         var dropped = await handler.DropFilesAsync(own, [@"C:\a.txt"]);
-        Assert.Equal((LaunchOutcome.Failed, Strings.Computer_NoDrop), (dropped.Outcome, dropped.ErrorMessage));
+        Assert.Equal((LaunchOutcome.Failed, Strings.Computer_ProblemThisPc), (dropped.Outcome, dropped.ErrorMessage)); // 0.19.0 WP4: not sent to itself
 
         var broken = new SpecialIconItem { Kind = SpecialIconKinds.Computer, Name = "?" }; // a synced icon without a PC
         Assert.Equal(new ComputerView(null, false, false), handler.View(broken));

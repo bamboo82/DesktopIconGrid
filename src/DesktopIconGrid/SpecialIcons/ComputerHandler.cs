@@ -21,9 +21,10 @@ public sealed record ComputerView(NeighborCard? Card, bool IsThisPc, bool IsAway
 /// The Computer icon (0.18.0 plan 42 WP3): one of the user's other PCs, added from the Neighbors map's menu only. Its
 /// identity is the PC's device id; its caption is the PC's name, following a renamed PC until the user renames the icon
 /// (review 57 Q2) in the names table, whose original name is the PC's name as last seen. Two states: known, and not in Neighbors (the glyph at 45 %, a line in
-/// the tooltip). Nothing is sent to an address and nothing probes the network: whether the PC is on comes later (0.19.0).
+/// the tooltip). Nothing is sent to an address and nothing probes the network. Files dropped on it go to that PC
+/// (0.19.0 plan 44 WP4, <see cref="ComputerSends"/>): directly while it is online, else through the sync place.
 /// </summary>
-public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId, Func<Window?> ownerProvider) : ISpecialIconHandler
+public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId, Func<Window?> ownerProvider, ComputerSends? sends = null) : ISpecialIconHandler
 {
     public string Kind => SpecialIconKinds.Computer;
 
@@ -60,12 +61,19 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
     public string? OriginalName(SpecialIconItem item) => View(item).Card?.Name;
 
     /// <summary>Under the name: <em>(this PC)</em> on its own PC, each address (or <em>No address</em>), when its card was updated, and whether it is gone from Neighbors.</summary>
-    public string? GetToolTip(SpecialIconItem item) => string.Join(Environment.NewLine, Lines(View(item), DateTimeOffset.Now, TimeZoneInfo.Local));
+    public string? GetToolTip(SpecialIconItem item) =>
+        string.Join(Environment.NewLine, Lines(View(item), DateTimeOffset.Now, TimeZoneInfo.Local, sends?.Sending(ComputerIcons.IdOf(item))));
 
-    internal static IReadOnlyList<string> Lines(ComputerView view, DateTimeOffset now, TimeZoneInfo zone)
+    /// <param name="sending">What goes to the PC directly now: the first line says how far (WP4).</param>
+    internal static IReadOnlyList<string> Lines(ComputerView view, DateTimeOffset now, TimeZoneInfo zone, ComputerSending? sending = null)
     {
         ArgumentNullException.ThrowIfNull(view);
         var lines = new List<string>();
+        if (sending is not null)
+        {
+            lines.Add(SendingLine(sending));
+        }
+
         if (view.IsThisPc)
         {
             lines.Add(Strings.Computer_ThisPc);
@@ -88,7 +96,7 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
     /// <summary>A click (or what the voice starts): a small window with the name, the addresses to copy, and when the card was updated.</summary>
     public LaunchResult Activate(SpecialIconItem item, ActivationModifiers modifiers)
     {
-        var window = new ComputerWindow(item.Name, View(item), DateTimeOffset.Now, TimeZoneInfo.Local);
+        var window = new ComputerWindow(item.Name, View(item), DateTimeOffset.Now, TimeZoneInfo.Local, sends, ComputerIcons.IdOf(item));
         if (ownerProvider() is { IsLoaded: true } owner)
         {
             window.Owner = owner;
@@ -101,9 +109,27 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
     /// <summary>Nothing to set: a new one is added as it is; Properties on one does nothing, as for the Voice icon.</summary>
     public bool ShowProperties(SpecialIconItem item, bool isNew) => isNew;
 
-    /// <summary>Files dropped on it are taken, so they are not added to the bar, and refused with a notice: not sent to a Send to PC icon's PC.</summary>
+    /// <summary>Files dropped on it are taken, so they are not added to the bar.</summary>
     public bool AcceptsFileDrops(SpecialIconItem item) => true;
 
-    public Task<LaunchResult> DropFilesAsync(SpecialIconItem item, IReadOnlyList<string> paths) =>
-        Task.FromResult(LaunchResult.Failure(Strings.Computer_NoDrop));
+    /// <summary>To the icon's PC (WP4): directly while it is online, else through the sync place while it takes files there, else not at all.</summary>
+    public Task<LaunchResult> DropFilesAsync(SpecialIconItem item, IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (View(item).IsThisPc)
+        {
+            return Task.FromResult(LaunchResult.Failure(Strings.Computer_ProblemThisPc));
+        }
+
+        if (ComputerIcons.IdOf(item) is not { } id || sends is null)
+        {
+            return Task.FromResult(LaunchResult.Failure(Strings.Computer_NotReachable));
+        }
+
+        return sends.SendAsync(id, item.Name, paths);
+    }
+
+    /// <summary>"Sending report.pdf… 42 %".</summary>
+    internal static string SendingLine(ComputerSending sending) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.Computer_Sending, sending.Current, sending.Percent);
 }
