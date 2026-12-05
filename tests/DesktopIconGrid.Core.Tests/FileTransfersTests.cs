@@ -100,7 +100,7 @@ public sealed class FileTransfersTests : IDisposable
     {
         _inbox.Receives = false;
         var result = await _sender.SendAsync(MakeFile("a.txt", 10), null, CancellationToken.None);
-        Assert.Equal(new FileSendResult(FileSendOutcome.Refused, FileMessages.Off), result);
+        Assert.Equal(new FileSendResult(FileSendOutcome.Refused, FileMessages.Off, FromThere: true), result);
         Assert.False(Directory.Exists(_inbox.Folder));
     }
 
@@ -109,7 +109,7 @@ public sealed class FileTransfersTests : IDisposable
     {
         _inbox.Free = FolderInbox.FreeSpaceFloor; // the floor is always left
         var result = await _sender.SendAsync(MakeFile("a.txt", 10), null, CancellationToken.None);
-        Assert.Equal(new FileSendResult(FileSendOutcome.Refused, FileMessages.NoRoom), result);
+        Assert.Equal(new FileSendResult(FileSendOutcome.Refused, FileMessages.NoRoom, FromThere: true), result);
         Assert.False(Directory.Exists(_inbox.Folder));
     }
 
@@ -139,6 +139,28 @@ public sealed class FileTransfersTests : IDisposable
         _low.Send([1, 2, 3, 4], 0, 4);
         Assert.False(_high.IsOnline || _low.IsOnline);
         Assert.Empty(Directory.GetFiles(_inbox.Folder));
+    }
+
+    [Fact]
+    public void A_binary_message_over_16_KB_closes_the_connection_though_the_file_has_room()
+    {
+        var transfer = FileMessages.NewTransfer();
+        var bytes = new byte[FileMessages.ChunkSize + 1];
+        _low.Send(FileMessage(transfer, "a.bin", 100_000, new string('0', 64)));
+        Assert.True(_high.IsOnline);
+        _low.Send(bytes, 0, bytes.Length);
+        Assert.False(_high.IsOnline || _low.IsOnline);
+        Assert.Empty(Directory.GetFiles(_inbox.Folder));
+    }
+
+    [Fact]
+    public void A_binary_message_of_16_KB_is_taken()
+    {
+        var transfer = FileMessages.NewTransfer();
+        var bytes = new byte[FileMessages.ChunkSize];
+        _low.Send(FileMessage(transfer, "a.bin", 100_000, new string('0', 64)));
+        _low.Send(bytes, 0, bytes.Length);
+        Assert.True(_high.IsOnline);
     }
 
     [Fact]

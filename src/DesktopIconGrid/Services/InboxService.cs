@@ -190,13 +190,20 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
     /// Whether this PC announces itself and takes files now (<see cref="FolderInbox.TakesPart"/>): off unless its user
     /// turned receiving on or put a Send to PC icon on the bar.
     /// </summary>
-    public bool IsReceiving => FolderInbox.TakesPart(CanReceive, _sync.Settings.ReceiveFiles, _hasSendIcon = HasSendIcon());
+    /// <remarks>Reads only (review 59 S7); on the dispatcher's thread, as it reads the bar.</remarks>
+    public bool IsReceiving => FolderInbox.TakesPart(CanReceive, _sync.Settings.ReceiveFiles, HasSendIcon());
 
     /// <summary>
-    /// Whether the bar held a Send to PC icon when the dispatcher last asked: the direct connection asks on the engine's
-    /// threads, which do not read the bar. Asked again at each look (every minute) and each change of receiving.
+    /// Whether the bar held a Send to PC icon when the dispatcher last looked: the direct connection asks on the engine's
+    /// threads, which do not read the bar. Set by <see cref="RememberSendIcon"/> only.
     /// </summary>
     private volatile bool _hasSendIcon;
+
+    /// <summary>
+    /// Notes whether the bar holds a Send to PC icon now, for <see cref="IDirectInbox.Receives"/>. Called on the
+    /// dispatcher's thread at each look (every minute), which each change of receiving starts (review 59 S7).
+    /// </summary>
+    public void RememberSendIcon() => _hasSendIcon = HasSendIcon();
 
     /// <summary>The name of a PC by its id for the notice of a file that came directly (its card's); set once Neighbors exist.</summary>
     public Func<string, string?>? NameOfPc { get; set; }
@@ -306,6 +313,7 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
     /// </summary>
     private async void Look()
     {
+        RememberSendIcon();
         if (_busy)
         {
             _lookAgain = true; // a change while a look runs: looked at again when it ends

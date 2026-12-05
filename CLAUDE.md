@@ -87,15 +87,16 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
 - The direct connection (0.19.0, plan 44): set up only through the sync place. A signal message is another PC's file,
   read by `SignalMessages.Read` and `SignalDesk` only: at most 64 KB; ids that are device ids, to this PC, from the file's
   name, never itself; a sender with a card; `created` within 10 minutes; an SDP of one `m=application … DTLS/SCTP`
-  section with a fingerprint and nothing else; offers only from the lower id, answers only for this PC's waiting
-  session. The engine refuses a peer whose DTLS certificate does not match the SDP's fingerprint (`PeerLinkTests` shows
+  section with a SHA-2 fingerprint of its full length and nothing else; offers only from the lower id, answers only for
+  this PC's waiting session, a `ready` (no SDP) only from the higher id and acted on only as a reset of that PC's
+  back-off, once a minute at most; never a session taken before. The engine refuses a peer whose DTLS certificate does not match the SDP's fingerprint (`PeerLinkTests` shows
   it both ways); only `Services/PeerLink.cs` names the engine. On the channel the other PC's `hello` (its id and the
   session) comes first or the connection closes (`DirectPeer`); a PC without a card is not connected to, and its
   connection closes when its card goes. Off by default (`directConnect`), this PC's alone, never synced. A file over
   the channel (`FileTransfers`) is taken only by the inbox's own rules (`IDirectInbox`: receiving as the inbox decides,
   2 GB, `HasRoom`, the receive folder, `PlainName`, `.part`, SHA-256 at `done`, `FolderInbox.Deliver`); a close, a
-  wrong hash or a cancel leaves no file; more bytes than said, bytes or `done` without a file, or a second file before
-  the first ended close the connection.
+  wrong hash or a cancel leaves no file; more bytes than said, a binary message over 16 KB, bytes or `done` without a
+  file, or a second file before the first ended close the connection.
 - Voice launch listens only when asked (hotkey, Voice icon, `--voice`), for one utterance, against the bar's
   names only; it starts a target only at confidence 0.80 or more with one candidate, otherwise it offers or
   does nothing. What it starts goes through the same path as a click.

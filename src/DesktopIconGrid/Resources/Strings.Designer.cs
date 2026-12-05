@@ -1689,6 +1689,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to that PC did not take the file's details; nothing was sent..
+        /// </summary>
+        public static string Computer_ProblemBad {
+            get {
+                return ResourceManager.GetString("Computer_ProblemBad", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to it was cancelled on that PC..
         /// </summary>
         public static string Computer_ProblemCancelledThere {
@@ -1707,6 +1716,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to it did not arrive whole on that PC; nothing of it stays there..
+        /// </summary>
+        public static string Computer_ProblemDamaged {
+            get {
+                return ResourceManager.GetString("Computer_ProblemDamaged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to that PC could not write it in its receive folder; nothing of it stays there..
+        /// </summary>
+        public static string Computer_ProblemDisk {
+            get {
+                return ResourceManager.GetString("Computer_ProblemDisk", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to that PC does not have enough free space..
         /// </summary>
         public static string Computer_ProblemNoRoom {
@@ -1716,7 +1743,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to that PC could not keep it ({0}); nothing of it stays there..
+        ///   Looks up a localized string similar to that PC could not keep it; nothing of it stays there..
         /// </summary>
         public static string Computer_ProblemNotKept {
             get {

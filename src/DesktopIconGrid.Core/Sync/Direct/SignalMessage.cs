@@ -3,18 +3,24 @@ using System.Text.Json;
 
 namespace DesktopIconGrid.Core.Sync.Direct;
 
-/// <summary>An offer or an answer.</summary>
+/// <summary>An offer, an answer, or the answering PC's word that it is there (review 59).</summary>
 public enum SignalKind
 {
     Offer,
     Answer,
+
+    /// <summary>
+    /// From the PC that answers (its id sorts higher) to the one that offers: "I am here now, try me". No SDP. Its only
+    /// effect: that PC's back-off starts over and a step follows, when there is no connection and no waiting offer to it.
+    /// </summary>
+    Ready,
 }
 
 /// <summary>
 /// One signal message (0.19.0 plan 44 WP2): the whole offer or the whole answer of one try, from one PC to another,
-/// through the sync place. One file each way, never trickled.
+/// through the sync place. One file each way, never trickled. A <see cref="SignalKind.Ready"/> has an empty SDP.
 /// </summary>
-/// <param name="Session">32 hex characters; the offer's, repeated by its answer.</param>
+/// <param name="Session">32 hex characters; the offer's, repeated by its answer; a ready's own.</param>
 /// <param name="Created">When it was written (UTC).</param>
 public sealed record SignalMessage(string From, string To, string Session, SignalKind Kind, string Sdp, DateTimeOffset Created);
 
@@ -41,7 +47,10 @@ public enum SignalProblem
     /// <summary>The SDP is not one data section with a fingerprint and nothing else.</summary>
     BadSdp,
 
-    /// <summary>An offer from the PC that should answer (its id sorts higher), or an answer for a session this PC did not offer.</summary>
+    /// <summary>
+    /// An offer from the PC that should answer (its id sorts higher), a ready from the PC that should offer, an answer for
+    /// a session this PC did not offer, or a session the desk took before (review 59 S1).
+    /// </summary>
     Unexpected,
 }
 
@@ -100,8 +109,8 @@ public static class SignalMessages
                 From = message.From.ToLowerInvariant(),
                 To = message.To.ToLowerInvariant(),
                 Session = message.Session.ToLowerInvariant(),
-                Kind = message.Kind == SignalKind.Offer ? "offer" : "answer",
-                Sdp = message.Sdp,
+                Kind = message.Kind switch { SignalKind.Offer => "offer", SignalKind.Answer => "answer", _ => "ready" },
+                Sdp = message.Kind == SignalKind.Ready ? string.Empty : message.Sdp,
                 Created = message.Created.ToUniversalTime(),
             },
             Json);
@@ -112,7 +121,8 @@ public static class SignalMessages
     /// <see cref="MaxBytes"/>; <c>from</c> and <c>to</c> device ids, <c>to</c> this PC, <c>from</c> and the session the
     /// file's name; the sender has a card (<paramref name="hasCard"/>); <c>created</c> within <see cref="MaxAge"/> of
     /// <paramref name="now"/>; the SDP one data section with a fingerprint (<see cref="IsDataOnly"/>); an offer only from
-    /// the PC that offers. Whether an answer is for a session this PC offered is the desk's (<see cref="SignalDesk"/>).
+    /// the PC that offers, a ready (no SDP) only from the PC that answers. Whether an answer is for a session this PC
+    /// offered, and whether a session was taken before, is the desk's (<see cref="SignalDesk"/>).
     /// Never throws for what the file holds.
     /// </summary>
     public static SignalMessage? Read(string fileName, ReadOnlySpan<byte> content, string ownId, Func<string, bool> hasCard, DateTimeOffset now, out SignalProblem problem)
@@ -139,9 +149,10 @@ public static class SignalMessages
         {
             "offer" => SignalKind.Offer,
             "answer" => (SignalKind?)SignalKind.Answer,
+            "ready" => SignalKind.Ready,
             _ => null,
         };
-        if (stored is null || kind is null || stored.Sdp is null || stored.Created is null)
+        if (stored is null || kind is null || (stored.Sdp is null && kind != SignalKind.Ready) || stored.Created is null)
         {
             problem = SignalProblem.NotJson;
             return null;
@@ -173,20 +184,20 @@ public static class SignalMessages
             return null;
         }
 
-        if (!IsDataOnly(stored.Sdp))
+        if (kind == SignalKind.Ready ? !string.IsNullOrEmpty(stored.Sdp) : !IsDataOnly(stored.Sdp!))
         {
-            problem = SignalProblem.BadSdp;
+            problem = SignalProblem.BadSdp; // a ready carries no SDP (review 59)
             return null;
         }
 
-        if (kind == SignalKind.Offer && !Offers(from, ownId))
+        if ((kind == SignalKind.Offer && !Offers(from, ownId)) || (kind == SignalKind.Ready && !Offers(ownId, from)))
         {
-            problem = SignalProblem.Unexpected; // this PC offers to that one, not the other way round
+            problem = SignalProblem.Unexpected; // offers come from the lower id, readies from the higher one
             return null;
         }
 
         problem = SignalProblem.None;
-        return new SignalMessage(from, ownId.ToLowerInvariant(), stored.Session!.ToLowerInvariant(), kind.Value, stored.Sdp, created);
+        return new SignalMessage(from, ownId.ToLowerInvariant(), stored.Session!.ToLowerInvariant(), kind.Value, kind == SignalKind.Ready ? string.Empty : stored.Sdp!, created);
     }
 
     /// <summary>
@@ -220,14 +231,17 @@ public static class SignalMessages
             return false;
         }
 
+        // SHA-2 only, each with its own length (review 59 S4): no SHA-1, no short hash.
         var parts = line[Prefix.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 2 || parts[0].ToLowerInvariant() is not ("sha-256" or "sha-384" or "sha-512" or "sha-1"))
+        var count = parts.Length != 2 ? 0 : parts[0].ToLowerInvariant() switch
         {
-            return false;
-        }
-
-        var pairs = parts[1].Split(':');
-        return pairs.Length >= 20 && pairs.All(pair => pair.Length == 2 && pair.All(char.IsAsciiHexDigit));
+            "sha-256" => 32,
+            "sha-384" => 48,
+            "sha-512" => 64,
+            _ => 0,
+        };
+        var pairs = count == 0 ? [] : parts[1].Split(':');
+        return count > 0 && pairs.Length == count && pairs.All(pair => pair.Length == 2 && pair.All(char.IsAsciiHexDigit));
     }
 
     private sealed class Stored

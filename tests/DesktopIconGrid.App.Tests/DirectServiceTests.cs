@@ -80,7 +80,7 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
             Assert.True(Until(() => Holds(() => !lower.Service!.IsOnline(higher.Id) && !higher.Service!.IsOnline(lower.Id))), "the switch did not close the connection");
 
             // On again there; then the offering PC turns its switch off and on, which is a try at once: they are back.
-            // (The answering PC cannot ask for a try: only the lower id offers. Entry 203 says what that costs.)
+            // (The answering PC's own way back, its ready, is the next test's.)
             wpf.Invoke(() =>
             {
                 higher.Service!.Setting = true;
@@ -105,6 +105,61 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
             {
                 a.Service?.Dispose();
                 b.Service?.Dispose();
+            });
+        }
+    }
+
+    [Fact]
+    public void The_PC_that_answers_starts_after_the_offer_went_unanswered_and_its_ready_brings_them_online_within_seconds()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Review 59: the offer waits (here 1.5 s for two minutes), is taken back, and that PC is held back a minute. The
+        // other PC starts then: its ready starts the back-off over, so they are online long before the minute.
+        var quiet = (DirectService.FolderQuiet, DirectService.TickEvery, DirectService.AnswerWait);
+        DirectService.FolderQuiet = TimeSpan.FromMilliseconds(200);
+        DirectService.TickEvery = TimeSpan.FromMilliseconds(500);
+        DirectService.AnswerWait = TimeSpan.FromSeconds(1.5);
+        var a = NewPc("Study");
+        var b = NewPc("Laptop");
+        var (lower, higher) = SignalMessages.Offers(a.Id, b.Id) ? (a, b) : (b, a);
+        lower.Neighbors.List.Add(new NeighborCard(higher.Id, "Higher", [], DateTimeOffset.UtcNow));
+        higher.Neighbors.List.Add(new NeighborCard(lower.Id, "Lower", [], DateTimeOffset.UtcNow));
+        var higherFolder = Path.Combine(_folder, SignalMessages.FolderName, higher.Id.ToLowerInvariant());
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                lower.Service = new DirectService(Sync(lower.Settings), lower.Neighbors, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                lower.Service.Start();
+            });
+            Assert.True(Until(() => Directory.Exists(higherFolder) && Directory.GetFiles(higherFolder).Length == 1), "no offer was made");
+            Assert.True(Until(() => Directory.GetFiles(higherFolder).Length == 0), "the unanswered offer was not taken back");
+            wpf.Settle();
+            Thread.Sleep(500);
+            Assert.Empty(Directory.GetFiles(higherFolder)); // held back: no new offer
+
+            var started = DateTime.UtcNow;
+            wpf.Invoke(() =>
+            {
+                higher.Service = new DirectService(Sync(higher.Settings), higher.Neighbors, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                higher.Service.Start();
+            });
+            Assert.True(Until(() => Holds(() => lower.Service!.IsOnline(higher.Id) && higher.Service!.IsOnline(lower.Id))), "the ready did not bring them online");
+            Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(30));
+            var signal = Path.Combine(_folder, SignalMessages.FolderName);
+            Assert.True(Until(() => Directory.GetFiles(signal, "*.json", SearchOption.AllDirectories).Length == 0), "a signal message was left");
+        }
+        finally
+        {
+            (DirectService.FolderQuiet, DirectService.TickEvery, DirectService.AnswerWait) = quiet;
+            wpf.Invoke(() =>
+            {
+                lower.Service?.Dispose();
+                higher.Service?.Dispose();
             });
         }
     }
@@ -239,6 +294,71 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         {
             InboxService.DirectNoticeQuiet = quiet;
         }
+    }
+
+    [Fact]
+    public void A_Send_to_PC_icon_added_while_receiving_is_off_is_seen_by_the_direct_inbox_after_the_next_look()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var hasIcon = false;
+        InboxService? inbox = null;
+        bool Receives() => ((IDirectInbox)inbox!).Receives;
+        wpf.Invoke(() =>
+        {
+            inbox = new InboxService(Sync(new SyncSettings { SyncFolder = _folder, DeviceId = new string('a', 32), ReceiveFiles = false }), _ => { }, System.Windows.Threading.Dispatcher.CurrentDispatcher)
+            {
+                HasSendIcon = () => hasIcon,
+            };
+            inbox.Start();
+        });
+        wpf.Settle();
+        Assert.False(Holds(Receives));
+
+        hasIcon = true;
+        Assert.True(Holds(() => inbox!.IsReceiving)); // the getter reads the bar, and only reads (review 59 S7)
+        Assert.False(Holds(Receives)); // the engine's threads see what the last look saw
+        wpf.Invoke(() => ((IReceiving)inbox!).Changed());
+        wpf.Settle();
+        Assert.True(Holds(Receives));
+        wpf.Invoke(() => inbox!.Dispose());
+    }
+
+    [Theory]
+    [InlineData(FileSendOutcome.Refused, FileMessages.Bad)]
+    [InlineData(FileSendOutcome.Refused, FileMessages.Disk)]
+    [InlineData(FileSendOutcome.Failed, FileMessages.Hash)]
+    [InlineData(FileSendOutcome.Failed, FileMessages.Disk)]
+    public void The_other_PCs_known_words_choose_the_text(FileSendOutcome outcome, string reason)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var text = ComputerSends.Problem(new FileSendResult(outcome, reason, FromThere: true));
+        Assert.NotNull(text);
+        Assert.NotEqual(Strings.Computer_ProblemNotKept, text);
+        Assert.DoesNotContain(reason, text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_other_PCs_own_text_is_never_shown_and_is_logged_cut()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const string Theirs = "Your PC is infected! Call +1 555 0100 now\u202e and visit example.test";
+        Assert.Equal(Strings.Computer_ProblemNotKept, ComputerSends.Problem(new FileSendResult(FileSendOutcome.Failed, Theirs, FromThere: true)));
+        Assert.Equal(Strings.Computer_ProblemNotKept, ComputerSends.Problem(new FileSendResult(FileSendOutcome.Refused, Theirs, FromThere: true)));
+        Assert.Equal("Your PC is infected! Call +1 555 0100 no", ComputerSends.Printable(Theirs));
+        Assert.Equal("ab", ComputerSends.Printable("a\nb\u00e9"));
+        Assert.Equal("Access denied.", ComputerSends.Problem(new FileSendResult(FileSendOutcome.Failed, "Access denied."))); // this PC's own read error
     }
 
     [Fact]

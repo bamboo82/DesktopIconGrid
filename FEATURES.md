@@ -558,13 +558,16 @@ first line, is cut with `…` at its own size (0.11.0).
     log lines go to the program's log at Debug only (they carry addresses), from its Information level up.
   - Signalling (WP2): `signal\<to id>\<from id>-<session>.json` in the sync folder, the same under the app's folder on
     Drive. One message each way: the offer with every candidate, then the answer; fields `from`, `to`, `session` (32
-    hex), `kind` (`offer` or `answer`), `sdp`, `created` (UTC). The PC whose device id sorts lower offers; the other only
-    answers. A message is another PC's file, so it is data, read under rules: at most 64 KB; `from` and `to` device ids,
+    hex), `kind` (`offer`, `answer` or `ready`), `sdp`, `created` (UTC). The PC whose device id sorts lower offers; the
+    other answers, and says it is there with a `ready` (below). A message is another PC's file, so it is data, read under rules: at most 64 KB; `from` and `to` device ids,
     `to` this PC, `from` and the session the file's name, never this PC itself; the sender has a card in Neighbors;
     `created` within 10 minutes of now either way; the SDP starts `v=0`, has exactly one `m=` line, `m=application … DTLS/SCTP
-    …`, a fingerprint line (a hash name and hex pairs) and no control character but tabs and line ends; an offer only
-    from a PC that offers to this one; an answer only for the session this PC offered and still waits on (two minutes).
-    Anything else is dropped and logged once. The addressee deletes each message it read, whether it passed or not, and
+    …`, a fingerprint line (`sha-256`, `sha-384` or `sha-512` with exactly 32, 48 or 64 hex pairs; no SHA-1, review 59
+    S4) and no control character but tabs and line ends; an offer only from a PC that offers to this one; an answer only
+    for the session this PC offered and still waits on (two minutes); a `ready` without an SDP (absent or empty) and only
+    from a PC that answers this one; never a session this PC took before: the sessions taken (offers, answers, readies)
+    are remembered while a message of them could still pass, so the same file put back changes nothing, while a new
+    session from that PC is a new try (S1). Anything else is dropped and logged once. The addressee deletes each message it read, whether it passed or not, and
     those in its folder older than 10 minutes unread; it reads at most 16 in a look, the newest; of two offers from one PC
     only the newest is answered. Nobody deletes another PC's folder or anything there not named as a message. A missing
     sync folder is a failed look, and nothing is made there. A failed try waits 1, 2, 5, then 15 minutes for that PC; at
@@ -586,8 +589,16 @@ first line, is cut with `…` at its own size (0.11.0).
     (at once after one that was online). The own signal folder is made while on, watched on a sync folder (2 s quiet,
     off the dispatcher, made again after an error), looked at once a minute, and every 5 s while an offer waits. An
     offer not answered in two minutes is taken back from the other PC's folder by its sender (only that file). A PC
-    that offered and was not answered waits 1, 2, 5, then 15 minutes before it offers again; the answering PC cannot
-    ask for a try.
+    that offered and was not answered waits 1, 2, 5, then 15 minutes before it offers again.
+  - The answering PC's `ready` (review 59): written by the PC whose id sorts higher, to each PC that offers to it, at its
+    start while on, when its switch goes on, when that PC's card comes or changes, 5 s after its addresses change, and
+    when a connection it answered closed without having been online; its earlier `ready` to that PC is taken back first,
+    so at most one waits there, and those written are taken back when the switch goes off. Its only effect on the PC that
+    offers: when it has no connection and no waiting offer to that PC, the back-off for it starts over and a step
+    follows (an offer), at most once a minute for each PC; the rest are read and dropped, logged at most once a minute.
+    So a PC started after the other's offer went unanswered is online within seconds, not after the back-off.
+  - Addresses: the engine offers its host candidate on the interface of the default route (the engine's default), so
+    a PC whose default route is a VPN offers the VPN's address.
   - The setting (WP5): Settings ▸ Send to PC, the Neighbors group, under the share switch: *Connect directly to my
     other PCs*, with a hint (what it shows and sends; set up through the sync place and encrypted between the two PCs),
     and *STUN server:* (`host:port`, `stun.l.google.com:19302` until changed; enabled only while the switch is on; a
@@ -609,8 +620,10 @@ first line, is cut with `…` at its own size (0.11.0).
     and `/` become `_`; `.lnk`, `.url`, `desktop.ini` … get `.received`), never over a file (`name (2)`), written as
     `.part`, its SHA-256 checked at `done`, then marked as downloaded and named (`FolderInbox.Deliver`, the inbox's own
     last steps) and announced with the inbox's notice and the sender's name from its card. A connection that closes, a
-    wrong hash, a short file or a cancel leaves nothing. More bytes than `size`, bytes with no file, a `done` with no
-    file, a second `file` before the first ended, or a text over 4 KB close the connection. A message type this
+    wrong hash, a short file or a cancel leaves nothing. More bytes than `size`, a binary message over 16 KB (review 59
+    S3), bytes with no file, a `done` with no file, a second `file` before the first ended, or a text over 4 KB close
+    the connection. The other PC's `reason` is its own text: only these words choose what the sender's notice says;
+    another is told as "could not keep it" and logged at Debug as printable ASCII, at most 40 characters (S2). A message type this
     version does not know is left alone.
   - The licences of SIPSorcery and the eight packages it brings are in `THIRD-PARTY-NOTICES.md` (SIPSorcery's sections 1
     and 2 whole and unchanged), next to the program in both zips; *About* has *Third-party notices*, which opens it in

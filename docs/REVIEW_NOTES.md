@@ -9,6 +9,71 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (207) — Review 59: S1–S7 and the `ready` message
+
+WP6 is green at `12ddbf7` (run 323). This commit answers review 59 in one piece; no release commit.
+
+- **`ready` (your answer to entry 203 (a)):**
+  - `SignalKind.Ready`, written as `kind` `ready` with `"sdp": ""`; read with the field absent or empty. A `ready`
+    with an SDP is `BadSdp`; one from the PC that offers (its id sorts lower) is `Unexpected`; name, size, ids, card and
+    10 minutes as for the others. `Read` checks the kind before the SDP rule, so a `ready` never reaches `IsDataOnly`.
+  - Writing (`DirectService`): a set `_readyDue` filled at the start and when the switch goes on (the first step while
+    on, `!_wasOn`), when a card comes or changes (`OnCardsChanged`, beside the back-off reset), when the 5 s after an
+    address change end, and when a connection this PC answered closed without having been online (`OnPeerClosed`). Each
+    step writes one to each PC in it that offers to this one and has no entry here (an entry is a connection or a try
+    under way); the set is emptied either way. `SignalDesk.Ready(peer, now)` returns the new one and the one before,
+    which is taken back (`WithdrawAsync`) before the new one is written. When the switch goes off, `TakeReadies()` gives
+    those written and each is taken back before the folder is emptied.
+  - Honouring (`TakeReady`): only when `_entries` has nothing for that PC and the desk waits on no offer to it, and
+    `DirectBackOff.Ready(peer, now)` says yes, which it does at most once a minute for each PC (`ReadyEvery`); it resets
+    that PC's back-off and sets `_again`, so a step follows at the end of this one. Everything else is dropped, with one
+    log line at most once a minute.
+  - Tests: Core `A_ready_has_no_SDP_comes_only_from_the_PC_that_answers_and_passes_the_other_rules` (taken; field
+    absent; with an SDP; wrong way; no card; old; not to this PC; too large), `A_new_ready_takes_back_the_one_before…`
+    (one file waits; put back, it is not taken again), `A_ready_starts_that_PCs_back_off_over_at_most_once_a_minute`.
+    App `The_PC_that_answers_starts_after_the_offer_went_unanswered…` on a sync folder: the lower PC starts alone, its
+    offer is taken back after `AnswerWait` (a new internal setting of `DirectService`, 1.5 s in the test for the two
+    minutes, passed to `SignalDesk`'s new optional `answerWait`), and it is held back a minute; the higher one starts
+    and both are online within 30 s, with no signal file left. That is your case compressed: what it shows is that the
+    ready, not the back-off, brings them together.
+  - One thing to know: a ready that comes while the offerer still waits on an offer is dropped by your rule. If the
+    higher PC's switch goes off after the lower one's offer was written there and the folder was emptied, the lower one
+    waits out its two minutes before the ready of the switch going on again can count. I left that as you wrote it.
+  - A connection that fails without coming online makes the answerer write a ready, and the offerer honours it once a
+    minute: between two PCs that cannot reach each other the tries go every minute rather than 1, 2, 5, 15. That
+    follows from the rules too; say if you want the ready only once per start.
+- **S1:** `SignalDesk` remembers each session it took (offers, answers, readies; the key is sender and session) until
+  `MaxAge` after the later of its `created` and the time it was taken, which is as long as a copy of it could pass
+  `Read`. A repeat is `Unexpected`. Test `An_offer_put_back_after_it_was_answered_changes_nothing_and_a_new_session_starts_over`
+  (the answer put back is dropped too).
+- **S2:** `FileSendResult` gains `FromThere` (true for `refuse` and `failed` from the other PC). Only the words of
+  `FileMessages` choose a text: refused `off`, `too-large`, `no-room`, and now `bad` (`Computer_ProblemBad`) and `disk`
+  (`Computer_ProblemDisk`); failed `hash` and `size` (`Computer_ProblemDamaged`) and `disk`. Any other word is
+  `Computer_ProblemNotKept`, which no longer has a `{0}` (all three languages), and goes to the log at Debug through
+  `ComputerSends.Printable` (printable ASCII, 40 characters). The Info line per file also logs the other PC's word
+  through `Printable`. A read error here (`FromThere` false) is still shown as it is. App tests
+  `The_other_PCs_known_words_choose_the_text`, `The_other_PCs_own_text_is_never_shown_and_is_logged_cut`.
+- **S3:** `OnBytes` closes the connection for a binary message over `ChunkSize`, before anything else is looked at.
+  Tests: 16 KB + 1 closes with room left in the file; 16 KB is taken.
+- **S4:** `IsFingerprint` takes only `sha-256`, `sha-384`, `sha-512` (any case) with exactly 32, 48 or 64 pairs. New
+  cases in `Hostile_messages_are_dropped_with_the_reason`: `sha-1` with 20 pairs, `sha-256` with 28, `sha-384` with 32.
+- **S5:** `OnFile` computes `PlainName(name)` once, before the room check, and both warnings log it; the destination
+  uses the same value.
+- **S6:** I locked the desk: `_offered`, `_taken` and the readies are under one `Lock` in `SignalDesk` (every member
+  that touches them), so `IsWaiting` on the dispatcher and `Offer`/`Forget`/`Expired`/the look on a worker are safe in
+  any order. `_handled` stays outside it: only the look uses it, and one look runs at a time (`_busy`). No test, as you
+  said.
+- **S7:** `IsReceiving` reads only (it still reads the bar, on the dispatcher). `RememberSendIcon()` sets the cached
+  value; `Look()` calls it first, and every change of receiving starts a look (`IReceiving.Changed`, `ApplyThisPc`),
+  as does the minute. App test `A_Send_to_PC_icon_added_while_receiving_is_off_is_seen_by_the_direct_inbox_after_the_next_look`.
+- **VPN:** FEATURES has the line about the default route; the engine's default is kept.
+- **Docs:** FEATURES (signalling, `ready`, addresses, files), CHANGELOG (one sentence on the third file), and the
+  CLAUDE.md security line for the direct connection (SHA-2 fingerprint, `ready`, sessions taken once, 16 KB).
+- **Not tested here:** all App tests run only in CI. The ready on Drive (only the folder test); a real VPN; the log
+  lines' wording.
+
+---
+
 ## 2026-12-05 (206) — Plan 44 WP6, what is seen
 
 WP4 (`315977d`) is green in run 319 and WP5 (`ce128a4`) in run 320. With WP6 plan 44 is coded; there is no release

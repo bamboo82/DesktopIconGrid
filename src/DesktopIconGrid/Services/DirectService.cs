@@ -18,6 +18,8 @@ namespace DesktopIconGrid.Services;
 /// A try: at start, when a card appears or changes, when the switch goes on, 5 s after the network's addresses change,
 /// and after a connection closed; a failed try waits 1, 2, 5, then 15 minutes for that PC. The own signal folder is
 /// looked at once a minute, 2 s after a sync folder says it changed, and every 5 s while an offer waits (two minutes).
+/// The PC that answers writes a ready (review 59) at the same moments, and when a connection it answered closed without
+/// having been online: the PC that offers then tries at once, at most once a minute for it.
 /// </remarks>
 public sealed class DirectService : IDisposable
 {
@@ -33,6 +35,9 @@ public sealed class DirectService : IDisposable
     /// <summary>How long a connection may take to come online once its answer is there.</summary>
     internal static TimeSpan OpenWait { get; set; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>How long an offer waits for its answer (<see cref="SignalDesk.AnswerWait"/>); shorter in tests.</summary>
+    internal static TimeSpan AnswerWait { get; set; } = SignalDesk.AnswerWait;
+
     private readonly SyncService _sync;
     private readonly INeighbors _neighbors;
     private readonly Dispatcher _dispatcher;
@@ -44,6 +49,8 @@ public sealed class DirectService : IDisposable
     private readonly DirectBackOff _backOff = new();
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset?> _cardsSeen = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _readyDue = new(StringComparer.OrdinalIgnoreCase);
+    private DateTime _readyDropLogged;
     private readonly FolderWatch _watch;
     private SignalDesk? _desk;
     private DriveSignals? _drive;
@@ -219,6 +226,7 @@ public sealed class DirectService : IDisposable
             if (!_cardsSeen.TryGetValue(id, out var seen) || seen != updated)
             {
                 _backOff.Reset(id);
+                _readyDue.Add(id); // the offerer's card came or changed: this PC says it is here (when it answers that one)
             }
         }
 
@@ -250,6 +258,7 @@ public sealed class DirectService : IDisposable
             foreach (var id in _cardsSeen.Keys)
             {
                 _backOff.Reset(id); // a network that came back: every PC is tried at once
+                _readyDue.Add(id);
             }
         }
 
@@ -322,7 +331,12 @@ public sealed class DirectService : IDisposable
 
         if (_desk is null || _desk.OwnId != ownId)
         {
-            _desk = new SignalDesk(ownId);
+            _desk = new SignalDesk(ownId, AnswerWait);
+        }
+
+        if (!_wasOn)
+        {
+            _readyDue.UnionWith(peers); // at the start while on, and when the switch went on
         }
 
         var desk = _desk;
@@ -333,12 +347,14 @@ public sealed class DirectService : IDisposable
         {
             if (_entries.TryGetValue(offer.To, out var entry) && entry.Session == offer.Session)
             {
-                AppLog.Default.Info("Direct", $"{Short(offer.To)} did not answer within {SignalDesk.AnswerWait.TotalMinutes:0} minutes");
+                AppLog.Default.Info("Direct", $"{Short(offer.To)} did not answer within {AnswerWait.TotalMinutes:0.#} minutes");
                 Drop(offer.To, failed: true);
             }
         }
 
         var toOffer = peers.Where(id => SignalMessages.Offers(ownId, id) && !_entries.ContainsKey(id) && _backOff.IsDue(id, DateTime.UtcNow)).ToList();
+        var toReady = _readyDue.Where(id => peers.Contains(id) && SignalMessages.Offers(id, ownId) && !_entries.ContainsKey(id)).ToList();
+        _readyDue.Clear();
         _wasOn = true;
         _busy = true;
         try
@@ -351,6 +367,25 @@ public sealed class DirectService : IDisposable
                 foreach (var offer in expired)
                 {
                     await TryAsync(() => place!.WithdrawAsync(offer, CancellationToken.None));
+                }
+
+                foreach (var id in toReady)
+                {
+                    var (ready, before) = desk.Ready(id, DateTimeOffset.UtcNow);
+                    if (before is not null)
+                    {
+                        await TryAsync(() => place!.WithdrawAsync(before, CancellationToken.None)); // at most one waits there
+                    }
+
+                    try
+                    {
+                        await place!.WriteAsync(ready, CancellationToken.None).ConfigureAwait(false);
+                        AppLog.Default.Info("Direct", $"Told {Short(id)} that this PC is here");
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        AppLog.Default.Info("Direct", $"{Short(id)} could not be told that this PC is here: {ex.Message}");
+                    }
                 }
 
                 var messages = await desk.LookAsync(place!, peers.Contains, now, CancellationToken.None).ConfigureAwait(false);
@@ -393,7 +428,7 @@ public sealed class DirectService : IDisposable
                 }
 
                 Add(new Entry(offer.To, offer.Session, Offerer: true, DateTime.UtcNow,
-                    new DirectPeer(link, ownId, offer.To, offer.Session, now + SignalDesk.AnswerWait + OpenWait, () => DateTimeOffset.UtcNow, Version)));
+                    new DirectPeer(link, ownId, offer.To, offer.Session, now + AnswerWait + OpenWait, () => DateTimeOffset.UtcNow, Version)));
                 AppLog.Default.Info("Direct", $"Offered a connection to {Short(offer.To)}");
             }
 
@@ -403,6 +438,10 @@ public sealed class DirectService : IDisposable
                 if (message.Kind == SignalKind.Answer)
                 {
                     TakeAnswer(message);
+                }
+                else if (message.Kind == SignalKind.Ready)
+                {
+                    TakeReady(message, desk);
                 }
                 else if (peers.Contains(message.From))
                 {
@@ -497,6 +536,11 @@ public sealed class DirectService : IDisposable
                 _watch.Watch(null);
                 if (place is not null && desk is not null)
                 {
+                    foreach (var ready in desk.TakeReadies())
+                    {
+                        await TryAsync(() => place.WithdrawAsync(ready, CancellationToken.None)); // this PC is not there now
+                    }
+
                     await desk.ClearAsync(place, CancellationToken.None).ConfigureAwait(false);
                 }
             });
@@ -532,6 +576,28 @@ public sealed class DirectService : IDisposable
         {
             AppLog.Default.Info("Direct", $"The answer of {Short(answer.From)} was refused: {ex.Message}");
             Drop(answer.From, failed: true);
+        }
+    }
+
+    /// <summary>
+    /// A ready from a PC that answers this one: when there is no connection and no waiting offer to it, its back-off
+    /// starts over and a step follows (an offer), at most once a minute for it; else it is dropped, logged at most once a
+    /// minute (review 59).
+    /// </summary>
+    private void TakeReady(SignalMessage ready, SignalDesk desk)
+    {
+        var now = DateTime.UtcNow;
+        if (!_entries.ContainsKey(ready.From) && desk.Waiting(ready.From) is null && _backOff.Ready(ready.From, now))
+        {
+            AppLog.Default.Info("Direct", $"{Short(ready.From)} says it is here: it is tried now");
+            _again = true;
+            return;
+        }
+
+        if (now - _readyDropLogged >= DirectBackOff.ReadyEvery)
+        {
+            _readyDropLogged = now;
+            AppLog.Default.Info("Direct", $"A ready from {Short(ready.From)} is dropped: a connection or an offer is there, or one was honoured within a minute");
         }
     }
 
@@ -587,6 +653,10 @@ public sealed class DirectService : IDisposable
             AppLog.Default.Info("Direct", $"The connection to {Short(entry.Id)} did not open");
             _backOff.Failed(entry.Id, entry.Started);
         }
+        else
+        {
+            _readyDue.Add(entry.Id); // one this PC answered closed without having been online: it says it is here again
+        }
 
         Step();
     }
@@ -622,7 +692,7 @@ public sealed class DirectService : IDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppLog.Default.Debug("Direct", $"An unanswered offer could not be taken back: {ex.Message}");
+            AppLog.Default.Debug("Direct", $"A signal message of this PC could not be taken back: {ex.Message}");
         }
     }
 

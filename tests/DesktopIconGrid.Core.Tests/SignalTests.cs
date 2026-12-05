@@ -27,7 +27,7 @@ public sealed class SignalTests : IDisposable
     private static bool AnyCard(string id) => true;
 
     private static byte[] Json(string from, string to, string session, string kind, string sdp, DateTimeOffset created) =>
-        SignalMessages.Serialize(new SignalMessage(from, to, session, kind == "offer" ? SignalKind.Offer : SignalKind.Answer, sdp, created));
+        SignalMessages.Serialize(new SignalMessage(from, to, session, kind switch { "offer" => SignalKind.Offer, "ready" => SignalKind.Ready, _ => SignalKind.Answer }, sdp, created));
 
     private static SignalMessage? ReadAt(string to, byte[] bytes, string from, string session, out SignalProblem problem, Func<string, bool>? hasCard = null) =>
         SignalMessages.Read(SignalMessages.FileName(from, session), bytes, to, hasCard ?? AnyCard, Now, out problem);
@@ -82,6 +82,9 @@ public sealed class SignalTests : IDisposable
             (Json(Low, High, s, "offer", Sdp + "m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n", Now), Low, s, SignalProblem.BadSdp, null),
             (Json(Low, High, s, "offer", Sdp.Replace("a=fingerprint:sha-256 FE:04", "a=fingerprint:sha-256 ZZ:04"), Now), Low, s, SignalProblem.BadSdp, null),
             (Json(Low, High, s, "offer", Sdp.Replace("a=fingerprint:", "a=fingerprints:"), Now), Low, s, SignalProblem.BadSdp, null),
+            (Json(Low, High, s, "offer", Sdp.Replace("a=fingerprint:sha-256 FE:04:39:E0:", "a=fingerprint:sha-1 "), Now), Low, s, SignalProblem.BadSdp, null), // SHA-1, 20 pairs (review 59 S4)
+            (Json(Low, High, s, "offer", Sdp.Replace("a=fingerprint:sha-256 FE:04:39:E0:", "a=fingerprint:sha-256 "), Now), Low, s, SignalProblem.BadSdp, null), // 28 pairs
+            (Json(Low, High, s, "offer", Sdp.Replace("a=fingerprint:sha-256", "a=fingerprint:sha-384"), Now), Low, s, SignalProblem.BadSdp, null), // 32 pairs for SHA-384
             (Json(Low, High, s, "offer", Sdp.Replace("s=sipsorcery", "s=sip\u0007sorcery"), Now), Low, s, SignalProblem.BadSdp, null),
             (Json(Low, High, s, "offer", Sdp.Replace("UDP/DTLS/SCTP", "UDP/RTP"), Now), Low, s, SignalProblem.BadSdp, null),
             (Json(Low, High, s, "offer", "hello", Now), Low, s, SignalProblem.BadSdp, null),
@@ -250,6 +253,103 @@ public sealed class SignalTests : IDisposable
         Assert.True(backOff.IsDue(High, start.AddMinutes(38)));
         backOff.Reset(High);
         Assert.True(backOff.IsDue(High, start.AddMinutes(23)));
+    }
+
+    [Fact]
+    public void A_ready_has_no_SDP_comes_only_from_the_PC_that_answers_and_passes_the_other_rules()
+    {
+        var s = SignalMessages.NewSession();
+        var ready = ReadAt(Low, Json(High, Low, s, "ready", string.Empty, Now), High, s, out var problem);
+        Assert.Equal(SignalProblem.None, problem);
+        Assert.Equal((SignalKind.Ready, High, Low, s, string.Empty), (ready!.Kind, ready.From, ready.To, ready.Session, ready.Sdp));
+        Assert.Contains("\"sdp\":\"\"", Encoding.UTF8.GetString(Json(High, Low, s, "ready", Sdp, Now)), StringComparison.Ordinal); // never written with one
+
+        // Without the field at all: taken.
+        var bare = $$"""{"from":"{{High}}","to":"{{Low}}","session":"{{s}}","kind":"ready","created":"{{Now:O}}"}""";
+        Assert.NotNull(ReadAt(Low, Encoding.UTF8.GetBytes(bare), High, s, out problem));
+
+        // With an SDP: dropped, as is a ready from the PC that offers, one without a card, an old one, and one not to this PC.
+        var withSdp = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Json(High, Low, s, "offer", Sdp, Now)).Replace("\"offer\"", "\"ready\"", StringComparison.Ordinal));
+        Assert.Null(ReadAt(Low, withSdp, High, s, out problem));
+        Assert.Equal(SignalProblem.BadSdp, problem);
+        Assert.Null(ReadAt(High, Json(Low, High, s, "ready", string.Empty, Now), Low, s, out problem));
+        Assert.Equal(SignalProblem.Unexpected, problem);
+        Assert.Null(ReadAt(Low, Json(High, Low, s, "ready", string.Empty, Now), High, s, out problem, _ => false));
+        Assert.Equal(SignalProblem.NoCard, problem);
+        Assert.Null(ReadAt(Low, Json(High, Low, s, "ready", string.Empty, Now.AddMinutes(-11)), High, s, out problem));
+        Assert.Equal(SignalProblem.TooOld, problem);
+        Assert.Null(ReadAt(Low, Json(High, new string('f', 32), s, "ready", string.Empty, Now), High, s, out problem));
+        Assert.Equal(SignalProblem.WrongIds, problem);
+        Assert.Null(ReadAt(Low, new byte[SignalMessages.MaxBytes + 1], High, s, out problem));
+        Assert.Equal(SignalProblem.TooLarge, problem);
+    }
+
+    [Fact]
+    public async Task A_new_ready_takes_back_the_one_before_so_at_most_one_waits_and_the_offerer_takes_it_once()
+    {
+        var place = new FolderSignals(_sync);
+        var high = new SignalDesk(High);
+        var low = new SignalDesk(Low);
+        var (first, none) = high.Ready(Low, Now);
+        Assert.Null(none);
+        await place.WriteAsync(first, CancellationToken.None);
+        var (second, before) = high.Ready(Low, Now.AddSeconds(1));
+        Assert.Equal(first, before);
+        await place.WithdrawAsync(before!, CancellationToken.None);
+        await place.WriteAsync(second, CancellationToken.None);
+        Assert.Equal([Path.Combine(place.FolderOf(Low), SignalMessages.FileName(High, second.Session))], Directory.GetFiles(place.FolderOf(Low)));
+
+        Assert.Equal(second, Assert.Single(await low.LookAsync(place, AnyCard, Now.AddSeconds(2), CancellationToken.None)));
+        Assert.False(low.IsWaiting); // a ready is no offer of this PC's
+        await place.WriteAsync(second, CancellationToken.None); // put back: the same session is not taken again
+        Assert.Empty(await low.LookAsync(place, AnyCard, Now.AddSeconds(3), CancellationToken.None));
+        Assert.Equal([second], high.TakeReadies());
+        Assert.Empty(high.TakeReadies());
+    }
+
+    [Fact]
+    public async Task An_offer_put_back_after_it_was_answered_changes_nothing_and_a_new_session_starts_over()
+    {
+        var place = new FolderSignals(_sync);
+        var low = new SignalDesk(Low);
+        var high = new SignalDesk(High);
+        var offer = low.Offer(High, Sdp, Now);
+        await place.WriteAsync(offer, CancellationToken.None);
+        var got = Assert.Single(await high.LookAsync(place, AnyCard, Now.AddSeconds(1), CancellationToken.None));
+        await place.WriteAsync(high.Answer(got, Sdp, Now.AddSeconds(1)), CancellationToken.None);
+        Assert.Single(await low.LookAsync(place, AnyCard, Now.AddSeconds(2), CancellationToken.None));
+
+        // The same file again (a sync client restoring it, a copy of an old folder): read, deleted, dropped (review 59 S1).
+        await place.WriteAsync(offer, CancellationToken.None);
+        Assert.Empty(await high.LookAsync(place, AnyCard, Now.AddMinutes(9), CancellationToken.None));
+        Assert.Empty(Directory.GetFiles(place.FolderOf(High)));
+        // The same answer again: dropped too.
+        await place.WriteAsync(high.Answer(got, Sdp, Now.AddSeconds(1)), CancellationToken.None);
+        Assert.Empty(await low.LookAsync(place, AnyCard, Now.AddSeconds(30), CancellationToken.None));
+
+        // A new session from the same PC is a new try.
+        var again = low.Offer(High, Sdp, Now.AddMinutes(1));
+        await place.WriteAsync(again, CancellationToken.None);
+        Assert.Equal(again, Assert.Single(await high.LookAsync(place, AnyCard, Now.AddMinutes(1), CancellationToken.None)));
+    }
+
+    [Fact]
+    public void A_ready_starts_that_PCs_back_off_over_at_most_once_a_minute()
+    {
+        var backOff = new DirectBackOff();
+        var start = new DateTime(2026, 12, 5, 9, 0, 0, DateTimeKind.Utc);
+        backOff.Failed(High, start);
+        backOff.Failed(High, start.AddMinutes(1));
+        Assert.False(backOff.IsDue(High, start.AddMinutes(1.5)));
+
+        Assert.True(backOff.Ready(High, start.AddMinutes(1.5)));
+        Assert.True(backOff.IsDue(High, start.AddMinutes(1.5)));
+        backOff.Failed(High, start.AddMinutes(1.5));
+        Assert.False(backOff.Ready(High, start.AddMinutes(2.4))); // within the minute: read and dropped
+        Assert.False(backOff.IsDue(High, start.AddMinutes(2.4)));
+        Assert.True(backOff.Ready(Low, start.AddMinutes(2.4))); // another PC has its own minute
+        Assert.True(backOff.Ready(High, start.AddMinutes(2.5)));
+        Assert.True(backOff.IsDue(High, start.AddMinutes(2.5)));
     }
 
     [Fact]

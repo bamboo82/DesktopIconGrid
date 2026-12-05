@@ -3,36 +3,63 @@ using DesktopIconGrid.Core.Diagnostics;
 namespace DesktopIconGrid.Core.Sync.Direct;
 
 /// <summary>
-/// This PC's side of the signalling (0.19.0 plan 44 WP2): the offers it is waiting on, and a look at its own folder. A
-/// look deletes what is older than <see cref="SignalMessages.MaxAge"/>, reads at most <see cref="SignalMessages.MaxPerLook"/>
-/// of the rest (the newest), deletes each one it read, and returns those that passed the rules: an offer from a PC that
-/// offers to this one, or an answer for a session this PC offered and still waits on. Anything else is dropped and logged
-/// once. Not thread-safe: one look at a time, on one thread.
+/// This PC's side of the signalling (0.19.0 plan 44 WP2): the offers it is waiting on, the readies it wrote, and a look at
+/// its own folder. A look deletes what is older than <see cref="SignalMessages.MaxAge"/>, reads at most
+/// <see cref="SignalMessages.MaxPerLook"/> of the rest (the newest), deletes each one it read, and returns those that
+/// passed the rules: an offer or a ready from a PC that may send it, or an answer for a session this PC offered and still
+/// waits on; never a session taken before (review 59 S1). Anything else is dropped and logged once.
 /// </summary>
-public sealed class SignalDesk(string ownId)
+/// <remarks>
+/// One look at a time. The offers waited on and the sessions taken are under a lock: the dispatcher asks
+/// <see cref="IsWaiting"/> and calls <see cref="Forget"/> while a look or an offer runs on a worker (review 59 S6).
+/// </remarks>
+public sealed class SignalDesk(string ownId, TimeSpan? answerWait = null)
 {
     /// <summary>How long an offer waits for its answer; after it the try has failed.</summary>
     public static readonly TimeSpan AnswerWait = TimeSpan.FromMinutes(2);
 
+    private readonly TimeSpan _answerWait = answerWait ?? AnswerWait;
+    private readonly Lock _lock = new();
     private readonly Dictionary<string, SignalMessage> _offered = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, SignalMessage> _readies = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _taken = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SignalStamp> _handled = new(StringComparer.OrdinalIgnoreCase);
 
     public string OwnId { get; } = ownId.ToLowerInvariant();
 
     /// <summary>Whether an offer is waiting for its answer (Drive is then looked at every 5 s).</summary>
-    public bool IsWaiting => _offered.Count > 0;
+    public bool IsWaiting
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _offered.Count > 0;
+            }
+        }
+    }
 
     /// <summary>The session of the offer to <paramref name="peer"/> still waiting, if any.</summary>
-    public string? Waiting(string peer) => _offered.TryGetValue(peer, out var offer) ? offer.Session : null;
+    public string? Waiting(string peer) => WaitingOffer(peer)?.Session;
 
     /// <summary>The offer to <paramref name="peer"/> still waiting, if any.</summary>
-    public SignalMessage? WaitingOffer(string peer) => _offered.GetValueOrDefault(peer);
+    public SignalMessage? WaitingOffer(string peer)
+    {
+        lock (_lock)
+        {
+            return _offered.GetValueOrDefault(peer);
+        }
+    }
 
     /// <summary>A new offer to <paramref name="peer"/>, kept as waiting; any earlier one to that PC is no longer waited on.</summary>
     public SignalMessage Offer(string peer, string sdp, DateTimeOffset now)
     {
         var offer = new SignalMessage(OwnId, peer.ToLowerInvariant(), SignalMessages.NewSession(), SignalKind.Offer, sdp, now.ToUniversalTime());
-        _offered[offer.To] = offer;
+        lock (_lock)
+        {
+            _offered[offer.To] = offer;
+        }
+
         return offer;
     }
 
@@ -43,19 +70,54 @@ public sealed class SignalDesk(string ownId)
         return new SignalMessage(OwnId, offer.From, offer.Session, SignalKind.Answer, sdp, now.ToUniversalTime());
     }
 
+    /// <summary>
+    /// A new ready to <paramref name="peer"/> (the PC that offers to this one), and the one written before to that PC,
+    /// which the caller takes back before writing this one, so at most one waits there (review 59).
+    /// </summary>
+    public (SignalMessage Ready, SignalMessage? Before) Ready(string peer, DateTimeOffset now)
+    {
+        var ready = new SignalMessage(OwnId, peer.ToLowerInvariant(), SignalMessages.NewSession(), SignalKind.Ready, string.Empty, now.ToUniversalTime());
+        lock (_lock)
+        {
+            _readies.Remove(ready.To, out var before);
+            _readies[ready.To] = ready;
+            return (ready, before);
+        }
+    }
+
+    /// <summary>The readies written and not taken back: the switch went off, so they are taken back now.</summary>
+    public IReadOnlyList<SignalMessage> TakeReadies()
+    {
+        lock (_lock)
+        {
+            var readies = _readies.Values.ToList();
+            _readies.Clear();
+            return readies;
+        }
+    }
+
     /// <summary>The offer to <paramref name="peer"/> is no longer waited on (the PC went, the switch went off).</summary>
-    public void Forget(string peer) => _offered.Remove(peer);
+    public void Forget(string peer)
+    {
+        lock (_lock)
+        {
+            _offered.Remove(peer);
+        }
+    }
 
     /// <summary>The offers that waited <see cref="AnswerWait"/> without an answer; they are no longer waited on.</summary>
     public IReadOnlyList<SignalMessage> Expired(DateTimeOffset now)
     {
-        var expired = _offered.Values.Where(offer => now - offer.Created >= AnswerWait).ToList();
-        foreach (var offer in expired)
+        lock (_lock)
         {
-            _offered.Remove(offer.To);
-        }
+            var expired = _offered.Values.Where(offer => now - offer.Created >= _answerWait).ToList();
+            foreach (var offer in expired)
+            {
+                _offered.Remove(offer.To);
+            }
 
-        return expired;
+            return expired;
+        }
     }
 
     /// <summary>One look at this PC's folder at <paramref name="place"/>; what passed, oldest first.</summary>
@@ -97,8 +159,7 @@ public sealed class SignalDesk(string ownId)
             _handled[stamp.Name] = stamp;
             await DeleteAsync(place, stamp, cancellationToken).ConfigureAwait(false);
             var message = SignalMessages.Read(stamp.Name, bytes, OwnId, hasCard, now, out var problem);
-            if (message is not null && message.Kind == SignalKind.Answer
-                && !(_offered.TryGetValue(message.From, out var offer) && string.Equals(offer.Session, message.Session, StringComparison.OrdinalIgnoreCase)))
+            if (message is not null && !Take(message, now))
             {
                 message = null;
                 problem = SignalProblem.Unexpected;
@@ -110,11 +171,6 @@ public sealed class SignalDesk(string ownId)
                 continue;
             }
 
-            if (message.Kind == SignalKind.Answer)
-            {
-                _offered.Remove(message.From); // answered: the try goes on with the connection
-            }
-
             taken.Add(message);
         }
 
@@ -124,11 +180,51 @@ public sealed class SignalDesk(string ownId)
             .OrderBy(message => message.Created).ToList();
     }
 
+    /// <summary>
+    /// Whether <paramref name="message"/>, which passed the file's rules, is taken: an answer only for the session waited
+    /// on; nothing in a session taken before. A session is remembered while a message of it could still pass
+    /// (<see cref="SignalMessages.MaxAge"/> after the later of its <c>created</c> and now), so the same file put back
+    /// changes nothing (review 59 S1).
+    /// </summary>
+    private bool Take(SignalMessage message, DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            foreach (var old in _taken.Where(pair => pair.Value < now).Select(pair => pair.Key).ToList())
+            {
+                _taken.Remove(old);
+            }
+
+            var key = message.From + "-" + message.Session;
+            if (_taken.ContainsKey(key))
+            {
+                return false;
+            }
+
+            if (message.Kind == SignalKind.Answer)
+            {
+                if (!(_offered.TryGetValue(message.From, out var offer) && string.Equals(offer.Session, message.Session, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return false;
+                }
+
+                _offered.Remove(message.From); // answered: the try goes on with the connection
+            }
+
+            _taken[key] = (message.Created > now ? message.Created : now) + SignalMessages.MaxAge;
+            return true;
+        }
+    }
+
     /// <summary>The switch went off: no offer is waited on, and every message in this PC's folder is deleted unread.</summary>
     public async Task ClearAsync(ISignalPlace place, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(place);
-        _offered.Clear();
+        lock (_lock)
+        {
+            _offered.Clear();
+        }
+
         foreach (var stamp in await place.ListAsync(OwnId, cancellationToken).ConfigureAwait(false))
         {
             await DeleteAsync(place, stamp, cancellationToken).ConfigureAwait(false);
@@ -175,6 +271,33 @@ public sealed class DirectBackOff
 
     /// <summary>A try worked, or the PC's card changed: the next try is due at once.</summary>
     public void Reset(string peer) => _byPeer.Remove(peer);
+
+    /// <summary>How often a ready from one PC is honoured; the rest are read and dropped.</summary>
+    public static readonly TimeSpan ReadyEvery = TimeSpan.FromMinutes(1);
+
+    private readonly Dictionary<string, DateTime> _readyAt = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A ready from <paramref name="peer"/>, which answers this PC, came while there is no connection and no waiting offer
+    /// to it: its back-off starts over, so the next step offers, unless a ready from it was honoured within
+    /// <see cref="ReadyEvery"/> (review 59). True when honoured.
+    /// </summary>
+    public bool Ready(string peer, DateTime now)
+    {
+        foreach (var old in _readyAt.Where(pair => now - pair.Value >= ReadyEvery || pair.Value > now).Select(pair => pair.Key).ToList())
+        {
+            _readyAt.Remove(old);
+        }
+
+        if (_readyAt.ContainsKey(peer))
+        {
+            return false;
+        }
+
+        _readyAt[peer] = now;
+        Reset(peer);
+        return true;
+    }
 
     /// <summary>The PCs to keep a connection with: those with a card, by name, at most <see cref="MaxPeers"/>.</summary>
     public static IReadOnlyList<NeighborCard> Peers(IEnumerable<NeighborCard> cards, string ownId) =>

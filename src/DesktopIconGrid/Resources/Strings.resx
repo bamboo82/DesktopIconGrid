@@ -3341,7 +3341,7 @@ The place was not changed; what was copied stays there.</value>
     <value>that PC does not have enough free space.</value>
   </data>
   <data name="Computer_ProblemNotKept" xml:space="preserve">
-    <value>that PC could not keep it ({0}); nothing of it stays there.</value>
+    <value>that PC could not keep it; nothing of it stays there.</value>
   </data>
   <data name="Computer_ProblemClosed" xml:space="preserve">
     <value>the connection closed before it arrived; nothing of it stays there.</value>
@@ -3372,5 +3372,14 @@ The place was not changed; what was copied stays there.</value>
   </data>
   <data name="Computer_SendFiles" xml:space="preserve">
     <value>Send files…</value>
+  </data>
+  <data name="Computer_ProblemBad" xml:space="preserve">
+    <value>that PC did not take the file's details; nothing was sent.</value>
+  </data>
+  <data name="Computer_ProblemDisk" xml:space="preserve">
+    <value>that PC could not write it in its receive folder; nothing of it stays there.</value>
+  </data>
+  <data name="Computer_ProblemDamaged" xml:space="preserve">
+    <value>it did not arrive whole on that PC; nothing of it stays there.</value>
   </data>
 </root>

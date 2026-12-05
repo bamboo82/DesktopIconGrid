@@ -3341,7 +3341,7 @@ SHA-256：{3}
     <value>那部電腦的可用空間不足。</value>
   </data>
   <data name="Computer_ProblemNotKept" xml:space="preserve">
-    <value>那部電腦無法保存它（{0}），那裡不會留下任何部分。</value>
+    <value>那部電腦無法保存它，那裡不會留下任何部分。</value>
   </data>
   <data name="Computer_ProblemClosed" xml:space="preserve">
     <value>檔案送達前連線就中斷了，那裡不會留下任何部分。</value>
@@ -3372,5 +3372,14 @@ SHA-256：{3}
   </data>
   <data name="Computer_SendFiles" xml:space="preserve">
     <value>傳送檔案…</value>
+  </data>
+  <data name="Computer_ProblemBad" xml:space="preserve">
+    <value>那部電腦不接受這個檔案的資料，沒有傳送任何內容。</value>
+  </data>
+  <data name="Computer_ProblemDisk" xml:space="preserve">
+    <value>那部電腦無法把它寫入接收資料夾，那裡不會留下任何部分。</value>
+  </data>
+  <data name="Computer_ProblemDamaged" xml:space="preserve">
+    <value>它沒有完整送達那部電腦，那裡不會留下任何部分。</value>
   </data>
 </root>

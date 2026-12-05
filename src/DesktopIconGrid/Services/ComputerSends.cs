@@ -151,7 +151,8 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
                 Changed?.Invoke(this, peerId);
                 var result = await Task.Run(() => transfers.SendAsync(files[i], progress, sending.Token));
                 sending.Done = before + sizes[i];
-                AppLog.Default.Info("Direct", $"\"{name}\" to {shownName}: {result.Outcome}{(result.Reason is null ? string.Empty : $" ({result.Reason})")}");
+                var reason = result.Reason is null ? string.Empty : $" ({(result.FromThere ? Printable(result.Reason) : result.Reason)})";
+                AppLog.Default.Info("Direct", $"\"{name}\" to {shownName}: {result.Outcome}{reason}");
                 if (result.Outcome == FileSendOutcome.Sent)
                 {
                     sent++;
@@ -195,21 +196,53 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
         }
     }
 
-    /// <summary>The words for a file that did not go; a cancel here needs none.</summary>
-    internal static string? Problem(FileSendResult result) => result.Outcome switch
+    /// <summary>
+    /// The words for a file that did not go; a cancel here needs none. The other PC's reason is its own text: only the
+    /// words this program sends choose what is shown; anything else is told as "could not keep it" and goes to the log at
+    /// Debug, cut (review 59 S2). This PC's own read error is shown as it is.
+    /// </summary>
+    internal static string? Problem(FileSendResult result)
     {
-        FileSendOutcome.Cancelled => null,
-        FileSendOutcome.NotAFile => Strings.SendTo_ProblemNotAFile,
-        FileSendOutcome.TooLarge => Strings.SendTo_ProblemTooLarge,
-        FileSendOutcome.Refused when result.Reason == FileMessages.Off => Strings.SendTo_ProblemNoInbox,
-        FileSendOutcome.Refused when result.Reason == FileMessages.TooLarge => Strings.SendTo_ProblemTooLarge,
-        FileSendOutcome.Refused when result.Reason == FileMessages.NoRoom => Strings.Computer_ProblemNoRoom,
-        FileSendOutcome.CancelledThere => Strings.Computer_ProblemCancelledThere,
-        FileSendOutcome.Closed => Strings.Computer_ProblemClosed,
-        FileSendOutcome.Failed when result.Reason is FileMessages.Hash or FileMessages.Size or FileMessages.Disk or FileMessages.Bad
-            => string.Format(Strings.Computer_ProblemNotKept, result.Reason),
-        _ => result.Reason ?? Strings.Computer_ProblemClosed,
-    };
+        switch (result.Outcome)
+        {
+            case FileSendOutcome.Cancelled:
+                return null;
+            case FileSendOutcome.NotAFile:
+                return Strings.SendTo_ProblemNotAFile;
+            case FileSendOutcome.TooLarge:
+                return Strings.SendTo_ProblemTooLarge;
+            case FileSendOutcome.CancelledThere:
+                return Strings.Computer_ProblemCancelledThere;
+            case FileSendOutcome.Closed:
+                return Strings.Computer_ProblemClosed;
+            case FileSendOutcome.Failed when !result.FromThere:
+                return result.Reason ?? Strings.Computer_ProblemNotKept;
+        }
+
+        var known = (result.Outcome, result.Reason) switch
+        {
+            (FileSendOutcome.Refused, FileMessages.Off) => Strings.SendTo_ProblemNoInbox,
+            (FileSendOutcome.Refused, FileMessages.TooLarge) => Strings.SendTo_ProblemTooLarge,
+            (FileSendOutcome.Refused, FileMessages.NoRoom) => Strings.Computer_ProblemNoRoom,
+            (FileSendOutcome.Refused, FileMessages.Bad) => Strings.Computer_ProblemBad,
+            (FileSendOutcome.Refused or FileSendOutcome.Failed, FileMessages.Disk) => Strings.Computer_ProblemDisk,
+            (FileSendOutcome.Failed, FileMessages.Hash or FileMessages.Size) => Strings.Computer_ProblemDamaged,
+            _ => null,
+        };
+        if (known is null)
+        {
+            AppLog.Default.Debug("Direct", $"The other PC said {result.Outcome} with a word this version does not know: \"{Printable(result.Reason)}\"");
+        }
+
+        return known ?? Strings.Computer_ProblemNotKept;
+    }
+
+    /// <summary>Another PC's text as the log may hold it: printable ASCII only, at most 40 characters.</summary>
+    internal static string Printable(string? text)
+    {
+        var kept = new string((text ?? string.Empty).Where(c => c is >= ' ' and <= '~').ToArray());
+        return kept.Length <= 40 ? kept : kept[..40];
+    }
 
     /// <summary>One file by its name, several by how many.</summary>
     private static string What(IReadOnlyList<string> files, int sent) =>

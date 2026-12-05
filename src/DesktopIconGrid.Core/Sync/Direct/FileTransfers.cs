@@ -55,7 +55,10 @@ public enum FileSendOutcome
     TooLarge,
 }
 
-public sealed record FileSendResult(FileSendOutcome Outcome, string? Reason = null);
+/// <param name="Reason">For <see cref="FileSendOutcome.Refused"/> and <see cref="FileSendOutcome.Failed"/>: the other PC's word when
+/// <paramref name="FromThere"/>, which is that PC's text and shown only when it is one of <see cref="FileMessages"/>' own
+/// (review 59 S2); else this PC's own read error.</param>
+public sealed record FileSendResult(FileSendOutcome Outcome, string? Reason = null, bool FromThere = false);
 
 /// <summary>
 /// The file messages on the channel (0.19.0 plan 44 WP4), all JSON text but the bytes: <c>file</c> (<c>transfer</c>,
@@ -335,9 +338,9 @@ public sealed class FileTransfers : IDisposable
             case "received":
                 return new FileSendResult(FileSendOutcome.Sent);
             case "refuse":
-                return new FileSendResult(FileSendOutcome.Refused, reply.Reason);
+                return new FileSendResult(FileSendOutcome.Refused, reply.Reason, FromThere: true);
             case "failed":
-                return new FileSendResult(FileSendOutcome.Failed, reply.Reason);
+                return new FileSendResult(FileSendOutcome.Failed, reply.Reason, FromThere: true);
             case "cancel":
                 return new FileSendResult(FileSendOutcome.CancelledThere);
             case "cancel-here":
@@ -524,9 +527,10 @@ public sealed class FileTransfers : IDisposable
         }
 
         var (folder, fellBackFrom) = _inbox.Target();
+        var plain = FolderInbox.PlainName(name); // the log sees the name as the disk would (review 59 S5)
         if (_inbox.FreeBytes(folder) is { } free && !FolderInbox.HasRoom(free, size))
         {
-            AppLog.Default.Warning("Direct", $"\"{name}\" ({size} bytes) from {PeerId} was refused: {free} bytes free on the drive of {folder}");
+            AppLog.Default.Warning("Direct", $"\"{plain}\" ({size} bytes) from {PeerId} was refused: {free} bytes free on the drive of {folder}");
             Say("refuse", transfer!, FileMessages.NoRoom);
             return;
         }
@@ -535,14 +539,14 @@ public sealed class FileTransfers : IDisposable
         try
         {
             Directory.CreateDirectory(folder);
-            var destination = FolderInbox.Unique(folder, FolderInbox.PlainName(name));
+            var destination = FolderInbox.Unique(folder, plain);
             var part = destination + FolderInbox.PartSuffix;
             var stream = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             incoming = new Incoming(transfer!, size, sha!, destination, part, stream, fellBackFrom);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            AppLog.Default.Warning("Direct", $"\"{name}\" from {PeerId} could not be written in {folder}: {ex.Message}");
+            AppLog.Default.Warning("Direct", $"\"{plain}\" from {PeerId} could not be written in {folder}: {ex.Message}");
             Say("refuse", transfer!, FileMessages.Disk);
             return;
         }
@@ -567,7 +571,11 @@ public sealed class FileTransfers : IDisposable
         string? broken = null;
         lock (_lock)
         {
-            if (_in is not { } incoming)
+            if (bytes.Length > FileMessages.ChunkSize)
+            {
+                broken = $"a binary message of {bytes.Length} bytes"; // the sender sends 16 KB at most (review 59 S3)
+            }
+            else if (_in is not { } incoming)
             {
                 broken = _dropping is null ? "bytes without a file" : null; // else of a file cancelled or failed here, still on the way
             }
