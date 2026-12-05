@@ -49,6 +49,7 @@ public sealed class DirectService : IDisposable
     private DriveSignals? _drive;
     private string? _driveFor;
     private bool _wasOn;
+    private bool _shownOn;
     private bool _busy;
     private bool _again;
     private bool _lookFailed;
@@ -299,6 +300,12 @@ public sealed class DirectService : IDisposable
         var place = Place();
         var ownId = settings.DeviceId.ToLowerInvariant();
         var on = settings.DirectConnect && settings.ShareNeighbors && place is not null;
+        if (on != _shownOn)
+        {
+            _shownOn = on; // the map's words and the icons' lines show only while it is on (WP6)
+            OnlineChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         var peers = on ? DirectBackOff.Peers(_neighbors.Cards, ownId).Select(card => card.Id.ToLowerInvariant()).ToHashSet() : [];
 
         // A PC whose card went (removed, sharing off there, out of the eight), or everything when off: closed.

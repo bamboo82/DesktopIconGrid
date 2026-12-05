@@ -15,7 +15,11 @@
     <DockPanel Margin="0,0,0,10">
       <views:DecorativeText DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE977;" FontSize="20"
                             Margin="0,0,10,0" VerticalAlignment="Center" />
-      <TextBlock x:Name="NameLine" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock x:Name="NameLine" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <!-- Online or offline, while the direct connection is on (0.19.0 plan 44 WP6) -->
+        <TextBlock x:Name="StateLine" TextWrapping="Wrap" Margin="0,2,0,0" />
+      </StackPanel>
     </DockPanel>
     <TextBox x:Name="AddressBox" IsReadOnly="True" TextWrapping="NoWrap" AcceptsReturn="True" Padding="4,3"
              MaxHeight="160" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
@@ -28,6 +32,9 @@
       <TextBlock x:Name="SendingLine" TextWrapping="Wrap" VerticalAlignment="Center" />
     </DockPanel>
     <DockPanel Margin="0,14,0,0" LastChildFill="False">
+      <!-- Send files… (WP6): the files go as a drop's go; greyed, with the reason, while the PC is reachable neither way -->
+      <Button x:Name="SendFilesButton" DockPanel.Dock="Left" Content="{x:Static r:Strings.Computer_SendFiles}" Style="{StaticResource DialogButton}" Margin="0,0,8,0"
+              Click="SendFiles_Click" IsEnabled="False" ToolTipService.ShowOnDisabled="True" />
       <Button x:Name="CopyButton" DockPanel.Dock="Left" Content="{x:Static r:Strings.Data_Copy}" Style="{StaticResource DialogButton}" Margin="0" Click="Copy_Click" />
       <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Close}" Style="{StaticResource DialogButton}"
               IsDefault="True" IsCancel="True" />

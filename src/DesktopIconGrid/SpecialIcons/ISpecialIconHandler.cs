@@ -58,6 +58,9 @@ public interface ISpecialIconHandler
     /// <summary>The icon's glyph is drawn faded (45 %): a Computer icon whose PC is not in Neighbors any more.</summary>
     bool IsFaded(SpecialIconItem item) => false;
 
+    /// <summary>A dot at the tile's lower right: a Computer icon whose PC is online over the direct connection (0.19.0 WP6).</summary>
+    bool IsOnline(SpecialIconItem item) => false;
+
     /// <summary>The names table's original name and the search's other name; <see langword="null"/> for the kind's name.</summary>
     string? OriginalName(SpecialIconItem item) => null;
 

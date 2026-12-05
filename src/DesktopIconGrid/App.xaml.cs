@@ -308,6 +308,7 @@ public partial class App : Application
         viewModel.FlushData = usageSaver.FlushAsync; // before the data is copied to a new folder (0.13.0 WP1)
         _neighbors.CardsChanged += (_, _) => viewModel.FollowNeighbors(_neighbors.Cards); // the Computer icons follow their PCs' cards (WP3)
         computerSends.Changed += (_, _) => viewModel.RefreshComputerIcons(); // "sending … 42 %" in the tooltip (0.19.0 plan 44 WP4)
+        _neighbors.OnlineChanged += (_, _) => viewModel.RefreshComputerIcons(); // the dot and the tooltip's line (WP6)
         _ = Task.Run(() => DriveCache.Purge(cacheDirectory, TimeSpan.FromDays(1)));
 
         // A portable copy never adds a Run entry by itself on the PCs it visits: only when the option is turned on there.

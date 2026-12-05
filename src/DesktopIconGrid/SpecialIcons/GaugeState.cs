@@ -17,7 +17,10 @@ public sealed class GaugeState : ObservableObject
     private const double RingRadius = 44;
     private const double Centre = 50;
 
-    private static readonly SolidColorBrush NormalBrush = Frozen("#FF34C759");
+    /// <summary>The gauges' green, which the online dot shares (0.19.0 plan 44 WP6).</summary>
+    public const string NormalColor = "#FF34C759";
+
+    private static readonly SolidColorBrush NormalBrush = Frozen(NormalColor);
     private static readonly SolidColorBrush WarningBrush = Frozen("#FFF5A623");
     private static readonly SolidColorBrush CriticalBrush = Frozen("#FFE5484D");
     private static readonly SolidColorBrush UnknownBrush = Frozen(NeutralColor);

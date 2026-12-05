@@ -3364,4 +3364,13 @@ SHA-256：{3}
   <data name="Neighbors_StunInvalid" xml:space="preserve">
     <value>请输入主机和端口，例如 stun.l.google.com:19302，或留空。</value>
   </data>
+  <data name="Neighbors_Online" xml:space="preserve">
+    <value>在线</value>
+  </data>
+  <data name="Neighbors_Offline" xml:space="preserve">
+    <value>离线</value>
+  </data>
+  <data name="Computer_SendFiles" xml:space="preserve">
+    <value>发送文件…</value>
+  </data>
 </root>

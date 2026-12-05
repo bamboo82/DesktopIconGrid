@@ -103,6 +103,11 @@
                 </Style>
               </views:TextIconTile.Style>
             </views:TextIconTile>
+            <!-- Online (0.19.0 plan 44 WP6): a dot 9 units across at the tile's lower right, ringed by 1 unit of the bar's
+                 background so it stands off the glyph; the system's highlight colour under High Contrast -->
+            <Ellipse x:Name="OnlineDot" Width="11" Height="11" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                     Fill="{DynamicResource Theme.OnlineDot}" Stroke="{DynamicResource Theme.Background}" StrokeThickness="1"
+                     Visibility="{Binding IsOnline, Converter={StaticResource BoolToVisibility}}" />
             <Viewbox Stretch="Uniform" Visibility="{Binding ShowsGauge, Converter={StaticResource BoolToVisibility}}">
               <Grid Width="100" Height="100" DataContext="{Binding Gauge}">
                 <Grid.Resources>

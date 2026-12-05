@@ -25,6 +25,9 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - Settings ▸ Send to PC ▸ Neighbors: *Connect directly to my other PCs* (off unless turned on, this PC's alone, needs
   the share switch) and the *STUN server* it asks for this PC's address on the internet (empty: only PCs on the same
   network connect).
+- What is seen of it: on the Neighbors map each PC's row says *Online* or *Offline* with a dot; a Computer icon whose
+  PC is online has a green dot at its lower right and a line in its tooltip; the icon's window says which, and has
+  *Send files…*.
 
 ### Changed
 

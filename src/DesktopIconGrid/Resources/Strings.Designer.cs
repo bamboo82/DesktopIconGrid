@@ -1734,6 +1734,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Send files….
+        /// </summary>
+        public static string Computer_SendFiles {
+            get {
+                return ResourceManager.GetString("Computer_SendFiles", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Sending {0}… {1} %.
         /// </summary>
         public static string Computer_Sending {
@@ -4475,6 +4484,24 @@ namespace DesktopIconGrid.Resources {
         public static string Neighbors_None {
             get {
                 return ResourceManager.GetString("Neighbors_None", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Offline.
+        /// </summary>
+        public static string Neighbors_Offline {
+            get {
+                return ResourceManager.GetString("Neighbors_Offline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Online.
+        /// </summary>
+        public static string Neighbors_Online {
+            get {
+                return ResourceManager.GetString("Neighbors_Online", resourceCulture);
             }
         }
 

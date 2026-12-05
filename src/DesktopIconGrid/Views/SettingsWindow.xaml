@@ -888,6 +888,27 @@
                             <DockPanel>
                               <views:DecorativeText DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE977;" FontSize="20" Margin="0,0,10,0"
                                          VerticalAlignment="Center" />
+                              <!-- Online or offline at the row's right end, only while the direct connection is on (0.19.0 plan 44 WP6):
+                                   a dot 8 units across, filled in the gauges' green, or a ring in the hint colour; then the word -->
+                              <StackPanel x:Name="NeighborState" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0"
+                                          Visibility="{Binding ShowsState, Converter={StaticResource BoolToVisibility}}">
+                                <Ellipse x:Name="NeighborStateDot" Width="8" Height="8" VerticalAlignment="Center">
+                                  <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                      <Setter Property="Stroke" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" />
+                                      <Setter Property="StrokeThickness" Value="1" />
+                                      <Setter Property="Fill" Value="{x:Null}" />
+                                      <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                          <Setter Property="Stroke" Value="{x:Null}" />
+                                          <Setter Property="Fill" Value="{DynamicResource Theme.OnlineDot}" />
+                                        </DataTrigger>
+                                      </Style.Triggers>
+                                    </Style>
+                                  </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding State}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                              </StackPanel>
                               <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Line2}" TextTrimming="CharacterEllipsis" />

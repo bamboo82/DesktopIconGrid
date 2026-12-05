@@ -413,11 +413,16 @@ first line, is cut with `…` at its own size (0.11.0).
   once, as a Send to PC icon's); a caption the user gave in the names table stays, and the original name there is the
   PC's name as last seen. The tile is the PC glyph (E977) in the tile's text colour. Two states:
   known, and *not in Neighbors* when the cards were read and its PC's is not among them (the glyph at 45 %, a line in
-  the tooltip); nothing tells whether the PC is on, and nothing is sent to it. It follows its PC's card at once (what
+  the tooltip). While the direct connection is on (0.19.0 WP6): online, a dot 9 units across in the gauges' green at the
+  tile's lower right, ringed by 1 unit of the bar's background colour (the system's highlight colour under High
+  Contrast); not online, no dot; *not in Neighbors* stays the faint glyph; the tooltip's first line is *Online* or
+  *Offline*. It follows its PC's card at once (what
   it keeps, its tooltip, its look); what it keeps goes with the bar's next save. Tooltip: the name;
   on its own PC *(this PC)*; each address (or *No address*); *updated* …. A click (or a double-click, as set), and the
-  voice saying its name, open a small window: the name, the addresses in a read-only box with Copy, when the card was
-  updated. Properties does nothing more. Files dropped on it go to its PC (0.19.0 plan 44 WP4, see *Direct connection*
+  voice saying its name, open a small window: the name, under it *Online* or *Offline* while the direct connection is on,
+  the addresses in a read-only box with Copy, when the card was updated, and *Send files…* at the left of Copy (Windows'
+  file picker, several files; they go as dropped files go; greyed, with the reason in its tooltip, while the PC is
+  neither online nor taking files through the sync place; not on this PC's own icon). Properties does nothing more. Files dropped on it go to its PC (0.19.0 plan 44 WP4, see *Direct connection*
   in §2.4): directly while the PC is online; else through the sync place, as a Send to PC icon sends, while that PC
   takes files there; else nowhere, and the notice says the PC is not online and does not take files through the sync
   place. The notice always says which way (*Sent … to … directly.*, *… is not online: … goes through the sync place.*).
@@ -537,6 +542,9 @@ first line, is cut with `…` at its own size (0.11.0).
     Settings' Save or Cancel does then; greyed, with a tooltip that says so, when the PC has its icon already. Removing a
     PC from Neighbors leaves its Computer icon, which then shows *not in Neighbors*.
   - The map follows the cards while Settings is open, and reads them again after the Sync window closes over it.
+  - While the direct connection is on (0.19.0 WP6), each row ends with a dot 8 units across and a word, centred on the
+    row: online, the dot filled in the gauges' green and *Online*; not online, a ring in the hint colour and *Offline*.
+    The row's spoken name ends with the word. The rows follow a PC coming online or going.
 
   **Direct connection** (0.19.0 "Direct", plan 44; in progress) — two of the owner's PCs that both have it turned on
   keep one WebRTC data connection between them while both run; *Online* means that connection is open now. It is set up

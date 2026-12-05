@@ -3364,4 +3364,13 @@ The place was not changed; what was copied stays there.</value>
   <data name="Neighbors_StunInvalid" xml:space="preserve">
     <value>Type a host and a port, such as stun.l.google.com:19302, or leave it empty.</value>
   </data>
+  <data name="Neighbors_Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="Neighbors_Offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="Computer_SendFiles" xml:space="preserve">
+    <value>Send files…</value>
+  </data>
 </root>

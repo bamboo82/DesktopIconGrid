@@ -59,6 +59,9 @@ internal sealed class FakeNeighbors : INeighbors
 
     public bool IsOnline(string? id) => id is not null && Online.Contains(id);
 
+    /// <summary>Whether a test has the direct connection on (WP6).</summary>
+    public bool DirectIsOn { get; set; }
+
     public void RaiseOnline() => OnlineChanged?.Invoke(this, EventArgs.Empty);
 }
 
@@ -70,6 +73,31 @@ public sealed class NeighborMapTests
     private static readonly DateTimeOffset Now = new(2026, 12, 4, 15, 0, 0, TimeSpan.FromHours(8));
 
     private static NeighborMapViewModel Map(FakeNeighbors neighbors) => new(neighbors, () => Now, Zone);
+
+    [Fact]
+    public void A_row_says_online_or_offline_only_while_the_direct_connection_is_on_and_its_spoken_name_ends_with_the_word()
+    {
+        // 0.19.0 plan 44 WP6.
+        var neighbors = new FakeNeighbors();
+        neighbors.List.Add(FakeNeighbors.Card('a', "Desk", Now.AddHours(-2), "10.0.0.2"));
+        neighbors.List.Add(FakeNeighbors.Card('b', "Laptop", null));
+        using var map = Map(neighbors);
+        Assert.All(map.Rows, row => Assert.False(row.ShowsState));
+        Assert.Equal(map.Rows[0].Name + ", " + map.Rows[0].Line2, map.Rows[0].SpokenName); // as in 0.18.0
+
+        neighbors.DirectIsOn = true;
+        neighbors.Online.Add(FakeNeighbors.Id('a'));
+        map.SelectedRow = map.Rows[1];
+        neighbors.RaiseOnline();
+        Assert.Equal([(true, true, Strings.Neighbors_Online), (true, false, Strings.Neighbors_Offline)], map.Rows.Select(row => (row.ShowsState, row.IsOnline, row.State)));
+        Assert.EndsWith(", " + Strings.Neighbors_Online, map.Rows[0].SpokenName, StringComparison.Ordinal);
+        Assert.Equal($"Laptop, {Strings.Neighbors_NoAddress}, {Strings.Neighbors_Offline}", map.Rows[1].SpokenName);
+        Assert.Equal("Laptop", map.SelectedRow?.Name); // kept across the change
+
+        neighbors.DirectIsOn = false;
+        neighbors.RaiseOnline();
+        Assert.All(map.Rows, row => Assert.Equal((false, string.Empty), (row.ShowsState, row.State)));
+    }
 
     [Fact]
     public void Rows_are_by_name_ignoring_case_with_the_first_address_and_when_each_card_was_updated()

@@ -59,6 +59,12 @@ public static class ThemeManager
     /// <summary>A Computer icon's glyph while its PC is not in Neighbors (0.18.0 plan 42 WP3).</summary>
     public const double FadedGlyphOpacity = 0.45;
 
+    /// <summary>
+    /// The online dot (0.19.0 plan 44 WP6): on a Computer icon and a Neighbors row, in the gauges' green; under High
+    /// Contrast the system's highlight colour.
+    /// </summary>
+    public const string OnlineDotKey = "Theme.OnlineDot";
+
     /// <summary>Id of the palette used under Windows High Contrast (never stored in settings).</summary>
     public const string HighContrastId = "high-contrast";
 
@@ -96,6 +102,7 @@ public static class ThemeManager
         resources[PointerOverBorderKey] = ToBrush(palette.PointerOverBorder);
         resources[FocusKey] = ToBrush(palette.Focus);
         ApplyMissing(palette, resources);
+        resources[OnlineDotKey] = palette.Id == HighContrastId ? SystemColors.HighlightBrush : ToBrush(SpecialIcons.GaugeState.NormalColor);
     }
 
     /// <summary>

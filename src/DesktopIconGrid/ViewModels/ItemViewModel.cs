@@ -190,6 +190,9 @@ public sealed class ItemViewModel : ObservableObject
     /// <summary>The glyph is drawn faded: a Computer icon whose PC is not in Neighbors (0.18.0 plan 42 WP3).</summary>
     public bool IsFaded => Model is SpecialIconItem special && SpecialHandler.IsFaded(special);
 
+    /// <summary>The online dot (0.19.0 plan 44 WP6): a Computer icon whose PC is online now.</summary>
+    public bool IsOnline => Model is SpecialIconItem special && SpecialHandler.IsOnline(special);
+
     /// <summary>A folder shown as a stack: missing, it has nothing to repair; its click says the folder is not here.</summary>
     public bool IsStack => Model is ShortcutItem { OpenAsStack: true };
 

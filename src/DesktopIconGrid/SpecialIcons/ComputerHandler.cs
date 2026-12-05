@@ -15,7 +15,8 @@ namespace DesktopIconGrid.SpecialIcons;
 /// <param name="Card">The PC's card as read now, else as the icon last saw it; <see langword="null"/> for an icon without a PC.</param>
 /// <param name="IsThisPc">The icon stands for the PC it is shown on.</param>
 /// <param name="IsAway">The cards were read and the PC's is not among them: <em>not in Neighbors</em>.</param>
-public sealed record ComputerView(NeighborCard? Card, bool IsThisPc, bool IsAway);
+/// <param name="Online">Online over the direct connection, or not; <see langword="null"/> while that is off, and for this PC (0.19.0 WP6).</param>
+public sealed record ComputerView(NeighborCard? Card, bool IsThisPc, bool IsAway, bool? Online = null);
 
 /// <summary>
 /// The Computer icon (0.18.0 plan 42 WP3): one of the user's other PCs, added from the Neighbors map's menu only. Its
@@ -53,10 +54,14 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
 
         var isThisPc = string.Equals(id, thisPcId(), StringComparison.OrdinalIgnoreCase);
         var live = neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase));
-        return new ComputerView(live ?? ComputerIcons.LastSeen(item), isThisPc, !isThisPc && live is null && neighbors.HasRead);
+        bool? online = isThisPc || !neighbors.DirectIsOn ? null : neighbors.IsOnline(id);
+        return new ComputerView(live ?? ComputerIcons.LastSeen(item), isThisPc, !isThisPc && live is null && neighbors.HasRead, online);
     }
 
     public bool IsFaded(SpecialIconItem item) => View(item).IsAway;
+
+    /// <summary>The green dot at the tile's lower right while its PC is online; none when not (0.19.0 plan 44 WP6).</summary>
+    public bool IsOnline(SpecialIconItem item) => View(item).Online == true;
 
     public string? OriginalName(SpecialIconItem item) => View(item).Card?.Name;
 
@@ -69,6 +74,11 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
     {
         ArgumentNullException.ThrowIfNull(view);
         var lines = new List<string>();
+        if (view.Online is { } online)
+        {
+            lines.Add(online ? Strings.Neighbors_Online : Strings.Neighbors_Offline);
+        }
+
         if (sending is not null)
         {
             lines.Add(SendingLine(sending));

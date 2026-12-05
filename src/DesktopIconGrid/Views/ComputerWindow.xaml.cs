@@ -11,7 +11,8 @@ namespace DesktopIconGrid.Views;
 /// What a Computer icon's click opens (0.18.0 plan 42 WP3): the icon's caption (and <em>(this PC)</em> on its own PC), the
 /// PC's addresses one per line in a box to select from and a Copy button for all of them, when its card was updated, and
 /// whether it is gone from Neighbors. While files go to the PC directly (0.19.0 plan 44 WP4), how far they are, and
-/// Cancel.
+/// Cancel. Under the name, online or offline while the direct connection is on, and <em>Send files…</em> beside Copy
+/// (WP6).
 /// </summary>
 public partial class ComputerWindow : Window
 {
@@ -25,6 +26,9 @@ public partial class ComputerWindow : Window
         DialogTheme.Apply(this);
         Title = name;
         NameLine.Text = view.IsThisPc ? name + " " + Strings.Computer_ThisPc : name;
+        StateLine.Text = view.Online switch { true => Strings.Neighbors_Online, false => Strings.Neighbors_Offline, null => string.Empty };
+        StateLine.Visibility = view.Online is null ? Visibility.Collapsed : Visibility.Visible;
+        _name = name;
         var addresses = view.Card?.Addresses ?? [];
         AddressBox.Text = addresses.Count > 0 ? string.Join(Environment.NewLine, addresses) : Strings.Neighbors_NoAddress;
         AddressBox.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, name);
@@ -47,6 +51,51 @@ public partial class ComputerWindow : Window
             ShowSending();
             sends.Changed += OnSendingChanged;
             Closed += (_, _) => sends.Changed -= OnSendingChanged;
+        }
+
+        SendFilesButton.Visibility = sends is null || peerId is null || view.IsThisPc ? Visibility.Collapsed : Visibility.Visible;
+        SendFilesButton.ToolTip = Strings.Computer_NotReachable;
+        if (SendFilesButton.Visibility == Visibility.Visible)
+        {
+            Loaded += async (_, _) =>
+            {
+                try
+                {
+                    ShowReachable(await sends!.IsReachableAsync(peerId!));
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    DesktopIconGrid.Core.Diagnostics.AppLog.Default.Debug("Direct", $"Whether the PC takes files could not be told: {ex.Message}"); // greyed it stays
+                }
+            };
+        }
+    }
+
+    private string _name = string.Empty;
+
+    /// <summary>Whether <em>Send files…</em> can be used: the PC is online, or takes files through the sync place.</summary>
+    internal void ShowReachable(bool reachable)
+    {
+        SendFilesButton.IsEnabled = reachable;
+        SendFilesButton.ToolTip = reachable ? null : Strings.Computer_NotReachable;
+    }
+
+    /// <summary>Windows' file picker, several files at once; they go as files dropped on the icon go.</summary>
+    private async void SendFiles_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog { Multiselect = true, CheckFileExists = true, Title = Strings.Computer_SendFiles.TrimEnd('…', '.') };
+        if (_sends is null || _peerId is null || picker.ShowDialog(this) != true || picker.FileNames.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await _sends.SendAndTellAsync(_peerId, _name, picker.FileNames);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DesktopIconGrid.Core.Diagnostics.AppLog.Default.Warning("Direct", $"Files could not be sent from the Computer window: {ex.Message}"); // async void: nothing escapes
         }
     }
 

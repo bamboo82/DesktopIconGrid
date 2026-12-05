@@ -9,6 +9,50 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (206) — Plan 44 WP6, what is seen
+
+WP4 (`315977d`) is green in run 319 and WP5 (`ce128a4`) in run 320. With WP6 plan 44 is coded; there is no release
+commit, and the questions in entries 203, 204 and 205 wait for you.
+
+- **What WP6 adds:**
+  - `INeighbors.DirectIsOn` (the service's `IsOn`); `DirectService` now raises `OnlineChanged` also when it goes on or
+    off, so the map and the icons drop or show their words without a PC changing.
+  - The map: `NeighborRow.Online` (`null` while the connection is off), `State`, `ShowsState`, `IsOnline`; the row's
+    `SpokenName` ends with the word. At the row's right end (docked right, so the name and the second line are cut
+    before it, never under it): an `Ellipse` 8 × 8 and the word 6 units after it, both centred on the row. Online: filled
+    with `Theme.OnlineDot`; offline: a 1-unit ring in the row's text colour, which is what hints take since entry 109
+    (hints have no grey of their own any more). The map reloads on `OnlineChanged`, the selection kept.
+  - `Theme.OnlineDot`: `GaugeState.NormalColor` (`#34C759`, now a public constant), the system highlight under High
+    Contrast. I used it for the map's dot too, so the map has the same colour rule in High Contrast; the plan says it
+    for the icon only.
+  - The icon: `ISpecialIconHandler.IsOnline` (default false), `ItemViewModel.IsOnline`, and in `IconGridControl` an
+    `Ellipse` 11 × 11 with a 1-unit stroke in `Theme.Background` (so 9 across inside a ring of 1, in WPF's way of
+    drawing a stroke inside the shape), at the lower right of the picture's square, not hit-testable. The bar's Computer
+    icons refresh on `OnlineChanged`. Tooltip: *Online* or *Offline* as its first line under the name, only while the
+    connection is on, never on this PC's own icon.
+  - The window: `StateLine` under the name (only while on), and *Send files…* at the left of Copy: Windows' file picker
+    (`OpenFileDialog`, several files); what is picked goes through `ComputerSends` as a drop does, and what did not go
+    is a warning notice. Greyed with `Computer_NotReachable` as its tooltip (shown while disabled) until a look at
+    whether the PC is online or listed as taking files through the sync place says yes; that look runs when the window
+    has loaded (on Drive it can take a moment). Not shown on this PC's own icon or without the sending service.
+- **What to look at:** the ring's colour (the text colour, not a grey); the dot's size on large icons (fixed 9 units on a
+  256-unit tile, as the plan says it); whether *Send files…* should be enabled at once while online and only wait for
+  the look when offline (it does: online is known at once, the look returns at once then).
+- **Tests (CI):** `NeighborMapTests` — no state while off and the spoken name as in 0.18.0; online and offline rows with
+  their words and spoken names, the selection kept; off again. `DialogFitTests` — the map's fit test (100 % and 150 %,
+  three languages) now has the connection on with one PC online: each row's dot 8 × 8 and its word centred on the row,
+  nothing of the name or the second line running into them, and every text inside the row and the tab as before.
+  `ComputerIconTests` — a real tile: no dot while off or offline, the tooltip's *Offline* line first; online the dot
+  11 × 11 with a stroke of 1 in the theme's background, filled with the gauges' green, its corner on the picture's;
+  High Contrast's highlight colour; gone when offline. The window: *Offline* and *Online* lines, *Send files…* at the
+  left of Copy, greyed with the reason when the PC is reachable neither way, enabled when it is; on this PC's own icon
+  neither line nor button. Core 1552 pass here.
+- **Not tested:** the dot over a picture, on a see-through bar and at 150 %; the dot in the dark looks; the file picker
+  itself; a screen reader on the map's words; English and zh-Hans in the window (the map's fit test covers the word in
+  three languages); anything between two real PCs.
+
+---
+
 ## 2026-12-05 (205) — Plan 44 WP5, the setting
 
 - **What WP5 adds:** Settings ▸ Send to PC, the Neighbors group, a block under the share switch (`DirectBlock`, the

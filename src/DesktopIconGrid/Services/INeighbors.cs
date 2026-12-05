@@ -29,6 +29,9 @@ public interface INeighbors
     /// <summary>The PC <paramref name="id"/>'s direct connection is open and its hello passed (0.19.0 plan 44 WP3).</summary>
     bool IsOnline(string? id);
 
-    /// <summary>A PC came online or went offline; raised on the dispatcher's thread.</summary>
+    /// <summary>A PC came online or went offline, or the direct connection went on or off; raised on the dispatcher's thread.</summary>
     event EventHandler? OnlineChanged;
+
+    /// <summary>The direct connection is on and works (WP6): only then do the map and the icons say online or offline.</summary>
+    bool DirectIsOn { get; }
 }

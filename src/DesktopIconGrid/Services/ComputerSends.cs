@@ -57,6 +57,23 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
     /// <summary>Whether <paramref name="peerId"/> is online, so files would go directly.</summary>
     public bool IsOnline(string? peerId) => peerId is not null && direct(peerId) is not null;
 
+    /// <summary>
+    /// Whether files can go to <paramref name="peerId"/> now either way (WP6's <em>Send files…</em>): online, or taking
+    /// files through the sync place.
+    /// </summary>
+    public async Task<bool> IsReachableAsync(string peerId) =>
+        IsOnline(peerId) || (receiving.Current() is { } inbox && await TakesFilesAsync(inbox, peerId));
+
+    /// <summary>What the window's <em>Send files…</em> sends: as a drop, and what did not go is told in a warning notice.</summary>
+    public async Task SendAndTellAsync(string peerId, string shownName, IReadOnlyList<string> paths)
+    {
+        var result = await SendAsync(peerId, shownName, paths);
+        if (result.Outcome == LaunchOutcome.Failed && result.ErrorMessage is { } problem)
+        {
+            dialogs.Show(DesktopIconGrid.Core.Models.Notice.Warning(shownName, problem));
+        }
+    }
+
     /// <param name="shownName">The PC's name as the icon shows it, for the notices.</param>
     public async Task<LaunchResult> SendAsync(string peerId, string shownName, IReadOnlyList<string> paths)
     {

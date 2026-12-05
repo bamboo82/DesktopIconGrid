@@ -3364,4 +3364,13 @@ SHA-256：{3}
   <data name="Neighbors_StunInvalid" xml:space="preserve">
     <value>請輸入主機與連接埠，例如 stun.l.google.com:19302，或留白。</value>
   </data>
+  <data name="Neighbors_Online" xml:space="preserve">
+    <value>線上</value>
+  </data>
+  <data name="Neighbors_Offline" xml:space="preserve">
+    <value>離線</value>
+  </data>
+  <data name="Computer_SendFiles" xml:space="preserve">
+    <value>傳送檔案…</value>
+  </data>
 </root>

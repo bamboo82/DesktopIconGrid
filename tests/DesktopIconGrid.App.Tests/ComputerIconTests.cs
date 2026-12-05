@@ -160,6 +160,73 @@ public sealed class ComputerIconTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
+    public void Online_a_green_dot_9_units_across_sits_at_the_tiles_lower_right_ringed_by_the_bars_background_and_the_tooltip_says_so()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.19.0 plan 44 WP6: online, a dot; offline, none; the tooltip's line only while the direct connection is on.
+        var neighbors = new FakeNeighbors();
+        var desk = FakeNeighbors.Card('a', "Desk", Seen, "10.0.0.2");
+        neighbors.List.Add(desk);
+        var model = new LauncherModel();
+        model.Settings.ShowLabels = true;
+        model.Add(ComputerIcons.Make(desk));
+        wpf.Invoke(() =>
+        {
+            using var bar = new TestBar(_directory, model, handlers: [Handler(neighbors)]);
+            var window = new Window { Width = 400, Height = 200, Content = new IconGridControl { DataContext = bar.ViewModel.RootItems } };
+            try
+            {
+                ThemeManager.Apply(ThemeCatalog.Classic, window.Resources);
+                window.Show();
+                window.UpdateLayout();
+                var item = bar.ViewModel.RootItems.Items[0];
+                var tile = Descendants(window).OfType<Button>().First(button => button.DataContext == item);
+                var dot = Descendants(tile).OfType<System.Windows.Shapes.Ellipse>().Single(ellipse => ellipse.Name == "OnlineDot");
+                Assert.False(dot.IsVisible);
+                Assert.DoesNotContain(Strings.Neighbors_Offline, item.ToolTipText, StringComparison.Ordinal); // the connection is off
+
+                neighbors.DirectIsOn = true;
+                bar.ViewModel.RefreshComputerIcons();
+                window.UpdateLayout();
+                Assert.False(dot.IsVisible); // offline: no dot
+                Assert.StartsWith($"Desk\n{Strings.Neighbors_Offline}{Environment.NewLine}10.0.0.2", item.ToolTipText, StringComparison.Ordinal); // the line comes first
+
+                neighbors.Online.Add(desk.Id);
+                bar.ViewModel.RefreshComputerIcons();
+                window.UpdateLayout();
+                Assert.True(dot.IsVisible);
+                Assert.True(item.IsOnline);
+                Assert.Equal((11.0, 11.0, 1.0), (dot.ActualWidth, dot.ActualHeight, dot.StrokeThickness)); // 9 across inside a ring of 1
+                Assert.Equal(((SolidColorBrush)window.Resources[ThemeManager.BackgroundKey]).Color, ((SolidColorBrush)dot.Stroke).Color);
+                Assert.Equal((Color)ColorConverter.ConvertFromString(GaugeState.NormalColor), ((SolidColorBrush)dot.Fill).Color);
+                var picture = (FrameworkElement)VisualTreeHelper.GetParent(dot);
+                var corner = dot.TranslatePoint(new Point(dot.ActualWidth, dot.ActualHeight), picture);
+                Assert.Equal(picture.ActualWidth, corner.X, 3);
+                Assert.Equal(picture.ActualHeight, corner.Y, 3);
+                Assert.Contains(Strings.Neighbors_Online, item.ToolTipText, StringComparison.Ordinal);
+
+                // High Contrast: the system's highlight colour.
+                ThemeManager.Apply(ThemeManager.HighContrast(), window.Resources);
+                window.UpdateLayout();
+                Assert.Equal(SystemColors.HighlightColor, ((SolidColorBrush)dot.Fill).Color);
+
+                neighbors.Online.Clear();
+                bar.ViewModel.RefreshComputerIcons();
+                window.UpdateLayout();
+                Assert.False(dot.IsVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public async Task On_its_own_PC_it_says_this_PC_and_is_never_gone_and_dropped_files_are_refused()
     {
         var neighbors = new FakeNeighbors();
@@ -217,11 +284,76 @@ public sealed class ComputerIconTests(WpfThread wpf) : IDisposable
                 Assert.Equal(Strings.Neighbors_NoAddress, window.AddressBox.Text);
                 Assert.False(window.CopyButton.IsEnabled);
                 Assert.False(window.UpdatedLine.IsVisible || window.AwayLine.IsVisible);
+                Assert.False(window.StateLine.IsVisible || window.SendFilesButton.IsVisible); // 0.19.0: no state or sending without them
             }
             finally
             {
                 window.Close();
             }
         });
+    }
+
+    [Fact]
+    public void Its_window_says_online_or_offline_and_Send_files_is_greyed_with_the_reason_while_the_PC_is_reachable_neither_way()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.19.0 plan 44 WP6.
+        wpf.Invoke(() =>
+        {
+            var card = FakeNeighbors.Card('a', "Desk", Seen, "10.0.0.2");
+            var sends = new ComputerSends(_ => null, new NoReceiving(), new RecordingDialogs(), System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            var window = new ComputerWindow("Desk", new ComputerView(card, false, false, Online: false), DateTimeOffset.Now, TimeZoneInfo.Local, sends, card.Id);
+            try
+            {
+                window.Show();
+                var frame = new System.Windows.Threading.DispatcherFrame(); // Loaded, and the look at whether it is reachable
+                window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () => frame.Continue = false);
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                Assert.Equal(Strings.Neighbors_Offline, window.StateLine.Text);
+                Assert.True(window.StateLine.IsVisible && window.SendFilesButton.IsVisible);
+                Assert.False(window.SendFilesButton.IsEnabled);
+                Assert.Equal(Strings.Computer_NotReachable, window.SendFilesButton.ToolTip);
+                Assert.True(window.SendFilesButton.TranslatePoint(default, window.CopyButton).X < 0); // at the left of Copy
+                Assert.False(window.SendingRow.IsVisible);
+
+                window.ShowReachable(true);
+                Assert.True(window.SendFilesButton.IsEnabled);
+                Assert.Null(window.SendFilesButton.ToolTip);
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            window = new ComputerWindow("Desk", new ComputerView(card, false, false, Online: true), DateTimeOffset.Now, TimeZoneInfo.Local, sends, card.Id);
+            try
+            {
+                window.Show();
+                Assert.Equal(Strings.Neighbors_Online, window.StateLine.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private sealed class NoReceiving : IReceiving
+    {
+        public IInbox? Current() => null;
+
+        public bool ReceiveSetting => false;
+
+        public void Opened()
+        {
+        }
+
+        public void Changed()
+        {
+        }
     }
 }

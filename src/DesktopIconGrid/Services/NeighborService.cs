@@ -70,6 +70,8 @@ public sealed class NeighborService : IDisposable, INeighbors
     /// <summary>The PC <paramref name="id"/> is online over the direct connection.</summary>
     public bool IsOnline(string? id) => Direct?.IsOnline(id) ?? false;
 
+    public bool DirectIsOn => Direct?.IsOn ?? false;
+
     /// <summary>The direct connection whose <em>Online</em> this service passes on.</summary>
     public void UseDirect(DirectService direct)
     {

@@ -1110,6 +1110,8 @@ public sealed class DialogFitTests(WpfThread wpf)
             neighbors.List.Add(FakeNeighbors.Card('a', "Study", now.AddHours(-1), "192.168.100.200"));
             neighbors.List.Add(FakeNeighbors.Card('b', new string('W', 60), now.AddDays(-3), "2001:db8:85a3:1234:5678:8a2e:370:7334", "10.0.0.2"));
             neighbors.List.Add(FakeNeighbors.Card('c', "書房的電腦", now.AddDays(-40)));
+            neighbors.DirectIsOn = true; // each row says online or offline at its right end (0.19.0 WP6)
+            neighbors.Online.Add(FakeNeighbors.Id('a'));
             using var map = new NeighborMapViewModel(neighbors);
             var viewModel = new SettingsViewModel(new LauncherSettings());
             viewModel.UseThisPc(new ThisPcSettings("STUDY", false, null, @"C:\Users\somebody\Downloads", @"C:\Users\somebody\AppData\Local\DesktopIconGrid", @"D:\Sync", SyncSetup.Folder));
@@ -1131,6 +1133,7 @@ public sealed class DialogFitTests(WpfThread wpf)
                 Assert.Equal(132, window.NeighborLines.TranslatePoint(default, window.NeighborMapGrid).X, 1);
                 FitsAcross(window.SendToPage, what);
                 RowsFit(window, 3, what);
+                StatesFit(window, what);
                 Assert.True(window.NeighborMapView.ExtentHeight <= window.NeighborMapView.ViewportHeight + 0.5, $"{what}: three rows scroll");
                 var cardMiddle = window.ThisPcCard.TranslatePoint(new Point(0, window.ThisPcCard.ActualHeight / 2), window.NeighborMapGrid).Y;
                 var listMiddle = window.NeighborList.TranslatePoint(new Point(0, (3 * 54 - 6) / 2.0), window.NeighborMapGrid).Y;
@@ -1187,6 +1190,29 @@ public sealed class DialogFitTests(WpfThread wpf)
                 var right = text.TranslatePoint(new Point(text.ActualWidth, 0), page).X;
                 Assert.True(right <= page.ViewportWidth + 0.5, $"{what}: \"{text.Text}\" ends at {right} of {page.ViewportWidth}");
                 Assert.True(right <= items[i].TranslatePoint(new Point(items[i].ActualWidth, 0), page).X + 0.5, $"{what}: \"{text.Text}\" leaves its row");
+            }
+        }
+    }
+
+    /// <summary>Each row's dot (8 across) and word at its right end, centred on the row, clear of the name and the second line (0.19.0 WP6).</summary>
+    private static void StatesFit(SettingsWindow window, string what)
+    {
+        foreach (var item in Visuals(window.NeighborList).OfType<ListBoxItem>())
+        {
+            var state = Visuals(item).OfType<StackPanel>().Single(panel => panel.Name == "NeighborState");
+            var dot = Visuals(state).OfType<System.Windows.Shapes.Ellipse>().Single();
+            var word = Visuals(state).OfType<TextBlock>().Single();
+            Assert.True(state.IsVisible && word.ActualWidth > 0, $"{what}: no state on \"{((NeighborRow)item.DataContext).Name}\"");
+            Assert.Equal((8.0, 8.0), (dot.ActualWidth, dot.ActualHeight));
+            var row = item.TranslatePoint(default, window.SendToPage);
+            var middle = row.Y + item.ActualHeight / 2;
+            Assert.Equal(middle, dot.TranslatePoint(new Point(0, 4), window.SendToPage).Y, 0);
+            Assert.Equal(middle, word.TranslatePoint(new Point(0, word.ActualHeight / 2), window.SendToPage).Y, 0);
+            var stateLeft = state.TranslatePoint(default, window.SendToPage).X;
+            foreach (var text in Visuals(item).OfType<TextBlock>().Where(text => text != word))
+            {
+                var right = text.TranslatePoint(new Point(text.ActualWidth, 0), window.SendToPage).X;
+                Assert.True(right <= stateLeft + 0.5, $"{what}: \"{text.Text}\" runs into the state");
             }
         }
     }

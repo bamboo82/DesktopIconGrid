@@ -8,13 +8,15 @@ using DesktopIconGrid.Services;
 
 namespace DesktopIconGrid.ViewModels;
 
-/// <summary>One neighbour's row on the map: its name, its first address and when its card was updated.</summary>
+/// <summary>One neighbour's row on the map: its name, its first address and when its card was updated, and whether it is online.</summary>
 public sealed class NeighborRow
 {
-    public NeighborRow(NeighborCard card, DateTimeOffset now, TimeZoneInfo zone)
+    /// <param name="online">Whether the PC is online over the direct connection; <see langword="null"/> while that is off (0.19.0 WP6).</param>
+    public NeighborRow(NeighborCard card, DateTimeOffset now, TimeZoneInfo zone, bool? online = null)
     {
         ArgumentNullException.ThrowIfNull(card);
         Card = card;
+        Online = online;
         var updated = card.Updated is { } when ? string.Format(CultureInfo.CurrentCulture, Strings.Neighbors_Updated, NeighborMapViewModel.UpdatedWords(when, now, zone)) : null;
         var address = card.Addresses.Count > 0 ? card.Addresses[0] : Strings.Neighbors_NoAddress;
         Line2 = updated is null ? address : address + " · " + updated;
@@ -42,8 +44,23 @@ public sealed class NeighborRow
     /// <summary>The address <em>Copy address</em> copies, or none.</summary>
     public string? FirstAddress => Card.Addresses.Count > 0 ? Card.Addresses[0] : null;
 
-    /// <summary>What a screen reader says for the row: its name and its second line.</summary>
-    public string SpokenName => Name + ", " + Line2;
+    /// <summary>Online over the direct connection, offline, or <see langword="null"/> while it is off: then the row says neither.</summary>
+    public bool? Online { get; }
+
+    public bool ShowsState => Online is not null;
+
+    public bool IsOnline => Online == true;
+
+    /// <summary><em>Online</em> or <em>Offline</em> beside the dot at the row's right end; empty while the direct connection is off.</summary>
+    public string State => Online switch
+    {
+        true => Strings.Neighbors_Online,
+        false => Strings.Neighbors_Offline,
+        null => string.Empty,
+    };
+
+    /// <summary>What a screen reader says for the row: its name, its second line, and the state when it is shown.</summary>
+    public string SpokenName => Online is null ? Name + ", " + Line2 : Name + ", " + Line2 + ", " + State;
 
     public override string ToString() => Name;
 }
@@ -70,6 +87,7 @@ public sealed class NeighborMapViewModel : ObservableObject, IDisposable
         _now = now ?? (() => DateTimeOffset.Now);
         _zone = zone ?? TimeZoneInfo.Local;
         _source.CardsChanged += OnCardsChanged;
+        _source.OnlineChanged += OnCardsChanged; // the rows' dots and words (0.19.0 WP6)
         Reload();
     }
 
@@ -148,7 +166,7 @@ public sealed class NeighborMapViewModel : ObservableObject, IDisposable
         var now = _now();
         foreach (var card in _source.Cards.OrderBy(card => card.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(card => card.Id, StringComparer.Ordinal))
         {
-            Rows.Add(new NeighborRow(card, now, _zone));
+            Rows.Add(new NeighborRow(card, now, _zone, _source.DirectIsOn ? _source.IsOnline(card.Id) : null));
         }
 
         SelectedRow = Rows.FirstOrDefault(row => string.Equals(row.Id, selected, StringComparison.OrdinalIgnoreCase)); // kept across a change of the cards
@@ -199,7 +217,11 @@ public sealed class NeighborMapViewModel : ObservableObject, IDisposable
     /// <summary><em>Add to the bar as a Computer icon</em>: at once, kept whatever Settings' Save or Cancel does.</summary>
     public bool AddIconFor(NeighborRow row) => row is not null && CanAddIcon(row) && AddIcon!(row.Card);
 
-    public void Dispose() => _source.CardsChanged -= OnCardsChanged;
+    public void Dispose()
+    {
+        _source.CardsChanged -= OnCardsChanged;
+        _source.OnlineChanged -= OnCardsChanged;
+    }
 
     private void OnCardsChanged(object? sender, EventArgs e) => Reload();
 
