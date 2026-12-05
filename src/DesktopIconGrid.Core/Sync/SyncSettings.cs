@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DesktopIconGrid.Core.Diagnostics;
@@ -109,9 +110,50 @@ public sealed class SyncSettings
     /// <summary>The STUN server a new setting starts with.</summary>
     public const string DefaultStunServer = "stun.l.google.com:19302";
 
-    /// <summary>The STUN server to use now: <see langword="null"/> for none.</summary>
+    /// <summary>The STUN server to use now: <see langword="null"/> for none, and for a text that is not one (a hand-edited file).</summary>
     [JsonIgnore]
-    public string? EffectiveStunServer => StunServer is null ? DefaultStunServer : StunServer.Trim() is { Length: > 0 } stun ? stun : null;
+    public string? EffectiveStunServer => StunServer is null ? DefaultStunServer : StunServer.Trim() is { Length: > 0 } stun && IsStunServer(stun) ? stun : null;
+
+    /// <summary>
+    /// Whether <paramref name="text"/> is a STUN server as the setting takes one (0.19.0 plan 44 WP5): <c>host:port</c>, the
+    /// host a name of letters, digits and hyphens in dotted parts of at most 63 (253 in all), or an IPv4 address, or an
+    /// IPv6 address in brackets; the port a whole number from 1 to 65535. Nothing else: no scheme, path or space.
+    /// </summary>
+    public static bool IsStunServer(string? text)
+    {
+        if (text is null || text.Length > 300)
+        {
+            return false;
+        }
+
+        var colon = text.LastIndexOf(':');
+        if (colon <= 0 || colon == text.Length - 1)
+        {
+            return false;
+        }
+
+        var host = text[..colon];
+        var port = text[(colon + 1)..];
+        if (port.Length > 5 || !port.All(char.IsAsciiDigit) || port[0] == '0' || int.Parse(port, CultureInfo.InvariantCulture) is < 1 or > 65535)
+        {
+            return false;
+        }
+
+        if (host.StartsWith('[') && host.EndsWith(']'))
+        {
+            return System.Net.IPAddress.TryParse(host[1..^1], out var v6) && v6.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
+        }
+
+        if (host.Length > 253)
+        {
+            return false;
+        }
+
+        var labels = host.Split('.');
+        return labels.All(label => label.Length is > 0 and <= 63
+            && label.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            && label[0] != '-' && label[^1] != '-');
+    }
 
     /// <summary>
     /// These settings stand in for a <c>sync.json</c> that is there but could not be read (another program held it).

@@ -914,6 +914,21 @@
             </ScrollViewer>
 
             <CheckBox x:Name="ShareNeighborsBox" ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Neighbors_Share}" IsChecked="{Binding ShareNeighbors}" />
+            <!-- The direct connection (0.19.0 plan 44 WP5): under the share switch, which it needs -->
+            <StackPanel x:Name="DirectBlock" Margin="0,8,0,0">
+              <CheckBox x:Name="DirectConnectBox" ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Neighbors_Direct}"
+                        IsChecked="{Binding DirectConnect}" IsEnabled="{Binding ShareNeighbors}" />
+              <TextBlock Style="{StaticResource DialogHint}" Margin="20,2,0,0" Text="{x:Static r:Strings.Neighbors_DirectHint}" />
+              <DockPanel Margin="20,6,0,0" IsEnabled="{Binding StunEnabled}">
+                <TextBlock x:Name="StunLabel" DockPanel.Dock="Left" Style="{StaticResource DialogLabel}" Text="{x:Static r:Strings.Neighbors_Stun}"
+                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox x:Name="StunBox" Text="{Binding StunText, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" Padding="4,2" VerticalContentAlignment="Center"
+                         MinWidth="120" AutomationProperties.Name="{x:Static r:Strings.Neighbors_Stun}" />
+              </DockPanel>
+              <TextBlock x:Name="StunErrorText" Text="{Binding StunError}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="20,4,0,0"
+                         Visibility="{Binding HasStunError, Converter={StaticResource BoolToVisibility}}" />
+              <TextBlock Style="{StaticResource DialogHint}" Margin="20,4,0,0" Text="{x:Static r:Strings.Neighbors_StunHint}" />
+            </StackPanel>
           </StackPanel>
         </Grid>
       </ScrollViewer>

@@ -3349,4 +3349,19 @@ SHA-256：{3}
   <data name="Computer_ProblemCancelledThere" xml:space="preserve">
     <value>已在那台电脑上取消。</value>
   </data>
+  <data name="Neighbors_Direct" xml:space="preserve">
+    <value>与我的其他电脑直接连接</value>
+  </data>
+  <data name="Neighbors_DirectHint" xml:space="preserve">
+    <value>显示哪些电脑在线，并且不经同步位置就把文件发送到电脑图标。连接通过您的同步位置建立，并在两台电脑之间加密。</value>
+  </data>
+  <data name="Neighbors_Stun" xml:space="preserve">
+    <value>STUN 服务器：</value>
+  </data>
+  <data name="Neighbors_StunHint" xml:space="preserve">
+    <value>只用来查询这台电脑在互联网上的地址，文件不会经过它。留空：只有同一网络上的电脑会连接。</value>
+  </data>
+  <data name="Neighbors_StunInvalid" xml:space="preserve">
+    <value>请输入主机和端口，例如 stun.l.google.com:19302，或留空。</value>
+  </data>
 </root>

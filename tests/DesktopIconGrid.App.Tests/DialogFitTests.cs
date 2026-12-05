@@ -1099,7 +1099,7 @@ public sealed class DialogFitTests(WpfThread wpf)
         // 0.18.0 plan 42 WP2: this PC 132 wide, the gap 44 with the trunk at 22, rows 48 high 6 apart; three rows with this PC
         // at their middle, five scrolling in a view of at most 210 with this PC at the top; long names and an IPv6 address
         // cut with an ellipsis inside the tab; the lines and the glyphs say nothing to a screen reader; before sync, the hint
-        // and the way to the Sync window; the switch is the group's last line.
+        // and the way to the Sync window; the switch, then the direct connection's block (0.19.0), are the group's last lines.
         wpf.Invoke(() =>
         {
             var before = System.Threading.Thread.CurrentThread.CurrentUICulture;
@@ -1123,7 +1123,9 @@ public sealed class DialogFitTests(WpfThread wpf)
                 var what = $"{language} at {scale:P0}";
                 Assert.True(window.NeighborMapView.IsVisible && window.NeighborList.IsVisible, $"{what}: no map");
                 Assert.False(window.NeighborsNeedSync.IsVisible);
-                Assert.Same(window.ShareNeighborsBox, window.NeighborsBlock.Children[^1]);
+                Assert.Same(window.ShareNeighborsBox, window.NeighborsBlock.Children[^2]);
+                Assert.Same(window.DirectBlock, window.NeighborsBlock.Children[^1]); // under the share switch (0.19.0 WP5)
+                Assert.True(window.DirectConnectBox.IsEnabled && !window.StunBox.IsEnabled, $"{what}: the STUN box is not greyed while the switch is off");
                 Assert.Equal(132, window.ThisPcCard.ActualWidth, 1);
                 Assert.Equal(176, window.NeighborList.TranslatePoint(default, window.NeighborMapGrid).X, 1);
                 Assert.Equal(132, window.NeighborLines.TranslatePoint(default, window.NeighborMapGrid).X, 1);

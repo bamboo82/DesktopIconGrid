@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Core.Sync;
+using DesktopIconGrid.Resources;
 using DesktopIconGrid.Services;
 using DesktopIconGrid.ViewModels;
 
@@ -218,6 +219,51 @@ public sealed class NeighborServiceTests(WpfThread wpf) : IDisposable
 
         viewModel.UseThisPc(new ThisPcSettings("Study", false, null, @"C:\Users\Bo\Downloads", @"C:\Data", null, SyncSetup.None, ShareNeighbors: false));
         Assert.False(viewModel.ShareNeighbors);
+    }
+
+    [Fact]
+    public void The_direct_switch_needs_sharing_and_a_STUN_server_that_is_no_host_and_port_is_refused()
+    {
+        // 0.19.0 plan 44 WP5: off by default; the STUN box only while the switch is on; the default stored as none.
+        var viewModel = new SettingsViewModel(new LauncherSettings());
+        viewModel.UseThisPc(new ThisPcSettings("Study", false, null, @"C:\Users\Bo\Downloads", @"C:\Data", @"D:\Sync", SyncSetup.Folder));
+        Assert.False(viewModel.DirectConnect);
+        Assert.False(viewModel.StunEnabled);
+        Assert.Equal(SyncSettings.DefaultStunServer, viewModel.StunText);
+
+        viewModel.StunText = "not a server"; // while the box is not in use, nothing is said and Save keeps the stored one
+        Assert.True(viewModel.CanSave);
+        Assert.Null(viewModel.ToThisPc()!.StunServer);
+
+        viewModel.DirectConnect = true;
+        Assert.True(viewModel.StunEnabled);
+        Assert.Equal(Strings.Neighbors_StunInvalid, viewModel.StunError);
+        Assert.False(viewModel.CanSave);
+        Assert.Equal(string.Format(Strings.Settings_FixOnTab, Strings.Settings_TabSendTo), viewModel.ProblemText);
+        Assert.StartsWith("\u26A0 ", viewModel.SendToTab, StringComparison.Ordinal);
+        foreach (var refused in new[] { "stun.example.org", "stun:stun.example.org:3478", "stun.example.org:70000", "stun.example.org:0" })
+        {
+            viewModel.StunText = refused;
+            Assert.False(viewModel.CanSave, refused);
+        }
+
+        viewModel.StunText = " stun.example.org:3478 ";
+        Assert.True(viewModel.CanSave);
+        Assert.Equal(new ThisPcChoice("Study", false, null, true, true, "stun.example.org:3478"), viewModel.ToThisPc());
+        viewModel.StunText = string.Empty;
+        Assert.Equal(string.Empty, viewModel.ToThisPc()!.StunServer); // none: only the same network
+        viewModel.StunText = SyncSettings.DefaultStunServer;
+        Assert.Null(viewModel.ToThisPc()!.StunServer); // the default, as absent
+
+        // Sharing off: the switch is greyed and off in effect, its value kept; the box is not in use, so nothing is refused.
+        viewModel.StunText = "bad";
+        viewModel.ShareNeighbors = false;
+        Assert.False(viewModel.StunEnabled);
+        Assert.True(viewModel.CanSave);
+        Assert.True(viewModel.ToThisPc()!.DirectConnect);
+
+        viewModel.UseThisPc(new ThisPcSettings("Study", false, null, @"C:\Users\Bo\Downloads", @"C:\Data", @"D:\Sync", SyncSetup.Folder, true, true, string.Empty));
+        Assert.Equal((true, string.Empty), (viewModel.DirectConnect, viewModel.StunText));
     }
 
     private static void Write(string folder, NeighborCard card) =>

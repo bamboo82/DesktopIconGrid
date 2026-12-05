@@ -4416,6 +4416,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Connect directly to my other PCs.
+        /// </summary>
+        public static string Neighbors_Direct {
+            get {
+                return ResourceManager.GetString("Neighbors_Direct", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Shows which PCs are online and sends files to a Computer icon without the sync p [rest of string was truncated]";.
+        /// </summary>
+        public static string Neighbors_DirectHint {
+            get {
+                return ResourceManager.GetString("Neighbors_DirectHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Remove from Neighbors….
         /// </summary>
         public static string Neighbors_Forget {
@@ -4475,6 +4493,33 @@ namespace DesktopIconGrid.Resources {
         public static string Neighbors_Share {
             get {
                 return ResourceManager.GetString("Neighbors_Share", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to STUN server:.
+        /// </summary>
+        public static string Neighbors_Stun {
+            get {
+                return ResourceManager.GetString("Neighbors_Stun", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Asked only for this PC's address on the internet; no file passes through it. Emp [rest of string was truncated]";.
+        /// </summary>
+        public static string Neighbors_StunHint {
+            get {
+                return ResourceManager.GetString("Neighbors_StunHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Type a host and a port, such as stun.l.google.com:19302, or leave it empty..
+        /// </summary>
+        public static string Neighbors_StunInvalid {
+            get {
+                return ResourceManager.GetString("Neighbors_StunInvalid", resourceCulture);
             }
         }
 

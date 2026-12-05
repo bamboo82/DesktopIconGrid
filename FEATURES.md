@@ -565,7 +565,7 @@ first line, is cut with `…` at its own size (0.11.0).
     the engine checks that itself and closes the connection otherwise (shown by a test both ways: a changed fingerprint
     in the answer or in the offer never opens).
   - The connection and *Online* (WP3, `DirectService` in the app, `DirectPeer` in Core): while this PC's switch is on
-    (`directConnect` in `sync.json`, off by default, this PC's alone; WP5 shows it) and its card is shared, one
+    (`directConnect` in `sync.json`, off by default, this PC's alone; Settings shows it, WP5) and its card is shared, one
     connection with each other PC that has a card, at most 8 by name. ICE servers: the STUN server of the setting only
     (`stunServer`; absent is `stun.l.google.com:19302`, empty none, so only the same network connects); no TURN; the
     engine makes no mDNS candidates. When the channel opens each side sends `hello` (`id`, `session`, `version`) first;
@@ -580,6 +580,16 @@ first line, is cut with `…` at its own size (0.11.0).
     offer not answered in two minutes is taken back from the other PC's folder by its sender (only that file). A PC
     that offered and was not answered waits 1, 2, 5, then 15 minutes before it offers again; the answering PC cannot
     ask for a try.
+  - The setting (WP5): Settings ▸ Send to PC, the Neighbors group, under the share switch: *Connect directly to my
+    other PCs*, with a hint (what it shows and sends; set up through the sync place and encrypted between the two PCs),
+    and *STUN server:* (`host:port`, `stun.l.google.com:19302` until changed; enabled only while the switch is on; a
+    hint that it is asked only for this PC's address and no file passes through it, and that empty connects only PCs on
+    the same network). A text that is not a host (a name of letters, digits and hyphens in dotted parts, an IPv4
+    address, or an IPv6 address in brackets) and a port from 1 to 65535 is refused under the box and in the tab's usual
+    line, so Save waits; while the box is not in use nothing is refused and the stored server stays. The default is
+    stored as absent, so a later default follows; empty is stored as none. With sharing off the switch is greyed and
+    off in effect, and keeps its value. Off closes every connection within seconds and empties this PC's signal
+    folder. No firewall rule is made.
   - Files over the connection (WP4, `FileTransfers` in Core): JSON text messages and the bytes as binary messages of
     at most 16 KB. `file` (`transfer`, 32 hex; `name`; `size`; `sha256`) → `accept` or `refuse` (`reason`: `off`,
     `too-large`, `no-room`, `bad`, `disk`) → the bytes → `done` → `received` or `failed` (`reason`: `hash`, `size`,

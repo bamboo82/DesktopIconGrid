@@ -3349,4 +3349,19 @@ The place was not changed; what was copied stays there.</value>
   <data name="Computer_ProblemCancelledThere" xml:space="preserve">
     <value>it was cancelled on that PC.</value>
   </data>
+  <data name="Neighbors_Direct" xml:space="preserve">
+    <value>Connect directly to my other PCs</value>
+  </data>
+  <data name="Neighbors_DirectHint" xml:space="preserve">
+    <value>Shows which PCs are online and sends files to a Computer icon without the sync place. The connection is set up through your sync place and encrypted between the two PCs.</value>
+  </data>
+  <data name="Neighbors_Stun" xml:space="preserve">
+    <value>STUN server:</value>
+  </data>
+  <data name="Neighbors_StunHint" xml:space="preserve">
+    <value>Asked only for this PC's address on the internet; no file passes through it. Empty: only PCs on the same network connect.</value>
+  </data>
+  <data name="Neighbors_StunInvalid" xml:space="preserve">
+    <value>Type a host and a port, such as stun.l.google.com:19302, or leave it empty.</value>
+  </data>
 </root>

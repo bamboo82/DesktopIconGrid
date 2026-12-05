@@ -9,6 +9,40 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (205) — Plan 44 WP5, the setting
+
+- **What WP5 adds:** Settings ▸ Send to PC, the Neighbors group, a block under the share switch (`DirectBlock`, the
+  group's last child now): *Connect directly to my other PCs* with its hint, *STUN server:* and its box, the refusal line,
+  and the box's hint; your strings word for word, and one more for the refusal, `Neighbors_StunInvalid` (*Type a host
+  and a port, such as stun.l.google.com:19302, or leave it empty.* / 請輸入主機與連接埠，例如 stun.l.google.com:19302，或留白。 /
+  请输入主机和端口，例如 stun.l.google.com:19302，或留空。).
+  - The switch is enabled only while the share switch is ticked in the dialog; it keeps its value when sharing goes off
+    (off in effect: `DirectService.IsOn` needs both, as in WP3). The box is enabled only while both are ticked.
+  - Core `SyncSettings.IsStunServer`: `host:port`; the host a DNS name (letters, digits, hyphens, dotted parts of 1–63,
+    253 in all, no part starting or ending with a hyphen; an IPv4 address passes as such a name) or an IPv6 address in
+    brackets; the port 1–65535 without a sign or a leading zero. No scheme, path or space.
+  - The refusal is the tab's usual one: the line under the box in the warning colour, ⚠ on the tab, *There is something to fix on the
+    “Send to PC” tab.* beside Save, and Save greyed, as the receive folder's name rules do. I check it as it is typed (as the
+    folder's name is) rather than only at the click; the plan says "refused at Save", and Save cannot go while it is
+    there, so I read that as met. While the box is not in use nothing is refused and Save keeps the stored server.
+  - What is stored: the default as absent (`stunServer` not written), so a later default follows; empty as `""` (none);
+    else the trimmed text. `EffectiveStunServer` now also gives none for a stored text that is no server (a hand-edited
+    `sync.json`), so the engine never gets one.
+  - Save: `DirectService.Apply(on, stun)` writes both to `sync.json` when changed and steps; a new STUN server is asked
+    at the next try, connections made stay.
+- **The firewall question:** not seen; nothing here is Windows with a network to another PC. The engine binds a UDP
+  socket for its host candidate; whether Windows asks the first time is for the owner's first try. No rule is made.
+- **Tests:** Core `StunServerTests` (24): six taken, sixteen refused (no port, a scheme, port 0, 65536, a leading zero, a
+  sign, a space, a path, a leading hyphen, an empty part, IPv6 without brackets, a name in brackets, a non-ASCII name),
+  a 64-character part and a 253-character name, and what is used when absent, empty or a stored text that is no server.
+  App (CI): `NeighborServiceTests` — off by default, the box only while on, the refusal (the line, the tab's ⚠, the
+  problem line, Save greyed) for four texts, what is stored for a server, empty and the default, sharing off (greyed,
+  kept, nothing refused); `DialogFitTests` — the block is the group's last child under the switch, the box greyed while
+  the switch is off, in the map's fit test at 100 % and 150 % in three languages. Core 1552 pass here.
+- **Not tested:** the block in the dark and classic looks and High Contrast, a screen reader on it, a real STUN server.
+
+---
+
 ## 2026-12-05 (204) — Plan 44 WP4, sending to a Computer icon
 
 WP3 (`06e6813`) is green in run 318, `DirectServiceTests` included on Windows. The question in entry 203 (the answering

@@ -28,6 +28,8 @@ public enum SyncSetup
 /// <param name="DataDirectory">The bar's data folder, which the receive folder must keep out of.</param>
 /// <param name="SyncFolder">The sync folder when one is used, which the receive folder must keep out of.</param>
 /// <param name="ShareNeighbors">This PC's card is in the sync place for its other PCs to see (0.18.0 plan 42 WP1).</param>
+/// <param name="DirectConnect">The direct connection to the other PCs (0.19.0 plan 44 WP5).</param>
+/// <param name="StunServer">Its STUN server as stored: <see langword="null"/> for the default, empty for none.</param>
 public sealed record ThisPcSettings(
     string DeviceName,
     bool ReceiveFiles,
@@ -36,12 +38,16 @@ public sealed record ThisPcSettings(
     string DataDirectory,
     string? SyncFolder,
     SyncSetup Setup,
-    bool ShareNeighbors = true);
+    bool ShareNeighbors = true,
+    bool DirectConnect = false,
+    string? StunServer = null);
 
 /// <summary>What Save keeps of the Send to PC tab, for <c>sync.json</c>.</summary>
 /// <param name="ReceiveFolder">As stored: <see langword="null"/> for Downloads; in a portable copy a path on the program's drive with <c>%APPDRIVE%</c>.</param>
 /// <param name="ShareNeighbors">Neighbors' <em>Show this PC and its network addresses to my other PCs</em> (0.18.0 plan 42 WP1).</param>
-public sealed record ThisPcChoice(string DeviceName, bool ReceiveFiles, string? ReceiveFolder, bool ShareNeighbors = true);
+/// <param name="DirectConnect">Neighbors' <em>Connect directly to my other PCs</em> (0.19.0 plan 44 WP5).</param>
+/// <param name="StunServer">As stored: <see langword="null"/> for the default, empty for none.</param>
+public sealed record ThisPcChoice(string DeviceName, bool ReceiveFiles, string? ReceiveFolder, bool ShareNeighbors = true, bool DirectConnect = false, string? StunServer = null);
 
 /// <summary>Settings ▸ Send to PC (0.14.0 WP5, A3): this PC's name, whether it receives, where, and how far sync is set up.</summary>
 public sealed partial class SettingsViewModel
@@ -50,6 +56,8 @@ public sealed partial class SettingsViewModel
     private string _pcName = string.Empty;
     private bool _receiveFiles;
     private bool _shareNeighbors = true;
+    private bool _directConnect;
+    private string _stunText = SyncSettings.DefaultStunServer;
     private string _receiveFolderText = string.Empty;
     private string? _receiveFolderRefusal;
 
@@ -87,11 +95,16 @@ public sealed partial class SettingsViewModel
         _pcName = thisPc.DeviceName;
         _receiveFiles = thisPc.ReceiveFiles;
         _shareNeighbors = thisPc.ShareNeighbors;
+        _directConnect = thisPc.DirectConnect;
+        _stunText = thisPc.StunServer ?? SyncSettings.DefaultStunServer;
         _receiveFolderText = ReceiveFolder.Expand(thisPc.ReceiveFolder) ?? thisPc.DownloadsPath;
         _receiveFolderRefusal = null;
         OnPropertyChanged(nameof(PcName));
         OnPropertyChanged(nameof(ReceiveFiles));
         OnPropertyChanged(nameof(ShareNeighbors));
+        OnPropertyChanged(nameof(DirectConnect));
+        OnPropertyChanged(nameof(StunText));
+        OnDirectChanged();
         OnSyncSetupChanged();
         OnReceiveFolderChanged();
     }
@@ -119,7 +132,64 @@ public sealed partial class SettingsViewModel
     public bool ShareNeighbors
     {
         get => _shareNeighbors;
-        set => SetProperty(ref _shareNeighbors, value);
+        set
+        {
+            if (SetProperty(ref _shareNeighbors, value))
+            {
+                OnDirectChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Neighbors' <em>Connect directly to my other PCs</em> (0.19.0 plan 44 WP5): this PC's, in <c>sync.json</c>, never
+    /// synced, off unless turned on. It needs the share switch: with sharing off it is greyed and off in effect, and keeps
+    /// its value for when sharing is on again.
+    /// </summary>
+    public bool DirectConnect
+    {
+        get => _directConnect;
+        set
+        {
+            if (SetProperty(ref _directConnect, value))
+            {
+                OnDirectChanged();
+            }
+        }
+    }
+
+    /// <summary>The STUN box is enabled only while the direct connection is on (and can be).</summary>
+    public bool StunEnabled => _shareNeighbors && _directConnect;
+
+    /// <summary>The STUN server as typed: <c>host:port</c>, empty for none.</summary>
+    public string StunText
+    {
+        get => _stunText;
+        set
+        {
+            if (SetProperty(ref _stunText, value ?? string.Empty))
+            {
+                OnDirectChanged();
+            }
+        }
+    }
+
+    /// <summary>Why the STUN server cannot be saved, under its box; only while the box is in use.</summary>
+    public string? StunError => StunEnabled && _stunText.Trim() is { Length: > 0 } stun && !SyncSettings.IsStunServer(stun) ? Strings.Neighbors_StunInvalid : null;
+
+    public bool HasStunError => StunError is not null;
+
+    /// <summary>
+    /// The STUN server as Save stores it: <see langword="null"/> while it is the default, so a later default follows;
+    /// empty for none; else the text. A text that is no server, while the box is not in use, leaves the stored one.
+    /// </summary>
+    private string? StunToStore()
+    {
+        var stun = _stunText.Trim();
+        return stun.Length == 0 ? string.Empty
+            : string.Equals(stun, SyncSettings.DefaultStunServer, StringComparison.OrdinalIgnoreCase) ? null
+            : SyncSettings.IsStunServer(stun) ? stun
+            : _thisPc?.StunServer;
     }
 
     /// <summary>The folder in use as the box shows and edits it: Downloads' real name when none was chosen.</summary>
@@ -193,7 +263,7 @@ public sealed partial class SettingsViewModel
     }
 
     /// <summary>The Send to PC tab holds a folder that cannot be saved.</summary>
-    private bool HasSendToProblem => HasReceiveFolderError;
+    private bool HasSendToProblem => HasReceiveFolderError || HasStunError;
 
     public string SendToTab => TabHeader(Strings.Settings_TabSendTo, HasSendToProblem);
 
@@ -229,12 +299,24 @@ public sealed partial class SettingsViewModel
             _pcName.Trim(),
             _receiveFiles,
             ChosenReceiveFolder is null ? null : DataLocation.ForStorage(_receiveFolderText.Trim().Trim('"').Trim()),
-            _shareNeighbors);
+            _shareNeighbors,
+            _directConnect,
+            StunToStore());
 
     private void OnSyncSetupChanged()
     {
         OnPropertyChanged(nameof(SyncStateText));
         OnPropertyChanged(nameof(NeedsSync));
+    }
+
+    private void OnDirectChanged()
+    {
+        OnPropertyChanged(nameof(StunEnabled));
+        OnPropertyChanged(nameof(StunError));
+        OnPropertyChanged(nameof(HasStunError));
+        OnPropertyChanged(nameof(SendToTab));
+        OnPropertyChanged(nameof(ProblemText));
+        OnPropertyChanged(nameof(CanSave));
     }
 
     private void OnReceiveFolderChanged()

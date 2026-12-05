@@ -360,7 +360,7 @@ public partial class App : Application
             _inbox.ApplyThisPc(choice);
             _neighbors.ShareSetting = choice.ShareNeighbors;
             _neighbors.Nudge(); // this PC's name may be new: its card says it
-            _direct.Nudge(); // the share switch decides whether the direct connection works
+            _direct.Apply(choice.DirectConnect, choice.StunServer); // and a step: the share switch decides whether it works too
         };
         dialogs.ThisPcNow = () => new ThisPcSettings(
             syncService.Settings.DeviceName,
@@ -370,7 +370,9 @@ public partial class App : Application
             DataFolders.Current.Directory,
             syncService.UsesFolder ? syncService.Settings.SyncFolder : null,
             syncService.UsesFolder ? SyncSetup.Folder : syncService.IsGoogleConnected ? SyncSetup.Drive : SyncSetup.None,
-            syncService.Settings.ShareNeighbors);
+            syncService.Settings.ShareNeighbors,
+            syncService.Settings.DirectConnect,
+            syncService.Settings.StunServer);
         var window = new MainWindow(viewModel) { Inbox = _inbox };
         MainWindow = window;
         SessionEnding += (_, _) => window.EndSession(); // sign-out or shutdown: what waits is written first (review 28 U1)

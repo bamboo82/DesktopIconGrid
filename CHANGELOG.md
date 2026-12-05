@@ -22,6 +22,9 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   of a downloaded file); else through the sync place while that PC takes files there; else the notice says it is not
   reachable now. The notice says which way. While files go directly, the icon's tooltip and window show how far, and
   the window can cancel.
+- Settings ▸ Send to PC ▸ Neighbors: *Connect directly to my other PCs* (off unless turned on, this PC's alone, needs
+  the share switch) and the *STUN server* it asks for this PC's address on the internet (empty: only PCs on the same
+  network connect).
 
 ### Changed
 

@@ -91,6 +91,23 @@ public sealed class DirectService : IDisposable
         }
     }
 
+    /// <summary>
+    /// What Settings' Save keeps (WP5): the switch and the STUN server (<see langword="null"/> the default, empty none), in
+    /// <c>sync.json</c>; then a step. A new STUN server is asked at the next try; connections made stay.
+    /// </summary>
+    public void Apply(bool on, string? stunServer)
+    {
+        if (!string.Equals(_sync.Settings.StunServer, stunServer, StringComparison.Ordinal))
+        {
+            _sync.Settings.StunServer = stunServer;
+            _sync.SaveSettings();
+            AppLog.Default.Info("Direct", stunServer is null ? "The direct connection asks the default STUN server" : stunServer.Length == 0 ? "The direct connection asks no STUN server: only PCs on the same network connect" : "The direct connection asks another STUN server");
+        }
+
+        Setting = on;
+        Nudge();
+    }
+
     /// <summary>Whether the connection works now: the switch and the card's share on, and a sync place set up.</summary>
     public bool IsOn => _sync.Settings.DirectConnect && _sync.Settings.ShareNeighbors && Place() is not null;
 
