@@ -35,6 +35,9 @@ public sealed class DirectService : IDisposable
     /// <summary>How long a connection may take to come online once its answer is there.</summary>
     internal static TimeSpan OpenWait { get; set; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>The time the tries, the back-off and the messages go by; moved on in tests.</summary>
+    internal static Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
+
     /// <summary>How long an offer waits for its answer (<see cref="SignalDesk.AnswerWait"/>); shorter in tests.</summary>
     internal static TimeSpan AnswerWait { get; set; } = SignalDesk.AnswerWait;
 
@@ -49,7 +52,7 @@ public sealed class DirectService : IDisposable
     private readonly DirectBackOff _backOff = new();
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset?> _cardsSeen = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _readyDue = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DirectReadies _readies = new();
     private DateTime _readyDropLogged;
     private readonly FolderWatch _watch;
     private SignalDesk? _desk;
@@ -226,7 +229,7 @@ public sealed class DirectService : IDisposable
             if (!_cardsSeen.TryGetValue(id, out var seen) || seen != updated)
             {
                 _backOff.Reset(id);
-                _readyDue.Add(id); // the offerer's card came or changed: this PC says it is here (when it answers that one)
+                _readies.Now(id); // the offerer's card came or changed: this PC says it is here (when it answers that one)
             }
         }
 
@@ -258,7 +261,7 @@ public sealed class DirectService : IDisposable
             foreach (var id in _cardsSeen.Keys)
             {
                 _backOff.Reset(id); // a network that came back: every PC is tried at once
-                _readyDue.Add(id);
+                _readies.Now(id);
             }
         }
 
@@ -336,11 +339,14 @@ public sealed class DirectService : IDisposable
 
         if (!_wasOn)
         {
-            _readyDue.UnionWith(peers); // at the start while on, and when the switch went on
+            foreach (var id in peers)
+            {
+                _readies.Now(id); // at the start while on, and when the switch went on
+            }
         }
 
         var desk = _desk;
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock();
         var stun = settings.EffectiveStunServer;
         var expired = desk.Expired(now);
         foreach (var offer in expired)
@@ -352,9 +358,8 @@ public sealed class DirectService : IDisposable
             }
         }
 
-        var toOffer = peers.Where(id => SignalMessages.Offers(ownId, id) && !_entries.ContainsKey(id) && _backOff.IsDue(id, DateTime.UtcNow)).ToList();
-        var toReady = _readyDue.Where(id => peers.Contains(id) && SignalMessages.Offers(id, ownId) && !_entries.ContainsKey(id)).ToList();
-        _readyDue.Clear();
+        var toOffer = peers.Where(id => SignalMessages.Offers(ownId, id) && !_entries.ContainsKey(id) && _backOff.IsDue(id, now.UtcDateTime)).ToList();
+        var toReady = _readies.Take(id => peers.Contains(id) && SignalMessages.Offers(id, ownId) && !_entries.ContainsKey(id), now.UtcDateTime);
         _wasOn = true;
         _busy = true;
         try
@@ -371,7 +376,7 @@ public sealed class DirectService : IDisposable
 
                 foreach (var id in toReady)
                 {
-                    var (ready, before) = desk.Ready(id, DateTimeOffset.UtcNow);
+                    var (ready, before) = desk.Ready(id, Clock());
                     if (before is not null)
                     {
                         await TryAsync(() => place!.WithdrawAsync(before, CancellationToken.None)); // at most one waits there
@@ -397,7 +402,7 @@ public sealed class DirectService : IDisposable
                     try
                     {
                         var sdp = await link.OfferAsync(CancellationToken.None).ConfigureAwait(false);
-                        var offer = desk.Offer(id, sdp, DateTimeOffset.UtcNow);
+                        var offer = desk.Offer(id, sdp, Clock());
                         await place!.WriteAsync(offer, CancellationToken.None).ConfigureAwait(false);
                         offered.Add((link, offer));
                     }
@@ -416,7 +421,7 @@ public sealed class DirectService : IDisposable
 
             foreach (var id in failedOffers)
             {
-                _backOff.Failed(id, DateTime.UtcNow);
+                _backOff.Failed(id, Clock().UtcDateTime);
             }
 
             foreach (var (link, offer) in offered)
@@ -427,8 +432,8 @@ public sealed class DirectService : IDisposable
                     continue;
                 }
 
-                Add(new Entry(offer.To, offer.Session, Offerer: true, DateTime.UtcNow,
-                    new DirectPeer(link, ownId, offer.To, offer.Session, now + AnswerWait + OpenWait, () => DateTimeOffset.UtcNow, Version)));
+                Add(new Entry(offer.To, offer.Session, Offerer: true,
+                    new DirectPeer(link, ownId, offer.To, offer.Session, now + AnswerWait + OpenWait, () => Clock(), Version)));
                 AppLog.Default.Info("Direct", $"Offered a connection to {Short(offer.To)}");
             }
 
@@ -465,7 +470,7 @@ public sealed class DirectService : IDisposable
                         try
                         {
                             var sdp = await link.AnswerAsync(offer.Sdp, CancellationToken.None).ConfigureAwait(false);
-                            await place!.WriteAsync(desk.Answer(offer, sdp, DateTimeOffset.UtcNow), CancellationToken.None).ConfigureAwait(false);
+                            await place!.WriteAsync(desk.Answer(offer, sdp, Clock()), CancellationToken.None).ConfigureAwait(false);
                             made.Add((link, offer));
                         }
                         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -485,8 +490,8 @@ public sealed class DirectService : IDisposable
                         continue;
                     }
 
-                    Add(new Entry(offer.From, offer.Session, Offerer: false, DateTime.UtcNow,
-                        new DirectPeer(link, ownId, offer.From, offer.Session, DateTimeOffset.UtcNow + OpenWait, () => DateTimeOffset.UtcNow, Version)));
+                    Add(new Entry(offer.From, offer.Session, Offerer: false,
+                        new DirectPeer(link, ownId, offer.From, offer.Session, Clock() + OpenWait, () => Clock(), Version)));
                     AppLog.Default.Info("Direct", $"Answered the offer of {Short(offer.From)}");
                 }
             }
@@ -518,6 +523,7 @@ public sealed class DirectService : IDisposable
         _wasOn = false;
         var desk = _desk;
         _desk = null;
+        _readies.Clear();
         if (!wasOn)
         {
             if (_watch.IsWatching)
@@ -586,7 +592,7 @@ public sealed class DirectService : IDisposable
     /// </summary>
     private void TakeReady(SignalMessage ready, SignalDesk desk)
     {
-        var now = DateTime.UtcNow;
+        var now = Clock().UtcDateTime;
         if (!_entries.ContainsKey(ready.From) && desk.Waiting(ready.From) is null && _backOff.Ready(ready.From, now))
         {
             AppLog.Default.Info("Direct", $"{Short(ready.From)} says it is here: it is tried now");
@@ -626,6 +632,7 @@ public sealed class DirectService : IDisposable
         {
             entry.WasOnline = true;
             _backOff.Reset(entry.Id);
+            _readies.Online(entry.Id);
             AppLog.Default.Info("Direct", $"{Short(entry.Id)} is online");
         }
 
@@ -651,11 +658,11 @@ public sealed class DirectService : IDisposable
         else if (entry.Offerer)
         {
             AppLog.Default.Info("Direct", $"The connection to {Short(entry.Id)} did not open");
-            _backOff.Failed(entry.Id, entry.Started);
+            _backOff.Failed(entry.Id, Clock().UtcDateTime); // the wait counts from now (review 60 T2)
         }
         else
         {
-            _readyDue.Add(entry.Id); // one this PC answered closed without having been online: it says it is here again
+            _readies.Failed(entry.Id, Clock().UtcDateTime); // it says it is here again when that PC's wait is over (T1)
         }
 
         Step();
@@ -675,7 +682,7 @@ public sealed class DirectService : IDisposable
         entry.Files?.Dispose(); // what was arriving is deleted, what was going ends as closed
         if (failed)
         {
-            _backOff.Failed(id, entry.Started);
+            _backOff.Failed(id, Clock().UtcDateTime); // the wait counts from now (review 60 T2)
         }
 
         if (wasOnline)
@@ -698,7 +705,7 @@ public sealed class DirectService : IDisposable
 
     private static string Short(string id) => id[..Math.Min(8, id.Length)];
 
-    private sealed record Entry(string Id, string Session, bool Offerer, DateTime Started, DirectPeer Peer)
+    private sealed record Entry(string Id, string Session, bool Offerer, DirectPeer Peer)
     {
         public bool WasOnline { get; set; }
 

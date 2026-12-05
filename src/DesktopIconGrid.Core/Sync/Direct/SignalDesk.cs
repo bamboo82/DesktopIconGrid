@@ -258,15 +258,19 @@ public sealed class DirectBackOff
     /// <summary>Whether <paramref name="peer"/> may be tried at <paramref name="now"/>.</summary>
     public bool IsDue(string peer, DateTime now) => !_byPeer.TryGetValue(peer, out var backOff) || backOff.IsDue(now);
 
-    /// <summary>A try begun at <paramref name="startedAt"/> failed; true for the first failure since the last success.</summary>
-    public bool Failed(string peer, DateTime startedAt)
+    /// <summary>
+    /// A try failed at <paramref name="failedAt"/>, from which the wait counts (review 60 T2: a try that waited two minutes
+    /// for its answer would otherwise have its first waits over when they begin); true for the first failure since the
+    /// last success.
+    /// </summary>
+    public bool Failed(string peer, DateTime failedAt)
     {
         if (!_byPeer.TryGetValue(peer, out var backOff))
         {
             _byPeer[peer] = backOff = new InboxBackOff();
         }
 
-        return backOff.Failed(startedAt);
+        return backOff.Failed(failedAt);
     }
 
     /// <summary>A try worked, or the PC's card changed: the next try is due at once.</summary>
@@ -304,4 +308,64 @@ public sealed class DirectBackOff
         cards.Where(card => !string.Equals(card.Id, ownId, StringComparison.OrdinalIgnoreCase))
             .OrderBy(card => card.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(card => card.Id, StringComparer.Ordinal)
             .Take(MaxPeers).ToList();
+}
+
+/// <summary>
+/// When the answering PC writes a ready to a PC that offers to it (review 59, review 60 T1): at once at its start, when
+/// its switch goes on, when that PC's card comes or changes, and after an address change (each starts that PC's count
+/// over); after a connection it answered closed without having been online, only when that PC's own back-off is due
+/// (1, 2, 5, then 15 minutes from the failure), so two PCs that cannot reach each other do not try every minute. A
+/// connection that came online starts the count over too.
+/// </summary>
+public sealed class DirectReadies
+{
+    private readonly HashSet<string> _now = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _afterFailure = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DirectBackOff _backOff = new();
+
+    /// <summary>A ready to <paramref name="peer"/> at the next step; its count starts over.</summary>
+    public void Now(string peer)
+    {
+        _backOff.Reset(peer);
+        _afterFailure.Remove(peer);
+        _now.Add(peer);
+    }
+
+    /// <summary>The connection with <paramref name="peer"/> came online: its count starts over.</summary>
+    public void Online(string peer)
+    {
+        _backOff.Reset(peer);
+        _afterFailure.Remove(peer);
+    }
+
+    /// <summary>A connection this PC answered closed at <paramref name="now"/> without having been online.</summary>
+    public void Failed(string peer, DateTime now)
+    {
+        _backOff.Failed(peer, now);
+        _afterFailure.Add(peer);
+    }
+
+    /// <summary>
+    /// The PCs to write a ready to now, of those <paramref name="may"/> allows (a PC that offers to this one, with no
+    /// connection or try here). What is due and not allowed is dropped: a try under way ends in its own way.
+    /// </summary>
+    public IReadOnlyList<string> Take(Func<string, bool> may, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(may);
+        var due = _now.Concat(_afterFailure.Where(peer => _backOff.IsDue(peer, now))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _now.Clear();
+        foreach (var peer in due)
+        {
+            _afterFailure.Remove(peer);
+        }
+
+        return due.Where(may).ToList();
+    }
+
+    /// <summary>The switch went off: nothing waits.</summary>
+    public void Clear()
+    {
+        _now.Clear();
+        _afterFailure.Clear();
+    }
 }

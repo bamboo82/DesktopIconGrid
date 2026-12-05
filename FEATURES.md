@@ -589,10 +589,14 @@ first line, is cut with `…` at its own size (0.11.0).
     (at once after one that was online). The own signal folder is made while on, watched on a sync folder (2 s quiet,
     off the dispatcher, made again after an error), looked at once a minute, and every 5 s while an offer waits. An
     offer not answered in two minutes is taken back from the other PC's folder by its sender (only that file). A PC
-    that offered and was not answered waits 1, 2, 5, then 15 minutes before it offers again.
+    that offered and was not answered waits 1, 2, 5, then 15 minutes before it offers again, counted from the moment
+    the try failed (review 60 T2).
   - The answering PC's `ready` (review 59): written by the PC whose id sorts higher, to each PC that offers to it, at its
-    start while on, when its switch goes on, when that PC's card comes or changes, 5 s after its addresses change, and
-    when a connection it answered closed without having been online; its earlier `ready` to that PC is taken back first,
+    start while on, when its switch goes on, when that PC's card comes or changes, and 5 s after its addresses change
+    (each at once, and each starts its count for that PC over), and after a connection it answered closed without
+    having been online, then only when its own count for that PC is due: 1, 2, 5, then 15 minutes from the failure, so
+    two PCs that cannot reach each other do not try every minute; a connection that came online starts the count over
+    (review 60 T1). Its earlier `ready` to that PC is taken back first,
     so at most one waits there, and those written are taken back when the switch goes off. Its only effect on the PC that
     offers: when it has no connection and no waiting offer to that PC, the back-off for it starts over and a step
     follows (an offer), at most once a minute for each PC; the rest are read and dropped, logged at most once a minute.

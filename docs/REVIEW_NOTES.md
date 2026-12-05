@@ -9,6 +9,35 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (208) — Review 60: T1 and T2
+
+Run 324 (`9f52bbb`) is green. This commit answers review 60; no release commit. Windows' firewall question at the
+start is noted as the owner's; nothing in the program asks for it or makes a rule.
+
+- **T1 (the ready after a failed connection follows the back-off):** a new Core class `DirectReadies` beside
+  `DirectBackOff` decides when the answering PC writes a ready. `Now(id)` (the start or the switch going on, a card that
+  came or changed, an address change) writes one at the next step and starts that PC's count over; `Online(id)` starts
+  it over; `Failed(id, now)` (a connection this PC answered closed without having been online) counts one more failure
+  in its own `DirectBackOff`, and `Take(may, now)` gives that PC only when it is due: 1, 2, 5, then 15 minutes from the
+  failure. What is due while a try runs here is dropped (`may` is false: the try ends in its own way). The switch going
+  off clears it. `DirectService` keeps one instead of the set `_readyDue`. Test (Core)
+  `After_failed_connections_the_answerers_readies_go_at_1_2_and_5_minutes_and_a_card_change_starts_over`: three
+  failures in a row give readies at 1, 2 and 5 minutes and not 6 s before; once each; a card change at once and from
+  the start again; online starts it over; due during a try is dropped.
+- **T2 (the wait counts from the failure):** `DirectBackOff.Failed`'s parameter is now `failedAt`, and every caller in
+  `DirectService` passes the time of the failure (an offer that could not be made, the expired offer, the refused
+  answer, the connection that did not open). `Entry.Started` had no other use and is gone. For the test, `DirectService.Clock` (internal, the time the tries,
+  the back-off, the messages and the peers' deadlines go by) replaces `DateTime.UtcNow` there. Test (App)
+  `After_an_unanswered_offer_no_new_offer_is_written_for_a_minute_from_the_failure`: the offer is written, the clock is
+  moved 2 minutes and 1 s on, the offer is taken back; with ticks and a nudge no offer comes in 2 s; with the clock 1
+  minute and 1 s past the failure and a nudge, the next one comes. With the old code the second offer came at once
+  (the wait from the start was over), as in your log.
+- **Docs:** FEATURES (the offerer's wait from the failure; the answerer's readies after a failure).
+- **Not tested here:** the App tests run only in CI; the 15-minute step after a failure on the answerer is in the
+  Core class's own `DirectBackOff`, tested before; nothing seen in the app.
+
+---
+
 ## 2026-12-05 (207) — Review 59: S1–S7 and the `ready` message
 
 WP6 is green at `12ddbf7` (run 323). This commit answers review 59 in one piece; no release commit.

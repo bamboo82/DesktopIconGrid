@@ -353,6 +353,46 @@ public sealed class SignalTests : IDisposable
     }
 
     [Fact]
+    public void After_failed_connections_the_answerers_readies_go_at_1_2_and_5_minutes_and_a_card_change_starts_over()
+    {
+        // Review 60 T1: two PCs that cannot reach each other do not try every minute.
+        var readies = new DirectReadies();
+        var start = new DateTime(2026, 12, 5, 9, 0, 0, DateTimeKind.Utc);
+        static bool Any(string id) => true;
+        readies.Now(Low);
+        Assert.Equal([Low], readies.Take(Any, start)); // at the start: at once
+        Assert.Empty(readies.Take(Any, start));
+
+        var failedAt = start;
+        foreach (var wait in new[] { 1, 2, 5 })
+        {
+            readies.Failed(Low, failedAt);
+            Assert.Empty(readies.Take(Any, failedAt.AddMinutes(wait).AddSeconds(-6)));
+            var due = failedAt.AddMinutes(wait);
+            Assert.Equal([Low], readies.Take(Any, due));
+            Assert.Empty(readies.Take(Any, due.AddMinutes(30))); // once for each failure
+            failedAt = due.AddSeconds(40); // the next try failed 40 s after that ready
+        }
+
+        // A card that changed, the switch, an address change: at once, and the count starts over.
+        readies.Failed(Low, failedAt);
+        readies.Now(Low);
+        Assert.Equal([Low], readies.Take(Any, failedAt));
+        readies.Failed(Low, failedAt);
+        Assert.Empty(readies.Take(Any, failedAt.AddSeconds(50)));
+        Assert.Equal([Low], readies.Take(Any, failedAt.AddMinutes(1)));
+
+        // A connection that came online starts it over too; one that is due while a try runs here is dropped.
+        readies.Failed(Low, failedAt);
+        readies.Online(Low);
+        readies.Failed(Low, failedAt.AddMinutes(10));
+        Assert.Equal([Low], readies.Take(Any, failedAt.AddMinutes(11)));
+        readies.Failed(Low, failedAt.AddMinutes(20));
+        Assert.Empty(readies.Take(_ => false, failedAt.AddMinutes(22)));
+        Assert.Empty(readies.Take(Any, failedAt.AddMinutes(40)));
+    }
+
+    [Fact]
     public void At_most_eight_PCs_are_connected_to_the_first_by_name()
     {
         var cards = Enumerable.Range(0, 10)

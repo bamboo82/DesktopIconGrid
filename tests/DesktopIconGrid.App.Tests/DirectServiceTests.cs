@@ -165,6 +165,57 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
+    public void After_an_unanswered_offer_no_new_offer_is_written_for_a_minute_from_the_failure()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Review 60 T2: the offer is answered by no one; the clock is moved two minutes on while it waits, so the wait
+        // counted from the try's start would already be over when the try fails.
+        var saved = (DirectService.FolderQuiet, DirectService.TickEvery, DirectService.AnswerWait, DirectService.Clock);
+        var offset = TimeSpan.Zero;
+        DirectService.FolderQuiet = TimeSpan.FromMilliseconds(200);
+        DirectService.TickEvery = TimeSpan.FromMilliseconds(500);
+        DirectService.AnswerWait = TimeSpan.FromMinutes(2);
+        DirectService.Clock = () => DateTimeOffset.UtcNow + offset;
+        var a = NewPc("Study");
+        var b = NewPc("Laptop");
+        var (lower, higher) = SignalMessages.Offers(a.Id, b.Id) ? (a, b) : (b, a);
+        lower.Neighbors.List.Add(new NeighborCard(higher.Id, "Higher", [], DateTimeOffset.UtcNow));
+        var higherFolder = Path.Combine(_folder, SignalMessages.FolderName, higher.Id.ToLowerInvariant());
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                lower.Service = new DirectService(Sync(lower.Settings), lower.Neighbors, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                lower.Service.Start();
+            });
+            Assert.True(Until(() => Directory.Exists(higherFolder) && Directory.GetFiles(higherFolder).Length == 1), "no offer was made");
+            var first = Directory.GetFiles(higherFolder).Single();
+            offset = TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(1);
+            Assert.True(Until(() => !File.Exists(first)), "the unanswered offer was not taken back");
+
+            // Ticks every half second and a nudge: nothing for a minute after the failure.
+            wpf.Invoke(() => lower.Service!.Nudge());
+            Thread.Sleep(2000);
+            wpf.Settle();
+            Assert.Empty(Directory.GetFiles(higherFolder));
+
+            // A minute after the failure: the next offer.
+            offset = TimeSpan.FromMinutes(3) + TimeSpan.FromSeconds(2);
+            wpf.Invoke(() => lower.Service!.Nudge());
+            Assert.True(Until(() => Directory.GetFiles(higherFolder).Length == 1), "no offer a minute after the failure");
+        }
+        finally
+        {
+            (DirectService.FolderQuiet, DirectService.TickEvery, DirectService.AnswerWait, DirectService.Clock) = saved;
+            wpf.Invoke(() => lower.Service?.Dispose());
+        }
+    }
+
+    [Fact]
     public async Task A_Computer_icons_files_go_directly_5_MB_whole_and_a_folder_is_refused()
     {
         if (!OperatingSystem.IsWindows())
