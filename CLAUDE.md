@@ -84,6 +84,12 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   the text was scrolled into view. Text fields pass `CommandTileSettings.IsShowable`. Without a machine key
   (`ThisDevice.IsOfThisMachine` false) approvals last only until the program ends.
 - The command line and the pipe message go through one `BarCommands.Validate`; the pipe is `CurrentUserOnly`.
+- The direct connection (0.19.0, plan 44): set up only through the sync place. A signal message is another PC's file,
+  read by `SignalMessages.Read` and `SignalDesk` only: at most 64 KB; ids that are device ids, to this PC, from the file's
+  name, never itself; a sender with a card; `created` within 10 minutes; an SDP of one `m=application … DTLS/SCTP`
+  section with a fingerprint and nothing else; offers only from the lower id, answers only for this PC's waiting
+  session. The engine refuses a peer whose DTLS certificate does not match the SDP's fingerprint (`PeerLinkTests` shows
+  it both ways); only `Services/PeerLink.cs` names the engine.
 - Voice launch listens only when asked (hotkey, Voice icon, `--voice`), for one utterance, against the bar's
   names only; it starts a target only at confidence 0.80 or more with one candidate, otherwise it offers or
   does nothing. What it starts goes through the same path as a click.

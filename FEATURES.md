@@ -544,6 +544,19 @@ first line, is cut with `…` at its own size (0.11.0).
     audio, video or SIP, and a channel with another name is closed. An offer or answer goes out whole, with every
     candidate gathered (the engine gathers as soon as the connection is made; at most 5 s are waited). The engine's own
     log lines go to the program's log at Debug only (they carry addresses), from its Information level up.
+  - Signalling (WP2): `signal\<to id>\<from id>-<session>.json` in the sync folder, the same under the app's folder on
+    Drive. One message each way: the offer with every candidate, then the answer; fields `from`, `to`, `session` (32
+    hex), `kind` (`offer` or `answer`), `sdp`, `created` (UTC). The PC whose device id sorts lower offers; the other only
+    answers. A message is another PC's file, so it is data, read under rules: at most 64 KB; `from` and `to` device ids,
+    `to` this PC, `from` and the session the file's name, never this PC itself; the sender has a card in Neighbors;
+    `created` within 10 minutes of now either way; the SDP starts `v=0`, has exactly one `m=` line, `m=application … DTLS/SCTP
+    …`, a fingerprint line (a hash name and hex pairs) and no control character but tabs and line ends; an offer only
+    from a PC that offers to this one; an answer only for the session this PC offered and still waits on (two minutes).
+    Anything else is dropped and logged once. The addressee deletes each message it read, whether it passed or not, and
+    those in its folder older than 10 minutes unread; it reads at most 16 in a look, the newest; of two offers from one PC
+    only the newest is answered. Nobody deletes another PC's folder or anything there not named as a message. A missing
+    sync folder is a failed look, and nothing is made there. A failed try waits 1, 2, 5, then 15 minutes for that PC; at
+    most 8 PCs, the first by name.
   - Who the other PC is: its DTLS certificate must match the fingerprint in the SDP that came through the sync place;
     the engine checks that itself and closes the connection otherwise (shown by a test both ways: a changed fingerprint
     in the answer or in the offer never opens).

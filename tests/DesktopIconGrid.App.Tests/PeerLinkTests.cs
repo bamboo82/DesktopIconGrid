@@ -46,11 +46,12 @@ public sealed partial class PeerLinkTests
         public void Dispose() => Link.Dispose();
     }
 
-    private static async Task Connect(Watched offerer, Watched answerer, Func<string, string>? changeOffer = null, Func<string, string>? changeAnswer = null)
+    private static async Task<(string Offer, string Answer)> Connect(Watched offerer, Watched answerer, Func<string, string>? changeOffer = null, Func<string, string>? changeAnswer = null)
     {
         var offer = await offerer.Link.OfferAsync(CancellationToken.None);
         var answer = await answerer.Link.AnswerAsync((changeOffer ?? (sdp => sdp))(offer), CancellationToken.None);
         offerer.Link.TakeAnswer((changeAnswer ?? (sdp => sdp))(answer));
+        return (offer, answer);
     }
 
     [Fact]
@@ -63,7 +64,9 @@ public sealed partial class PeerLinkTests
 
         using var offerer = new Watched();
         using var answerer = new Watched();
-        await Connect(offerer, answerer);
+        var (offer, answer) = await Connect(offerer, answerer);
+        Assert.True(SignalMessages.IsDataOnly(offer) && SignalMessages.IsDataOnly(answer)); // the engine's SDP passes WP2's rule
+        Assert.Contains("a=end-of-candidates", offer, StringComparison.Ordinal); // whole: every candidate in it
         await Task.WhenAll(offerer.Opened.Task, answerer.Opened.Task).WaitAsync(Wait);
         Assert.True(offerer.Link.IsOpen && answerer.Link.IsOpen);
 

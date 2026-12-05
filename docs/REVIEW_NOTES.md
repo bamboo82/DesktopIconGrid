@@ -9,6 +9,55 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (202) — Plan 44 WP2, signalling through the sync place (Core)
+
+WP1 (`56a491e`) is green in run 316, `PeerLinkTests` included on Windows.
+
+- **What WP2 adds (Core, `Sync/Direct/`; nothing in the app runs it yet):**
+  - `SignalMessages`: file name `<from>-<session>.json`, `NameOf`, `NewSession` (16 random bytes, hex), `Offers(own,
+    other)` (the lower id, ordinal, case ignored), `Serialize`, and `Read`, which applies the plan's rules in this order:
+    64 KB, JSON with every field and `kind` `offer` or `answer`, ids (device ids, `to` this PC, `from` and session the
+    file's name, `from` not this PC), a card for the sender, `created` within 10 minutes **either way** (a message
+    dated in the future by more than that is dropped too), `IsDataOnly(sdp)`, and an offer only from a PC that offers
+    to this one (`Unexpected` otherwise). `IsDataOnly`: starts `v=0`; exactly one `m=` line, `m=application` with
+    `DTLS/SCTP` in it; an `a=fingerprint:` line with sha-1/256/384/512 and at least 20 hex pairs; no control character
+    but CR, LF and tab.
+  - `ISignalPlace` with `FolderSignals` (`signal\<to>\`, written as `.part` and moved, only `*.json` named as messages
+    listed, a missing sync folder throws as review 57 Q3) and `DriveSignals` (`signal/<to>/` under the app folder, the
+    oldest folder of a name, ids kept until a 404). Both list, read and delete only in this PC's folder and write only
+    into the addressee's.
+  - `SignalDesk(ownId)`: `Offer` (a new session, waited on for `AnswerWait` = 2 minutes; a new offer to the same PC
+    replaces the old one), `Answer`, `Forget`, `Expired(now)`, `IsWaiting` (for the 5 s looks on Drive), and
+    `LookAsync`. A look deletes messages whose file time is over 10 minutes old unread; reads at most 16, the newest;
+    deletes each one it read, whether it passed or not; drops an answer that is not for a waiting session; keeps one
+    offer per sender (the newest); logs each dropped file once at Info with its name and the reason. A file it could
+    not delete is not read again while it is unchanged.
+  - `DirectBackOff`: 1, 2, 5, then 15 minutes for each PC (`InboxBackOff` itself), `Reset` after a good try or a changed
+    card, and `Peers(cards, ownId)`: at most 8, by name.
+- **Where I moved part of WP2 to WP3:** the watcher on `signal\<id>` (2 s gathering, off the dispatcher, made again
+  after an error), the 5 s looks on Drive while waiting, and *when to try* (start, a card that appears or changes, the
+  switch, 5 s after an address change, after a close) are the app's service. That service has nothing to run before
+  WP3's connection exists, so it comes with WP3. The Core parts it uses are here and tested. If you'd rather have the
+  service in two commits, say so.
+- **What to look at:** whether the order of the rules matters to you (a too-large file is never parsed; the card check
+  comes before the time and the SDP, so a sender without a card is logged as `NoCard` whatever else is wrong); the
+  future-dated rule; deleting a message that failed (the plan says the addressee deletes "once read", and I read
+  dropped ones as read).
+- **Tests (Core, 10):** who offers; a round trip and file names (five names that are not messages); twenty hostile
+  messages, one per rule (too large, not JSON, a missing field, an unknown kind, not to this PC, not the file's sender
+  or session, from itself, not a device id, no card, 11 minutes old, 11 minutes ahead, audio, a second audio section, a
+  second data section, a fingerprint with `ZZ`, a misspelled fingerprint line, a bell character, RTP instead of SCTP, no
+  SDP at all), an offer the wrong way, an unnamed file; an offer and answer through a sync folder, each deleted by its
+  addressee and the folders kept; answers in another session, from a PC not offered to, and after the two minutes;
+  a 30-minute-old message deleted unread, a `readme.txt` left alone, twenty offers read 16 then 4, two offers from one
+  PC giving the newest; a missing sync folder; the same on a memory Drive, including a folder deleted there; the
+  back-off's waits; eight peers by name. App `PeerLinkTests` now also checks that the engine's real offer and answer
+  pass `IsDataOnly` and that the offer ends its candidates (passed here on Linux).
+- **Not tested:** real Drive, a sync client that delivers a message late or twice (the session and the deletion are
+  meant for that), two PCs' clocks more than 10 minutes apart (their messages are dropped: logged as `TooOld`).
+
+---
+
 ## 2026-12-05 (201) — 0.19.0 begins; plan 44 WP1, the engine behind one door
 
 Your 0.18.0 release checked here: annotated tag `v0.18.0` on `cd91b83`, `main` there, release run 23 green, three assets.

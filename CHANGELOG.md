@@ -12,6 +12,8 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - The program's second package, the WebRTC library SIPSorcery 10.0.21, for the direct connection between your PCs; only
   its data connection is used. Its licence and those of the eight packages it brings are in `THIRD-PARTY-NOTICES.md`,
   which goes into both zips next to the program and opens from *About* (*Third-party notices*).
+- The connection is set up through the sync place: one offer and one answer, each a small file in
+  `signal\<to id>\` (sync folder or Drive) that its addressee reads under strict rules and then deletes.
 
 ### Changed
 
