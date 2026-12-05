@@ -9,6 +9,69 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (203) — Plan 44 WP3, the connection and Online
+
+WP2 (`1934dda`) is green in run 317.
+
+- **What WP3 adds:**
+  - Core `DirectPeer`: a connection once both SDPs went through. Each side sends `hello` (`type`, `id`, `session`,
+    `version`) when the channel opens; the first message must be a hello of at most 1 KB with the expected PC's id and
+    this session, or the connection closes (bytes first, another id, another session, a non-string id, plain text, an
+    empty text). `IsOnline` = hello passed, not closed, link open. `Tick()`: a `{"type":"ping"}` when 20 s passed since
+    anything was sent; a close after 60 s without anything heard; a close when not online by its deadline. Messages
+    after the hello that are not pings go to `MessageReceived` (WP4). The other's version is kept (20 characters,
+    letters, digits and `.-+`, else `?`).
+  - Core: `SyncSettings.DirectConnect` (off) and `StunServer` (`null` = `stun.l.google.com:19302`, `""` = none) in
+    `sync.json`, this PC's alone; `EffectiveStunServer`. `SignalDesk.ClearAsync` (the switch off empties the own
+    folder), `ISignalPlace.WithdrawAsync` (the sender takes back its own unanswered offer, that one file only),
+    `FolderSignals.MakeOwnFolder` (while on, so the watcher stands before the first offer comes), and `Expired` now
+    returns the offers themselves.
+  - App `DirectService` (on the dispatcher; the place and the engine's gathering on a worker, one step at a time):
+    closes connections to PCs that are no longer among the eight peers, or all when off; when off after being on,
+    empties the own folder once; takes back and fails offers that waited two minutes; looks at the own folder; offers
+    to every peer it offers to that has no connection and whose back-off is due; takes answers for its waiting
+    sessions; answers offers (an offer from a PC that already has a connection here closes that one first: it started
+    over). Deadlines: the offerer's connection must be online 2 minutes + 60 s after the offer, the answerer's 60 s
+    after its answer. Triggers: start, a card that comes or changes (its back-off reset), `Setting` and `Nudge` (the
+    switch, Settings' Save, the Sync window closing), 5 s after an address change (every back-off reset), a close (at
+    once after one that was online, else that PC's back-off counts a failure), the minute, a 2 s-quiet watcher on the
+    own signal folder (`FolderWatch`, review 56's rules), and every 5 s while an offer waits.
+  - `INeighbors.IsOnline(id)` and `OnlineChanged`; `NeighborService.UseDirect` passes them on from the service. The App
+    makes the service after Neighbors, starts it after, and disposes it before.
+  - `FolderWatch`: the watcher logic of `NeighborService`, as a small class for the new service. I left
+    `NeighborService`'s own copy as it is, so 0.18.0 code is not touched; it could move to `FolderWatch` later.
+- **A plan question: the answering PC cannot ask for a try.** Only the lower id offers. If the higher one is not
+  running, the lower one's offer goes unanswered; after two minutes it is taken back and that PC waits 1, 2, 5, then 15
+  minutes. When the higher PC starts later, nothing tells the lower one: the card is written only when the name or
+  addresses change, so no card change comes, and the higher PC may wait up to 15 minutes to come online. That is the
+  usual case: two PCs seldom start together. I see two small ways and would rather you choose:
+  (a) a third message kind, `ready`, from the answerer to the offerer, with no SDP and the same rules (64 KB, ids, card,
+      10 minutes), written when its switch goes on, at its start and when it sees the offerer's card come or change;
+      the offerer resets that PC's back-off and offers at its next look. On a sync folder that is seconds; on Drive at
+      most a minute.
+  (b) the card carries `direct: true` and the time the program started, so a start is a card change. That changes the
+      0.18.0 card and writes it at every start.
+  I lean to (a). The test for coming back after a switch went off makes the offering PC try again, for that reason.
+- **Where SIPSorcery costs something:** nothing new. A close at one end reaches the other at once (the spike's
+  `closed`), so the switch going off is seen within a second on the other PC, not after the 60 s keep-alive.
+- **What to look at:** the deadlines (2 min + 60 s for the offerer); dropping and answering again when an offer comes
+  from a PC that already has a connection (it lets a restarted PC in at once; the cost is that a duplicate or replayed
+  offer within 10 minutes resets a working connection, and it must still pass every rule, its card included); the
+  log lines ("offered", "answered", "connecting", "online", "offline", "did not answer within 2 minutes", "did not
+  open") at Info with the first 8 characters of the id, never an address.
+- **Tests:** Core `DirectPeerTests` (12): hello both ways and Online; messages passed on and pings not; a close at
+  one end; six wrong first messages; bytes and a long text first; a session that differs; the keep-alive at 20 s, both
+  ticking for 200 s, a silent side closed after 60 s; a deadline missed; the own folder cleared. A `MemoryPeerLink`
+  pair for Core tests (both ends open before either says so). App `DirectServiceTests` (CI only: it needs WPF's
+  dispatcher): two services in one process with their own settings and each other's card, one temp sync folder, real
+  links: online both ways and no message left; the higher id's switch off makes both offline; the offering PC's switch
+  off and on brings them back; the card removed on one side makes both offline. And off by default: nothing is made in
+  the sync folder. Core 1510 tests pass here.
+- **Not tested:** two real PCs, a NAT, a real STUN server, Drive, the firewall question, the address-change trigger,
+  and `DirectServiceTests` anywhere but CI (it runs for the first time there).
+
+---
+
 ## 2026-12-05 (202) — Plan 44 WP2, signalling through the sync place (Core)
 
 WP1 (`56a491e`) is green in run 316, `PeerLinkTests` included on Windows.

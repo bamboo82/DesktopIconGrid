@@ -37,6 +37,7 @@ public partial class App : Application
     private CommandPipe? _commandPipe;
     private InboxService? _inbox;
     private NeighborService? _neighbors;
+    private DirectService? _direct;
     private RegisteredWaitHandle? _showWait;
     private ProcessTracker? _tracker;
     private SystemMonitor? _monitor;
@@ -219,7 +220,13 @@ public partial class App : Application
         var trust = new CommandTrust(Path.Combine(AppPaths.DataDirectory, CommandTrust.FileName)); // command tiles and health checks
         _inbox = new InboxService(syncService, dialogs.Show, Dispatcher);
         _neighbors = new NeighborService(syncService, Dispatcher); // 0.18.0 plan 42: each PC's card in the sync place
-        dialogs.SyncClosed = _neighbors.Nudge;
+        _direct = new DirectService(syncService, _neighbors, Dispatcher); // 0.19.0 plan 44: the direct connection, off unless turned on
+        _neighbors.UseDirect(_direct);
+        dialogs.SyncClosed = () =>
+        {
+            _neighbors.Nudge();
+            _direct.Nudge(); // the sync place may be another now
+        };
         dialogs.Neighbors = _neighbors; // Settings' map (WP2)
         var specialIcons = new SpecialIconRegistry([
             new CpuUsageHandler(_monitor, owner),
@@ -349,6 +356,7 @@ public partial class App : Application
             _inbox.ApplyThisPc(choice);
             _neighbors.ShareSetting = choice.ShareNeighbors;
             _neighbors.Nudge(); // this PC's name may be new: its card says it
+            _direct.Nudge(); // the share switch decides whether the direct connection works
         };
         dialogs.ThisPcNow = () => new ThisPcSettings(
             syncService.Settings.DeviceName,
@@ -389,6 +397,7 @@ public partial class App : Application
         ListenForShowRequests(window);
         _inbox.Start();
         _neighbors.Start();
+        _direct?.Start();
         _commandPipe = new CommandPipe(received => Dispatcher.Invoke(() => window.Take(received))); // the answer the sender gets
         _commandPipe.Start();
         if (commands.Count > 0)
@@ -440,6 +449,7 @@ public partial class App : Application
         SystemEvents.TimeChanged -= OnTimeChanged;
         _commandPipe?.Dispose();
         _inbox?.Dispose();
+        _direct?.Dispose(); // the connections close before the cards' service goes
         _neighbors?.Dispose();
         CommandTileRunner.StopAll(); // a command tile's run must not outlive the bar
         _showWait?.Unregister(null);

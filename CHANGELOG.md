@@ -14,6 +14,9 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   which goes into both zips next to the program and opens from *About* (*Third-party notices*).
 - The connection is set up through the sync place: one offer and one answer, each a small file in
   `signal\<to id>\` (sync folder or Drive) that its addressee reads under strict rules and then deletes.
+- *Online*: two PCs with the direct connection on keep one connection while both run; each says hello first, a
+  keep-alive goes every 20 s, and 60 s of silence close it. Off by default on each PC; a PC without a card in
+  Neighbors is not connected to.
 
 ### Changed
 

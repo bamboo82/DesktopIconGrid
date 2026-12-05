@@ -28,6 +28,12 @@ public interface ISignalPlace
 
     /// <summary>Deletes a message from this PC's own folder.</summary>
     Task DeleteAsync(SignalStamp stamp, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes back this PC's own offer that was not answered, from its addressee's folder: a PC whose direct connection is
+    /// off does not look there, so offers would wait for it. Only the file this PC wrote; nothing else there.
+    /// </summary>
+    Task WithdrawAsync(SignalMessage message, CancellationToken cancellationToken);
 }
 
 /// <summary>The messages in a sync folder: <c>&lt;sync folder&gt;\signal\&lt;to id&gt;\&lt;from id&gt;-&lt;session&gt;.json</c>.</summary>
@@ -39,6 +45,13 @@ public sealed class FolderSignals(string syncFolder) : ISignalPlace
 
     /// <summary>This PC's own folder, which the app watches.</summary>
     public string FolderOf(string ownId) => Path.Combine(_root, ownId.ToLowerInvariant());
+
+    /// <summary>Makes this PC's own folder while its direct connection is on, so it can be watched before the first offer comes.</summary>
+    public string MakeOwnFolder(string ownId)
+    {
+        SyncFolderIsThere();
+        return Directory.CreateDirectory(FolderOf(ownId)).FullName;
+    }
 
     public Task<IReadOnlyList<SignalStamp>> ListAsync(string ownId, CancellationToken cancellationToken)
     {
@@ -93,6 +106,14 @@ public sealed class FolderSignals(string syncFolder) : ISignalPlace
     {
         ArgumentNullException.ThrowIfNull(stamp);
         File.Delete(stamp.Locator);
+        return Task.CompletedTask;
+    }
+
+    public Task WithdrawAsync(SignalMessage message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        SyncFolderIsThere();
+        File.Delete(Path.Combine(FolderOf(message.To), SignalMessages.FileName(message.From, message.Session))); // nothing when it is gone
         return Task.CompletedTask;
     }
 
@@ -158,6 +179,23 @@ public sealed class DriveSignals(IDriveFiles files, string? account) : ISignalPl
     {
         ArgumentNullException.ThrowIfNull(stamp);
         await files.DeleteEntryAsync(stamp.Locator, cancellationToken).ConfigureAwait(false);
+        return true;
+    });
+
+    public Task WithdrawAsync(SignalMessage message, CancellationToken cancellationToken) => Guarded(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (await FolderOfAsync(message.To, create: false, cancellationToken).ConfigureAwait(false) is not { } folder)
+        {
+            return false;
+        }
+
+        var name = SignalMessages.FileName(message.From, message.Session);
+        foreach (var entry in (await files.ListChildrenAsync(folder, cancellationToken).ConfigureAwait(false)).Where(entry => !entry.IsFolder && entry.Name == name))
+        {
+            await files.DeleteEntryAsync(entry.Id, cancellationToken).ConfigureAwait(false);
+        }
+
         return true;
     });
 

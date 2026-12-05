@@ -51,6 +51,15 @@ internal sealed class FakeNeighbors : INeighbors
     }
 
     public void Raise() => CardsChanged?.Invoke(this, EventArgs.Empty);
+
+    public event EventHandler? OnlineChanged;
+
+    /// <summary>The PCs a test says are online.</summary>
+    public HashSet<string> Online { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool IsOnline(string? id) => id is not null && Online.Contains(id);
+
+    public void RaiseOnline() => OnlineChanged?.Invoke(this, EventArgs.Empty);
 }
 
 /// <summary>0.18.0 plan 42 WP2: the Neighbors map's rows, words and states, without a window.</summary>

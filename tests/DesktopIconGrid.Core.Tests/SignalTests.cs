@@ -145,7 +145,7 @@ public sealed class SignalTests : IDisposable
 
         // The offer waits two minutes, then it has failed and its answer is no longer taken.
         Assert.Empty(low.Expired(Now.AddSeconds(119)));
-        Assert.Equal([High], low.Expired(Now.AddMinutes(2)));
+        Assert.Equal([offer], low.Expired(Now.AddMinutes(2)));
         await place.WriteAsync(new SignalMessage(High, Low, offer.Session, SignalKind.Answer, Sdp, Now.AddMinutes(2)), CancellationToken.None);
         Assert.Empty(await low.LookAsync(place, AnyCard, Now.AddMinutes(2), CancellationToken.None));
     }

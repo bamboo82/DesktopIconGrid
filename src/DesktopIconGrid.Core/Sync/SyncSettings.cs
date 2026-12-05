@@ -94,6 +94,26 @@ public sealed class SyncSettings
     public bool ShareNeighbors { get; set; } = true;
 
     /// <summary>
+    /// This PC keeps a direct connection with its other PCs that have it on too (0.19.0 plan 44). Off unless the owner turns
+    /// it on, on each PC: it asks a STUN server and opens a connection. This PC's alone, in <c>sync.json</c>, never synced.
+    /// It works only while <see cref="ShareNeighbors"/> is on: a PC without a card is not connected to.
+    /// </summary>
+    public bool DirectConnect { get; set; }
+
+    /// <summary>
+    /// The STUN server the direct connection asks for this PC's address on the internet, <c>host:port</c>;
+    /// <see langword="null"/> is <see cref="DefaultStunServer"/>, an empty text none (then only the same network connects).
+    /// </summary>
+    public string? StunServer { get; set; }
+
+    /// <summary>The STUN server a new setting starts with.</summary>
+    public const string DefaultStunServer = "stun.l.google.com:19302";
+
+    /// <summary>The STUN server to use now: <see langword="null"/> for none.</summary>
+    [JsonIgnore]
+    public string? EffectiveStunServer => StunServer is null ? DefaultStunServer : StunServer.Trim() is { Length: > 0 } stun ? stun : null;
+
+    /// <summary>
     /// These settings stand in for a <c>sync.json</c> that is there but could not be read (another program held it).
     /// They are kept in memory only: <see cref="SyncSettingsStore.Save"/> never writes them over the file, so the link,
     /// the folder, the Google client and the device id in it are all there at the next start.
@@ -152,6 +172,7 @@ public sealed class SyncSettings
             .ToDictionary(pair => pair.Key.Trim(), pair => pair.Value.Trim(), StringComparer.Ordinal) is { Count: > 0 } secrets ? secrets : null;
         SyncFolder = string.IsNullOrWhiteSpace(SyncFolder) ? null : SyncFolder.Trim();
         ReceiveFolder = string.IsNullOrWhiteSpace(ReceiveFolder) ? null : ReceiveFolder.Trim();
+        StunServer = StunServer?.Trim(); // "" stays: no server, as the owner chose
         MachineFingerprint = string.IsNullOrWhiteSpace(MachineFingerprint) ? null : MachineFingerprint.Trim();
         LinkedProfile = string.IsNullOrWhiteSpace(LinkedProfile) ? null : LinkedProfile.Trim();
         LinkedFileId = string.IsNullOrWhiteSpace(LinkedFileId) ? null : LinkedFileId.Trim();

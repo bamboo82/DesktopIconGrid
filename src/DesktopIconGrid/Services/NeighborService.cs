@@ -61,6 +61,22 @@ public sealed class NeighborService : IDisposable, INeighbors
     /// <summary>The other PCs' cards changed (one came, went, or says something new); raised on the dispatcher's thread.</summary>
     public event EventHandler? CardsChanged;
 
+    /// <summary>A PC came online or went offline over the direct connection (0.19.0); raised on the dispatcher's thread.</summary>
+    public event EventHandler? OnlineChanged;
+
+    /// <summary>The direct connection, once the app made it (0.19.0 plan 44 WP3).</summary>
+    public DirectService? Direct { get; private set; }
+
+    /// <summary>The PC <paramref name="id"/> is online over the direct connection.</summary>
+    public bool IsOnline(string? id) => Direct?.IsOnline(id) ?? false;
+
+    /// <summary>The direct connection whose <em>Online</em> this service passes on.</summary>
+    public void UseDirect(DirectService direct)
+    {
+        Direct = direct;
+        direct.OnlineChanged += (_, _) => OnlineChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>The other PCs' cards as last read, by name; none while no sync place is set up.</summary>
     /// <remarks>A copy taken on the dispatcher's thread after each look: the book itself is filled on a worker.</remarks>
     public IReadOnlyList<NeighborCard> Cards => _cards;

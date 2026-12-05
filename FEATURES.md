@@ -560,6 +560,22 @@ first line, is cut with `…` at its own size (0.11.0).
   - Who the other PC is: its DTLS certificate must match the fingerprint in the SDP that came through the sync place;
     the engine checks that itself and closes the connection otherwise (shown by a test both ways: a changed fingerprint
     in the answer or in the offer never opens).
+  - The connection and *Online* (WP3, `DirectService` in the app, `DirectPeer` in Core): while this PC's switch is on
+    (`directConnect` in `sync.json`, off by default, this PC's alone; WP5 shows it) and its card is shared, one
+    connection with each other PC that has a card, at most 8 by name. ICE servers: the STUN server of the setting only
+    (`stunServer`; absent is `stun.l.google.com:19302`, empty none, so only the same network connects); no TURN; the
+    engine makes no mDNS candidates. When the channel opens each side sends `hello` (`id`, `session`, `version`) first;
+    anything else first, bytes or a text over 1 KB before it, or the wrong id or session close the connection.
+    *Online* is the channel open and the other's hello passed. A keep-alive every 20 s; no word for 60 s closes it; a
+    connection not online 60 s after its answer (the offerer: 2 minutes for the answer and then 60 s) closes too. A PC
+    whose card goes (removed, sharing off there, out of the eight) is closed and nothing is taken from it. The switch or
+    the share off closes every connection at once and empties this PC's signal folder. A try: at start, when a card
+    comes or changes, when the switch goes on, 5 s after the network's addresses change, and after a connection closed
+    (at once after one that was online). The own signal folder is made while on, watched on a sync folder (2 s quiet,
+    off the dispatcher, made again after an error), looked at once a minute, and every 5 s while an offer waits. An
+    offer not answered in two minutes is taken back from the other PC's folder by its sender (only that file). A PC
+    that offered and was not answered waits 1, 2, 5, then 15 minutes before it offers again; the answering PC cannot
+    ask for a try.
   - The licences of SIPSorcery and the eight packages it brings are in `THIRD-PARTY-NOTICES.md` (SIPSorcery's sections 1
     and 2 whole and unchanged), next to the program in both zips; *About* has *Third-party notices*, which opens it in
     Notepad. The small zip grows from about 1.6 MB to about 8.4 MB, mostly the cryptography library.

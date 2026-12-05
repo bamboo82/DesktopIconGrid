@@ -89,7 +89,9 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   name, never itself; a sender with a card; `created` within 10 minutes; an SDP of one `m=application … DTLS/SCTP`
   section with a fingerprint and nothing else; offers only from the lower id, answers only for this PC's waiting
   session. The engine refuses a peer whose DTLS certificate does not match the SDP's fingerprint (`PeerLinkTests` shows
-  it both ways); only `Services/PeerLink.cs` names the engine.
+  it both ways); only `Services/PeerLink.cs` names the engine. On the channel the other PC's `hello` (its id and the
+  session) comes first or the connection closes (`DirectPeer`); a PC without a card is not connected to, and its
+  connection closes when its card goes. Off by default (`directConnect`), this PC's alone, never synced.
 - Voice launch listens only when asked (hotkey, Voice icon, `--voice`), for one utterance, against the bar's
   names only; it starts a target only at confidence 0.80 or more with one candidate, otherwise it offers or
   does nothing. What it starts goes through the same path as a click.

@@ -14,7 +14,7 @@ public sealed class SignalDesk(string ownId)
     /// <summary>How long an offer waits for its answer; after it the try has failed.</summary>
     public static readonly TimeSpan AnswerWait = TimeSpan.FromMinutes(2);
 
-    private readonly Dictionary<string, (string Session, DateTimeOffset Sent)> _offered = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, SignalMessage> _offered = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SignalStamp> _handled = new(StringComparer.OrdinalIgnoreCase);
 
     public string OwnId { get; } = ownId.ToLowerInvariant();
@@ -25,12 +25,15 @@ public sealed class SignalDesk(string ownId)
     /// <summary>The session of the offer to <paramref name="peer"/> still waiting, if any.</summary>
     public string? Waiting(string peer) => _offered.TryGetValue(peer, out var offer) ? offer.Session : null;
 
+    /// <summary>The offer to <paramref name="peer"/> still waiting, if any.</summary>
+    public SignalMessage? WaitingOffer(string peer) => _offered.GetValueOrDefault(peer);
+
     /// <summary>A new offer to <paramref name="peer"/>, kept as waiting; any earlier one to that PC is no longer waited on.</summary>
     public SignalMessage Offer(string peer, string sdp, DateTimeOffset now)
     {
-        var session = SignalMessages.NewSession();
-        _offered[peer.ToLowerInvariant()] = (session, now);
-        return new SignalMessage(OwnId, peer.ToLowerInvariant(), session, SignalKind.Offer, sdp, now.ToUniversalTime());
+        var offer = new SignalMessage(OwnId, peer.ToLowerInvariant(), SignalMessages.NewSession(), SignalKind.Offer, sdp, now.ToUniversalTime());
+        _offered[offer.To] = offer;
+        return offer;
     }
 
     /// <summary>The answer to <paramref name="offer"/>, in its session.</summary>
@@ -43,13 +46,13 @@ public sealed class SignalDesk(string ownId)
     /// <summary>The offer to <paramref name="peer"/> is no longer waited on (the PC went, the switch went off).</summary>
     public void Forget(string peer) => _offered.Remove(peer);
 
-    /// <summary>The PCs whose offers waited <see cref="AnswerWait"/> without an answer; they are no longer waited on.</summary>
-    public IReadOnlyList<string> Expired(DateTimeOffset now)
+    /// <summary>The offers that waited <see cref="AnswerWait"/> without an answer; they are no longer waited on.</summary>
+    public IReadOnlyList<SignalMessage> Expired(DateTimeOffset now)
     {
-        var expired = _offered.Where(pair => now - pair.Value.Sent >= AnswerWait).Select(pair => pair.Key).ToList();
-        foreach (var peer in expired)
+        var expired = _offered.Values.Where(offer => now - offer.Created >= AnswerWait).ToList();
+        foreach (var offer in expired)
         {
-            _offered.Remove(peer);
+            _offered.Remove(offer.To);
         }
 
         return expired;
@@ -119,6 +122,17 @@ public sealed class SignalDesk(string ownId)
         return taken.GroupBy(message => (message.From, message.Kind))
             .Select(same => same.OrderByDescending(message => message.Created).First())
             .OrderBy(message => message.Created).ToList();
+    }
+
+    /// <summary>The switch went off: no offer is waited on, and every message in this PC's folder is deleted unread.</summary>
+    public async Task ClearAsync(ISignalPlace place, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        _offered.Clear();
+        foreach (var stamp in await place.ListAsync(OwnId, cancellationToken).ConfigureAwait(false))
+        {
+            await DeleteAsync(place, stamp, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static async Task DeleteAsync(ISignalPlace place, SignalStamp stamp, CancellationToken cancellationToken)

@@ -25,4 +25,10 @@ public interface INeighbors
 
     /// <summary>Removes a PC from the map and deletes its card from the sync place; false when the card could not be deleted.</summary>
     Task<bool> RemoveAsync(string id);
+
+    /// <summary>The PC <paramref name="id"/>'s direct connection is open and its hello passed (0.19.0 plan 44 WP3).</summary>
+    bool IsOnline(string? id);
+
+    /// <summary>A PC came online or went offline; raised on the dispatcher's thread.</summary>
+    event EventHandler? OnlineChanged;
 }
