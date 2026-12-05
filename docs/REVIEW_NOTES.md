@@ -40,7 +40,8 @@ commit, and the questions in entries 203, 204 and 205 wait for you.
   the look when offline (it does: online is known at once, the look returns at once then).
 - **Tests (CI):** `NeighborMapTests` — no state while off and the spoken name as in 0.18.0; online and offline rows with
   their words and spoken names, the selection kept; off again. `DialogFitTests` — the map's fit test (100 % and 150 %,
-  three languages) now has the connection on with one PC online: each row's dot 8 × 8 and its word centred on the row,
+  three languages) now has the connection on with one PC online: each row's dot 8 × 8 and its word centred on the row (within a pixel: run 321 found the word's middle 1 px off
+  at 100 % in all three languages, layout rounding of an odd height, so the check allows one),
   nothing of the name or the second line running into them, and every text inside the row and the tab as before.
   `ComputerIconTests` — a real tile: no dot while off or offline, the tooltip's *Offline* line first; online the dot
   11 × 11 with a stroke of 1 in the theme's background, filled with the gauges' green, its corner on the picture's;

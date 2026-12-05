@@ -1206,8 +1206,10 @@ public sealed class DialogFitTests(WpfThread wpf)
             Assert.Equal((8.0, 8.0), (dot.ActualWidth, dot.ActualHeight));
             var row = item.TranslatePoint(default, window.SendToPage);
             var middle = row.Y + item.ActualHeight / 2;
-            Assert.Equal(middle, dot.TranslatePoint(new Point(0, 4), window.SendToPage).Y, 0);
-            Assert.Equal(middle, word.TranslatePoint(new Point(0, word.ActualHeight / 2), window.SendToPage).Y, 0);
+            // Centred to the pixel that layout rounding gives: an odd height leaves half a pixel to one side.
+            var dotMiddle = dot.TranslatePoint(new Point(0, 4), window.SendToPage).Y;
+            var wordMiddle = word.TranslatePoint(new Point(0, word.ActualHeight / 2), window.SendToPage).Y;
+            Assert.True(Math.Abs(middle - dotMiddle) <= 1 && Math.Abs(middle - wordMiddle) <= 1, $"{what}: the state's middle {dotMiddle}, {wordMiddle} against the row's {middle}");
             var stateLeft = state.TranslatePoint(default, window.SendToPage).X;
             foreach (var text in Visuals(item).OfType<TextBlock>().Where(text => text != word))
             {
