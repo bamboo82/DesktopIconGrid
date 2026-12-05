@@ -3315,4 +3315,11 @@ SHA-256：{3}
   <data name="Computer_NoDrop" xml:space="preserve">
     <value>傳送檔案到電腦圖示的功能將在之後的版本提供。目前請使用「傳送到電腦」圖示。</value>
   </data>
+  <data name="About_Notices" xml:space="preserve">
+    <value>第三方聲明</value>
+  </data>
+  <data name="About_NoticesMissing" xml:space="preserve">
+    <value>第三方聲明不在程式旁邊：
+{0}</value>
+  </data>
 </root>

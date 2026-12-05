@@ -3315,4 +3315,11 @@ The place was not changed; what was copied stays there.</value>
   <data name="Computer_NoDrop" xml:space="preserve">
     <value>Sending files to a Computer icon comes in a later version. Use a Send to PC icon for now.</value>
   </data>
+  <data name="About_Notices" xml:space="preserve">
+    <value>Third-party notices</value>
+  </data>
+  <data name="About_NoticesMissing" xml:space="preserve">
+    <value>The third-party notices are not next to the program:
+{0}</value>
+  </data>
 </root>

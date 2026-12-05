@@ -3,6 +3,20 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.19.0] – Unreleased
+
+"Direct": a direct connection between your PCs, *Online*, and sending to a Computer icon (plan 44).
+
+### Added
+
+- The program's second package, the WebRTC library SIPSorcery 10.0.21, for the direct connection between your PCs; only
+  its data connection is used. Its licence and those of the eight packages it brings are in `THIRD-PARTY-NOTICES.md`,
+  which goes into both zips next to the program and opens from *About* (*Third-party notices*).
+
+### Changed
+
+- The small zip is about 8.4 MB instead of 1.6 MB: the connection's encryption library comes with it.
+
 ## [0.18.0] – 2026-12-05
 
 "Neighbors": each PC's card in the sync place (plan 42). Nothing is sent to an address, no socket is opened, no package

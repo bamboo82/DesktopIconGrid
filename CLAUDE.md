@@ -6,8 +6,10 @@ only for the part you need (they are long).
 ## What this is
 
 Desktop Icon Grid: a .NET 10 WPF launcher bar for Windows (shortcuts, groups, special icons, sync through
-Google Drive or a folder). The app has one package, Microsoft's `System.Speech` (voice launch; the owner's decision); ask the owner before
-adding another.
+Google Drive or a folder). The app has two packages, both the owner's decisions: Microsoft's `System.Speech` (voice
+launch) and `SIPSorcery` (0.19.0, the WebRTC engine for the direct connection between the owner's PCs; the owner said yes
+in this session on 2026-12-05 after reading its licence's extra restriction). Only `Services/PeerLink.cs` names it; Core
+stays without it; its licences are in `THIRD-PARTY-NOTICES.md`. Ask the owner before adding another.
 
 ## Layout
 
@@ -107,11 +109,10 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   WP6).
 - Released too: 0.17.1 on 2026-12-04 (release commit `8d6cd67`, annotated tag `v0.17.1` on it, `main` there; entry 192
   has its table), the owner's requests after 0.17.0 (plan 43: WP1, WP2) and plan 42 WP4.
-- 0.18.0 "Neighbors" (plan 42 WP1–WP3: each PC's card in the sync place, the Neighbors map, the Computer icon; reviews
-  56–58) has its docs-only release commit, dated 2026-12-05 (REVIEW_NOTES entry 200 has its table), made on the review
-  session's go after the owner said yes to it. The tag `v0.18.0` and `main` are the review session's.
-- In progress: nothing. Next is 0.19.0 (sending to a Computer icon over WebRTC, its Online state), which waits for the
-  review session's plan. A word the owner gives in this session goes into the notes and waits for the review session's
+- Released too: 0.18.0 "Neighbors" on 2026-12-05 (release commit `cd91b83`, annotated tag `v0.18.0` on it, `main` there,
+  release run 23; entry 200 has its table).
+- In progress: 0.19.0 "Direct" (plan 44, WP1–WP6: the SIPSorcery link, signalling through the sync place, Online,
+  sending to a Computer icon, the setting, what is seen). WP1 is entry 201. A word the owner gives in this session goes into the notes and waits for the review session's
   go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar

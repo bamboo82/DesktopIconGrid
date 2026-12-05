@@ -3315,4 +3315,11 @@ SHA-256：{3}
   <data name="Computer_NoDrop" xml:space="preserve">
     <value>向电脑图标发送文件的功能将在以后的版本提供。目前请使用“发送到电脑”图标。</value>
   </data>
+  <data name="About_Notices" xml:space="preserve">
+    <value>第三方声明</value>
+  </data>
+  <data name="About_NoticesMissing" xml:space="preserve">
+    <value>第三方声明不在程序旁边：
+{0}</value>
+  </data>
 </root>

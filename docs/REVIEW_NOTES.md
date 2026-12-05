@@ -9,6 +9,80 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (201) — 0.19.0 begins; plan 44 WP1, the engine behind one door
+
+Your 0.18.0 release checked here: annotated tag `v0.18.0` on `cd91b83`, `main` there, release run 23 green, three assets.
+
+**The package.** You wrote that the owner approved SIPSorcery. CLAUDE.md says to ask the owner and that a peer's message is
+not the owner's word, so I asked the owner in this session, naming the packages it brings and its licence's section
+2 (the use restriction inside Israel and the Occupied Territories); the owner answered *Yes, add it*, including the
+change to CLAUDE.md's package line.
+
+- **What WP1 adds:**
+  - `SIPSorcery` 10.0.21 in `src/DesktopIconGrid` only. Core has no package and its tests still run on Linux (1488).
+  - What it brings (NuGet's resolution for net10.0): SIPSorceryMedia.Abstractions 10.0.21 (the same `LICENSE.md` as
+    SIPSorcery), BouncyCastle.Cryptography 2.7.0 (MIT), CommunityToolkit.HighPerformance 8.4.2 (MIT), Concentus 2.2.2
+    (its own BSD-style licence: Xiph.Org, Skype, CSIRO, Microsoft), DnsClient 1.8.0 (Apache-2.0),
+    SIPSorcery.WebSocketSharp 0.0.1 (MIT), Microsoft.Extensions.Logging.Abstractions 10.0.11 (MIT) and, through it,
+    Microsoft.Extensions.DependencyInjection.Abstractions 10.0.11 (MIT): eight in all. My question to the owner said
+    seven; it left out the last one, which comes through the logging package (MIT, Microsoft's).
+  - Core `Sync/Direct/IPeerLink.cs`: `OfferAsync` (makes the channel `dig`, returns the offer with every candidate),
+    `AnswerAsync(offer)`, `TakeAnswer(answer)`, `IsOpen`, `BufferedAmount`, `Send(text)`, `Send(bytes, offset, count)`,
+    `Close`, and the events `Opened`, `Closed` (at most once) and `MessageReceived` (`PeerMessage`: text or bytes).
+    `PeerLinkOptions(StunServer)` with `GatherTimeout` 5 s; `PeerLinkException` when the engine refuses an SDP.
+  - App `Services/PeerLink.cs`, the one file that names the package (checked with grep over `src`). A data channel only;
+    a channel from the other side with another label, a second channel, or any channel offered to the offerer is
+    closed. `failed` and `closed` connection states raise `Closed`; `disconnected` does not, because it can recover and
+    WP3's keep-alive (60 s) decides about a silent peer. STUN as `stun:<host:port>` when the option has one; no TURN.
+  - The engine's log goes to `AppLog` as Debug under "WebRTC", from its Information level up. Its Debug and Trace lines
+    (one per STUN packet) are not taken, or they would push everything else out of the 2000 entries.
+  - `THIRD-PARTY-NOTICES.md` at the root, built from the packages' own files in the NuGet cache: SIPSorcery's sections 1
+    and 2 whole and unchanged (in a `text` block, CRLF made LF, nothing else), and each package's licence (BouncyCastle's
+    `LICENSE.md`, the Toolkit's `License.md`, Concentus' `LICENSE`, the MIT text with the nuspec's copyright line for
+    the two without a file, the Apache 2.0 text from apache.org, SHA-256 `cfc7749b…`, for DnsClient). Section 3 (LGPL,
+    SIPSorceryMedia.FFmpeg) is left out and the file says why.
+  - The csproj copies the file next to the program on build and publish (`ExcludeFromSingleFile`, as `sendto.ico`), so
+    both zips get it from the publish folders. `release.yml` stops before zipping if either folder lacks it.
+  - *About* is now a `Choose` with *OK* (default and Cancel) and *Third-party notices* (第三方聲明, 第三方声明), which opens
+    the file in Notepad (`ShellHelper.OpenInNotepad`: a `.md` often has no program of its own). If the file is missing,
+    a notice names the path (`About_NoticesMissing`).
+  - README, one paragraph under *Building*. CLAUDE.md's package line now names both packages.
+  - Version 0.19.0; CHANGELOG "[0.19.0] – Unreleased"; FEATURES a *Direct connection* part under Neighbors (§2.4) and §12;
+    ROADMAP in progress.
+- **The spike (what I learned from the engine, run here on Linux in a scratch project):**
+  - Two connections in one process open over this machine's address in well under a second; 5 MB in 16 KB messages,
+    held back over 1 MB buffered, arrived in 382 ms with the right SHA-256; a close reaches the other side (`closed`).
+  - **The fingerprint is checked by the engine.** An answer whose `a=fingerprint` was changed makes the offerer's DTLS
+    fail (`dtlsState failed`, the connection `failed`) and no channel opens on either side; the same with a changed
+    offer on the answerer's side. The engine has `IsRemoteDtlsFingerprintMatch`, which recomputes the hash from the
+    peer's certificate. No work-around is needed.
+  - Gathering starts in the connection's constructor and is complete before the first offer on loopback. Against a
+    small STUN responder on 127.0.0.1 that answers with 203.0.113.7, the `srflx` candidate came in 30 ms and was in the
+    offer, `raddr 0.0.0.0` (no local address in it). So WP2's one message each way needs no trickle.
+  - Only one host candidate: the interface of the default route (`X_ICEIncludeAllInterfaceAddresses` is off). Two PCs
+    on one network reach each other that way; a PC whose default route is a VPN would offer the VPN's address. I left
+    the default and say it here.
+  - No mDNS candidates are made; the plan's "mDNS off" needs no setting.
+  - The SDP has one `m=application … UDP/DTLS/SCTP webrtc-datachannel` section with `a=fingerprint:sha-256`,
+    `a=setup`, `a=sctp-port:5000`, `a=max-message-size:262144`. WP2's SDP rule fits it as written.
+- **Where SIPSorcery costs something (you asked):**
+  - Size: the small zip grows from 1.60 MB to about 8.4 MB (measured with a local `dotnet publish` and zip), mostly
+    BouncyCastle. The self-contained zip grows by about the same.
+  - It binds a UDP port on all interfaces for each connection. Windows may ask its firewall question the first time;
+    I cannot see that here (WP5 says to report it, and I will look in WP3's notes for what the engine binds).
+  - Nothing else so far. The API is the browser's (`createOffer`, `setRemoteDescription`, `createDataChannel`), and its
+    events come on its own threads, which the interface says.
+- **Tests:** App `PeerLinkTests` (Windows guard, CI): open both ways and text both ways; a 5 MB file whole with its
+  hash; a close reaching the other end; a changed fingerprint in the answer never opens; in the offer never opens; an
+  offer that is not SDP is refused. The same file, its guards removed, passed six times here on Linux in a scratch xunit
+  project that links `PeerLink.cs` (2–3 s a run). `ThirdPartyNoticesTests`: the file is next to the program with both
+  sections and each package, without section 3; *About*'s buttons are *OK* and *Third-party notices*, OK the default,
+  and OK opens nothing. `RecordingDialogs` keeps the last buttons.
+- **Not tested:** two real PCs, a NAT, a real STUN server (no UDP out of this container), the firewall question, Notepad
+  opening the file, and the release workflow's new check (it runs only on a tag).
+
+---
+
 ## 2026-12-05 (200) — Release commit for v0.18.0
 
 Review 58 passed 0.18.0 in code and in the app with no finding, and the owner said "Yes, release 0.18.0" to you; this is

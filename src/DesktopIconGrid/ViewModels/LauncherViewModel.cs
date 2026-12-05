@@ -2383,7 +2383,25 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     private void ShowAbout()
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "dev";
-        _dialogs.ShowInfo(Strings.About_Title, string.Format(Strings.About_Text, version, _storage.FilePath));
+        var text = string.Format(Strings.About_Text, version, _storage.FilePath);
+        if (_dialogs.Choose(Strings.About_Title, text, [Strings.Common_OK, Strings.About_Notices], 0, 0) == 1)
+        {
+            ShowNotices();
+        }
+    }
+
+    /// <summary>The licences of the packages the program ships, next to the program (copied there by the build).</summary>
+    public const string NoticesFileName = "THIRD-PARTY-NOTICES.md";
+
+    /// <summary>The licences of the packages the program ships (0.19.0 plan 44 WP1), from the file next to the program.</summary>
+    private void ShowNotices()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, NoticesFileName);
+        var result = File.Exists(path) ? ShellHelper.OpenInNotepad(path) : LaunchResult.Failure(string.Format(Strings.About_NoticesMissing, path));
+        if (result.Outcome == LaunchOutcome.Failed)
+        {
+            _dialogs.Notify(Strings.About_Notices, result.ErrorMessage ?? path);
+        }
     }
 
     private ItemListViewModel ListContaining(ItemViewModel item, out int index)

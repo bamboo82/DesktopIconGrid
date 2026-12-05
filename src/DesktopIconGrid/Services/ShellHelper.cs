@@ -33,6 +33,13 @@ public static class ShellHelper
     public static LaunchResult SelectInExplorer(string path) =>
         ProcessLauncher.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
 
+    /// <summary>
+    /// Opens a text file of the program's own (the third-party notices) in Notepad, which every Windows has: a <c>.md</c>
+    /// file often has no program of its own.
+    /// </summary>
+    public static LaunchResult OpenInNotepad(string path) =>
+        ProcessLauncher.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\"") { UseShellExecute = true });
+
     public static LaunchResult OpenFolder(string directory) =>
         ProcessLauncher.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"") { UseShellExecute = true });
 }

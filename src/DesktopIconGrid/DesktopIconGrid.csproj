@@ -25,6 +25,10 @@
          recognisers, for voice launch. The trial in FEATURES §6.1 showed the newer WinRT recogniser cannot be created
          on the owner's PC, and this one hears the names. -->
     <PackageReference Include="System.Speech" Version="10.0.15" />
+    <!-- The second package (the owner's decision, 2026-12-05): the WebRTC engine for the direct connection between the
+         owner's PCs (0.19.0). Only Services/PeerLink.cs names it; Core stays without it. Its licence and those of the
+         packages it brings are in THIRD-PARTY-NOTICES.md, which goes next to the program. -->
+    <PackageReference Include="SIPSorcery" Version="10.0.21" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,6 +42,7 @@
     <Resource Include="../../assets/icons/app.ico" Link="Resources/app.ico" />
     <Resource Include="../../assets/icons/tray.ico" Link="Resources/tray.ico" />
     <None Include="../../assets/icons/sendto.ico" Link="sendto.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>

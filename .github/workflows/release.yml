@@ -44,6 +44,10 @@ jobs:
       - name: Zip and checksum
         shell: pwsh
         run: |
+          # The licences of the packages the program ships (0.19.0) go into both zips, next to the program.
+          foreach ($folder in "publish/framework-dependent", "publish/self-contained") {
+            if (-not (Test-Path "$folder/THIRD-PARTY-NOTICES.md")) { throw "THIRD-PARTY-NOTICES.md is missing from $folder" }
+          }
           Compress-Archive -Path publish/framework-dependent/* -DestinationPath DesktopIconGrid-${{ steps.version.outputs.version }}-win-x64.zip
           Compress-Archive -Path publish/self-contained/* -DestinationPath DesktopIconGrid-${{ steps.version.outputs.version }}-win-x64-self-contained.zip
           Get-ChildItem DesktopIconGrid-*.zip | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content -Path SHA256SUMS.txt -Encoding ascii

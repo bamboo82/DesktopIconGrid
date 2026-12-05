@@ -185,9 +185,13 @@ internal sealed class RecordingDialogs : IDialogService
 
     public Queue<int> ChoiceAnswers { get; } = new();
 
+    /// <summary>The buttons of the last question asked with named buttons.</summary>
+    public IReadOnlyList<string> LastButtons { get; private set; } = [];
+
     public int Choose(string title, string message, IReadOnlyList<string> buttons, int defaultButton, int? cancelButton)
     {
         Choices.Add(message);
+        LastButtons = buttons;
         LastMessage = message;
         return ChoiceAnswers.Count > 0 ? ChoiceAnswers.Dequeue() : defaultButton;
     }

@@ -534,6 +534,23 @@ first line, is cut with `…` at its own size (0.11.0).
     PC from Neighbors leaves its Computer icon, which then shows *not in Neighbors*.
   - The map follows the cards while Settings is open, and reads them again after the Sync window closes over it.
 
+  **Direct connection** (0.19.0 "Direct", plan 44; in progress) — two of the owner's PCs that both have it turned on
+  keep one WebRTC data connection between them while both run; *Online* means that connection is open now. It is set up
+  through the sync place, the one thing both PCs trust, and nothing else.
+  - The engine (WP1): the WebRTC library SIPSorcery 10.0.21, the program's second package (the owner's decision,
+    2026-12-05), in the app only; Core holds the door (`Sync/Direct/IPeerLink`: make an offer, take an offer and
+    answer, take an answer, send text or bytes, events for open, closed and a message) and every rule that can be tested
+    without the engine; one class in the app (`Services/PeerLink`) speaks to it. A data channel only, named `dig`: no
+    audio, video or SIP, and a channel with another name is closed. An offer or answer goes out whole, with every
+    candidate gathered (the engine gathers as soon as the connection is made; at most 5 s are waited). The engine's own
+    log lines go to the program's log at Debug only (they carry addresses), from its Information level up.
+  - Who the other PC is: its DTLS certificate must match the fingerprint in the SDP that came through the sync place;
+    the engine checks that itself and closes the connection otherwise (shown by a test both ways: a changed fingerprint
+    in the answer or in the offer never opens).
+  - The licences of SIPSorcery and the eight packages it brings are in `THIRD-PARTY-NOTICES.md` (SIPSorcery's sections 1
+    and 2 whole and unchanged), next to the program in both zips; *About* has *Third-party notices*, which opens it in
+    Notepad. The small zip grows from about 1.6 MB to about 8.4 MB, mostly the cryptography library.
+
 - **Clock** (0.10.0) — the time (`14:05`) on this PC or in a time zone you pick. *On a click* can be
   nothing, a countdown of N minutes, or a Pomodoro (N minutes of work, a break, and again until
   clicked). While it runs the tile shows what is left (green for work, amber for a break), each phase
@@ -1355,8 +1372,9 @@ socket is opened, no package is added. With what the reviews found: the watcher 
 card's addresses under this PC's own rule, gateway first (review 56); the away line's words, the caption following a
 renamed PC, a missing sync folder as a failed look, removals of another PC only, the map's rows as the copies' (review 57).
 
-**Next** — 0.19.0: sending to a Computer icon directly (WebRTC, signalled through the sync place) and its Online
-state.
+**0.19.0 "Direct"** *(in progress)* — plan 44: a direct WebRTC connection between the owner's PCs, set up through the sync
+place, with a STUN server for the internet and no relay; *Online*; sending files to a Computer icon over it, else
+through the sync place. WP1: the engine (SIPSorcery) behind one door, its licences next to the program.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.

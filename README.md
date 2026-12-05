@@ -144,6 +144,10 @@ leaves a `DesktopIconGrid-win-x64` artifact on its Actions run. Changes are list
 
 Requirements: Windows 10/11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
+The licences of the packages the program ships (the WebRTC library SIPSorcery and what it brings, for the direct
+connection between your PCs) are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which goes into both zips and
+opens from *About*.
+
 ```bash
 dotnet build
 ```

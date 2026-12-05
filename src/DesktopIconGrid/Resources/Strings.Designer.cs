@@ -60,6 +60,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Third-party notices.
+        /// </summary>
+        public static string About_Notices {
+            get {
+                return ResourceManager.GetString("About_Notices", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The third-party notices are not next to the program: [rest of string was truncated]";.
+        /// </summary>
+        public static string About_NoticesMissing {
+            get {
+                return ResourceManager.GetString("About_NoticesMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Desktop Icon Grid {0} [rest of string was truncated]";.
         /// </summary>
         public static string About_Text {
