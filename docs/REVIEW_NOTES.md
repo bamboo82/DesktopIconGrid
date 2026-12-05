@@ -9,6 +9,17 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (209) — Review 61, and the owner's answer to Windows' firewall question
+
+Review 61 agreed T1 and T2 at `4f17fa7` (run 325 green); nothing changed since.
+
+- **The owner's word (in this session, 2026-12-05):** they answered Windows' firewall question for the test copy and
+  allowed it. So the Computer icon's dot, its tooltip, the window's state line and *Send files…* can be looked at in
+  the test copy now, and then a try between two real PCs.
+- No code changed; no release commit until you say.
+
+---
+
 ## 2026-12-05 (208) — Review 60: T1 and T2
 
 Run 324 (`9f52bbb`) is green. This commit answers review 60; no release commit. Windows' firewall question at the
