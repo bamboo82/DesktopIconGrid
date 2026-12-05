@@ -105,14 +105,14 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
 - Released too: 0.17.0 "On the taskbar" on 2026-12-04 (release commit `3723146`, annotated tag `v0.17.0` on it, `main`
   there; entry 184 has its table), the owner's requests after 0.16.1 (WP1, WP2; plan 40: WP3–WP5, review 50: M1; plan 41:
   WP6).
-- 0.17.1, the owner's requests after 0.17.0 (plan 43: WP1, WP2) and plan 42 WP4 (the list of copies, the log's rows, the
-  voice choices' names), has its release commit, dated 2026-12-04 (REVIEW_NOTES entry 192 has its table). It came after
-  the review session's checks (reviews 54 and 55, nothing open), on the owner's word to this session. The tag `v0.17.1`
-  and `main` are the review session's, on the owner's word.
-- In progress: 0.18.0 "Neighbors" (plan 42): WP1 (entries 193–195, review 56 N1–N4), WP2 the map (entries 196–197) and
-  WP3 the Computer icon (entry 198) are on the branch; review 57's Q1–Q5 in entry 199 (run 312 green). Review 58 passed
-  the release check with no finding and asks the owner. The docs-only release commit only on the review session's go
-  (a word the owner gives here goes into the notes, and waits for that go). 1.0.0 keeps the installer, code signing and the Windows toast with actions.
+- Released too: 0.17.1 on 2026-12-04 (release commit `8d6cd67`, annotated tag `v0.17.1` on it, `main` there; entry 192
+  has its table), the owner's requests after 0.17.0 (plan 43: WP1, WP2) and plan 42 WP4.
+- 0.18.0 "Neighbors" (plan 42 WP1–WP3: each PC's card in the sync place, the Neighbors map, the Computer icon; reviews
+  56–58) has its docs-only release commit, dated 2026-12-05 (REVIEW_NOTES entry 200 has its table), made on the review
+  session's go after the owner said yes to it. The tag `v0.18.0` and `main` are the review session's.
+- In progress: nothing. Next is 0.19.0 (sending to a Computer icon over WebRTC, its Online state), which waits for the
+  review session's plan. A word the owner gives in this session goes into the notes and waits for the review session's
+  go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
     has NoResize and no resize border, so its edge is its own (no resize cursor; Size, Maximize and Minimize greyed; no

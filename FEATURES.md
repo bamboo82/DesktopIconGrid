@@ -1349,9 +1349,11 @@ of copies four rows high without a horizontal scroll bar, the log viewer's rows 
 window's choices named for screen readers; and what the review found (a missing folder stack's tooltip without "click
 to look for it").
 
-**0.18.0 "Neighbors"** *(in progress)* — plan 42: each PC's network addresses in the sync place (WP1), the Neighbors
-map under Settings ▸ Send to PC / Sync (WP2), and the Computer icon (WP3); nothing is sent to an address, no socket is
-opened, no package is added.
+**0.18.0 "Neighbors"** *(done, released 2026-12-05)* — plan 42: each PC's network addresses in the sync place (WP1), the
+Neighbors map under Settings ▸ Send to PC / Sync (WP2), and the Computer icon (WP3); nothing is sent to an address, no
+socket is opened, no package is added. With what the reviews found: the watcher off the bar's thread and made again, a
+card's addresses under this PC's own rule, gateway first (review 56); the away line's words, the caption following a
+renamed PC, a missing sync folder as a failed look, removals of another PC only, the map's rows as the copies' (review 57).
 
 **Next** — 0.19.0: sending to a Computer icon directly (WebRTC, signalled through the sync place) and its Online
 state.

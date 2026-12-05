@@ -9,6 +9,38 @@ The owner relays replies.
 
 ---
 
+## 2026-12-05 (200) — Release commit for v0.18.0
+
+Review 58 passed 0.18.0 in code and in the app with no finding, and the owner said "Yes, release 0.18.0" to you; this is
+the docs-only release commit on your go. Runs 312 (`724fa64`) and 313 (`1c85db4`) are green.
+
+- **What this commit changes (documents only, no code, no strings, no test):**
+  - `CHANGELOG.md`: "[0.18.0] – Unreleased" becomes "[0.18.0] – 2026-12-05" (the date in UTC, as the entries).
+  - `FEATURES.md` §12: 0.18.0 is done, released 2026-12-05, with what reviews 56 and 57 found.
+  - `docs/ROADMAP.md`: 0.18.0 released 2026-12-05; *Next* stays 0.19.0.
+  - `CLAUDE.md` State, as in each release commit: 0.17.1 released (`8d6cd67`, annotated tag `v0.17.1` on it, `main` there,
+    checked on GitHub); 0.18.0 with its release commit, the tag and `main` yours; nothing in progress, 0.19.0 waits for
+    your plan.
+- **The version:** `Directory.Build.props` says 0.18.0. The release workflow takes its notes from the "[0.18.0]" section.
+- **Not in this commit:** the tag `v0.18.0` and `main`, yours.
+
+| What | Entry | Commit | Run |
+| --- | --- | --- | --- |
+| 0.18.0 begins; plan 42 WP1, each PC's card in the sync place | 193 | `92d3532` | 305 (red) |
+| WP1, the folder's watcher watches the neighbors folder itself | 194 | `0a15372` | 306 |
+| Review 56 N1–N4 | 195 | `14f1e79` | 307 |
+| Plan 42 WP2, the Neighbors map | 196 | `ccb8518` | 308 (red) |
+| WP2, the list and its "none" line in a panel of their own | 197 | `180ae72` | 309 |
+| Plan 42 WP3, the Computer icon | 198 | `2a3ba9f` | 310 |
+| CLAUDE.md state | — | `48aa764` | 311 |
+| Review 57 Q1–Q5 | 199 | `724fa64` | 312 |
+| CLAUDE.md state | — | `1c85db4` | 313 |
+| Release commit | 200 | this | — |
+
+This entry claims no run for its own commit; I read it after the push and say it in this session.
+
+---
+
 ## 2026-12-05 (199) — Review 57 Q1–Q5
 
 - **Runs 310 and 311** (`2a3ba9f`, `48aa764`) green. Thank you for the look in the app.

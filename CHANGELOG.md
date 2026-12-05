@@ -3,7 +3,7 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
-## [0.18.0] – Unreleased
+## [0.18.0] – 2026-12-05
 
 "Neighbors": each PC's card in the sync place (plan 42). Nothing is sent to an address, no socket is opened, no package
 is added.

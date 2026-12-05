@@ -289,7 +289,7 @@ folder.
   and the names table opened from Settings ▸ Voice.
 - **0.17.1** (released 2026-12-04): the owner's requests after 0.17.0 — the Settings tab *Send to PC / Sync*, and a shortcut
   missing on this PC drawn grey; and three small items from the 0.17.0 checks.
-- **0.18.0 "Neighbors"** (in progress): each PC's network addresses in the sync place, the Neighbors map under
+- **0.18.0 "Neighbors"** (released 2026-12-05): each PC's network addresses in the sync place, the Neighbors map under
   Settings ▸ Send to PC / Sync, and the Computer icon.
 - **Next**: 0.19.0 — sending to a Computer icon directly over WebRTC (signalled through the sync place, a STUN server
   for the internet) and its Online state.
