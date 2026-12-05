@@ -124,8 +124,10 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
 - Released too: 0.18.0 "Neighbors" on 2026-12-05 (release commit `cd91b83`, annotated tag `v0.18.0` on it, `main` there,
   release run 23; entry 200 has its table).
 - In progress: 0.19.0 "Direct" (plan 44, WP1–WP6: the SIPSorcery link, signalling through the sync place, Online,
-  sending to a Computer icon, the setting, what is seen). WP1 is entry 201. A word the owner gives in this session goes into the notes and waits for the review session's
-  go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
+  sending to a Computer icon, the setting, what is seen). All six are coded, entries 201–206 (`56a491e`, `1934dda`,
+  `06e6813`, `315977d`, `ce128a4`, `eb84f13`); questions for the review wait in 203 (the answerer cannot ask for a try),
+  204 (progress and Cancel, `receiveFiles` or the inbox's rule, a receiving-side cancel) and 205. A word the owner gives
+  in this session goes into the notes and waits for the review session's go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
     has NoResize and no resize border, so its edge is its own (no resize cursor; Size, Maximize and Minimize greyed; no
