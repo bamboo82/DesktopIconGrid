@@ -61,6 +61,8 @@ public partial class MainWindow : Window
         viewModel.ItemActivated += (_, _) => CloseSearch();
         // The bar in use again: missing targets looked at again, at most once a minute (0.17.1 plan 43 WP2).
         Activated += (_, _) => _viewModel.RecheckMissingOnUse();
+        // Shares and network drives looked at again 5 s after the network's addresses changed (0.20.0 plan 45 WP4).
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnAddressChanged;
         viewModel.ExitRequested += (_, _) => ExitApplication();
         viewModel.RestartRequested += (_, _) =>
         {
@@ -535,6 +537,7 @@ public partial class MainWindow : Window
     {
         SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnAddressChanged;
         DisposeDocking();
         _hotkeys = null;
         _hotkey?.Dispose();
@@ -779,6 +782,9 @@ public partial class MainWindow : Window
         ScreenGeometry.MoveToPixels(this, target);
         AppLog.Default.Info("Layout", $"Bar sized to {size.Width} × {size.Height} (every PC's), {target.Width}×{target.Height} px here"); // review 64 Y2: why it changed after a load
     }
+
+    /// <summary>Raised on a thread of the system's: the bar's view model is told on its own thread.</summary>
+    private void OnAddressChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(_viewModel.AddressesChanged);
 
     private const int WmDeviceChange = 0x0219;
     private const int DbtDeviceArrival = 0x8000;

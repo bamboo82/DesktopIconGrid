@@ -3822,6 +3822,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Drive {0} is not connected..
+        /// </summary>
+        public static string Missing_NoDrive {
+            get {
+                return ResourceManager.GetString("Missing_NoDrive", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} cannot be reached now..
+        /// </summary>
+        public static string Missing_NoReach {
+            get {
+                return ResourceManager.GetString("Missing_NoReach", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Bar.
         /// </summary>
         public static string Monitor_Bar {

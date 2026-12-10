@@ -22,7 +22,7 @@ public sealed class ItemViewModel : ObservableObject
     private bool _isSearchDimmed;
     private bool _isSearchSelected;
     private bool _isLaunching;
-    private bool _isMissing;
+    private MissingState _missing;
     private ImageSource? _greyImage;
     private ImageSource? _greyOf;
     private HealthLight? _health;
@@ -164,26 +164,47 @@ public sealed class ItemViewModel : ObservableObject
     public string ColorTagName => ColorTagNames.Of(Model.ColorTag);
 
     /// <summary>
-    /// The shortcut's target, or the folder stack's folder, is not on this PC (a local path that names nothing): drawn
-    /// grey with a "?" (0.17.1 plan 43 WP2).
+    /// The shortcut's target, or the folder stack's folder, is not on this PC: drawn grey with a "?" (0.17.1 plan 43
+    /// WP2). Setting it true keeps a kind already known, else it is <see cref="MissingState.Gone"/>.
     /// </summary>
     public bool IsMissing
     {
-        get => _isMissing;
+        get => _missing.IsMissing;
+        internal set => Missing = value ? _missing.IsMissing ? _missing : MissingState.Gone : MissingState.None;
+    }
+
+    /// <summary>
+    /// Why the tile is grey (0.20.0 plan 45 WP4): the target is not there, its drive letter has no drive behind it, or
+    /// its root (a network, removable or optical drive, or a share) did not answer; the tooltip says which.
+    /// </summary>
+    public MissingState Missing
+    {
+        get => _missing;
         internal set
         {
-            if (SetProperty(ref _isMissing, value))
+            if (_missing == value)
             {
-                OnPropertyChanged(nameof(ToolTipText));
-                OnPropertyChanged(nameof(HelpText));
-                OnPropertyChanged(nameof(CanRepair));
-                if (value)
-                {
-                    MakeGreyImage();
-                }
-
-                OnPropertyChanged(nameof(DrawnImage));
+                return;
             }
+
+            var was = _missing.IsMissing;
+            _missing = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ToolTipText));
+            OnPropertyChanged(nameof(HelpText));
+            if (was == value.IsMissing)
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(IsMissing));
+            OnPropertyChanged(nameof(CanRepair));
+            if (value.IsMissing)
+            {
+                MakeGreyImage();
+            }
+
+            OnPropertyChanged(nameof(DrawnImage));
         }
     }
 
@@ -198,6 +219,17 @@ public sealed class ItemViewModel : ObservableObject
 
     /// <summary>Repair… is offered for a missing shortcut, not for a missing folder stack (0.17.1 plan 43 WP2).</summary>
     public bool CanRepair => IsMissing && !IsStack;
+
+    /// <summary>
+    /// The tooltip's line for a grey tile: a drive with nothing behind it, a root that did not answer (plan 45 WP4), or
+    /// the target not found, for a stack without "click to look for it" since its click looks for nothing (review 54).
+    /// </summary>
+    internal string MissingLine => _missing.Kind switch
+    {
+        MissingKind.NoDrive => string.Format(Strings.Missing_NoDrive, _missing.Shown),
+        MissingKind.NoReach => string.Format(Strings.Missing_NoReach, _missing.Shown),
+        _ => IsStack ? Strings.Grid_Missing : Strings.Item_MissingHere,
+    };
 
     /// <summary>Set for a few seconds after the item was started from the bar, while the program comes up: the icon pulses.</summary>
     public bool IsLaunching
@@ -323,7 +355,7 @@ public sealed class ItemViewModel : ObservableObject
             var location = string.IsNullOrEmpty(Parameters) ? Location : $"{Location} {Parameters}";
             var multi = IsMultiLaunch ? "\n" + Strings.Item_MultiLaunchMember : string.Empty;
             var running = IsRunning ? "\n" + Strings.Grid_Running : string.Empty;
-            var missing = IsMissing ? "\n" + (IsStack ? Strings.Grid_Missing : Strings.Item_MissingHere) : string.Empty; // a stack's click looks for nothing (review 54)
+            var missing = IsMissing ? "\n" + MissingLine : string.Empty;
             var health = _health is null ? string.Empty : "\n" + _health.Text;
             return $"{Name}\n{location}{multi}{running}{missing}{health}";
         }
@@ -337,7 +369,7 @@ public sealed class ItemViewModel : ObservableObject
             if (SetProperty(ref _image, value))
             {
                 _greyImage = null;
-                if (_isMissing)
+                if (_missing.IsMissing)
                 {
                     MakeGreyImage();
                 }
@@ -351,7 +383,7 @@ public sealed class ItemViewModel : ObservableObject
     /// The picture the tile draws: the item's own, or while it is missing its grey copy (<see cref="MissingLook.Grey"/>)
     /// once the icon worker has made it, once per picture. Until then the own picture, which the tile fades as well.
     /// </summary>
-    public ImageSource? DrawnImage => _isMissing && _greyImage is { } grey ? grey : _image;
+    public ImageSource? DrawnImage => _missing.IsMissing && _greyImage is { } grey ? grey : _image;
 
     /// <summary>The grey copy of <see cref="Image"/> (tests).</summary>
     internal ImageSource? GreyImage => _greyImage;

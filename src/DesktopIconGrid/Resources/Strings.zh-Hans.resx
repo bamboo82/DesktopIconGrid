@@ -3439,4 +3439,10 @@ SHA-256：{3}
   <data name="PcName_Desc" xml:space="preserve">
     <value>显示这台电脑的名称，让同步到多台电脑的工具栏看得出是哪一台。单击会打开设置，可在那里更改名称。</value>
   </data>
+  <data name="Missing_NoDrive" xml:space="preserve">
+    <value>驱动器 {0} 未连接。</value>
+  </data>
+  <data name="Missing_NoReach" xml:space="preserve">
+    <value>目前无法连接到 {0}。</value>
+  </data>
 </root>

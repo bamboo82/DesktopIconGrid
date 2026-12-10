@@ -42,8 +42,17 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     private DateTime _lastLaunchedAt;
     private readonly IWindowSwitcher? _windows;
 
-    /// <summary>Whether a shortcut's target is missing on this PC (<see cref="LocationProbe"/>; tests give their own answer).</summary>
+    /// <summary>
+    /// Whether a shortcut's target on a fixed or RAM drive is missing on this PC (<see cref="LocationProbe"/>; tests give
+    /// their own answer). Slow storage and letters without a drive go by <see cref="_storageOf"/> and <see cref="_roots"/>.
+    /// </summary>
     private readonly Func<ShortcutItem, bool> _isMissing;
+
+    /// <summary>The drive table, without I/O (0.20.0 plan 45 WP4; tests give their own).</summary>
+    private readonly Func<string, StorageKind> _storageOf;
+
+    /// <summary>The looks at slow storage's roots, off the UI thread with 2 s each (plan 45 WP4).</summary>
+    private readonly RootLooks _roots;
     private readonly WorkspacePositions _workspacePositions;
     private string _searchText = string.Empty;
     private ItemViewModel? _launching;
@@ -65,7 +74,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         IWindowSwitcher? windows = null,
         Func<ShortcutItem, bool>? isMissing = null,
         CommandTrust? trust = null,
-        WorkspacePositions? workspacePositions = null)
+        WorkspacePositions? workspacePositions = null,
+        Func<string, StorageKind>? storageOf = null,
+        RootLooks? roots = null)
     {
         _workspacePositions = workspacePositions ?? new WorkspacePositions(null);
         Trust = trust ?? new CommandTrust(null);
@@ -73,6 +84,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         TextLookWindows.Tiles = id => ItemViewModelOf(id) is { } shown ? WidgetTile(shown) : null;
         TextLookWindows.NameDefaults = () => NameLookDefaults; // and its name's part, the bar's name (0.16.0 WP4)
         _isMissing = isMissing ?? (shortcut => LocationProbe.IsMissing(shortcut, IconWorker.IsOnSlowStorage));
+        _storageOf = storageOf ?? StorageOf;
+        _roots = roots ?? new RootLooks();
         Model = model;
         Keys = WindowKeyMap.From(model.Settings);
         _storage = storage;
@@ -494,18 +507,64 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     /// <summary>The bar's own missing check (see <see cref="CheckMissing"/>), on the icon worker, for a shortcut it may not show yet.</summary>
     internal Task<bool> IsMissingAsync(ShortcutItem shortcut) =>
-        IconWorker.Shared.RunAsync(() => _isMissing(shortcut))
+        IconWorker.Shared.RunAsync(() => MissingNow(shortcut).IsMissing)
             .ContinueWith(task => task.IsCompletedSuccessfully && task.Result, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
     /// <summary>
-    /// Checks on the icon worker whether the shortcut's target is on this PC (<see cref="LocationProbe"/>: local paths
-    /// only, so a network or removable drive never stalls the bar).
+    /// The drive table's word for <paramref name="path"/>, from GetDriveType without any I/O: a fixed or RAM drive (or no
+    /// letter) is local, a letter with no drive behind it is none, anything else (network, removable, optical) is slow.
+    /// </summary>
+    internal static StorageKind StorageOf(string path) => IconWorker.DriveTypeOf(path) switch
+    {
+        null or DriveType.Fixed or DriveType.Ram => StorageKind.Local,
+        DriveType.NoRootDirectory => StorageKind.NoDrive,
+        _ => StorageKind.Slow,
+    };
+
+    /// <summary>
+    /// What can be said of a shortcut's target now without waiting on slow storage (0.20.0 plan 45 WP4): a path on a
+    /// fixed or RAM drive is looked at as before (quick), a letter without a drive is said at once (and what its root's
+    /// looks found is forgotten, so a drive put back is looked at at once), and on slow storage what the root's last look
+    /// found, none until one ended. No I/O but the local look.
+    /// </summary>
+    private MissingState MissingNow(ShortcutItem shortcut)
+    {
+        var (kind, path, root) = LocationProbe.Classify(shortcut, _storageOf);
+        switch (kind)
+        {
+            case StorageKind.Local:
+                return _isMissing(shortcut) ? MissingState.Gone : MissingState.None;
+            case StorageKind.NoDrive:
+                _roots.Forget(root!);
+                return MissingState.NoDrive(root!);
+            case StorageKind.Slow:
+                return _roots.StateOf(root!, path!);
+            default:
+                return MissingState.None;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether the shortcut's target is on this PC: a local path on the icon worker (<see cref="LocationProbe"/>);
+    /// on slow storage what its root's looks found, and a look soon when this path was not asked about yet (plan 45 WP4).
     /// </summary>
     private void CheckMissing(ItemViewModel viewModel, ShortcutItem shortcut)
     {
-        IconWorker.Shared.RunAsync(() => _isMissing(shortcut))
+        var (kind, path, root) = LocationProbe.Classify(shortcut, _storageOf);
+        if (kind == StorageKind.Slow)
+        {
+            viewModel.Missing = _roots.StateOf(root!, path!);
+            if (!_roots.Knows(root!, path!))
+            {
+                LookSlowSoon();
+            }
+
+            return;
+        }
+
+        IconWorker.Shared.RunAsync(() => MissingNow(shortcut))
             .ContinueWith(
-                task => viewModel.IsMissing = task.IsCompletedSuccessfully && task.Result,
+                task => viewModel.Missing = task.IsCompletedSuccessfully ? task.Result : MissingState.None,
                 CancellationToken.None,
                 TaskContinuationOptions.None,
                 _uiScheduler);
@@ -515,6 +574,21 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     /// <summary>Done when the last re-check of the shown tiles has set their marks (tests wait for it).</summary>
     internal Task MissingRechecked { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Done when the last look at slow storage's roots has set the marks of the tiles under them (tests).</summary>
+    internal Task SlowLooked { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Done when the look a click on a tile on slow storage asked for has done what it does (tests).</summary>
+    internal Task ClickLooked { get; private set; } = Task.CompletedTask;
+
+    /// <summary>How long new tiles on slow storage are gathered before their roots are looked at, all in one look.</summary>
+    internal static TimeSpan SlowLookGather { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>How long after the network's addresses changed the roots are looked at again (plan 45 WP4).</summary>
+    internal static TimeSpan AfterAddressChange { get; set; } = TimeSpan.FromSeconds(5);
+
+    private bool _slowLookQueued;
+    private int _addressChange;
 
     /// <summary>
     /// The bar came into use (activated, or out of auto-hide): its shown shortcuts and folder stacks are checked again
@@ -534,23 +608,25 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     /// <summary>
     /// Every shown shortcut and folder stack is checked again now: after a drive change Windows reports, or when a layout
-    /// arrived. The bar's next use then waits its minute from here.
+    /// arrived. The bar's next use then waits its minute from here. Those on slow storage are left to their roots' looks,
+    /// each root at most once a minute (plan 45 WP4).
     /// </summary>
     public void RecheckMissing()
     {
         _missingRecheck.Checked(Now());
         var shown = _viewModels.Values
-            .Where(viewModel => viewModel.Model is ShortcutItem)
+            .Where(viewModel => viewModel.Model is ShortcutItem shortcut && LocationProbe.Classify(shortcut, _storageOf).Kind != StorageKind.Slow)
             .Select(viewModel => (ViewModel: viewModel, Shortcut: (ShortcutItem)viewModel.Model))
             .ToList();
+        LookSlow(force: false);
         if (shown.Count == 0)
         {
-            MissingRechecked = Task.CompletedTask;
+            MissingRechecked = SlowLooked;
             return;
         }
 
         AppLog.Default.Debug("Icons", $"Checking {shown.Count} shortcut(s) for targets missing on this PC");
-        MissingRechecked = IconWorker.Shared.RunAsync(() => shown.Select(entry => _isMissing(entry.Shortcut)).ToList())
+        var local = IconWorker.Shared.RunAsync(() => shown.Select(entry => MissingNow(entry.Shortcut)).ToList())
             .ContinueWith(
                 task =>
                 {
@@ -562,16 +638,152 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
                     for (var i = 0; i < shown.Count; i++)
                     {
                         // A tile replaced or edited meanwhile has had its own check.
-                        if (_viewModels.TryGetValue(shown[i].ViewModel.Id, out var current) && ReferenceEquals(current, shown[i].ViewModel)
-                            && ReferenceEquals(current.Model, shown[i].Shortcut))
+                        if (IsStillShown(shown[i].ViewModel, shown[i].Shortcut))
                         {
-                            current.IsMissing = task.Result[i];
+                            shown[i].ViewModel.Missing = task.Result[i];
                         }
                     }
                 },
                 CancellationToken.None,
                 TaskContinuationOptions.None,
                 _uiScheduler);
+        MissingRechecked = Task.WhenAll(local, SlowLooked);
+    }
+
+    /// <summary>The network's addresses changed: the roots are looked at again 5 s after the last change (plan 45 WP4).</summary>
+    public void AddressesChanged()
+    {
+        var change = ++_addressChange;
+        Task.Delay(AfterAddressChange).ContinueWith(
+            _ =>
+            {
+                if (change != _addressChange)
+                {
+                    return; // a later change waits its own 5 s
+                }
+
+                _roots.MakeDue();
+                LookSlow(force: false);
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            _uiScheduler);
+    }
+
+    private bool IsStillShown(ItemViewModel viewModel, ShortcutItem shortcut) =>
+        _viewModels.TryGetValue(viewModel.Id, out var current) && ReferenceEquals(current, viewModel) && ReferenceEquals(current.Model, shortcut);
+
+    /// <summary>New tiles on slow storage: their roots looked at in a moment, together (one look a root).</summary>
+    private void LookSlowSoon()
+    {
+        if (_slowLookQueued)
+        {
+            return;
+        }
+
+        _slowLookQueued = true;
+        Task.Delay(SlowLookGather).ContinueWith(
+            _ =>
+            {
+                _slowLookQueued = false;
+                LookSlow(force: false);
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            _uiScheduler);
+    }
+
+    /// <summary>
+    /// The shown shortcuts and folder stacks on slow storage: their roots looked at by <see cref="RootLooks"/>' rules (a
+    /// thread of their own, 2 s each, one at a time, at most once a minute), then their marks set from what was found.
+    /// </summary>
+    private void LookSlow(bool force)
+    {
+        var slow = _viewModels.Values
+            .Select(viewModel => (ViewModel: viewModel, Shortcut: viewModel.Model as ShortcutItem))
+            .Where(entry => entry.Shortcut is not null)
+            .Select(entry => (entry.ViewModel, Shortcut: entry.Shortcut!, Where: LocationProbe.Classify(entry.Shortcut!, _storageOf)))
+            .Where(entry => entry.Where.Kind == StorageKind.Slow)
+            .Select(entry => (entry.ViewModel, entry.Shortcut, Root: entry.Where.Root!, Path: entry.Where.Path!))
+            .ToList();
+        if (slow.Count == 0)
+        {
+            SlowLooked = Task.CompletedTask;
+            return;
+        }
+
+        SlowLooked = _roots.LookAsync(slow.Select(entry => (entry.Root, entry.Path)), force)
+            .ContinueWith(
+                _ =>
+                {
+                    foreach (var entry in slow.Where(entry => IsStillShown(entry.ViewModel, entry.Shortcut)))
+                    {
+                        entry.ViewModel.Missing = _roots.StateOf(entry.Root, entry.Path);
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                _uiScheduler);
+    }
+
+    /// <summary>
+    /// A click on a grey tile on slow storage (review 64's answer to plan 45 Q1): its root is looked at on the look's own
+    /// thread with its 2 s, never here; the click goes on when the root answered and the target is there, and otherwise
+    /// does what a grey tile's click does (<see cref="MissingClicked"/>). No use is counted until something starts.
+    /// </summary>
+    private void LookThenActivate(ItemViewModel item, ShortcutItem shortcut, string root, string path, object? anchor, ActivationModifiers modifiers)
+    {
+        ClickLooked = _roots.LookAsync([(root, path)], force: true)
+            .ContinueWith(
+                _ =>
+                {
+                    if (!IsStillShown(item, shortcut))
+                    {
+                        return; // edited or removed meanwhile
+                    }
+
+                    item.Missing = _roots.StateOf(root, path);
+                    if (item.IsMissing)
+                    {
+                        MissingClicked(item, shortcut);
+                        return;
+                    }
+
+                    _lastLaunchedId = Guid.Empty; // the same click going on, not a second one
+                    ActivateAndReport(item, anchor, modifiers);
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                _uiScheduler);
+    }
+
+    /// <summary>
+    /// What a click on a tile that is still grey does: a drive or a root that is not there says so (no Repair…: the path
+    /// is not wrong, plan 45 WP4); a folder stack says its folder is not here; any other shortcut opens Repair….
+    /// </summary>
+    private void MissingClicked(ItemViewModel item, ShortcutItem shortcut)
+    {
+        switch (item.Missing.Kind)
+        {
+            case MissingKind.NoDrive:
+                _dialogs.Notify(item.Name, string.Format(Strings.Missing_NoDrive, item.Missing.Shown));
+                break;
+            case MissingKind.NoReach:
+                _dialogs.Notify(item.Name, string.Format(Strings.Missing_NoReach, item.Missing.Shown));
+                break;
+            default:
+                if (item.IsStack)
+                {
+                    // A folder stack has nothing to repair: its folder is simply not on this PC (0.17.1 plan 43 WP2).
+                    _dialogs.Notify(item.Name, string.Format(Strings.Stack_MissingHere, shortcut.EffectiveLocation));
+                }
+                else
+                {
+                    RepairItem(item);
+                }
+
+                break;
+        }
     }
 
     /// <summary>
@@ -823,20 +1035,18 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
         if (item.IsMissing)
         {
-            // Checked again now (a fixed local drive: quick): it may have come back since.
-            item.IsMissing = _isMissing(shortcutToLaunch);
+            var (kind, path, root) = LocationProbe.Classify(shortcutToLaunch, _storageOf);
+            if (kind == StorageKind.Slow)
+            {
+                LookThenActivate(item, shortcutToLaunch, root!, path!, anchor, modifiers); // never a look here, on the UI thread
+                return LaunchOutcome.Cancelled;
+            }
+
+            // Checked again now (a fixed local drive: quick; a letter without a drive: no I/O): it may have come back since.
+            item.Missing = MissingNow(shortcutToLaunch);
             if (item.IsMissing)
             {
-                if (item.IsStack)
-                {
-                    // A folder stack has nothing to repair: its folder is simply not on this PC (0.17.1 plan 43 WP2).
-                    _dialogs.Notify(item.Name, string.Format(Strings.Stack_MissingHere, shortcutToLaunch.EffectiveLocation));
-                }
-                else
-                {
-                    RepairItem(item);
-                }
-
+                MissingClicked(item, shortcutToLaunch);
                 return LaunchOutcome.Cancelled;
             }
         }

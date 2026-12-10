@@ -3439,4 +3439,10 @@ The place was not changed; what was copied stays there.</value>
   <data name="PcName_Desc" xml:space="preserve">
     <value>Shows this PC's name, so a bar synced to several PCs says which one it is on. A click opens Settings, where the name is changed.</value>
   </data>
+  <data name="Missing_NoDrive" xml:space="preserve">
+    <value>Drive {0} is not connected.</value>
+  </data>
+  <data name="Missing_NoReach" xml:space="preserve">
+    <value>{0} cannot be reached now.</value>
+  </data>
 </root>

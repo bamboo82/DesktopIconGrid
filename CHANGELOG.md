@@ -3,6 +3,23 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.20.0] – Unreleased
+
+"Transfers" (plan 45): grey for a path that cannot be reached.
+
+### Added
+
+- A shortcut or folder stack on a network, removable or optical drive, or on a share (`\\server\share\…`), is grey
+  when its drive or share does not answer within 2 s (*… cannot be reached now.*), or when it answers and the target
+  is not there. The drive or share is looked at off the bar's thread, one look at a time, at most once a minute, 5 s
+  after the network changed, and at a click; a look that hangs holds nothing up. A click on such a tile asks again and
+  starts it when the drive or share answers.
+
+### Fixed
+
+- A shortcut on a drive letter this PC does not have (a stick that is not plugged in) says *Drive E: is not
+  connected.* in its tooltip and at a click, instead of opening *Repair…* to rewrite a path that is not wrong.
+
 ## [0.19.0] – 2026-12-10
 
 "Direct": a direct connection between your PCs, *Online*, and sending to a Computer icon (plan 44); the connection's

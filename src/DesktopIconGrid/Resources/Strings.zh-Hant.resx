@@ -3439,4 +3439,10 @@ SHA-256：{3}
   <data name="PcName_Desc" xml:space="preserve">
     <value>顯示這台電腦的名稱，讓同步到多台電腦的工具列看得出是哪一台。按一下會開啟設定，可在那裡變更名稱。</value>
   </data>
+  <data name="Missing_NoDrive" xml:space="preserve">
+    <value>磁碟機 {0} 未連接。</value>
+  </data>
+  <data name="Missing_NoReach" xml:space="preserve">
+    <value>目前無法連線到 {0}。</value>
+  </data>
 </root>

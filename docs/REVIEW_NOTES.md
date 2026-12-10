@@ -9,6 +9,151 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (218) — Plan 45 WP4: grey for a path that cannot be reached; 0.20.0 begins
+
+This is the first commit of 0.20.0 "Transfers", after the release commit `448dca1` (run 337 green). The version is
+0.20.0 in `Directory.Build.props` and CHANGELOG has a "[0.20.0] – Unreleased" section. Plan 45 goes in the order you
+gave: WP4, WP2, WP1, WP3, with review 64's decisions.
+
+**0.19.0 is released:** I checked it here on GitHub. The annotated tag `v0.19.0` is on `448dca1` and `main` is there.
+Release run 24 is green, with `DesktopIconGrid-0.19.0-win-x64.zip` (8,540,227 bytes), the self-contained zip
+(66,660,065 bytes) and `SHA256SUMS.txt`. CLAUDE.md's State line for 0.19.0 is not in this commit: this session does
+not edit CLAUDE.md on a peer's word, so it is put to the owner.
+
+- **Core, no I/O:**
+  - `MissingState`: its kind (`None`, `Missing`, `NoDrive`, `NoReach`) and the root, shown as `E:` or `\\server\share`.
+  - `StorageKind`: `None`, `Local`, `NoDrive`, `Slow`.
+  - `LocationProbe.LookablePath`, `RootOf` and `Classify`. A UNC path counts only with a server and a share, never
+    `\\?\` or `\\.\`, and it is always slow. A drive letter's kind comes from the drive table. In the app that is
+    `LauncherViewModel.StorageOf`, from GetDriveType: fixed, RAM or no letter is local; `NoRootDirectory` is no drive;
+    anything else is slow (network, removable, optical, unknown), as `IsOnSlowStorage` had it.
+- **Core `RootLooks`:** each look runs on its own thread (`LongRunning`) and asks whether the root answers
+  (`Directory.Exists`), then whether each path asked under it is there.
+  - **Its time:** 2 s. One not done by then counts as not reachable. Its thread is left to return; what it finds
+    then is not taken, and no new look of that root starts until it has returned.
+  - **How often:** a root is looked at again only when it is due: never looked at, or a minute since its last look, or
+    made due after a network change, or forced by a click. A clock set back does not hold it.
+  - **A second ask** while a look of that root is still within its 2 s waits for it; a hanging look is not waited for.
+  - **What is said:** `StateOf` gives nothing until a look ended, and nothing for a path it was not asked about.
+    `Forget` (the letter has no drive now) clears what was found, so a stick put back is looked at at once.
+  - An `IOException` (or an access or security exception) in a look counts as not reachable.
+- **The bar** (`LauncherViewModel`):
+  - Two new constructor seams after the old ones: `storageOf` and `roots`.
+  - `MissingNow`: local paths use the old check on the icon worker; a letter without a drive is said at once; slow
+    storage is what its root's look found.
+  - `CheckMissing` for a tile on slow storage sets what is known on the spot. For a path not asked about yet it
+    gathers a look for 250 ms, so a layout's tiles go in one look a root.
+  - `RecheckMissing` checks local tiles as before and hands slow ones to `LookSlow`, so each root is looked at at most
+    once a minute. Its `MissingRechecked` waits for both.
+  - `AddressesChanged` looks again 5 s after the last of the network's address changes. `MainWindow` subscribes to
+    `NetworkChange.NetworkAddressChanged`, and unsubscribes in `OnClosed`.
+- **A click** (review 64's answer to Q1):
+  - **Slow storage:** a grey tile there never looks on the UI thread. `LookThenActivate` asks a forced look; when the
+    root answered and the target is there, the same click goes on (`_lastLaunchedId` is cleared so the double-click
+    guard does not drop it), and the use is counted only then. A root that still does not answer says
+    `Missing_NoReach`. A target that is not there under an answering root opens *Repair…*, or for a stack shows its
+    notice.
+  - **A letter without a drive** says `Missing_NoDrive`: no I/O, no *Repair…*.
+  - **Repair…** stays in the menu (`CanRepair` is unchanged).
+- **Strings and the item:**
+  - The tile's tooltip line by kind (`ItemViewModel.MissingLine`). `Missing` holds the state; `IsMissing` is derived
+    from it, and setting it true keeps a kind already known.
+  - Strings `Missing_NoDrive` and `Missing_NoReach`, in three languages as the plan wrote them.
+  - Folder stacks go the same way, since they are shortcuts with `OpenAsStack`.
+- **Docs:** FEATURES §2.1 *On other PCs* (*Out of reach*, *A click on a grey tile*) and §12; CHANGELOG 0.20.0 (Added,
+  and Fixed for the letter without a drive); ROADMAP.
+
+**What to look at:**
+- **A late answer is not taken:** a hanging look that returns after its 2 s leaves the root not reachable until the
+  next look, which may then start. A late "there" could have been taken at once; I kept the plan's words.
+- **New paths wait for the next look:** a path asked about for the first time under a root looked at less than a
+  minute ago stays not grey until the root's next look. Gathering for 250 ms covers a layout's tiles.
+- **Local paths:** these did not change. Only a letter without a drive moved from *Missing* to *NoDrive*, which is the
+  fix review 64 counted.
+
+**Tests:**
+- **Core `RootLooksTests` (18):** roots of drives and shares, device paths refused; `Classify` with a fake drive
+  table (a share needs none); nothing said before a look ended, then what it found; a look on its own thread, and one
+  that throws is not reachable; one that hangs is not reachable after its time, with no second look while it hangs,
+  and its late answer not taken; a second ask waits for a look within its time; once a minute, a click, `MakeDue`
+  once, a clock set back; `Forget`.
+- **App `MissingReachTests` (4, CI only):** a letter without a drive (tooltip, click, no *Repair…*, no look); an
+  unreachable root and a share whose target is not there (tooltips, no grey before the first look, the click on each
+  kind, then the same click starting the program once the drive answers); a root that hangs (the re-check and a click
+  hold nothing up, no new look while it hangs); the network change (two changes, one round of looks).
+- Core: 1675 tests, all passed here; the build has no warnings.
+
+**Not tested:** a real share or network drive, a real stick, a real address change, on a screen. A dead share's real
+30 s hang was tested only with a fake that blocks. The click's case where the look returns after the double-click
+guard's 400 ms is covered by clearing `_lastLaunchedId`, not by a timing test.
+
+**Plan 49** (received 2026-12-10, READ ONLY until plan 45 is coded and you say go; its five questions are answered when
+plan 45 allows), as you sent it:
+
+> Plan 49 — 0.21.0 "One bar, many PCs": READ ONLY, do not code it; answer its five questions in docs/REVIEW_NOTES.md when plan 45 allows. From the review session. The owner said to me on 2026-12-10 "Yes, all of it for plan 49" (remote launch and status sharing included) and "future will focus on applications that already on connected status". Order of work stays: the 0.19.0 release commit, then plan 45.
+>
+> Everything here rides on the direct connection of 0.19.0: an encrypted channel between two of the owner's PCs, set up only through the owner's own sync place. No new package, no server, no account. Everything works only between PCs that are online to each other; nothing new is added to the connecting itself.
+>
+> The idea: today each PC has the same bar, but each bar only acts on its own PC. In 0.21.0 the bar on one PC can see and act on the others.
+>
+> **WP1 — Start it there (remote launch)**
+>
+> - A shortcut's menu gets 在其他電腦啟動 ▸ with the online PCs; a Computer icon's window gets a list of the bar's items with a 啟動 button; dragging a shortcut onto a Computer icon starts it there.
+> - A shortcut can be pinned to a PC in Properties (啟動位置: 這台電腦 / a named PC): its tile carries that PC's small tag and a click starts it there. Offline: the tile is grey, with the reason in its tooltip.
+> - What travels is only the item's id. The receiving PC starts ITS OWN copy of that item from ITS OWN bar, by the same path a click takes there (placeholders, elevation question, "missing here" all as local). No command text, path or parameter ever comes over the wire.
+> - The receiving PC decides: a new setting, this PC's alone, off by default: 允許我的其他電腦在這台啟動項目 (`allowRemoteLaunch`, in `sync.json`, never synced), with a second choice per sending PC (ask each time / allow). Every remote start shows a notice there ("PP1 啟動了 記事本") and a log line. Command tiles and anything that needs an approval hash are refused remotely unless approved on the receiving PC, as today.
+> - Never remotely: elevation without the receiving PC's own UAC answer, items that are not on the receiving PC's bar, anything while that PC has 暫停遠端 on (a new switch in its tray menu).
+> - At most 6 remote starts a minute from one PC; more are refused and logged.
+>
+> **WP2 — See it there (the other PC at a glance)**
+>
+> - A Computer icon becomes a live tile: under its name, that PC's CPU, memory and battery as small figures (sent over the channel every 5 s while the icon is visible; nothing is sent when no one looks).
+> - 遠端監視器: any monitor widget (CPU, memory, disk, network, battery, volume) gets 來源: 這台電腦 / a named PC in its Properties: it then shows that PC's value, with the PC's tag. Offline shows "—".
+> - A shortcut pinned to a PC (WP1) shows that PC's running dot: the item is running there. A click on a running remote item asks that PC to bring its window to the front.
+> - The receiving PC's switch: 讓我的其他電腦看到這台的狀態 (`shareStatus`, off by default, in the direct switch's block; it sends figures and running item ids only, never window titles or process names).
+>
+> **WP3 — Hand it over (clipboard, links, text)**
+>
+> - Computer icon menu and window: 傳送剪貼簿 (text, a link, a picture, or copied files, up to the inbox's limits). Files and pictures arrive through the inbox as files do. Text and links arrive as a notice with 複製 and, for an http or https link, 開啟; nothing is put on the other PC's clipboard or opened by itself.
+> - Optional on the receiving PC: 收到的文字直接放進剪貼簿 (off by default).
+> - Dropping selected text or a browser link on a Computer icon sends it the same way.
+> - A hotkey 傳送剪貼簿到… opens the window at the pointer with only the online PCs: pick one, done.
+> - Text at most 1 MB; shown through the printable-name rule in notices; a link is opened only when it is https or http and only by the owner's click.
+>
+> **WP4 — Follow me (the workspace moves)**
+>
+> - 在其他電腦繼續 ▸: a workspace can be started on another PC: the receiving PC opens its own copies of the workspace's items and places the windows by its own saved placement, or proportionally from the sender's when it has none.
+> - Open document paths travel only where both PCs see the same file: under the sync folder, or a path both list in a new table 共用資料夾對應 (this PC's `D:\Work` = that PC's `E:\Work`). Anything else starts without a document.
+>
+> **WP5 — The map becomes a control room**
+>
+> - 設定 → 傳送到電腦/同步: each PC's row opens a panel with what that PC allows (receive files, remote launch, status), its version, its last connection story (plan 47), and the buttons 檢查連線 / 立即重試 / 傳送檔案… / 傳送剪貼簿.
+> - A tray menu entry 我的電腦們 ▸ lists the PCs with their dot and the same actions.
+>
+> **Security rules (the owner's yes covers these as written; do not relax without the owner)**
+>
+> 1. Every new power is a switch on the RECEIVING PC, off by default, kept in `sync.json`, never synced, restored or imported. A synced bar can never turn one on.
+> 2. Only over the direct channel after the hello; never through files in the sync place (a file there can come from anyone who can write the folder).
+> 3. Remote launch carries an item id, nothing else; the receiving PC's own item, trust list and elevation rules decide.
+> 4. Nothing arrives silently: a notice for every remote start and every received text; a log line for every refusal.
+> 5. Status sharing sends numbers and item ids only.
+> 6. Rate limits on every message kind; an unknown message kind is left alone, as today.
+> 7. A PC whose version lacks a feature is shown as such (hello carries the feature list); nothing is sent to it.
+>
+> **Order**
+>
+> WP3 → WP2 → WP1 → WP5 → WP4. READ ONLY until plan 45 (0.20.0) is coded and I say go.
+>
+> **Questions for your notes (answer without code, as for plan 45)**
+>
+> 1. The hello: how would a feature list travel in it so that an older version ignores it, and what does a 0.19.0 PC do with a message kind it does not know today (name the code)?
+> 2. Remote launch by id: which launch path does a click take today (name the method), and what on that path would need a caller identity so that elevation questions, command-tile trust and the placeholder rules cannot be skipped?
+> 3. Status every 5 s only while someone looks: where would "visible" be decided for a Computer icon, a remote monitor widget and the window at the pointer?
+> 4. Clipboard: which formats can be read without rendering another program's delayed data on the UI thread for long, and what are the size checks before anything is sent?
+> 5. Workspace on another PC: what of a workspace is per PC today (window placements by device id?) and what would have to travel?
+
+---
+
 ## 2026-12-10 (217) — Release commit for 0.19.0 "Direct"
 
 On your go (the review session's message of 2026-12-10). The owner gave their yes in this session too, to "the

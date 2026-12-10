@@ -157,10 +157,10 @@ text on its tile.
 - *Missing here*: a shortcut whose location is a path on a local fixed drive that names neither a file
   nor a folder is drawn grey with a small "?" and says so in its tooltip and to a screen reader (the tile's help text
   ends with *Not found on this PC: click to look for it*). The check is a quick
-  existence test on the icon worker; links, `shell:`/`special:` locations, bare program names, UNC paths
-  and network, removable or optical drives are never checked. A drive letter this PC does not have at all
-  (another PC's `D:`, a stick that is not plugged in) is not a slow drive: Windows says so without touching
-  any drive, so such a shortcut is marked. Since 0.17.1 (plan 43 WP2):
+  existence test on the icon worker; links, `shell:`/`special:` locations and bare program names are never
+  checked, and until 0.20.0 neither were UNC paths and network, removable or optical drives (see *Out of reach*
+  below). A drive letter this PC does not have at all (another PC's `D:`, a stick that is not plugged in) is not a
+  slow drive: Windows says so without touching any drive, so such a shortcut is marked. Since 0.17.1 (plan 43 WP2):
   - *The look.* The picture is its own pixels in grey, where it was see-through still see-through, at half opacity
     (made once per picture on the icon worker); a text or symbol icon has its text in the theme's hint colour and a
     tile colour in a fainter one, at half opacity; the name under it is at 0.6. The "?" stays at full strength, and the
@@ -172,6 +172,20 @@ text on its tile.
     or comes out of auto-hide, every shown tile, on the icon worker, at most once a minute; and after *Repair…*, an
     edit of the location, or a drive Windows reports as arrived or removed (a second after the last such message).
   - The names table's *Missing on this PC* filter has the same answers, folder stacks among them.
+  - *Out of reach* (0.20.0 plan 45 WP4). A drive letter with no drive behind it (GetDriveType, no I/O) is grey at
+    once, with *Drive E: is not connected.* as its tooltip line. A network, removable or optical drive and a UNC path
+    (`\\server\share\…`) are looked at by their root (`E:\`, `\\server\share\`) on a thread of the look's own, never
+    the bar's: one look at a time a root, given 2 s; one that does not answer in time counts as not reachable, and no
+    new look of that root starts while it still hangs. A root that did not answer makes every tile under it grey with
+    *`\\server\share` cannot be reached now.*; a root that answered without the target makes it grey as a missing
+    target; else it is not grey. Until a root's first look ended nothing under it is grey. A root is looked at at the
+    moments above, but at most once a minute; 5 s after the network's addresses change; and at a click. A folder stack
+    on slow storage follows the same rule.
+  - *A click on a grey tile* still starts nothing and counts no use. A letter without a drive says *Drive E: is not
+    connected.*. A tile on slow storage has its root looked at (2 s, not on the bar's thread, none while a look of it
+    hangs): when it answered and the target is there, the click goes on and starts it; when it did not, the click says
+    *… cannot be reached now.*. Neither opens *Repair…*, which stays in the menu. A target that is not there on a root
+    that answered opens *Repair…* as before (a folder stack says its folder is not here).
 - *Repair…* (the context menu of a missing shortcut, or a click on it) looks for the program: the same
   file in a sibling folder that differs only by its version number, newest first
   (`app-1.0.9172` → `app-1.0.9203`, also a level or two up the path); the program's `App Paths` entry;
@@ -1549,7 +1563,9 @@ from a failure, the ready again after that PC's wait (review 60); a bar Windows 
 log's *Bar sized to …* (review 64); *Retry now* at most once a PC in 10 s and the check taking other PCs' ids only
 (review 65); 可攜式複本 / 便携副本 for a portable copy (reviews 65 and 66).
 
-**0.20.0 "Transfers"** *(next)* — plan 45, with review 64's decisions.
+**0.20.0 "Transfers"** *(in progress)* — plan 45, with review 64's decisions, in the order WP4, WP2, WP1, WP3. WP4: grey
+for a path that cannot be reached (a letter without a drive at once; a network, removable or optical drive and a share
+by a look at its root, 2 s, off the bar's thread).
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.
