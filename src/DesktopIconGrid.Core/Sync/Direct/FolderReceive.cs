@@ -68,6 +68,9 @@ public sealed class FolderReceive
 
     public string Id { get; }
 
+    /// <summary>Its name as received, made plain: for the log.</summary>
+    public string Name => _name;
+
     /// <summary>The files the <c>folder</c> message said.</summary>
     public int Files { get; }
 

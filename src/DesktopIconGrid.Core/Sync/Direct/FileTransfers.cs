@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -191,6 +192,15 @@ public sealed class FileTransfers : IDisposable
     /// </summary>
     public event EventHandler<Arriving>? Receiving;
 
+    /// <summary>Where the lines go (tests: a log of their own).</summary>
+    public AppLog Log { get; init; } = AppLog.Default;
+
+    /// <summary>How the log names a PC by its id: the connection's story's <see cref="DirectStory.Who"/> (review 70 E3).</summary>
+    public Func<string, string>? WhoIs { get; init; }
+
+    /// <summary>The other PC as the log names it: its name and the start of its id, so the log filtered to it shows the line.</summary>
+    public string Who => WhoIs?.Invoke(PeerId) ?? DirectStory.Short(PeerId);
+
     /// <param name="inbox">The receiving side's rules; <see langword="null"/> refuses every file (this PC does not take files).</param>
     public FileTransfers(DirectPeer peer, IDirectInbox? inbox)
     {
@@ -230,7 +240,7 @@ public sealed class FileTransfers : IDisposable
         ArgumentNullException.ThrowIfNull(folder);
         lock (_lock)
         {
-            var mine = _tail.ContinueWith(_ => SendFolderOneAsync(folder, progress, cancellationToken), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+            var mine = _tail.ContinueWith(_ => SendFolderLoggedAsync(folder, progress, cancellationToken), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
             _tail = mine;
             return mine;
         }
@@ -245,7 +255,7 @@ public sealed class FileTransfers : IDisposable
         ArgumentNullException.ThrowIfNull(path);
         lock (_lock)
         {
-            var mine = _tail.ContinueWith(_ => SendOneAsync(path, progress, cancellationToken), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+            var mine = _tail.ContinueWith(_ => SendLoggedAsync(path, progress, cancellationToken), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
             _tail = mine;
             return mine;
         }
@@ -285,12 +295,36 @@ public sealed class FileTransfers : IDisposable
             }
         }
 
-        AppLog.Default.Info("Direct", $"A {(folder ? "folder" : "file")} from {PeerId} was cancelled here");
+        Log.Info("Direct", $"{Who}: the {(folder ? "folder" : "file")} {TransferLog.Quoted(ended?.Name)} arriving was cancelled here");
         Say("cancel", id);
         Report(ended);
     }
 
     public void Dispose() => OnClosed();
+
+    /// <summary>A file sent, with its end line (review 70 E3): how it ended, the bytes that went, how long, the mean rate.</summary>
+    private async Task<FileSendResult> SendLoggedAsync(string path, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        var began = Stopwatch.GetTimestamp();
+        var counted = new Counted(progress);
+        var result = await SendOneAsync(path, counted, cancellationToken).ConfigureAwait(false);
+        TransferLog.SentFile(Log, Who, Path.GetFileName(path), result, counted.Most, Stopwatch.GetElapsedTime(began));
+        return result;
+    }
+
+    /// <summary>
+    /// A folder sent, with its first line (its full path here, files, bytes, links left out) and its end line (files
+    /// answered of its files, their bytes, how long, the mean rate); each file answered has its line on the way.
+    /// </summary>
+    private async Task<FileSendResult> SendFolderLoggedAsync(FolderSend folder, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        var began = Stopwatch.GetTimestamp();
+        TransferLog.SendingFolder(Log, Who, folder);
+        var tally = new FolderTally(folder);
+        var result = await SendFolderOneAsync(folder, tally, progress, cancellationToken).ConfigureAwait(false);
+        TransferLog.SentFolder(Log, Who, folder.Name, result, tally.Files, folder.Files.Count, tally.Bytes, Stopwatch.GetElapsedTime(began));
+        return result;
+    }
 
     private async Task<FileSendResult> SendOneAsync(string path, IProgress<long>? progress, CancellationToken cancellationToken)
     {
@@ -314,6 +348,7 @@ public sealed class FileTransfers : IDisposable
         }
 
         var size = info.Length;
+        TransferLog.SendingFile(Log, Who, info.Name, size);
         if (size > FolderInbox.MaxFileSize)
         {
             return new FileSendResult(FileSendOutcome.TooLarge);
@@ -395,7 +430,7 @@ public sealed class FileTransfers : IDisposable
         }
     }
 
-    private async Task<FileSendResult> SendFolderOneAsync(FolderSend folder, IProgress<long>? progress, CancellationToken cancellationToken)
+    private async Task<FileSendResult> SendFolderOneAsync(FolderSend folder, FolderTally tally, IProgress<long>? progress, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
         {
@@ -412,7 +447,7 @@ public sealed class FileTransfers : IDisposable
             return new FileSendResult(FileSendOutcome.TooOld);
         }
 
-        var outgoing = new Outgoing(FileMessages.NewTransfer());
+        var outgoing = new Outgoing(FileMessages.NewTransfer()) { Tally = tally };
         lock (_lock)
         {
             if (_closed)
@@ -455,7 +490,7 @@ public sealed class FileTransfers : IDisposable
                 }
 
                 var id = FileMessages.NewTransfer();
-                outgoing.Wait(id, file.Size);
+                outgoing.Wait(id, file);
                 var head = new JsonObject
                 {
                     ["type"] = "file", ["transfer"] = id, ["folder"] = outgoing.Id, ["path"] = file.Path, ["name"] = file.Name, ["size"] = file.Size,
@@ -635,7 +670,7 @@ public sealed class FileTransfers : IDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppLog.Default.Debug("Direct", $"A file message to {PeerId} could not be sent: {ex.Message}");
+            Log.Debug("Direct", $"A file message to {Who} could not be sent: {ex.Message}");
             return false;
         }
     }
@@ -648,7 +683,7 @@ public sealed class FileTransfers : IDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppLog.Default.Debug("Direct", $"A file's bytes to {PeerId} could not be sent: {ex.Message}");
+            Log.Debug("Direct", $"A file's bytes to {Who} could not be sent: {ex.Message}");
             return false;
         }
     }
@@ -723,7 +758,7 @@ public sealed class FileTransfers : IDisposable
                 OnCancel(transfer);
                 break;
             default:
-                AppLog.Default.Debug("Direct", $"A message \"{type}\" from {PeerId} is not known to this version and is left alone");
+                Log.Debug("Direct", $"A message \"{type}\" from {Who} is not known to this version and is left alone");
                 break;
         }
     }
@@ -745,9 +780,17 @@ public sealed class FileTransfers : IDisposable
         {
             (outcome ? outgoing.Outcome : outgoing.Answer).TrySetResult(reply);
         }
-        else if (outcome && outgoing.Answered(transfer) && reply.Type != "received")
+        else if (outcome && outgoing.Answered(transfer) is { } file)
         {
-            outgoing.Outcome.TrySetResult(reply); // a file of the folder was not kept: the folder ends (plan 45 WP1)
+            if (reply.Type != "received")
+            {
+                outgoing.Outcome.TrySetResult(reply); // a file of the folder was not kept: the folder ends (plan 45 WP1)
+            }
+            else if (outgoing.Tally is { } tally)
+            {
+                var (number, files) = tally.Received(file.Size);
+                TransferLog.FolderFileSent(Log, Who, tally.Name, number, files, FolderFilePath(file), file.Size);
+            }
         }
 
         // Anything else is for a file or folder this side gave up already.
@@ -780,7 +823,7 @@ public sealed class FileTransfers : IDisposable
         outgoing?.Stopped.TrySetResult(new Reply("cancel", null));
         if (incoming || folder)
         {
-            AppLog.Default.Info("Direct", $"A {(folder ? "folder" : "file")} from {PeerId} was cancelled there");
+            Log.Info("Direct", $"{Who}: the {(folder ? "folder" : "file")} {TransferLog.Quoted(ended?.Name)} arriving was cancelled there");
         }
     }
 
@@ -817,19 +860,21 @@ public sealed class FileTransfers : IDisposable
 
         if (name is not { Length: > 0 and <= FileMessages.MaxNameLength } || size < 0 || !FileMessages.IsHex(sha, 64))
         {
+            Log.Info("Direct", $"{Who}: a file {TransferLog.Quoted(name)} was refused: its name, size or hash is not one this PC takes");
             Say("refuse", transfer!, FileMessages.Bad);
             return;
         }
 
         if (_inbox is null || !_inbox.Receives)
         {
-            AppLog.Default.Info("Direct", $"A file from {PeerId} was refused: this PC does not take files now");
+            Log.Info("Direct", $"{Who}: {TransferLog.Quoted(name)} ({TransferLog.Bytes(size)}) was refused: this PC does not take files now");
             Say("refuse", transfer!, FileMessages.Off);
             return;
         }
 
         if (size > FolderInbox.MaxFileSize)
         {
+            Log.Info("Direct", $"{Who}: {TransferLog.Quoted(name)} ({TransferLog.Bytes(size)}) was refused: over 2 GB");
             Say("refuse", transfer!, FileMessages.TooLarge);
             return;
         }
@@ -838,7 +883,7 @@ public sealed class FileTransfers : IDisposable
         var plain = FolderInbox.PlainName(name); // the log sees the name as the disk would (review 59 S5)
         if (_inbox.FreeBytes(folder) is { } free && !FolderInbox.HasRoom(free, size))
         {
-            AppLog.Default.Warning("Direct", $"\"{plain}\" ({size} bytes) from {PeerId} was refused: {free} bytes free on the drive of {folder}");
+            Log.Warning("Direct", $"\"{plain}\" ({size} bytes) from {Who} was refused: {free} bytes free on the drive of {folder}");
             Say("refuse", transfer!, FileMessages.NoRoom);
             return;
         }
@@ -854,7 +899,7 @@ public sealed class FileTransfers : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            AppLog.Default.Warning("Direct", $"\"{plain}\" from {PeerId} could not be written in {folder}: {ex.Message}");
+            Log.Warning("Direct", $"\"{plain}\" from {Who} could not be written in {folder}: {ex.Message}");
             Say("refuse", transfer!, FileMessages.Disk);
             return;
         }
@@ -872,6 +917,7 @@ public sealed class FileTransfers : IDisposable
             began = BeginArriving(transfer!, Path.GetFileName(incoming.Destination), isFolder: false, 1, size);
         }
 
+        Log.Info("Direct", $"{Who}: {TransferLog.Quoted(plain)} ({TransferLog.Bytes(size)}) is arriving");
         Say("accept", transfer!);
         Report(began);
     }
@@ -926,7 +972,7 @@ public sealed class FileTransfers : IDisposable
         }
         catch (IOException ex)
         {
-            AppLog.Default.Warning("Direct", $"A file from {PeerId} could not be written: {ex.Message}");
+            Log.Warning("Direct", $"A file from {Who} could not be written: {ex.Message}");
             if (incoming.Folder is { } folder)
             {
                 DropFolderIn(); // all or nothing (plan 45 WP1)
@@ -987,7 +1033,7 @@ public sealed class FileTransfers : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AppLog.Default.Warning("Direct", $"A file from {PeerId} could not be delivered as {incoming.Destination}: {ex.Message}");
+            Log.Warning("Direct", $"A file from {Who} could not be delivered as {incoming.Destination}: {ex.Message}");
             reason = FileMessages.Disk;
         }
         finally
@@ -1004,13 +1050,13 @@ public sealed class FileTransfers : IDisposable
         if (reason is not null)
         {
             incoming.Remove();
-            AppLog.Default.Warning("Direct", $"A file from {PeerId} was not kept: {reason}");
+            Log.Warning("Direct", $"A file from {Who} was not kept: {reason}");
             Say("failed", incoming.Id, reason);
             Report(Ending(incoming.Id, ArrivingState.Failed));
             return;
         }
 
-        AppLog.Default.Info("Direct", $"Received \"{Path.GetFileName(incoming.Destination)}\" ({incoming.Size} bytes) from {PeerId} directly{(marked ? string.Empty : ", not marked as downloaded")}");
+        Log.Info("Direct", $"Received \"{Path.GetFileName(incoming.Destination)}\" ({incoming.Size} bytes) from {Who} directly{(marked ? string.Empty : ", not marked as downloaded")}");
         Say("received", incoming.Id);
         Report(Ending(incoming.Id, ArrivingState.Done));
         _inbox!.Delivered(incoming.Destination, PeerId, marked, incoming.FellBackFrom);
@@ -1053,12 +1099,13 @@ public sealed class FileTransfers : IDisposable
 
         if (reason is not null)
         {
-            AppLog.Default.Warning("Direct", $"A folder from {PeerId} was not kept: a file of it ended with {reason}");
+            Log.Warning("Direct", $"A folder from {Who} was not kept: a file of it ended with {reason}");
             Say("failed", folder.Id, reason);
             return;
         }
 
         Say("received", incoming.Id);
+        TransferLog.FolderFileReceived(Log, Who, folder.Name, folder.Arrived, folder.Files, Path.GetRelativePath(folder.Part, incoming.Destination).Replace('\\', '/'), incoming.Size);
     }
 
     private void OnFolder(JsonObject message, string? transfer)
@@ -1088,13 +1135,14 @@ public sealed class FileTransfers : IDisposable
 
         if (name is not { Length: > 0 and <= FileMessages.MaxNameLength } || files < 0 || size < 0)
         {
+            Log.Info("Direct", $"{Who}: a folder {TransferLog.Quoted(name)} was refused: its name or size is not one this PC takes");
             Say("refuse", transfer!, FileMessages.Bad);
             return;
         }
 
         if (_inbox is null || !_inbox.Receives)
         {
-            AppLog.Default.Info("Direct", $"A folder from {PeerId} was refused: this PC does not take files now");
+            Log.Info("Direct", $"{Who}: the folder {TransferLog.Quoted(name)} ({files} files, {TransferLog.Bytes(size)}) was refused: this PC does not take files now");
             Say("refuse", transfer!, FileMessages.Off);
             return;
         }
@@ -1102,7 +1150,7 @@ public sealed class FileTransfers : IDisposable
         var plain = FolderInbox.PlainName(name);
         if (files > FolderSend.MaxFiles || size > FolderSend.MaxSize)
         {
-            AppLog.Default.Info("Direct", $"The folder \"{plain}\" ({files} files, {size} bytes) from {PeerId} was refused: over the limits");
+            Log.Info("Direct", $"{Who}: the folder {TransferLog.Quoted(plain)} ({files} files, {TransferLog.Bytes(size)}) was refused: over the limits");
             Say("refuse", transfer!, FileMessages.TooLarge);
             return;
         }
@@ -1110,7 +1158,7 @@ public sealed class FileTransfers : IDisposable
         var (target, fellBackFrom) = _inbox.Target();
         if (_inbox.FreeBytes(target) is { } free && !FolderInbox.HasRoom(free, size))
         {
-            AppLog.Default.Warning("Direct", $"The folder \"{plain}\" ({size} bytes) from {PeerId} was refused: {free} bytes free on the drive of {target}");
+            Log.Warning("Direct", $"The folder \"{plain}\" ({size} bytes) from {Who} was refused: {free} bytes free on the drive of {target}");
             Say("refuse", transfer!, FileMessages.NoRoom);
             return;
         }
@@ -1123,7 +1171,7 @@ public sealed class FileTransfers : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            AppLog.Default.Warning("Direct", $"The folder \"{plain}\" from {PeerId} could not be made in {target}: {ex.Message}");
+            Log.Warning("Direct", $"The folder \"{plain}\" from {Who} could not be made in {target}: {ex.Message}");
             Say("refuse", transfer!, FileMessages.Disk);
             return;
         }
@@ -1140,7 +1188,7 @@ public sealed class FileTransfers : IDisposable
             began = BeginArriving(transfer!, plain, isFolder: true, (int)files, size);
         }
 
-        AppLog.Default.Info("Direct", $"The folder \"{plain}\" ({files} files, {size} bytes) from {PeerId} is arriving");
+        Log.Info("Direct", $"The folder \"{plain}\" ({files} files, {size} bytes) from {Who} is arriving");
         Say("accept", transfer!);
         Report(began);
     }
@@ -1215,7 +1263,7 @@ public sealed class FileTransfers : IDisposable
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
                         {
-                            AppLog.Default.Warning("Direct", $"A file of a folder from {PeerId} could not be written: {ex.Message}");
+                            Log.Warning("Direct", $"A file of a folder from {Who} could not be written: {ex.Message}");
                             failed = FileMessages.Disk;
                         }
 
@@ -1238,7 +1286,7 @@ public sealed class FileTransfers : IDisposable
         }
         else if (failed is not null)
         {
-            AppLog.Default.Warning("Direct", $"A folder from {PeerId} was not kept: a file of it was refused ({failed})");
+            Log.Warning("Direct", $"A folder from {Who} was not kept: a file of it was refused ({failed})");
             Say("failed", folderId!, failed);
         }
     }
@@ -1284,20 +1332,20 @@ public sealed class FileTransfers : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AppLog.Default.Warning("Direct", $"A folder from {PeerId} could not be given its name: {ex.Message}");
+            Log.Warning("Direct", $"A folder from {Who} could not be given its name: {ex.Message}");
             reason = FileMessages.Disk;
         }
 
         if (reason is not null)
         {
             folder.Remove();
-            AppLog.Default.Warning("Direct", $"A folder from {PeerId} was not kept: {reason} ({folder.Arrived} of {folder.Files} files)");
+            Log.Warning("Direct", $"A folder from {Who} was not kept: {reason} ({folder.Arrived} of {folder.Files} files)");
             Say("failed", folder.Id, reason);
             Report(Ending(folder.Id, ArrivingState.Failed));
             return;
         }
 
-        AppLog.Default.Info("Direct", $"Received the folder \"{Path.GetFileName(final)}\" ({folder.Files} files, {folder.Size} bytes) from {PeerId} directly{(folder.AllMarked ? string.Empty : ", not all marked as downloaded")}");
+        Log.Info("Direct", $"Received the folder \"{Path.GetFileName(final)}\" ({folder.Files} files, {folder.Size} bytes) from {Who} directly{(folder.AllMarked ? string.Empty : ", not all marked as downloaded")}");
         Say("received", folder.Id);
         Report(Ending(folder.Id, ArrivingState.Done));
         _inbox!.DeliveredFolder(final!, folder.Files, PeerId, folder.AllMarked, folder.FellBackFrom);
@@ -1306,7 +1354,7 @@ public sealed class FileTransfers : IDisposable
     /// <summary>The other PC broke the protocol: the connection closes, and with it what was arriving.</summary>
     private void Break(string what)
     {
-        AppLog.Default.Warning("Direct", $"The connection to {PeerId} is closed: it sent {what}");
+        Log.Warning("Direct", $"The connection to {Who} is closed: it sent {what}");
         _peer.Close(DirectEnd.BrokeRules);
         OnClosed(); // at once, whatever the link's own Closed does
     }
@@ -1461,6 +1509,67 @@ public sealed class FileTransfers : IDisposable
         public Arriving Now(ArrivingState state, long sequence) => new(Transfer, name, isFolder, Files, FilesDone, Size, Bytes, state, sequence);
     }
 
+    /// <summary>The files of a folder the other PC said it kept, and their bytes (review 70 E3).</summary>
+    private sealed class FolderTally(FolderSend folder)
+    {
+        private readonly object _lock = new();
+        private int _files;
+        private long _bytes;
+
+        public string Name => folder.Name;
+
+        public int Files
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _files;
+                }
+            }
+        }
+
+        public long Bytes
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _bytes;
+                }
+            }
+        }
+
+        /// <summary>One more kept there: its number, of the folder's files.</summary>
+        public (int Number, int Of) Received(long size)
+        {
+            lock (_lock)
+            {
+                _files++;
+                _bytes += size;
+                return (_files, folder.Files.Count);
+            }
+        }
+    }
+
+    /// <summary>The bytes reported so far, the most of them, passed on.</summary>
+    private sealed class Counted(IProgress<long>? inner) : IProgress<long>
+    {
+        private long _most;
+
+        public long Most => Interlocked.Read(ref _most);
+
+        public void Report(long value)
+        {
+            long seen;
+            while (value > (seen = Interlocked.Read(ref _most)) && Interlocked.CompareExchange(ref _most, value, seen) != seen)
+            {
+            }
+
+            inner?.Report(value);
+        }
+    }
+
     private sealed class Outgoing(string id)
     {
         public string Id { get; } = id;
@@ -1474,31 +1583,34 @@ public sealed class FileTransfers : IDisposable
         /// <summary>Stopped (closed, cancelled), or the other PC already said how it ended (it failed while the bytes went).</summary>
         public bool IsOver => Stopped.Task.IsCompleted || Outcome.Task.IsCompleted;
 
-        private readonly Dictionary<string, long> _unanswered = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, FolderFile> _unanswered = new(StringComparer.Ordinal);
         private long _unansweredBytes;
 
+        /// <summary>A folder's files answered so far, for its log lines (review 70 E3); none for a lone file.</summary>
+        public FolderTally? Tally { get; init; }
+
         /// <summary>A folder's file went: it waits for its <c>received</c>.</summary>
-        public void Wait(string file, long size)
+        public void Wait(string id, FolderFile file)
         {
             lock (_unanswered)
             {
-                _unanswered[file] = size;
-                _unansweredBytes += size;
+                _unanswered[id] = file;
+                _unansweredBytes += file.Size;
             }
         }
 
-        /// <summary>A folder's file was answered; false when it is not one of this folder's waiting.</summary>
-        public bool Answered(string file)
+        /// <summary>A folder's file was answered: which one; null when it is not one of this folder's waiting.</summary>
+        public FolderFile? Answered(string id)
         {
             lock (_unanswered)
             {
-                if (!_unanswered.Remove(file, out var size))
+                if (!_unanswered.Remove(id, out var file))
                 {
-                    return false;
+                    return null;
                 }
 
-                _unansweredBytes -= size;
-                return true;
+                _unansweredBytes -= file.Size;
+                return file;
             }
         }
 

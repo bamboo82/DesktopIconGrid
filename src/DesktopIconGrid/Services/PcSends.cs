@@ -117,8 +117,8 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
 
         if (receiving.Current() is { } inbox && await TakesFilesAsync(inbox, peerId))
         {
-            AppLog.Default.Info("Direct", $"{shownName} is not online: {files.Count} file(s) go through the sync place");
-            var (sent, failed) = await Task.Run(() => SendToDeviceHandler.SendAsync(inbox, peerId, files));
+            AppLog.Default.Info("Direct", $"{TransferLog.Who(shownName, peerId)} is not online: {files.Count} file(s) go through the sync place (their lines are the category Inbox's)");
+            var (sent, failed) = await Task.Run(() => SendToDeviceHandler.SendAsync(inbox, peerId, files, shownName));
             problems.AddRange(failed);
             if (sent > 0)
             {
@@ -150,7 +150,7 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
 
             if (!transfers.TakesFolders)
             {
-                AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\" was not sent: {shownName} has a version that takes no folder");
+                AppLog.Default.Info("Direct", $"{transfers.Who}: the folder {TransferLog.Quoted(path)} was not sent: its version takes no folder");
                 problems.Add($"{NameOf(path)}: {Strings.Computer_ProblemFolderOld}");
                 continue;
             }
@@ -158,21 +158,17 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
             try
             {
                 var folder = await Task.Run(() => FolderSend.Walk(path));
-                if (FolderProblem(path, folder) is { } problem)
+                if (FolderProblem(path, folder, transfers.Who) is { } problem)
                 {
                     problems.Add(problem);
                     continue;
-                }
-
-                if (folder.Skipped > 0)
-                {
-                    AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\": {folder.Skipped} link(s) or junction(s) in it are not sent");
                 }
 
                 items.Add((path, folder, folder.Size));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
+                AppLog.Default.Info("Direct", $"{transfers.Who}: the folder {TransferLog.Quoted(path)} was not sent: it could not be read whole ({ex.Message})");
                 problems.Add($"{NameOf(path)}: {ex.Message}");
             }
         }
@@ -227,9 +223,7 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
                     Shown!.EndSending(row, result.Outcome);
                 }
 
-                sending.Done = before + size;
-                var reason = result.Reason is null ? string.Empty : $" ({(result.FromThere ? Printable(result.Reason) : result.Reason)})";
-                AppLog.Default.Info("Direct", $"{(folder is null ? string.Empty : $"The folder ({folder.Files.Count} files) ")}\"{name}\" to {shownName}: {result.Outcome}{reason}");
+                sending.Done = before + size; // its lines, start and end, are the engine's (review 70 E3)
                 if (result.Outcome == FileSendOutcome.Sent)
                 {
                     sent.Add((path, folder));
@@ -263,17 +257,17 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
     /// arrive as an empty folder without a word (review 70 E2). A folder with nothing in it at all goes, and its notice
     /// says it was empty (<see cref="SentNotice"/>).
     /// </summary>
-    internal static string? FolderProblem(string path, FolderSend folder)
+    internal static string? FolderProblem(string path, FolderSend folder, string who)
     {
         if (folder.Over is { } over)
         {
-            AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\" was not sent: over the limit of {over}");
+            AppLog.Default.Info("Direct", $"{who}: the folder {TransferLog.Quoted(path)} was not sent: over the limit of {over}");
             return $"{NameOf(path)}: {LimitProblem(over)}";
         }
 
         if (folder.Files.Count == 0 && folder.Skipped > 0)
         {
-            AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\" was not sent: it holds only links ({folder.Skipped}), which are not sent");
+            AppLog.Default.Info("Direct", $"{who}: the folder {TransferLog.Quoted(path)} was not sent: it holds only links ({folder.Skipped}), which are not sent");
             return string.Format(Strings.Computer_OnlyLinks, NameOf(path));
         }
 
@@ -410,11 +404,7 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
     }
 
     /// <summary>Another PC's text as the log may hold it: printable ASCII only, at most 40 characters.</summary>
-    internal static string Printable(string? text)
-    {
-        var kept = new string((text ?? string.Empty).Where(c => c is >= ' ' and <= '~').ToArray());
-        return kept.Length <= 40 ? kept : kept[..40];
-    }
+    internal static string Printable(string? text) => TransferLog.FromThere(text);
 
     /// <summary>One file by its name, several by how many.</summary>
     internal static string What(IReadOnlyList<string> files, int sent) =>

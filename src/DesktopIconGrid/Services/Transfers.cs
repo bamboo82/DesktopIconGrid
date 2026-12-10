@@ -30,7 +30,7 @@ public interface ITransfersView
 /// <remarks>Used on the dispatcher's thread; <see cref="Watch"/> brings what arrives there.</remarks>
 public sealed class Transfers : IDisposable
 {
-    /// <summary>Now, for the 2 s, the 3 s and the rate (tests set it).</summary>
+    /// <summary>Now, for the 3 s and the rate (tests set it).</summary>
     internal static Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
 
     /// <summary>How often the rows are shown again while any is there: the rate and the time left move on.</summary>

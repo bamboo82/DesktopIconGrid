@@ -42,14 +42,18 @@ public sealed class FolderSend
     /// <summary>The first version that takes a folder (its <c>hello</c> says it).</summary>
     public static readonly Version FirstVersion = new(0, 20, 0);
 
-    private FolderSend(string name, IReadOnlyList<FolderFile> files, long size, FolderLimit? over, int skipped)
+    private FolderSend(string root, string name, IReadOnlyList<FolderFile> files, long size, FolderLimit? over, int skipped)
     {
+        Root = root;
         Name = name;
         Files = files;
         Size = size;
         Over = over;
         Skipped = skipped;
     }
+
+    /// <summary>The folder's full path on this PC, for this PC's own log only (review 70 E3).</summary>
+    public string Root { get; }
 
     /// <summary>The folder's own name, as the other PC gets it.</summary>
     public string Name { get; }
@@ -124,7 +128,7 @@ public sealed class FolderSend
                     : null;
                 if (over is not null)
                 {
-                    return new FolderSend(name, files, size, over, skipped);
+                    return new FolderSend(root.FullName, name, files, size, over, skipped);
                 }
 
                 files.Add(new FolderFile(file.FullName, string.Join('/', between), file.Name, file.Length));
@@ -138,7 +142,7 @@ public sealed class FolderSend
             }
         }
 
-        return new FolderSend(name, files, size, null, skipped);
+        return new FolderSend(root.FullName, name, files, size, null, skipped);
     }
 
     /// <summary>

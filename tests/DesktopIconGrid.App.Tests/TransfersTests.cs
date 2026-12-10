@@ -16,8 +16,9 @@ using DesktopIconGrid.Views;
 namespace DesktopIconGrid.App.Tests;
 
 /// <summary>
-/// 0.20.0 plan 45 WP3: the Transfers window. It appears once a transfer has run 2 s, without taking the focus, at the
-/// lower right of the work area 12 units from its edges, and goes 3 s after the last row ended; a row says its way, its
+/// 0.20.0 plan 45 WP3: the Transfers window. It appears at once when a transfer begins (review 70 E4), without taking the
+/// focus, at the lower right of the work area 12 units from its edges, and goes 3 s after the last row ended, so one
+/// that ends within 100 ms is seen for its 3 s; a row says its way, its
 /// name and how far, and its ✕ gives up that one alone; four rows in sight, then it scrolls; its own ✕ hides it while
 /// the transfers go on; with the setting off nothing shows.
 /// </summary>
@@ -97,7 +98,7 @@ public sealed class TransfersTests(WpfThread wpf)
     }
 
     [Fact]
-    public void The_window_appears_after_two_seconds_without_taking_the_focus_at_the_lower_right_and_goes_three_seconds_after_the_last_row()
+    public void The_window_appears_at_once_without_taking_the_focus_at_the_lower_right_and_goes_three_seconds_after_the_last_row()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -117,13 +118,9 @@ public sealed class TransfersTests(WpfThread wpf)
                 var hadFocus = focus.IsActive;
 
                 var key = transfers.BeginSending("laptop-id", "Laptop", "big.iso", false, 1, 1_000_000, () => { });
-                at(1.9);
-                transfers.Refresh();
-                Assert.Null(window); // not before its 2 s
-
+                Assert.NotNull(window); // at its start, 0 s (review 70 E4)
                 at(2);
                 transfers.Refresh();
-                Assert.NotNull(window);
                 Assert.True(window!.IsVisible);
                 Assert.True(window.Topmost);
                 Assert.False(window.ShowInTaskbar);
@@ -156,6 +153,22 @@ public sealed class TransfersTests(WpfThread wpf)
                 transfers.Refresh();
                 Assert.False(window.IsVisible); // 3 s after the last row ended
                 Assert.False(transfers.IsPresented);
+
+                // One that ends within 100 ms (a zip over the LAN, an empty folder) is seen for its 3 s, with how it ended.
+                at(10);
+                var quick = transfers.BeginSending("laptop-id", "Laptop", "a.zip", false, 1, 100, () => { });
+                Assert.True(window.IsVisible);
+                at(10.1);
+                transfers.EndSending(quick, FileSendOutcome.Sent);
+                Assert.True(window.IsVisible);
+                Assert.Equal(Strings.Transfers_Done, window.Shown.Single().Line.Split(" · ")[^1]);
+                Assert.False(window.IsActive, "the Transfers window took the focus");
+                at(13.05);
+                transfers.Refresh();
+                Assert.True(window.IsVisible);
+                at(13.1);
+                transfers.Refresh();
+                Assert.False(window.IsVisible);
             }
             finally
             {

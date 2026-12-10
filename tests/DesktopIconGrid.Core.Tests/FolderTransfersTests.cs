@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Sync;
 using DesktopIconGrid.Core.Sync.Direct;
 
@@ -19,6 +21,11 @@ public sealed class FolderTransfersTests : IDisposable
 
     private readonly string _root = Directory.CreateTempSubdirectory("dig-folders-").FullName;
     private readonly List<MemoryPeerLink> _links = [];
+    private readonly AppLog _log = new(capacity: 10_000);
+
+    /// <summary>The transfers' lines at <paramref name="level"/> exactly (review 70 E3).</summary>
+    private List<string> Lines(LogLevel level) =>
+        _log.Snapshot().Where(entry => entry.Category == "Direct" && entry.Level == level).Select(entry => entry.Message).ToList();
 
     public void Dispose()
     {
@@ -45,8 +52,8 @@ public sealed class FolderTransfersTests : IDisposable
         var low = new DirectPeer(lowLink, Low, High, Session, now.AddMinutes(1), () => DateTimeOffset.UtcNow, "0.20.0");
         var high = new DirectPeer(highLink, High, Low, Session, now.AddMinutes(1), () => DateTimeOffset.UtcNow, version);
         var inbox = new FileTransfersTests.FakeInbox(Path.Combine(_root, "in"));
-        var sender = new FileTransfers(low, null);
-        var receiver = withReceiver ? new FileTransfers(high, inbox) : null;
+        var sender = new FileTransfers(low, null) { Log = _log, WhoIs = FileTransfersTests.Name };
+        var receiver = withReceiver ? new FileTransfers(high, inbox) { Log = _log, WhoIs = FileTransfersTests.Name } : null;
         lowLink.Open();
         Assert.True(low.IsOnline && high.IsOnline);
         return new Pcs(lowLink, highLink, low, high, sender, receiver, inbox);
@@ -546,6 +553,85 @@ public sealed class FolderTransfersTests : IDisposable
         var file = Path.Combine(MakeTree("Lone", ("data.csv", 20)), "data.csv");
         Assert.Equal(FileSendOutcome.Sent, (await pcs.Sender.SendAsync(file, null, CancellationToken.None)).Outcome);
         Assert.True(File.Exists(Path.Combine(pcs.Inbox.Folder, "data (2).csv")));
+    }
+
+    [Fact]
+    public async Task A_folder_of_three_files_has_a_start_line_a_line_for_each_file_and_an_end_line_on_both_sides()
+    {
+        // Review 70 E3: up to 50 files, each file's line is Info.
+        var tree = MakeTree("Three", ("a.txt", 10), ("sub/b.txt", 20), ("sub/deep/c.txt", 30));
+        var pcs = Connect();
+        Assert.Equal(FileSendOutcome.Sent, (await pcs.Sender.SendFolderAsync(FolderSend.Walk(tree), null, CancellationToken.None)).Outcome);
+
+        const string ToLaptop = "Laptop (eeeeeeee)";
+        const string FromStudy = "Study (11111111)";
+        var info = Lines(LogLevel.Info);
+        var sent = info.Where(line => line.StartsWith(ToLaptop, StringComparison.Ordinal)).ToList();
+        Assert.Equal($"{ToLaptop}: sending the folder \"Three\" (\"{tree}\"): 3 files, 60 bytes", sent[0]); // its full path here
+        Assert.Equal(
+            [
+                $"{ToLaptop}: the folder \"Three\": file 1 of 3 received there: \"a.txt\" (10 bytes)",
+                $"{ToLaptop}: the folder \"Three\": file 2 of 3 received there: \"sub/b.txt\" (20 bytes)",
+                $"{ToLaptop}: the folder \"Three\": file 3 of 3 received there: \"sub/deep/c.txt\" (30 bytes)",
+            ],
+            sent[1..4]);
+        Assert.Matches(@"^Laptop \(eeeeeeee\): the folder ""Three"": sent: 3 of 3 files, 60 bytes in \d+\.\d s, \d+(\.\d)? (B|KB|MB|GB)/s$", sent[4]);
+        Assert.Equal(5, sent.Count);
+
+        var received = info.Where(line => line.Contains(FromStudy, StringComparison.Ordinal)).ToList();
+        Assert.Equal(
+            [
+                $"The folder \"Three\" (3 files, 60 bytes) from {FromStudy} is arriving",
+                $"{FromStudy}: the folder \"Three\" arriving: file 1 of 3 kept: \"a.txt\" (10 bytes)",
+                $"{FromStudy}: the folder \"Three\" arriving: file 2 of 3 kept: \"sub/b.txt\" (20 bytes)",
+                $"{FromStudy}: the folder \"Three\" arriving: file 3 of 3 kept: \"sub/deep/c.txt\" (30 bytes)",
+                $"Received the folder \"Three\" (3 files, 60 bytes) from {FromStudy} directly",
+            ],
+            received);
+        Assert.Empty(Lines(LogLevel.Debug));
+    }
+
+    [Fact]
+    public async Task A_folder_of_120_files_has_its_files_lines_at_debug_and_an_info_line_at_100()
+    {
+        // Review 70 E3: past 50 files each file's line is Debug, and an Info line comes every 100 files.
+        var files = Enumerable.Range(0, 120).Select(i => (i < 40 ? $"f{i:D3}.txt" : i < 80 ? $"one/f{i:D3}.txt" : $"one/two/f{i:D3}.txt", 1)).ToArray();
+        var tree = MakeTree("Many", files);
+        var pcs = Connect();
+        var walk = FolderSend.Walk(tree);
+        Assert.Equal(FileSendOutcome.Sent, (await pcs.Sender.SendFolderAsync(walk, null, CancellationToken.None)).Outcome);
+
+        var debug = Lines(LogLevel.Debug);
+        var sentFiles = debug.Where(line => line.StartsWith("Laptop (eeeeeeee): the folder \"Many\": file ", StringComparison.Ordinal)).ToList();
+        var keptFiles = debug.Where(line => line.StartsWith("Study (11111111): the folder \"Many\" arriving: file ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(120, sentFiles.Count);
+        Assert.Equal(120, keptFiles.Count);
+        Assert.Equal("Laptop (eeeeeeee): the folder \"Many\": file 120 of 120 received there: \"one/two/f119.txt\" (1 byte)", sentFiles[^1]);
+        Assert.Equal("Study (11111111): the folder \"Many\" arriving: file 41 of 120 kept: \"one/f040.txt\" (1 byte)", keptFiles[40]);
+
+        var info = Lines(LogLevel.Info);
+        Assert.DoesNotContain(info, line => line.Contains(" received there: ", StringComparison.Ordinal) || line.Contains(" kept: ", StringComparison.Ordinal));
+        Assert.Equal(["Laptop (eeeeeeee): the folder \"Many\": 100 of 120 files"], info.Where(line => line.EndsWith(" of 120 files", StringComparison.Ordinal) && line.StartsWith("Laptop", StringComparison.Ordinal)));
+        Assert.Equal(["Study (11111111): the folder \"Many\" arriving: 100 of 120 files"], info.Where(line => line.EndsWith(" of 120 files", StringComparison.Ordinal) && line.StartsWith("Study", StringComparison.Ordinal)));
+        Assert.Contains($"Laptop (eeeeeeee): sending the folder \"Many\" (\"{tree}\"): 120 files, 120 bytes", info);
+        Assert.Contains(info, line => line.StartsWith("Laptop (eeeeeeee): the folder \"Many\": sent: 120 of 120 files, 120 bytes in ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_folder_cancelled_here_ends_with_its_line_and_the_files_answered()
+    {
+        var tree = MakeTree("Stopped", ("a.bin", 200_000), ("b.bin", 200_000));
+        var pcs = Connect();
+        pcs.LowLink.Buffered = FileMessages.HoldBackAbove + 1; // the channel is full: the sender holds back
+        using var cancel = new CancellationTokenSource();
+        var sending = pcs.Sender.SendFolderAsync(FolderSend.Walk(tree), null, cancel.Token);
+        Assert.True(Until(() => pcs.Receiver!.IsReceiving));
+        cancel.Cancel();
+        Assert.Equal(FileSendOutcome.Cancelled, (await sending).Outcome);
+
+        var info = Lines(LogLevel.Info);
+        Assert.Contains(info, line => line.StartsWith("Laptop (eeeeeeee): the folder \"Stopped\": cancelled here: 0 of 2 files, 0 bytes in ", StringComparison.Ordinal));
+        Assert.Contains("Study (11111111): the folder \"Stopped\" arriving was cancelled there", info);
     }
 
     [Fact]

@@ -725,7 +725,7 @@ public sealed class DirectService : IDirectActions, IDisposable
     {
         _entries[entry.Id] = entry;
         var peer = entry.Peer;
-        entry.Files = new FileTransfers(peer, Inbox); // before the channel opens: no file message comes before it
+        entry.Files = new FileTransfers(peer, Inbox) { WhoIs = _story.Who }; // before the channel opens: no file message comes before it
         FilesMade?.Invoke(this, entry.Files);
         peer.Link.Opened += (_, _) => _story.ChannelOpen(entry.Id); // L4: before the hello
         peer.OnlineChanged += (_, _) => _dispatcher.InvokeAsync(() => OnPeerOnlineChanged(entry), DispatcherPriority.Normal);

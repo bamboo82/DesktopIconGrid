@@ -108,13 +108,13 @@ public enum TransferState
 
 /// <summary>
 /// What the Transfers window shows and when (0.20.0 plan 45 WP3), without a window: rows in the order they began; it is to
-/// be shown once a transfer has run <see cref="ShowAfter"/> and has not ended, and until <see cref="KeepEnded"/> after
-/// the last row ended, each ended row showing how it ended for that long; the window's ✕ (<see cref="Dismiss"/>) hides it
-/// until every row went and a new one begins. Used on one thread.
+/// be shown at once, from the first row's start (review 70 E4: a transfer over the LAN often ends within a second, and a
+/// window that waited for it never came), and until <see cref="KeepEnded"/> after the last row ended, each ended row
+/// showing how it ended for that long, so the shortest transfer is seen for <see cref="KeepEnded"/>; the window's ✕
+/// (<see cref="Dismiss"/>) hides it until every row went and a new one begins. Used on one thread.
 /// </summary>
 public sealed class TransferBoard
 {
-    public static readonly TimeSpan ShowAfter = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan KeepEnded = TimeSpan.FromSeconds(3);
 
     /// <summary>The span the rate is measured over.</summary>
@@ -124,7 +124,6 @@ public sealed class TransferBoard
     public static readonly TimeSpan RateAfter = TimeSpan.FromSeconds(1);
 
     private readonly List<TransferRow> _rows = [];
-    private bool _shown;
     private bool _dismissed;
 
     /// <summary>The rows to show now, in the order they began: running ones, and ended ones for <see cref="KeepEnded"/>.</summary>
@@ -241,26 +240,20 @@ public sealed class TransferBoard
 
         if (_rows.Count == 0)
         {
-            _shown = false;
             _dismissed = false; // the next transfer shows again
             return false;
         }
 
-        if (!_shown && _rows.Any(row => row.State == TransferState.Running && now - row.Started >= ShowAfter))
-        {
-            _shown = true;
-        }
-
-        return _shown && !_dismissed;
+        return !_dismissed; // from the first row's start, an ended one included
     }
 
-    /// <summary>When something shown changes next without a new message: a row reaching its 2 s, or its 3 s after it ended.</summary>
+    /// <summary>When something shown changes next without a new message: a row's 3 s after it ended.</summary>
     public DateTimeOffset? NextChange(DateTimeOffset now)
     {
         DateTimeOffset? next = null;
         foreach (var row in _rows)
         {
-            var at = row.Ended is { } ended ? ended + KeepEnded : !_shown ? row.Started + ShowAfter : (DateTimeOffset?)null;
+            var at = row.Ended is { } ended ? ended + KeepEnded : (DateTimeOffset?)null;
             if (at is { } when && when > now && (next is null || when < next))
             {
                 next = when;

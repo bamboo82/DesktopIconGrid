@@ -288,6 +288,16 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
             Assert.Equal([string.Format(Strings.Computer_SentDirect, string.Format(Strings.Computer_Items, 2), "Laptop")], dialogs.Shown.Select(notice => notice.Message));
             Assert.Contains(-1, changes); // it ended
             Assert.True(Holds(() => sends!.Sending(b.Id) is null));
+
+            // Review 70 E3: the engine's lines name the other PC as the story does, so the log filtered to it shows them.
+            var toLaptop = $"Laptop ({DirectStory.Short(b.Id.ToLowerInvariant())})";
+            var fromStudy = $"Study ({DirectStory.Short(a.Id.ToLowerInvariant())})";
+            var logged = DesktopIconGrid.Core.Diagnostics.AppLog.Default.Snapshot().Where(entry => entry.Category == "Direct").Select(entry => entry.Message).ToList();
+            Assert.Contains($"{toLaptop}: sending \"five.bin\" (5,242,880 bytes)", logged);
+            Assert.Contains(logged, line => line.StartsWith($"{toLaptop}: \"five.bin\": sent: 5,242,880 bytes in ", StringComparison.Ordinal));
+            Assert.Contains($"{toLaptop}: sending the folder \"a folder\" (\"{folder}\"): 2 files, 300,003 bytes", logged);
+            Assert.Contains(logged, line => line.StartsWith($"{toLaptop}: the folder \"a folder\": sent: 2 of 2 files, 300,003 bytes in ", StringComparison.Ordinal));
+            Assert.Contains($"{fromStudy}: the folder \"a folder\" arriving: file 2 of 2 kept: \"inner/deeper/photo.jpg\" (300,000 bytes)", logged);
             Assert.True(Holds(() => a.Service!.IsOnline(b.Id))); // and the connection stays
 
             // A row each way for the file and the folder, ended Done (kept 3 s after they ended).
@@ -486,12 +496,12 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
 
         var links = FolderSend.Walk(onlyLinks);
         Assert.Equal((0, 1), (links.Files.Count, links.Skipped));
-        Assert.Equal(string.Format(Strings.Computer_OnlyLinks, "Links"), PcSends.FolderProblem(onlyLinks, links)); // not sent
+        Assert.Equal(string.Format(Strings.Computer_OnlyLinks, "Links"), PcSends.FolderProblem(onlyLinks, links, "Laptop (aaaaaaaa)")); // not sent
         var withSome = FolderSend.Walk(some);
         Assert.Equal((1, 1), (withSome.Files.Count, withSome.Skipped));
-        Assert.Null(PcSends.FolderProblem(some, withSome));
+        Assert.Null(PcSends.FolderProblem(some, withSome, "Laptop (aaaaaaaa)"));
         var none = FolderSend.Walk(empty);
-        Assert.Null(PcSends.FolderProblem(empty, none)); // a folder with nothing in it at all still goes
+        Assert.Null(PcSends.FolderProblem(empty, none, "Laptop (aaaaaaaa)")); // a folder with nothing in it at all still goes
 
         Assert.Equal(
             string.Join("\n",

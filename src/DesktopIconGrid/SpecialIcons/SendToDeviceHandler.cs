@@ -5,6 +5,7 @@ using DesktopIconGrid.Core.Launching;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Core.SpecialIcons;
 using DesktopIconGrid.Core.Sync;
+using DesktopIconGrid.Core.Sync.Direct;
 using DesktopIconGrid.Resources;
 using DesktopIconGrid.Services;
 using DesktopIconGrid.ViewModels;
@@ -204,15 +205,26 @@ public sealed class SendToDeviceHandler(
         return problems.Count == 0 ? LaunchResult.Started : LaunchResult.Failure(string.Join("\n", problems));
     }
 
-    internal static async Task<(int Sent, List<string> Problems)> SendAsync(IInbox mine, string target, IReadOnlyList<string> paths)
+    /// <summary>
+    /// Puts each file into <paramref name="target"/>'s inbox in the sync place; each has its log line, in the category
+    /// Inbox, with that PC's name and the start of its id (review 70 E3): its name, bytes and the name it has there, or
+    /// why it was not sent.
+    /// </summary>
+    internal static async Task<(int Sent, List<string> Problems)> SendAsync(IInbox mine, string target, IReadOnlyList<string> paths, string? targetName = null)
     {
         var sent = 0;
         var problems = new List<string>();
+        var who = TransferLog.Who(targetName, target);
+        var place = mine is FolderInbox ? "the sync folder" : "Google Drive";
         foreach (var path in paths)
         {
             try
             {
-                await mine.SendAsync(target, path, CancellationToken.None).ConfigureAwait(false);
+                var began = System.Diagnostics.Stopwatch.GetTimestamp();
+                var there = await mine.SendAsync(target, path, CancellationToken.None).ConfigureAwait(false);
+                var took = System.Diagnostics.Stopwatch.GetElapsedTime(began);
+                var bytes = SizeOf(path);
+                AppLog.Default.Info("Inbox", $"{who}: {TransferLog.Quoted(Path.GetFileName(path))} ({TransferLog.Bytes(bytes)}) put in its inbox in {place} as {TransferLog.Quoted(there)} in {DirectStory.Seconds(took)}");
                 sent++;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DriveException or System.Net.Http.HttpRequestException)
@@ -228,11 +240,24 @@ public sealed class SendToDeviceHandler(
                     }
                     : ex.Message;
                 problems.Add($"{Path.GetFileName(path.TrimEnd('\\'))}: {reason}");
-                AppLog.Default.Warning("Inbox", $"\"{path}\" was not sent: {ex.Message}");
+                AppLog.Default.Warning("Inbox", $"{who}: {TransferLog.Quoted(path)} was not sent through the sync place: {ex.Message}");
             }
         }
 
         return (sent, problems);
+    }
+
+    /// <summary>A file's bytes for its log line; 0 when it cannot be read now (gone since it was sent).</summary>
+    private static long SizeOf(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return 0;
+        }
     }
 
     /// <summary>

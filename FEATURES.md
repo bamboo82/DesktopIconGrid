@@ -715,9 +715,9 @@ first line, is cut with `…` at its own size (0.11.0).
       across (review 68 C2). ✕ at its right (*Cancel*) gives up that file or
       folder alone: a sending row's own cancel (the Computer window's *Cancel* still gives up all that goes to the PC),
       a receiving row's `CancelIncoming(transfer)`, which leaves another transfer alone. Rows in the order they began.
-    - **When:** it appears once a transfer has run 2 s and has not ended (one that ends sooner never shows it), and
-      goes 3 s after the last row ended; a row that ended says *Done*, *Cancelled* or *Failed* for those 3 s, without
-      its ✕. Its own ✕ (and Alt+F4) hides it until every row went and a new one begins, so a batch's next file does
+    - **When:** it appears at once when a transfer begins, on both PCs (review 70 E4; until then after 2 s, so a zip over
+      the LAN or an empty folder, which end sooner, never showed it), and goes 3 s after the last row ended; a row that
+      ended says *Done*, *Cancelled* or *Failed* for those 3 s, without its ✕, so the shortest transfer is seen for 3 s. Its own ✕ (and Alt+F4) hides it until every row went and a new one begins, so a batch's next file does
       not bring it back; the transfers go on. It is closed only with the program.
     - **What arrives:** `FileTransfers.Receiving` says when a file or folder began arriving (after `accept`), how far
       it is at most five times a second, and how it ended (kept, cancelled at either side, or failed: a wrong hash, a
@@ -749,6 +749,18 @@ first line, is cut with `…` at its own size (0.11.0).
     is written when something happens: an idle minute writes nothing, and a next try or a wait is said once while it
     stays the same. Never an SDP, a fingerprint, a key, or a signal file's path; the other PC's text only through the
     name's rule. Another sync place ends the tries that wait in the old one (online connections stay) and tries at once.
+  - What the log tells of files and folders (0.20.0 review 70 E3, `TransferLog` in Core), in `Direct`, every line naming
+    the other PC as the story does, so *Connection log…* shows them; names and paths by the name's rule (up to 260
+    characters), the other PC's own words as printable ASCII of at most 40. A file sent: a line when it starts (name,
+    bytes) and one when it ends (how: *sent*, *refused there (off)*, *failed here (…)*, *cancelled here* / *there*, *not
+    ended: the connection closed*; the bytes that went, how long, the mean rate). A folder sent: a line when it starts
+    (its full path on this PC, its files and bytes, the links left out), a line for each file as the other PC answers
+    it (*file 3 of 12 received there: "sub/b.txt" (20 bytes)*), and an end line (files answered of its files, their
+    bytes, how long, the mean rate, how it ended). A folder received: a line for each file kept, the same way. Past 50
+    files the per-file lines are Debug, with an Info line every 100 (*300 of 5,000 files*). A file arriving has a line
+    when it begins; every refusal and cancel at the receiving PC has its line with the name. A folder not sent (a limit,
+    only links, an older version, one that cannot be read whole) has its line with its full path. Files through the
+    sync place have a line each in the category `Inbox` (name, bytes, the name in that PC's inbox, how long; or why not).
   - The buttons (plan 47 WP2, WP3): under the Neighbors map *Check connection*, *Retry now* and *Connection log…* (↻
     stays where 0.18.0 put it, in the group's heading), and the same three in a row's menu. Check and retry act on the
     selected PC, or on every PC listed, and only while the direct connection is on (else greyed, with *Turn on the

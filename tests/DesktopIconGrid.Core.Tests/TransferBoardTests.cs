@@ -3,8 +3,8 @@ using DesktopIconGrid.Core.Sync.Direct;
 namespace DesktopIconGrid.Core.Tests;
 
 /// <summary>
-/// 0.20.0 plan 45 WP3: what the Transfers window shows and when, without a window. Shown once a transfer has run 2 s and
-/// has not ended; an ended row says how for 3 s; the window goes 3 s after the last row ended; its ✕ hides it until every
+/// 0.20.0 plan 45 WP3: what the Transfers window shows and when, without a window. Shown at once, from a transfer's start
+/// (review 70 E4), an ended one too; an ended row says how for 3 s; the window goes 3 s after the last row ended; its ✕ hides it until every
 /// row went; a row's ✕ gives up that row alone; the rate is what was measured, never before a second of it.
 /// </summary>
 public sealed class TransferBoardTests
@@ -14,20 +14,23 @@ public sealed class TransferBoardTests
     private static DateTimeOffset At(double seconds) => T0.AddSeconds(seconds);
 
     [Fact]
-    public void A_transfer_is_shown_after_two_seconds_and_one_that_ended_sooner_never()
+    public void A_transfer_is_shown_at_once_and_one_that_ended_within_100_ms_for_its_three_seconds()
     {
+        // Review 70 E4: no wait; a zip over the LAN or an empty folder ends at once, and is seen for 3 s all the same.
         var board = new TransferBoard();
-        board.Begin("quick", TransferDirection.Sending, "a.txt", "Laptop", false, 1, 100, At(0), null);
-        Assert.False(board.Tick(At(1)));
-        board.End("quick", TransferState.Done, At(1.5));
-        Assert.False(board.Tick(At(2.5))); // it ended before its 2 s
-        Assert.False(board.Tick(At(5)));
-        Assert.Empty(board.Rows);
+        board.Begin("slow", TransferDirection.Sending, "b.iso", "Laptop", false, 1, 1000, At(0), null);
+        Assert.True(board.Tick(At(0)));
+        Assert.Null(board.NextChange(At(0))); // nothing to wait for while it runs
 
-        board.Begin("slow", TransferDirection.Sending, "b.iso", "Laptop", false, 1, 1000, At(10), null);
-        Assert.False(board.Tick(At(11.9)));
-        Assert.Equal(At(12), board.NextChange(At(11.9)));
-        Assert.True(board.Tick(At(12)));
+        var quick = new TransferBoard();
+        quick.Begin("quick", TransferDirection.Sending, "a.zip", "Laptop", false, 1, 100, At(10), null);
+        quick.End("quick", TransferState.Done, At(10.1));
+        Assert.True(quick.Tick(At(10.1)));
+        Assert.Equal(TransferState.Done, quick.Rows.Single().State);
+        Assert.Equal(At(13.1), quick.NextChange(At(10.1)));
+        Assert.True(quick.Tick(At(13.05)));
+        Assert.False(quick.Tick(At(13.1)));
+        Assert.Empty(quick.Rows);
     }
 
     [Fact]
@@ -168,6 +171,6 @@ public sealed class TransferBoardTests
         board.Take("desk-id", "Desk", new Arriving(other, "b.bin", false, 1, 0, 10, 10, ArrivingState.Done, 9), At(3));
         board.Take("desk-id", "Desk", new Arriving(other, "b.bin", false, 1, 0, 10, 0, ArrivingState.Running, 8), At(3.1));
         Assert.Equal(TransferState.Done, board.Rows.Single(r => r.Name == "b.bin").State);
-        Assert.False(board.Tick(At(6.5))); // never shown: nothing ran 2 s while the window was hidden
+        Assert.False(board.Tick(At(6.5))); // both ended 3 s ago or more: gone
     }
 }

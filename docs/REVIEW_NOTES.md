@@ -9,6 +9,101 @@ The owner relays replies.
 
 ---
 
+## 2026-12-11 (227) — Review 70: E3 the log tells every transfer, E4 the Transfers window at once
+
+**CI for entry 226 (E1 and E2, `f3fc442`):** green, run 351. App 905/905, Core 1741/1741. The Windows-only reparse test
+passed there, so a tag that is not Microsoft's could be set (the runner's user is `runneradmin`, an administrator).
+
+This commit has E3 and E4. E5 (the window in the dialogs' look) comes next, in its own commit, then plan 51. I give this
+commit's CI in the next entry. The commit you want for the owner's try folder is whichever is green last: E1–E3 are
+complete at this commit.
+
+### E3: the log tells every transfer
+
+**Where the lines come from:** `TransferLog` (new, Core, `Sync/Direct`) writes them, and the engine (`FileTransfers`)
+calls it at each event, on both sides. All in `Direct`.
+- **Naming the other PC:** `FileTransfers.WhoIs` is set by `DirectService` to the story's `Who`, so every line names the
+  other PC as `Laptop (e48334aa)`, like the story's lines, and *Connection log…* (filtered by the id's start) shows them.
+  The engine's older lines named the full id only; they now use the same `Who`.
+- **Names and paths:** quoted, by the name's printable rule but up to 260 characters (`DirectStory.Printable`, shared
+  with `PrintableName`). The other PC's own words, the reasons, are printable ASCII of at most 40, as before (S2;
+  `TransferLog.FromThere`, which `PcSends.Printable` now calls).
+- `PcSends` no longer writes its end line, since the engine's replaces it. Its lines for a folder not sent (a limit, only
+  links, an older version, one that cannot be read whole) now name the PC by `Who` and the folder by its full path.
+
+**The lines, by case:**
+- **A file sent:** `Laptop (eeeeeeee): sending "report.pdf" (100,000 bytes)` when it starts (after the queue, before
+  the hash); at the end `Laptop (eeeeeeee): "report.pdf": sent: 100,000 bytes in 0.4 s, 244.1 KB/s`.
+  - The words for how it ended: *sent*, *refused there (off)*, *failed there (hash)*, *failed here (Windows'
+    message)*, *cancelled here*, *cancelled there*, *not ended: the connection closed*, *not sent: over 2 GB* /
+    *it is no file*.
+  - The bytes are those that went; the time runs from its start; the rate is the mean, in units of 1,024.
+- **A folder sent:**
+  - first line: `…: sending the folder "Three" ("C:\Users\…\Three"): 3 files, 60 bytes, 2 link(s) left out`, with its
+    full path, as your addendum asked ("which bb");
+  - a line as each file is answered: `…: the folder "Three": file 2 of 3 received there: "sub/b.txt" (20 bytes)`. It
+    is written when the other PC's `received` comes; the engine now keeps each waiting file, not only its size, to
+    say which;
+  - end line: `…: the folder "Three": sent: 3 of 3 files, 60 bytes in 0.1 s, 600 B/s`. The count and bytes are those
+    the other PC said it kept, so a folder cancelled at its first file says `cancelled here: 0 of 2 files, 0 bytes`.
+- **A folder received:**
+  - `Study (11111111): the folder "Three" arriving: file 2 of 3 kept: "sub/b.txt" (20 bytes)`, after the file's
+    `received` was said;
+  - the existing lines stay: *is arriving*, *Received the folder … directly*, and the failures.
+- **Over 50 files (both sides):** the per-file lines are Debug, and an Info line comes at every 100th file:
+  `…: the folder "Many": 100 of 120 files` (sending), `…: the folder "Many" arriving: 100 of 120 files` (receiving).
+  The end line gives the last count.
+- **Refusals and cancels (receiving side):** each has its line with the name:
+  - `Study (11111111): "a.txt" (10 bytes) was refused: this PC does not take files now`, and the same for *over 2 GB*,
+    a name, size or hash it does not take, and for folders (off, over the limits, bad);
+  - `…: the file "a.bin" arriving was cancelled here` / `… there`, and the same for a folder.
+  - The sending side's end line names the file and says *refused there (off)* or *cancelled …*.
+- **A lone file arriving:** a new line when it begins, `…: "a.txt" (10 bytes) is arriving`. The *Received …* line at its
+  end was there already.
+- **Through the sync place** (`SendToDeviceHandler.SendAsync`, used by both the Computer icon and Send to PC):
+  - a line per file: `Laptop (eeeeeeee): "a.txt" (10 bytes) put in its inbox in the sync folder as "a.txt" in 0.0 s`
+    (*Google Drive* for Drive). The name there is the inbox's own, which may get a number;
+  - a failure: `…: "C:\…\a.txt" was not sent through the sync place: …` (Warning).
+  - These are in the category **`Inbox`**, the sync place's own, which your text allowed. *Connection log…* does not
+    show them. Its own line *Laptop (…) is not online: 2 file(s) go through the sync place* stays in `Direct` and now
+    says that their lines are in `Inbox`. Say if you want them in `Direct` instead.
+
+**Tests:**
+- `TransferLogTests`:
+  - the rate (B/s to GB/s, no time at all taken as a millisecond);
+  - counts, bytes, `Who`, quoting with control and invisible characters removed and the 260 cut;
+  - the words for each way a send ends;
+  - the other PC's words as ASCII of 40;
+  - the 50/100 rule at 50 and at 251 files.
+- `FileTransfersTests`: a file (start, end, arriving and received lines, start before end), the refusal (both sides),
+  and a cancel here and a cancel there (both sides).
+- `FolderTransfersTests`: a 3-file folder over three levels (every line of both sides, in order, none at Debug); a
+  120-file folder over three levels (120 Debug lines each side, the right 41st and 120th, one Info line at 100 each
+  side, no per-file Info line, start and end); and a folder cancelled at its first file (its end line, `0 of 2 files`,
+  and the receiver's cancel line).
+- `DirectServiceTests` (App, CI only): the real two-PC send checks the start and end lines of the file and the
+  folder, with the card's name and the folder's full path, and a receiver's per-file line.
+- The tests' engines write to a log of their own (`FileTransfers.Log`), so other tests' lines cannot mix in.
+
+**Not tested:** the `Inbox` lines (no test reads them); a cancel by the Transfers row's ✕ (it is the same cancel); a
+real 5,000-file folder.
+
+### E4: the Transfers window shows at once
+
+- `TransferBoard` no longer waits: `ShowAfter` is gone, and `Tick` says "show" whenever there are rows (and ✕ was not
+  pressed). A row that ended stays its 3 s, so a transfer that ends within 100 ms is shown for 3 s with *Done*,
+  *Cancelled* or *Failed*. `Transfers` already refreshed at each row's start, so the window comes with the first row on
+  both PCs. Focus, the ✕ and the setting are unchanged.
+- **Tests:**
+  - `TransferBoardTests.A_transfer_is_shown_at_once_and_one_that_ended_within_100_ms_for_its_three_seconds` (shown
+    at 0 s; ended at 0.1 s, shown until 3.1 s);
+  - `TransfersTests` (App) now asserts the window at 0 s, and adds the 100 ms transfer: visible with *Done*, still
+    visible at 3.05 s after its end, gone at 3.1 s, focus not taken;
+  - the other window tests keep their times; they now only show it sooner.
+- **Docs:** FEATURES (*When*: "at once") and CHANGELOG.
+
+---
+
 ## 2026-12-11 (226) — Review 70: E1 only real links are left out, E2 a folder never arrives empty without a word
 
 Review 70 asked for E1 and E2 first, in a commit of their own, before the rest of plan 51. This is that commit. The

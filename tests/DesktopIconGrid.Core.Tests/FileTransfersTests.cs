@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Sync;
 using DesktopIconGrid.Core.Sync.Direct;
 
@@ -23,6 +25,11 @@ public sealed class FileTransfersTests : IDisposable
     private readonly FakeInbox _inbox;
     private readonly FileTransfers _sender;
     private readonly FileTransfers _receiver;
+    private readonly AppLog _log = new(capacity: 10_000);
+
+    /// <summary>The sender's lines name the receiving PC (High, "Laptop"), the receiver's the sending one (Low, "Study").</summary>
+    private const string ToLaptop = "Laptop (eeeeeeee)";
+    private const string FromStudy = "Study (11111111)";
 
     public FileTransfersTests()
     {
@@ -31,11 +38,17 @@ public sealed class FileTransfersTests : IDisposable
         _low = new DirectPeer(_lowLink, Low, High, Session, now.AddMinutes(1), () => DateTimeOffset.UtcNow, "0.19.0");
         _high = new DirectPeer(_highLink, High, Low, Session, now.AddMinutes(1), () => DateTimeOffset.UtcNow, "0.19.0");
         _inbox = new FakeInbox(Path.Combine(_root, "in"));
-        _sender = new FileTransfers(_low, null);
-        _receiver = new FileTransfers(_high, _inbox);
+        _sender = new FileTransfers(_low, null) { Log = _log, WhoIs = Name };
+        _receiver = new FileTransfers(_high, _inbox) { Log = _log, WhoIs = Name };
         _lowLink.Open();
         Assert.True(_low.IsOnline && _high.IsOnline);
     }
+
+    internal static string Name(string id) => TransferLog.Who(id == High ? "Laptop" : "Study", id);
+
+    /// <summary>The transfers' lines at <paramref name="least"/> or above (review 70 E3).</summary>
+    private List<string> Lines(LogLevel least = LogLevel.Info) =>
+        _log.Snapshot().Where(entry => entry.Category == "Direct" && entry.Level >= least).Select(entry => entry.Message).ToList();
 
     public void Dispose()
     {
@@ -64,6 +77,14 @@ public sealed class FileTransfersTests : IDisposable
         Assert.Equal([arrived + FolderInbox.PartSuffix], _inbox.Marked);
         Assert.Equal(100_000, progress[^1]);
         Assert.True(_lowLink.Sent.Where(message => message.Bytes is not null).All(message => message.Bytes!.Length <= FileMessages.ChunkSize));
+
+        // Review 70 E3: the sender's start and end lines, the receiver's arriving and received lines.
+        var lines = Lines();
+        Assert.Contains($"{ToLaptop}: sending \"report.pdf\" (100,000 bytes)", lines);
+        Assert.Contains(lines, line => Regex.IsMatch(line, @"^Laptop \(eeeeeeee\): ""report\.pdf"": sent: 100,000 bytes in \d+\.\d s, \d+(\.\d)? (B|KB|MB|GB)/s$"));
+        Assert.Contains($"{FromStudy}: \"report.pdf\" (100,000 bytes) is arriving", lines);
+        Assert.Contains($"Received \"report.pdf\" (100000 bytes) from {FromStudy} directly", lines);
+        Assert.True(lines.IndexOf($"{ToLaptop}: sending \"report.pdf\" (100,000 bytes)") < lines.FindIndex(line => line.StartsWith($"{ToLaptop}: \"report.pdf\": sent: ", StringComparison.Ordinal)));
 
         // A second file of the same name is not put over the first (the inbox's own rule).
         Assert.Equal(FileSendOutcome.Sent, (await _sender.SendAsync(path, null, CancellationToken.None)).Outcome);
@@ -102,6 +123,11 @@ public sealed class FileTransfersTests : IDisposable
         var result = await _sender.SendAsync(MakeFile("a.txt", 10), null, CancellationToken.None);
         Assert.Equal(new FileSendResult(FileSendOutcome.Refused, FileMessages.Off, FromThere: true), result);
         Assert.False(Directory.Exists(_inbox.Folder));
+
+        // Review 70 E3: the refusal has its line with the name on both sides.
+        var lines = Lines();
+        Assert.Contains($"{FromStudy}: \"a.txt\" (10 bytes) was refused: this PC does not take files now", lines);
+        Assert.Contains(lines, line => line.StartsWith($"{ToLaptop}: \"a.txt\": refused there (off): 0 bytes in ", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -192,6 +218,8 @@ public sealed class FileTransfersTests : IDisposable
         Assert.Equal(FileSendOutcome.Cancelled, (await sending).Outcome);
         Assert.False(_receiver.IsReceiving);
         Assert.Empty(Directory.GetFiles(_inbox.Folder));
+        Assert.Contains(Lines(), line => line.StartsWith($"{ToLaptop}: \"a.bin\": cancelled here: ", StringComparison.Ordinal)); // review 70 E3
+        Assert.Contains($"{FromStudy}: the file \"a.bin\" arriving was cancelled there", Lines());
 
         _lowLink.Buffered = 0;
         Assert.Equal(FileSendOutcome.Sent, (await _sender.SendAsync(MakeFile("b.bin", 50_000), null, CancellationToken.None)).Outcome);
@@ -208,6 +236,8 @@ public sealed class FileTransfersTests : IDisposable
         _receiver.CancelIncoming();
         Assert.Equal(FileSendOutcome.CancelledThere, (await sending).Outcome);
         Assert.Empty(Directory.GetFiles(_inbox.Folder));
+        Assert.Contains(Lines(), line => line.StartsWith($"{ToLaptop}: \"a.bin\": cancelled there: ", StringComparison.Ordinal)); // review 70 E3
+        Assert.Contains($"{FromStudy}: the file \"a.bin\" arriving was cancelled here", Lines());
 
         _lowLink.Buffered = 0;
         Assert.Equal(FileSendOutcome.Sent, (await _sender.SendAsync(MakeFile("b.bin", 50_000), null, CancellationToken.None)).Outcome);

@@ -11,7 +11,7 @@ folders over the direct connection; a small window of what goes and comes.
 ### Added
 
 - A small window at the lower right of the screen shows the files and folders going to or coming from your other PCs
-  directly, once one has run for 2 seconds: its name, the PC, how far (a line over a faint track; one that stopped shows
+  directly, at once when one begins (one that ends at once is seen for 3 seconds): its name, the PC, how far (a line over a faint track; one that stopped shows
   the track alone), and the speed measured so far with the time left at it. Each row has ✕ to stop that one; the window's own ✕ hides it while they go on. It never takes the focus. It
   can be turned off under the receive folder in Settings ▸ Send to PC / Sync (on by default, this PC's own).
 
@@ -33,6 +33,11 @@ folders over the direct connection; a small window of what goes and comes.
   after the network changed, and at a click; a look that hangs holds nothing up, and when it answers later that the
   drive or share is there (a disk waking from sleep), its tiles turn back at once. A click on such a tile asks again
   and starts it when the drive or share answers.
+
+- The log tells every file and folder sent or received directly: when it started and ended, its bytes, how long it took
+  and the mean rate; a folder's full path on the sending PC, its links left out, and each of its files (past 50 files
+  at Debug, with a line every 100). Each line names the other PC, so *Connection log…* shows them. Files sent through
+  the sync place have a line each too.
 
 ### Fixed
 

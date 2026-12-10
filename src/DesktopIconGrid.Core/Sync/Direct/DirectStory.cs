@@ -102,12 +102,18 @@ public sealed class DirectStory
     /// Another PC's name as the log holds it: no control or invisible characters, one line, at most
     /// <see cref="MaxNameLength"/> characters (Chinese names stay: they are what the owner calls the PC).
     /// </summary>
-    public static string PrintableName(string? name)
+    public static string PrintableName(string? name) => Printable(name, MaxNameLength);
+
+    /// <summary>
+    /// Text as the log holds it by <see cref="PrintableName"/>'s rule, at most <paramref name="max"/> characters: a file's
+    /// or folder's name or path (0.20.0 review 70 E3).
+    /// </summary>
+    public static string Printable(string? text, int max)
     {
-        var kept = new string((name ?? string.Empty)
+        var kept = new string((text ?? string.Empty)
             .Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Surrogate or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned))
             .ToArray()).Trim();
-        return kept.Length <= MaxNameLength ? kept : kept[..MaxNameLength];
+        return kept.Length <= max ? kept : kept[..max];
     }
 
     public static string Short(string id) => id[..Math.Min(8, id.Length)];
