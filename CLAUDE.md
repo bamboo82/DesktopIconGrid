@@ -124,17 +124,15 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   has its table), the owner's requests after 0.17.0 (plan 43: WP1, WP2) and plan 42 WP4.
 - Released too: 0.18.0 "Neighbors" on 2026-12-05 (release commit `cd91b83`, annotated tag `v0.18.0` on it, `main` there,
   release run 23; entry 200 has its table).
-- In progress: 0.19.0 "Direct" (plan 44, WP1–WP6: the SIPSorcery link, signalling through the sync place, Online,
-  sending to a Computer icon, the setting, what is seen). All six are coded, entries 201–206 (`56a491e`, `1934dda`,
-  `06e6813`, `315977d`, `ce128a4`, `eb84f13`); questions for the review wait in 203 (the answerer cannot ask for a try),
-  204 (progress and Cancel, `receiveFiles` or the inbox's rule, a receiving-side cancel) and 205; reviews 59–61 are
-  answered in 207–209. Since then also coded, CI green: plan 46 WP1 (`84bfe32`, Settings never writes back over a bar
-  replaced under it, entry 210) and WP2 (`14ae2d8`, `barSize` synced, entry 212); plan 47 (`dc66a60`, the connection's
-  story in the log, *Check connection*, *Retry now*, *Connection log…*, entry 213); plan 50 (`a0c7448`, 設定備份 / 设置备份
-  for the sync copies, entry 214); plan 48 (`ff61fc8`, `b3d41c1`, the `pc-name` tile, entry 215); review 65 (`f39b660`,
-  entry 216). Plan 45's answers are in entry 211; no plan 45 code until the review session says so. A word the owner
-  gives in this session goes into the notes and waits for the review session's go before a release commit. 1.0.0 keeps
-  the installer, code signing and the Windows toast with actions.
+- Release commit too: 0.19.0 "Direct" on 2026-12-10 (the commit after `537921b`; entry 217 has its table), plans 44, 46,
+  47, 48 and 50 with reviews 59–66 (entries 201–216). The tag `v0.19.0` and `main` are the review session's to make, on
+  the owner's explicit word; not checked here yet.
+- In progress: 0.20.0 "Transfers" (plan 45 with review 64's decisions, the answers in entry 211), in the order WP4,
+  WP2, WP1, WP3, one entry each; the version goes to 0.20.0 in the first of those commits. Plan 49 (0.21.0 "One bar,
+  many PCs": what one PC can do with the others once they are connected; its text goes into the notes with plan 45's
+  first entry) is READ ONLY: its five questions are answered in the notes when plan 45 allows, and no code until the
+  review session says go. A word the owner gives in this session goes into the notes and waits for the review session's
+  go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
     has NoResize and no resize border, so its edge is its own (no resize cursor; Size, Maximize and Minimize greyed; no
@@ -281,7 +279,9 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
     moving the bar at 760 × 300), unlocked again at once; the locked bar with Mica and Acrylic at 40 %; the sync window
     with a folder and no bucket icon (nothing of the account), Google Drive chosen there (the folder's row and hint gone,
     the group under the choice), a folder with a bucket icon (the closed line with 未連線, opened); the first choice's
-    text; the state 8 units clear of the chevron.
+    text; the state 8 units clear of the chevron;
+  - for 0.19.0: the offline states, in the review session's earlier checks; and, by the owner, two PCs with a build of
+    `b3d41c1` ("tested. turn out fine", relayed by the review session).
 - Not seen anywhere:
   - a real notification banner, a real sign-out, a real Windows snap, and maximise on a second monitor;
   - the recogniser with a microphone (the reviewer asks the owner before it opens one);
@@ -302,8 +302,8 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   - for 0.16.1: an account connected in the line; the line opening by itself around a sign-in; the line in the classic
     look and High Contrast; the docked bar with the lock; Win+arrows and a snap while locked; Alt+Space's menu itself; a
     bar maximised before locking; Mica or Acrylic on a focused bar; 150 %; English and zh-Hans; the zips;
-  - for 0.19.0: all of it in the app: two PCs online and a file sent over the channel, the log's story, *Check
-    connection* and *Retry now*, the bar's size arriving from another PC, the PC name tile (one and two lines, a rename,
-    文字外觀…), 設定備份 / 设置备份 in the Sync window (the in-app checks are the review session's, with the owner's bar
-    closed).
+  - for 0.19.0: the review session's checks of plans 46–48 and 50 in the app were not done (the owner's bar was running
+    on its PC): the log's story, *Check connection* and *Retry now*, the bar's size arriving from another PC, the PC name
+    tile (one and two lines, a rename, 文字外觀…), 設定備份 / 设置备份 in the Sync window; what came after `b3d41c1` (review
+    65's limits, 可攜式複本 and 便携副本); 150 %; English and zh-Hans; the zips.
 - Nothing is open for the owner from this session.

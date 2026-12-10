@@ -3,9 +3,11 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
-## [0.19.0] – Unreleased
+## [0.19.0] – 2026-12-10
 
-"Direct": a direct connection between your PCs, *Online*, and sending to a Computer icon (plan 44).
+"Direct": a direct connection between your PCs, *Online*, and sending to a Computer icon (plan 44); the connection's
+story in the log, *Check connection* and *Retry now* (plan 47); the bar's size on every PC, and Settings that keeps a
+copy loaded under it (plan 46); *This PC's name* (plan 48); and the Chinese word for the sync copies (plan 50).
 
 ### Added
 
@@ -30,7 +32,6 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - What is seen of it: on the Neighbors map each PC's row says *Online* or *Offline* with a dot; a Computer icon whose
   PC is online has a green dot at its lower right and a line in its tooltip; the icon's window says which, and has
   *Send files…*.
-
 - The connection's story in the log (category `Direct`): the settings it runs with, each try by its number, how long
   the sync place took to carry each message, the engine's steps with their seconds (gathering, the address pairs,
   connected on the same network or across the internet), why it went offline and after how long online, and the next

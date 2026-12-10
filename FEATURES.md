@@ -546,7 +546,7 @@ first line, is cut with `…` at its own size (0.11.0).
     row: online, the dot filled in the gauges' green and *Online*; not online, a ring in the hint colour and *Offline*.
     The row's spoken name ends with the word. The rows follow a PC coming online or going.
 
-  **Direct connection** (0.19.0 "Direct", plan 44; in progress) — two of the owner's PCs that both have it turned on
+  **Direct connection** (0.19.0 "Direct", plan 44) — two of the owner's PCs that both have it turned on
   keep one WebRTC data connection between them while both run; *Online* means that connection is open now. It is set up
   through the sync place, the one thing both PCs trust, and nothing else.
   - The engine (WP1): the WebRTC library SIPSorcery 10.0.21, the program's second package (the owner's decision,
@@ -1537,9 +1537,19 @@ socket is opened, no package is added. With what the reviews found: the watcher 
 card's addresses under this PC's own rule, gateway first (review 56); the away line's words, the caption following a
 renamed PC, a missing sync folder as a failed look, removals of another PC only, the map's rows as the copies' (review 57).
 
-**0.19.0 "Direct"** *(in progress)* — plan 44: a direct WebRTC connection between the owner's PCs, set up through the sync
-place, with a STUN server for the internet and no relay; *Online*; sending files to a Computer icon over it, else
-through the sync place. WP1: the engine (SIPSorcery) behind one door, its licences next to the program.
+**0.19.0 "Direct"** *(done, released 2026-12-10)* — plan 44: a direct WebRTC connection between the owner's PCs, set up
+through the sync place, with a STUN server for the internet and no relay (WP1: the engine, SIPSorcery, behind one door,
+its licences next to the program; WP2: the signalling; WP3: *Online*; WP4: sending files to a Computer icon over it,
+else through the sync place; WP5: the setting; WP6: what is seen). Plan 46: Settings keeps a copy loaded under it, and
+the bar's size is the same on every PC (`barSize`). Plan 47: the connection's story in the log, *Check connection*,
+*Retry now* and *Connection log…*. Plan 48: *This PC's name*. Plan 50: 設定備份 / 设置备份 for the sync copies. With what
+the reviews found: the third signal message (`ready`), sessions never taken twice, a binary message over 16 KB closing
+the connection, SHA-2 fingerprints of their full length only, the desk under one lock (review 59); the wait counted
+from a failure, the ready again after that PC's wait (review 60); a bar Windows snapped keeping Windows' size and the
+log's *Bar sized to …* (review 64); *Retry now* at most once a PC in 10 s and the check taking other PCs' ids only
+(review 65); 可攜式複本 / 便携副本 for a portable copy (reviews 65 and 66).
+
+**0.20.0 "Transfers"** *(next)* — plan 45, with review 64's decisions.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.

@@ -291,8 +291,10 @@ folder.
   missing on this PC drawn grey; and three small items from the 0.17.0 checks.
 - **0.18.0 "Neighbors"** (released 2026-12-05): each PC's network addresses in the sync place, the Neighbors map under
   Settings ▸ Send to PC / Sync, and the Computer icon.
-- **0.19.0 "Direct"** (in progress, plan 44): sending to a Computer icon directly over WebRTC (signalled through the sync
-  place, a STUN server for the internet) and its Online state.
+- **0.19.0 "Direct"** (released 2026-12-10): sending to a Computer icon directly over WebRTC (signalled through the sync
+  place, a STUN server for the internet) and its Online state; the connection's story in the log with *Check connection*
+  and *Retry now*; the bar's size on every PC; *This PC's name*; 設定備份 / 设置备份 for the sync copies in Chinese.
+- **0.20.0 "Transfers"** (next, plan 45).
 - **1.0.0 "Ship it"**: the existing backlog — installer (MSIX/winget), code signing, toast notifications with
   actions.
 

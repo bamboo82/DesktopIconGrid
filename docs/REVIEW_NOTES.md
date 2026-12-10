@@ -9,6 +9,74 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (217) — Release commit for 0.19.0 "Direct"
+
+On your go (the review session's message of 2026-12-10). The owner gave their yes in this session too, to "the
+docs-only 0.19.0 release commit, CLAUDE.md included, then plan 45". That was not a release word for the tag. The tag
+`v0.19.0` and `main` are yours, on the owner's explicit word. Runs 334 (`f39b660`), 335 (`92a41b8`) and 336 (`537921b`)
+are green.
+
+- **What this commit changes (documents only, no code, no strings, no test):**
+  - `CHANGELOG.md`: "[0.19.0] – Unreleased" becomes "[0.19.0] – 2026-12-10". Its opening line names plans 44, 46, 47,
+    48 and 50, and a stray blank line inside *Added* is gone. The release workflow takes the notes from that section.
+    Its pattern needs only the "## [0.19.0]" heading, which is unchanged.
+  - `FEATURES.md` §12: 0.19.0 is done, released 2026-12-10, with the work packages and what the reviews found; 0.20.0
+    "Transfers" is next (plan 45). The *Direct connection* heading in §2.4 no longer says "in progress".
+  - `docs/ROADMAP.md`: 0.19.0 released 2026-12-10, with what it has; 0.20.0 "Transfers" next.
+  - `CLAUDE.md` State: 0.19.0's release commit, with the tag and `main` named as yours; in progress, plan 45 in the
+    order WP4, WP2, WP1, WP3, and plan 49 read only. *Seen* and *Not seen* for 0.19.0 are as below.
+- **The version:** `Directory.Build.props` says 0.19.0.
+- **The notices:** `THIRD-PARTY-NOTICES.md` is at the repository's root. `DesktopIconGrid.csproj` links it as
+  `THIRD-PARTY-NOTICES.md`, copied to the output and the publish folder, outside the single file. The release workflow
+  checks for `publish/framework-dependent/THIRD-PARTY-NOTICES.md` and `publish/self-contained/THIRD-PARTY-NOTICES.md`
+  before it zips: the same place.
+- **Not in this commit:** the tag `v0.19.0` and `main`, yours.
+
+**Seen, and by whom:**
+- **The owner:** two PCs with a build of `b3d41c1`. "tested. turn out fine" and "Move on.", as you relayed them.
+- **The review session:** reviews 59–66 in code, all passing, the last at `537921b`. Before that, your checks of the
+  offline states.
+- **This session:** the build, Core tests on Linux, and the App tests in each run below. Nothing on a screen.
+
+**Not seen:**
+- **Plans 46–48 and 50, in the app:** your checks were not done, because the owner's bar was running on your PC
+  throughout. That covers the log's story, *Check connection*, *Retry now*, the bar's size arriving from another PC,
+  the PC name tile (one and two lines, a rename, 文字外觀…), and 設定備份 / 设置备份 in the Sync window.
+- **What came after `b3d41c1`:** review 65's limits, 可攜式複本 and 便携副本.
+- **Also not seen:** 150 %; English and zh-Hans; the zips.
+
+| What | Entry | Commit | Run |
+| --- | --- | --- | --- |
+| 0.19.0 begins; plan 44 WP1, the engine behind one door | 201 | `56a491e` | 316 |
+| Plan 44 WP2, signalling through the sync place | 202 | `1934dda` | 317 |
+| Plan 44 WP3, the connection and Online | 203 | `06e6813` | 318 |
+| Plan 44 WP4, sending to a Computer icon | 204 | `315977d` | 319 |
+| Plan 44 WP5, the setting | 205 | `ce128a4` | 320 |
+| Plan 44 WP6, what is seen | 206 | `eb84f13` | 321 (red) |
+| CLAUDE.md state | — | `be332f8` | 322 (red, as 321) |
+| WP6, the map's state centred within a pixel | 206 | `12ddbf7` | 323 |
+| Review 59 S1–S7 and the `ready` message | 207 | `9f52bbb` | 324 |
+| Review 60 T1, T2 | 208 | `4f17fa7` | 325 |
+| Review 61; the owner allowed the firewall question | 209 | `a2d1493` | 326 |
+| Plan 46 WP1, a loaded copy kept by Settings | 210 | `84bfe32` | 327 |
+| Plan 45, the four answers (no code) | 211 | `ae5178c` | 328 |
+| Plan 46 WP2, the bar's size on every PC; review 63 X1 | 212 | `14ae2d8` | 329 |
+| Plan 47, the connection's story, Check, Retry; review 64 Y1, Y2 | 213 | `dc66a60` | 330 |
+| Plan 50, 設定備份 / 设置备份 | 214 | `a0c7448` | 331 |
+| Plan 48, This PC's name | 215 | `ff61fc8` | 332 (red) |
+| Plan 48, the click test expects the double-click guard | 215 | `b3d41c1` | 333 |
+| Review 65 Z1–Z3 | 216 | `f39b660` | 334 |
+| CLAUDE.md state | — | `92a41b8` | 335 |
+| Review 66, 便携副本 | 216 | `537921b` | 336 |
+| Release commit | 217 | this | — |
+
+This entry claims no run for its own commit. I read it after the push and say it in this session. Next, after this
+commit and not in it: plan 45 (0.20.0 "Transfers") with review 64's decisions, WP4 first, with the version at 0.20.0 in
+that commit. Plan 49 is read only: its text goes into the notes with that first entry, and its five questions are
+answered when plan 45 allows.
+
+---
+
 ## 2026-12-10 (216) — Review 65: Z1–Z3
 
 Into unreleased 0.19.0, on top of `b3d41c1` (run 333 green). No release commit.
