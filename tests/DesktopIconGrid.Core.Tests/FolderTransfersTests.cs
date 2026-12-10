@@ -328,6 +328,48 @@ public sealed class FolderTransfersTests : IDisposable
         Assert.Empty(Under(pcs.Inbox.Folder));
     }
 
+    /// <summary>
+    /// Review 68 C1: the folder is given up (a cancel here, or the connection closing) while one of its files is being
+    /// delivered, with the file held open the way Windows' own mark holds it. The folder's directory cannot be removed
+    /// whole then, and the file is moved into it after; once the delivery ends nothing of <c>Album.part</c> may stay.
+    /// On Windows (CI) this fails without the fix; elsewhere an open file can be deleted, so it passes either way.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_folder_given_up_while_its_file_is_delivered_leaves_nothing(bool close)
+    {
+        var pcs = Connect();
+        using var marking = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        pcs.Inbox.WhileMarking = path =>
+        {
+            using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            marking.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+        };
+        var folder = FileMessages.NewTransfer();
+        pcs.Low.Send(FolderMessage(folder, "Album", 2, 6));
+        var delivering = Task.Run(() => SendFile(pcs, folder, "one", "a.txt", [1, 2, 3])); // the mark runs on this thread
+        Assert.True(marking.Wait(TimeSpan.FromSeconds(10)));
+
+        if (close)
+        {
+            pcs.HighLink.Close();
+        }
+        else
+        {
+            pcs.Receiver!.CancelIncoming();
+        }
+
+        release.Set();
+        await delivering.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Empty(Under(pcs.Inbox.Folder));
+        Assert.Empty(pcs.Inbox.Folders);
+        Assert.False(pcs.Receiver!.IsReceiving);
+    }
+
     [Fact]
     public void A_file_for_a_folder_not_open_or_a_second_folder_closes_the_connection()
     {

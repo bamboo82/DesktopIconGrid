@@ -322,9 +322,13 @@ public sealed class FileTransfersTests : IDisposable
 
         public long? FreeBytes(string folder) => Free;
 
+        /// <summary>Runs while a file is marked, before it is moved to its name (review 68 C1: a mark that holds the file).</summary>
+        public Action<string>? WhileMarking { get; set; }
+
         public bool Mark(string path)
         {
             Marked.Add(path);
+            WhileMarking?.Invoke(path);
             return true;
         }
 
