@@ -178,6 +178,9 @@ public sealed class DirectService : IDirectActions, IDisposable
     /// <summary>A connection was made with this PC (offered here, or answered here); for tests and the log.</summary>
     internal event EventHandler<DirectPeer>? PeerMade;
 
+    /// <summary>A connection's file transfers were made, before its channel opens (the Transfers window watches what arrives, 0.20.0 plan 45 WP3).</summary>
+    public event EventHandler<FileTransfers>? FilesMade;
+
     /// <summary>The watcher standing now; for tests.</summary>
     internal FolderWatch Watcher => _watch;
 
@@ -723,6 +726,7 @@ public sealed class DirectService : IDirectActions, IDisposable
         _entries[entry.Id] = entry;
         var peer = entry.Peer;
         entry.Files = new FileTransfers(peer, Inbox); // before the channel opens: no file message comes before it
+        FilesMade?.Invoke(this, entry.Files);
         peer.Link.Opened += (_, _) => _story.ChannelOpen(entry.Id); // L4: before the hello
         peer.OnlineChanged += (_, _) => _dispatcher.InvokeAsync(() => OnPeerOnlineChanged(entry), DispatcherPriority.Normal);
         peer.Closed += (_, _) => _dispatcher.InvokeAsync(() => OnPeerClosed(entry), DispatcherPriority.Normal);

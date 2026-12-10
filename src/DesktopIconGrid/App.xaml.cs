@@ -38,6 +38,7 @@ public partial class App : Application
     private InboxService? _inbox;
     private NeighborService? _neighbors;
     private DirectService? _direct;
+    private Transfers? _transfers;
     private RegisteredWaitHandle? _showWait;
     private ProcessTracker? _tracker;
     private SystemMonitor? _monitor;
@@ -226,6 +227,15 @@ public partial class App : Application
         dialogs.Direct = _direct; // the Neighbors map's 檢查連線 and 立即重試 (0.19.0 plan 47)
         _inbox.NameOfPc = id => _neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase))?.Name;
         var pcSends = new PcSends(_direct.Files, _inbox, dialogs, Dispatcher); // a Computer icon's files (WP4), a Send to PC icon's while online (0.20.0 plan 45 WP2)
+
+        // 0.20.0 plan 45 WP3: the small window of what goes or comes directly, both ways; this PC's setting.
+        _transfers = new Transfers(Dispatcher)
+        {
+            Show = syncService.Settings.ShowTransfers,
+            NameOfPc = id => FolderInbox.ShownName(_inbox.NameOfPc?.Invoke(id), id),
+        };
+        pcSends.Shown = _transfers;
+        _direct.FilesMade += (_, files) => _transfers.Watch(files);
         dialogs.SyncClosed = () =>
         {
             _neighbors.Nudge();
@@ -411,6 +421,14 @@ public partial class App : Application
             _neighbors.ShareSetting = choice.ShareNeighbors;
             _neighbors.Nudge(); // this PC's name may be new: its card says it
             _direct.Apply(choice.DirectConnect, choice.StunServer); // and a step: the share switch decides whether it works too
+            if (syncService.Settings.ShowTransfers != choice.ShowTransfers)
+            {
+                syncService.Settings.ShowTransfers = choice.ShowTransfers;
+                syncService.SaveSettings();
+                AppLog.Default.Info("Direct", choice.ShowTransfers ? "The Transfers window shows again" : "The Transfers window is turned off");
+            }
+
+            _transfers.Show = choice.ShowTransfers;
         };
         dialogs.ThisPcNow = () => new ThisPcSettings(
             syncService.Settings.DeviceName,
@@ -422,7 +440,8 @@ public partial class App : Application
             syncService.UsesFolder ? SyncSetup.Folder : syncService.IsGoogleConnected ? SyncSetup.Drive : SyncSetup.None,
             syncService.Settings.ShareNeighbors,
             syncService.Settings.DirectConnect,
-            syncService.Settings.StunServer);
+            syncService.Settings.StunServer,
+            syncService.Settings.ShowTransfers);
         var window = new MainWindow(viewModel) { Inbox = _inbox };
         MainWindow = window;
         SessionEnding += (_, _) => window.EndSession(); // sign-out or shutdown: what waits is written first (review 28 U1)
@@ -505,6 +524,7 @@ public partial class App : Application
         SystemEvents.TimeChanged -= OnTimeChanged;
         _commandPipe?.Dispose();
         _inbox?.Dispose();
+        _transfers?.Dispose();
         _direct?.Dispose(); // the connections close before the cards' service goes
         _neighbors?.Dispose();
         CommandTileRunner.StopAll(); // a command tile's run must not outlive the bar

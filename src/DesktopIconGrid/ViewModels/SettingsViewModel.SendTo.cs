@@ -30,6 +30,7 @@ public enum SyncSetup
 /// <param name="ShareNeighbors">This PC's card is in the sync place for its other PCs to see (0.18.0 plan 42 WP1).</param>
 /// <param name="DirectConnect">The direct connection to the other PCs (0.19.0 plan 44 WP5).</param>
 /// <param name="StunServer">Its STUN server as stored: <see langword="null"/> for the default, empty for none.</param>
+/// <param name="ShowTransfers">The Transfers window while files go directly (0.20.0 plan 45 WP3).</param>
 public sealed record ThisPcSettings(
     string DeviceName,
     bool ReceiveFiles,
@@ -40,14 +41,16 @@ public sealed record ThisPcSettings(
     SyncSetup Setup,
     bool ShareNeighbors = true,
     bool DirectConnect = false,
-    string? StunServer = null);
+    string? StunServer = null,
+    bool ShowTransfers = true);
 
 /// <summary>What Save keeps of the Send to PC tab, for <c>sync.json</c>.</summary>
 /// <param name="ReceiveFolder">As stored: <see langword="null"/> for Downloads; in a portable copy a path on the program's drive with <c>%APPDRIVE%</c>.</param>
 /// <param name="ShareNeighbors">Neighbors' <em>Show this PC and its network addresses to my other PCs</em> (0.18.0 plan 42 WP1).</param>
 /// <param name="DirectConnect">Neighbors' <em>Connect directly to my other PCs</em> (0.19.0 plan 44 WP5).</param>
 /// <param name="StunServer">As stored: <see langword="null"/> for the default, empty for none.</param>
-public sealed record ThisPcChoice(string DeviceName, bool ReceiveFiles, string? ReceiveFolder, bool ShareNeighbors = true, bool DirectConnect = false, string? StunServer = null);
+/// <param name="ShowTransfers">The Transfers window while files go directly (0.20.0 plan 45 WP3).</param>
+public sealed record ThisPcChoice(string DeviceName, bool ReceiveFiles, string? ReceiveFolder, bool ShareNeighbors = true, bool DirectConnect = false, string? StunServer = null, bool ShowTransfers = true);
 
 /// <summary>Settings ▸ Send to PC (0.14.0 WP5, A3): this PC's name, whether it receives, where, and how far sync is set up.</summary>
 public sealed partial class SettingsViewModel
@@ -57,6 +60,7 @@ public sealed partial class SettingsViewModel
     private bool _receiveFiles;
     private bool _shareNeighbors = true;
     private bool _directConnect;
+    private bool _showTransfers = true;
     private string _stunText = SyncSettings.DefaultStunServer;
     private string _receiveFolderText = string.Empty;
     private string? _receiveFolderRefusal;
@@ -96,6 +100,7 @@ public sealed partial class SettingsViewModel
         _receiveFiles = thisPc.ReceiveFiles;
         _shareNeighbors = thisPc.ShareNeighbors;
         _directConnect = thisPc.DirectConnect;
+        _showTransfers = thisPc.ShowTransfers;
         _stunText = thisPc.StunServer ?? SyncSettings.DefaultStunServer;
         _receiveFolderText = ReceiveFolder.Expand(thisPc.ReceiveFolder) ?? thisPc.DownloadsPath;
         _receiveFolderRefusal = null;
@@ -103,6 +108,7 @@ public sealed partial class SettingsViewModel
         OnPropertyChanged(nameof(ReceiveFiles));
         OnPropertyChanged(nameof(ShareNeighbors));
         OnPropertyChanged(nameof(DirectConnect));
+        OnPropertyChanged(nameof(ShowTransfers));
         OnPropertyChanged(nameof(StunText));
         OnDirectChanged();
         OnSyncSetupChanged();
@@ -156,6 +162,16 @@ public sealed partial class SettingsViewModel
                 OnDirectChanged();
             }
         }
+    }
+
+    /// <summary>
+    /// <em>Show a small window while files are sent or received directly</em> (0.20.0 plan 45 WP3), under the receive
+    /// folder: this PC's, in <c>sync.json</c>, on unless turned off.
+    /// </summary>
+    public bool ShowTransfers
+    {
+        get => _showTransfers;
+        set => SetProperty(ref _showTransfers, value);
     }
 
     /// <summary>The STUN box is enabled only while the direct connection is on (and can be).</summary>
@@ -301,7 +317,8 @@ public sealed partial class SettingsViewModel
             ChosenReceiveFolder is null ? null : DataLocation.ForStorage(_receiveFolderText.Trim().Trim('"').Trim()),
             _shareNeighbors,
             _directConnect,
-            StunToStore());
+            StunToStore(),
+            _showTransfers);
 
     private void OnSyncSetupChanged()
     {

@@ -760,6 +760,82 @@ public sealed class DialogFitTests(WpfThread wpf)
     }
 
     [Theory]
+    [InlineData("en-US", 1.0)]
+    [InlineData("en-US", 1.5)]
+    [InlineData("zh-Hant", 1.0)]
+    [InlineData("zh-Hant", 1.5)]
+    [InlineData("zh-Hans", 1.0)]
+    [InlineData("zh-Hans", 1.5)]
+    public void The_Transfers_window_fits_its_rows_and_each_cross_is_in_sight(string language, double scale)
+    {
+        // 0.20.0 plan 45 WP3: 360 wide at 100 %; a long name and a long line cut with "…", never past the window or under ✕.
+        wpf.Invoke(() =>
+        {
+            var before = System.Threading.Thread.CurrentThread.CurrentUICulture;
+            System.Threading.Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            Services.UiFonts.Configure(null, null, scale);
+            var clock = Transfers.Clock;
+            var now = new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
+            Transfers.Clock = () => now;
+            TransfersWindow? window = null;
+            var transfers = new Transfers(Dispatcher.CurrentDispatcher, t => window = new TransfersWindow(t));
+            try
+            {
+                var sending = transfers.BeginSending("laptop-id", "BAMBOO-LAPTOP-IN-THE-STUDY-UPSTAIRS", "A holiday video from the summer of 2026, the whole day, uncut.mp4", false, 1, 8L << 30, () => { });
+                var transfer = new string('c', 32);
+                transfers.Board.Take("desk-id", "書房裡那部桌上型電腦（樓上）", new Core.Sync.Direct.Arriving(transfer, "照片與影片 2026 年夏天全部的檔案", true, 5000, 0, 20L << 30, 0, Core.Sync.Direct.ArrivingState.Running, 1), now);
+                now = now.AddSeconds(30);
+                transfers.Sending(sending, 1L << 30, 0);
+                transfers.Board.Take("desk-id", "書房裡那部桌上型電腦（樓上）", new Core.Sync.Direct.Arriving(transfer, "照片與影片 2026 年夏天全部的檔案", true, 5000, 1234, 20L << 30, 3L << 30, Core.Sync.Direct.ArrivingState.Running, 2), now);
+                transfers.Refresh();
+                Settle(window!);
+
+                var what = $"{language} at {scale:P0}";
+                var root = (FrameworkElement)window!.Content;
+                Assert.InRange(window.ActualWidth, (360 * scale) - 0.5, (360 * scale) + 0.5);
+                Assert.Equal(2, window.Shown.Count);
+                Assert.All(window.Shown, row => Assert.Contains(" · ", row.Line, StringComparison.Ordinal));
+                FitsAcross(root, root.ActualWidth, what);
+                var crosses = Visuals(window).OfType<Button>().Where(button => button.IsVisible).ToList();
+                Assert.Equal(3, crosses.Count); // the window's own and one each running row
+                foreach (var cross in crosses)
+                {
+                    var right = cross.TranslatePoint(new Point(cross.ActualWidth, 0), root).X;
+                    Assert.True(right <= root.ActualWidth + 0.5, $"{what}: a ✕ ends at {right} of {root.ActualWidth}");
+                }
+
+                foreach (var text in Visuals(window).OfType<TextBlock>().Where(text => text.IsVisible && text.TextTrimming != TextTrimming.None))
+                {
+                    var end = text.TranslatePoint(new Point(text.ActualWidth, 0), root).X;
+                    var cross = crosses.FirstOrDefault(button => button.Tag is string && ReferenceEquals(Row(button), Row(text)));
+                    if (cross is not null)
+                    {
+                        Assert.True(end <= cross.TranslatePoint(new Point(0, 0), root).X + 0.5, $"{what}: \"{text.Text}\" runs under its ✕");
+                    }
+                }
+            }
+            finally
+            {
+                transfers.Dispose();
+                Transfers.Clock = clock;
+                Services.UiFonts.Configure(null);
+                System.Threading.Thread.CurrentThread.CurrentUICulture = before;
+            }
+        });
+
+        static DependencyObject? Row(DependencyObject element)
+        {
+            var at = element;
+            while (at is not null && at is not ContentPresenter)
+            {
+                at = System.Windows.Media.VisualTreeHelper.GetParent(at);
+            }
+
+            return at;
+        }
+    }
+
+    [Theory]
     [InlineData("en-US", 0.9)]
     [InlineData("en-US", 1.0)]
     [InlineData("en-US", 1.5)]

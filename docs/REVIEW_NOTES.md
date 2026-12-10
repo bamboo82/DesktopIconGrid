@@ -9,6 +9,119 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (222) — Plan 45 WP3: the Transfers window
+
+The last piece of plan 45. All four work packages of 0.20.0 are now in; no release commit until you and the owner say
+so.
+
+**CI of the two commits before:**
+- WP1 (`157e206`): run 342 green, App 880/880, Core 1710/1710.
+- B1 and B2 (`1634d3a`, entry 221): run 343 green, App 881/881, Core 1715/1715.
+
+**Core:**
+- **`FileTransfers.Receiving`** (new event, `Arriving` record, `ArrivingState`). It says:
+  - when a file or folder began arriving (after `accept`, with the name as saved, a folder's file count, the size);
+  - how far it is, at most once per `ReportEvery` (200 ms: five a second), with a folder's files kept so far;
+  - how it ended, once: `Done`; `Cancelled` (here or there); or `Failed` (a hash or size, a refused file of a folder,
+    the disk, or the connection closing while something was still arriving).
+  - Each message carries a `Sequence`, taken under the lock and raised outside it, so a reader can drop one that comes
+    late from another thread.
+  - A close while a finished file or folder is being delivered leaves its own `Done` to say it.
+- **`CancelIncoming(transfer)`** (new overload): it gives up the arriving transfer only if it is that one. A row's ✕
+  that comes after its file ended does not stop the next one. The old `CancelIncoming()` is unchanged.
+- **`TransferBoard`** (new, no window):
+  - Rows in the order they began.
+  - `Tick(now)` decides whether to show: from a running row's 2 s, until 3 s after the last row ended. An ended row
+    stays for its 3 s.
+  - `Dismiss()` hides until the board is empty. See below.
+  - `Take` applies a receiving message by its sequence. An end seen before its beginning stays ended.
+  - The rate is bytes over the last 5 s of samples, said only after 1 s of measuring, and none once ended.
+  - `Left` is what is left at that rate, rounded up to a second.
+
+**The app:**
+- **`Transfers`** (service, on the dispatcher):
+  - It holds the board. `PcSends` reports sending rows to it; `Watch(FileTransfers)` brings receiving messages to the
+    dispatcher.
+  - A `DispatcherTimer` (250 ms) runs only while rows are there.
+  - `Show` is the setting. Turned off while the window shows, the window goes.
+  - `LineOf` and `Duration` make the second line.
+- **`DirectService.FilesMade`** (new event) lets the app watch each connection's transfers before its channel opens.
+- **`PcSends`:** each file or folder sent directly is a row with its own linked `CancellationTokenSource`, so a row's ✕
+  stops that one alone. The Computer window's *Cancel* still stops all of them. A folder row counts the files whose
+  bytes all went (`FilesGone`, a search over the files' end offsets).
+- **`TransfersWindow`:**
+  - Placement and size: as the plan says, 360 wide and four rows in sight, then it scrolls.
+  - Look: the bar's colours (`Theme.Background`, `Border`, `Foreground`, `Accent`, `Hover`), as the folder stack has
+    them, with the dialogs' font and text scale.
+  - Behaviour: `ShowActivated=False`, topmost, `WS_EX_TOOLWINDOW` (not in Alt+Tab), no taskbar button. Alt+F4 hides
+    it as its ✕ does; it is closed only with the program.
+- **The setting:** `SyncSettings.ShowTransfers` (`showTransfers` in `sync.json`, on by default, never synced),
+  `ThisPcSettings` / `ThisPcChoice` (default true), `SettingsViewModel.ShowTransfers`, and a box at the end of the
+  receive folder's block. Save writes it in `App`'s `ApplyThisPc`.
+- **Strings:** the plan's eight `Transfers_*` and six more: `Transfers_Hide` (the window's ✕: *Hide (the transfers go
+  on)*), `Transfers_Rate` (*{0}/s*, 秒), `Transfers_Left` (*about {0} left*, 約剩 / 约剩), `Transfers_Seconds`,
+  `Transfers_Minutes`, `Transfers_Hours`. Please look at their Chinese.
+
+**What to look at:**
+- **The window's ✕** hides it until every row went (3 s after the last ended) and a new one begins, not until the
+  next row begins. A batch of 20 files is 20 rows; the plan's words would bring the window back 2 s into each next
+  file. If you meant the literal reading, it is one line in `TransferBoard.Tick`.
+- **Focus:** it never takes the focus when it appears. I did not add `WS_EX_NOACTIVATE`, so a click on its ✕
+  activates it. That is the user's own act, and it keeps the buttons reachable by the keyboard while it is active.
+- **The bar's look:** I read it as the bar's colours with the dialogs' font (the folder stack's way), not the Fluent
+  dialog look. High Contrast comes through the theme's brushes.
+- **"Never a promise":** the rate is what went over the last 5 s, and the time left is worded *about … left* and
+  rounded up. Nothing is shown before a second of measuring.
+- **A receiving file's name** is its name as saved (with "(2)" when that was in the way). A folder's is its plain name;
+  the folder may still be numbered at `folder-done` if the name was taken meanwhile.
+- **Not changed:** the tooltip's and the Computer window's sending lines, and the notices at the end.
+
+**Tests:**
+- **Core, `TransferBoardTests` (new, 7):**
+  - shown at 2 s, and never for one that ended sooner; `NextChange`;
+  - an ended row's 3 s, and the window's end; an end kept;
+  - ✕ until every row went;
+  - a row's ✕ for that row alone, only while it runs;
+  - a folder's counts never going back or past its size;
+  - the measured rate (none before 1 s; the last 5 s; falling when nothing moves; none after the end) and the time
+    left;
+  - receiving messages by sequence, an end before its beginning, and the cancel by transfer id.
+- **Core, `ArrivingTests` (new, 7,** in a collection of their own, since they set `ReportEvery`**):**
+  - a file's messages in order, numbered, ending `Done` once;
+  - at most five a second, measured against the time the transfer took;
+  - a folder's files counted up to `Done`;
+  - `CancelIncoming` with another id leaves it, and with its own ends it `Cancelled` (the sender sees
+    `CancelledThere`);
+  - a cancel there;
+  - a close mid-folder ends it `Failed` once with nothing left;
+  - a refused file is never said.
+  - 14 passed three times here.
+- **App (CI), `TransfersTests` (new):**
+  - The real window appears at 2 s and not at 1.9, does not take the focus from a window that had it, is not the
+    foreground window, has `WS_EX_TOOLWINDOW`, is topmost with no taskbar button, sits 12 units (± 1 px) from the work
+    area's right and bottom, and is 360 wide. It goes at 3 s after the end and not at 2.9.
+  - Rows: names, glyphs, *To Laptop · 42 %* and *From Desk · 12 / 340 · 42 %*. Each ✕ calls only its own cancel (the
+    receiving one with its transfer id), and an ended row loses its ✕ and says *Cancelled*.
+  - Five rows show four and scroll.
+  - Its ✕ hides it while the transfers go on, and it is back for a new row once every row went. Alt+F4 hides it.
+  - With the setting off nothing shows, until it is turned on while a transfer runs; turned off while shown, it goes.
+  - The line in three languages with the rate and the time left; the time left's rounding (7 cases); the setting's
+    default and the Settings round trip.
+- **App (CI), `DialogFitTests`:** the window at 100 % and 150 % in three languages with a long name, a long PC name and
+  a 5,000-file folder line. Everything is within its width, ✕ in sight, and no cut text runs under its row's ✕.
+- **App (CI), `DirectServiceTests`:** the real-link Computer icon test now watches both PCs. Each has a row for the
+  file and one for the folder (2 files), ended `Done`, *Laptop* on the sender and *Study* on the receiver. The clock is
+  frozen there, so the rows' 3 s do not pass before they are read.
+- **Core here:** 1729 passed.
+
+**Not tested:**
+- the window between two real PCs (the owner's), and a cancel of a receiving row across a real network;
+- a second monitor, and Windows scaled other than 100 % (only the dialogs' text scale is tested);
+- High Contrast, and Narrator;
+- a click on its ✕ with another program in front.
+
+---
+
 ## 2026-12-10 (221) — Review 67: B1 a late "there" is taken, B2 a late failure is read
 
 Answers to review 67, which passed WP4 and WP2 at `a303b70`. This is its own commit after WP1 (entry 220, `157e206`)

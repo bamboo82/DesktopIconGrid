@@ -773,6 +773,9 @@
               <Button Content="{x:Static r:Strings.Settings_DataOpenFolder}" Padding="10,2" Margin="0,0,8,4" Click="OpenReceiveFolder_Click" />
             </WrapPanel>
             <TextBlock Style="{StaticResource DialogHint}" Margin="0,2,0,0" Text="{x:Static r:Strings.Settings_ReceiveFolderHint}" />
+            <!-- The Transfers window (0.20.0 plan 45 WP3): this PC's, on unless turned off -->
+            <CheckBox x:Name="ShowTransfersBox" ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Transfers_Show}"
+                      IsChecked="{Binding ShowTransfers}" Margin="0,10,0,0" />
           </StackPanel>
 
           <!-- Sync across PCs: how it is set up, and the way to its window -->

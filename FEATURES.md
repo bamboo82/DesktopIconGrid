@@ -693,6 +693,31 @@ first line, is cut with `…` at its own size (0.11.0).
       already there, which before got that name and then failed at its move; it is now "name (2)".
     - **Speed:** the engine's receive window is fixed at 256 KB, so across the internet a transfer is bounded by 256 KB
       a round trip (about 5 MB/s at 50 ms, 2.5 MB/s at 100 ms); 20 GB then takes hours. Nothing promises a time.
+  - The Transfers window (0.20.0 plan 45 WP3, `TransferBoard` in Core, `Transfers` and `TransfersWindow` in the app):
+    one small window for both ways, so the receiving PC sees a file arrive and can stop it.
+    - **The window:** at the lower right of the work area of the screen the bar is on, 12 units from its edges; 360
+      wide (by the dialogs' text size), as high as its rows, four in sight, then it scrolls. The bar's colours, its
+      border and the dialogs' font; a title line *Transfers* with ✕. On top, with no taskbar button and not in Alt+Tab;
+      it never takes the focus when it appears (a click on it is the user's own).
+    - **A row:** ↑ for sending or ↓ for receiving (Segoe Fluent `E898` / `E896`), the file's or folder's name cut with
+      "…", under it the PC (*To Laptop* / *From Study*), a folder's files (`12 / 340`), `42 %`, and from a second of
+      measuring on the rate and the time left at it (*5 MB/s · about 2 min left*): what went over the last 5 s, never a
+      promise; the time left rounded up (by 5 s under a minute, then by the minute, then hours and minutes). A 2-unit
+      line in the theme's accent colour along its bottom says how far. ✕ at its right (*Cancel*) gives up that file or
+      folder alone: a sending row's own cancel (the Computer window's *Cancel* still gives up all that goes to the PC),
+      a receiving row's `CancelIncoming(transfer)`, which leaves another transfer alone. Rows in the order they began.
+    - **When:** it appears once a transfer has run 2 s and has not ended (one that ends sooner never shows it), and
+      goes 3 s after the last row ended; a row that ended says *Done*, *Cancelled* or *Failed* for those 3 s, without
+      its ✕. Its own ✕ (and Alt+F4) hides it until every row went and a new one begins, so a batch's next file does
+      not bring it back; the transfers go on. It is closed only with the program.
+    - **What arrives:** `FileTransfers.Receiving` says when a file or folder began arriving (after `accept`), how far
+      it is at most five times a second, and how it ended (kept, cancelled at either side, or failed: a wrong hash, a
+      refused file of a folder, the disk, or a closed connection), each message numbered, so one raised late on
+      another thread never undoes a later one. A file refused before `accept` is never shown.
+    - **The setting:** *Show a small window while files are sent or received directly*, on by default, under the
+      receive folder in Settings ▸ Send to PC / Sync; this PC's own, `showTransfers` in `sync.json`, never synced. Off,
+      the transfers go on unseen. The tooltips' and the Computer window's sending line and the notices at the end stay
+      as they were.
   - What the log tells (plan 47 WP1, `DirectStory` in Core): the category `Direct`, in English, every line naming the
     other PC as `NAME (e48334aa)` (the name on its card without control or invisible characters, cut at 40, Chinese
     kept; the id's start alone without a card). The settings it runs with, once while they stay (on: the sync place,
@@ -1247,7 +1272,7 @@ sample, since 0.14.0), *Window* (open with, the window check boxes, start with
 Windows, dock to an edge), *Keys* (the show/hide and show-at-pointer hotkeys, the keys in the bar), *Voice* (the voice
 hotkey and language, since 0.17.0 the microphone under them and the button to the names table under that, the box filling the field column, a long name cut with an
 ellipsis in the closed box and whole in its list; one hint), *General* (language), *Send to PC / Sync* (*Send to PC* until 0.17.1; this PC's name, receiving, the receive folder and
-sync, since 0.14.0) and *Portable* (the data location: on *General* in 0.13.0, a tab of its own, the last, since
+sync, since 0.14.0; under the receive folder the Transfers window's box since 0.20.0) and *Portable* (the data location: on *General* in 0.13.0, a tab of its own, the last, since
 0.14.0). Save and Cancel stay under every tab. A tab with a value that cannot be saved shows ⚠ before
 its name, and the line beside Save names the first such tab. Ctrl+Tab and Ctrl+Shift+Tab change the tab and put the
 focus on its first control; Enter saves and Esc cancels. The page area is as tall as the tallest page, at most 560,
@@ -1618,7 +1643,9 @@ for a path that cannot be reached (a letter without a drive at once; a network, 
 by a look at its root, 2 s, off the bar's thread). WP2: a Send to PC icon goes directly while its PC is online, with
 the Computer icon's dot, *Online* / *Offline* line and notices, only while the direct connection is on and that PC has a
 card. WP1: a folder to a Computer or Send to PC icon goes directly as one folder, all or nothing, to a PC with 0.20.0 or
-later (5,000 files, 16 levels, 20 GB), pipelined with SHA-256 in `done`.
+later (5,000 files, 16 levels, 20 GB), pipelined with SHA-256 in `done`. WP3: the Transfers window, both ways, after
+2 s, with the measured rate and the time left at it, a ✕ for each row, and a setting (on by default) under the receive
+folder.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.

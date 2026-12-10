@@ -102,6 +102,12 @@ public sealed class SyncSettings
     public bool DirectConnect { get; set; }
 
     /// <summary>
+    /// A small window shows the files and folders going to or coming from the other PCs directly while they go (0.20.0
+    /// plan 45 WP3). On unless the user turns it off; this PC's alone, in <c>sync.json</c>, never synced.
+    /// </summary>
+    public bool ShowTransfers { get; set; } = true;
+
+    /// <summary>
     /// The STUN server the direct connection asks for this PC's address on the internet, <c>host:port</c>;
     /// <see langword="null"/> is <see cref="DefaultStunServer"/>, an empty text none (then only the same network connects).
     /// </summary>

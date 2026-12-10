@@ -3472,4 +3472,46 @@ SHA-256：{3}
   <data name="Inbox_ReceivedFolderTitle" xml:space="preserve">
     <value>來自 {0} 的資料夾</value>
   </data>
+  <data name="Transfers_Title" xml:space="preserve">
+    <value>傳輸</value>
+  </data>
+  <data name="Transfers_Show" xml:space="preserve">
+    <value>直接傳送或接收檔案時顯示小視窗</value>
+  </data>
+  <data name="Transfers_Sending" xml:space="preserve">
+    <value>傳送到 {0}</value>
+  </data>
+  <data name="Transfers_Receiving" xml:space="preserve">
+    <value>來自 {0}</value>
+  </data>
+  <data name="Transfers_Done" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="Transfers_Cancelled" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="Transfers_Failed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="Transfers_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Transfers_Hide" xml:space="preserve">
+    <value>隱藏（傳輸會繼續）</value>
+  </data>
+  <data name="Transfers_Rate" xml:space="preserve">
+    <value>{0}/秒</value>
+  </data>
+  <data name="Transfers_Left" xml:space="preserve">
+    <value>約剩 {0}</value>
+  </data>
+  <data name="Transfers_Seconds" xml:space="preserve">
+    <value>{0} 秒</value>
+  </data>
+  <data name="Transfers_Minutes" xml:space="preserve">
+    <value>{0} 分鐘</value>
+  </data>
+  <data name="Transfers_Hours" xml:space="preserve">
+    <value>{0} 小時 {1} 分鐘</value>
+  </data>
 </root>

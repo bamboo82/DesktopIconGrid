@@ -42,8 +42,8 @@ public sealed class PcSending
 /// Send to PC icon whose PC is online (plan 45 WP2; until then named <c>ComputerSends</c>): to that PC over the direct
 /// connection while it is online; else, for a Computer icon, through the sync place, as a Send to PC icon sends, while
 /// that PC takes files there; else nowhere, and the notice says the PC is not reachable now. The notice always says
-/// which way. Folders are refused as a Send to PC icon refuses them. While files go directly, <see cref="Sending"/> says
-/// how far, and they can be cancelled.
+/// which way. A folder goes only directly (0.20.0 plan 45 WP1). While files go directly, <see cref="Sending"/> says how
+/// far, and they can be cancelled; each is a row of the Transfers window too (<see cref="Shown"/>, plan 45 WP3).
 /// </summary>
 /// <remarks>Used on the dispatcher's thread; the work runs on the thread pool.</remarks>
 public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving receiving, IDialogService dialogs, Dispatcher dispatcher)
@@ -52,6 +52,9 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
 
     /// <summary>What goes to a PC changed (started, moved on by a percent, ended); raised on the dispatcher's thread.</summary>
     public event EventHandler<string>? Changed;
+
+    /// <summary>The Transfers window's rows (0.20.0 plan 45 WP3): each file or folder that goes directly is one, with a ✕ of its own.</summary>
+    public Transfers? Shown { get; set; }
 
     /// <summary>What goes to <paramref name="peerId"/> directly now, if anything.</summary>
     public PcSending? Sending(string? peerId) => peerId is not null ? _sending.GetValueOrDefault(peerId) : null;
@@ -197,9 +200,19 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
                 sending.Current = name;
                 var before = sending.Done;
                 var shown = sending.Percent;
+
+                // Its own cancel, for its row's ✕ (plan 45 WP3); the Computer window's Cancel still gives up all of them.
+                using var one = CancellationTokenSource.CreateLinkedTokenSource(sending.Token);
+                var row = Shown?.BeginSending(peerId, shownName, name, folder is not null, folder?.Files.Count ?? 1, size, one.Cancel);
+                var ends = folder is null ? null : Ends(folder);
                 var progress = new Throttled(done =>
                 {
                     sending.Done = Math.Max(sending.Done, before + done); // a late report of the one before changes nothing
+                    if (row is not null)
+                    {
+                        Shown!.Sending(row, done, ends is null ? 0 : FilesGone(ends, done));
+                    }
+
                     if (sending.Percent != shown)
                     {
                         shown = sending.Percent;
@@ -208,8 +221,13 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
                 }, dispatcher);
                 Changed?.Invoke(this, peerId);
                 var result = await Task.Run(() => folder is null
-                    ? transfers.SendAsync(path, progress, sending.Token)
-                    : transfers.SendFolderAsync(folder, progress, sending.Token));
+                    ? transfers.SendAsync(path, progress, one.Token)
+                    : transfers.SendFolderAsync(folder, progress, one.Token));
+                if (row is not null)
+                {
+                    Shown!.EndSending(row, result.Outcome);
+                }
+
                 sending.Done = before + size;
                 var reason = result.Reason is null ? string.Empty : $" ({(result.FromThere ? Printable(result.Reason) : result.Reason)})";
                 AppLog.Default.Info("Direct", $"{(folder is null ? string.Empty : $"The folder ({folder.Files.Count} files) ")}\"{name}\" to {shownName}: {result.Outcome}{reason}");
@@ -242,6 +260,37 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
                 : string.Format(sent.Any(Directory.Exists) ? Strings.Computer_Items : Strings.Computer_Files, sent.Count);
             dialogs.Inform(title, string.Format(Strings.Computer_SentDirect, what, shownName));
         }
+    }
+
+    /// <summary>Where each of a folder's files ends in its bytes, in the order they go.</summary>
+    private static long[] Ends(FolderSend folder)
+    {
+        var ends = new long[folder.Files.Count];
+        long total = 0;
+        for (var i = 0; i < ends.Length; i++)
+        {
+            total += folder.Files[i].Size;
+            ends[i] = total;
+        }
+
+        return ends;
+    }
+
+    /// <summary>How many of a folder's files went whole once <paramref name="bytes"/> of it went.</summary>
+    internal static int FilesGone(long[] ends, long bytes)
+    {
+        var at = Array.BinarySearch(ends, bytes);
+        if (at < 0)
+        {
+            return ~at;
+        }
+
+        while (at + 1 < ends.Length && ends[at + 1] == bytes)
+        {
+            at++; // empty files after it went with it
+        }
+
+        return at + 1;
     }
 
     /// <summary>A file's or folder's name as the notices say it.</summary>

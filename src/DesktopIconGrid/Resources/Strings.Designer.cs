@@ -9510,6 +9510,132 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Cancel.
+        /// </summary>
+        public static string Transfers_Cancel {
+            get {
+                return ResourceManager.GetString("Transfers_Cancel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Cancelled.
+        /// </summary>
+        public static string Transfers_Cancelled {
+            get {
+                return ResourceManager.GetString("Transfers_Cancelled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Done.
+        /// </summary>
+        public static string Transfers_Done {
+            get {
+                return ResourceManager.GetString("Transfers_Done", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Failed.
+        /// </summary>
+        public static string Transfers_Failed {
+            get {
+                return ResourceManager.GetString("Transfers_Failed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hide (the transfers go on).
+        /// </summary>
+        public static string Transfers_Hide {
+            get {
+                return ResourceManager.GetString("Transfers_Hide", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} h {1} min.
+        /// </summary>
+        public static string Transfers_Hours {
+            get {
+                return ResourceManager.GetString("Transfers_Hours", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to about {0} left.
+        /// </summary>
+        public static string Transfers_Left {
+            get {
+                return ResourceManager.GetString("Transfers_Left", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} min.
+        /// </summary>
+        public static string Transfers_Minutes {
+            get {
+                return ResourceManager.GetString("Transfers_Minutes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}/s.
+        /// </summary>
+        public static string Transfers_Rate {
+            get {
+                return ResourceManager.GetString("Transfers_Rate", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to From {0}.
+        /// </summary>
+        public static string Transfers_Receiving {
+            get {
+                return ResourceManager.GetString("Transfers_Receiving", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} s.
+        /// </summary>
+        public static string Transfers_Seconds {
+            get {
+                return ResourceManager.GetString("Transfers_Seconds", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to To {0}.
+        /// </summary>
+        public static string Transfers_Sending {
+            get {
+                return ResourceManager.GetString("Transfers_Sending", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show a small window while files are sent or received directly.
+        /// </summary>
+        public static string Transfers_Show {
+            get {
+                return ResourceManager.GetString("Transfers_Show", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Transfers.
+        /// </summary>
+        public static string Transfers_Title {
+            get {
+                return ResourceManager.GetString("Transfers_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The file no longer exists..
         /// </summary>
         public static string Upload_FileGone {

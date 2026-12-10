@@ -244,20 +244,29 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         File.WriteAllText(Path.Combine(folder, "top.txt"), "top");
         File.WriteAllBytes(Path.Combine(folder, "inner", "deeper", "photo.jpg"), System.Security.Cryptography.RandomNumberGenerator.GetBytes(300_000));
         var dialogs = new RecordingDialogs();
+        Transfers? sent = null;
+        Transfers? received = null;
+        var clock = Transfers.Clock;
+        var frozen = DateTimeOffset.UtcNow;
+        Transfers.Clock = () => frozen; // the rows stay until they are read: their 3 s never pass
         try
         {
             PcSends? sends = null;
             var changes = new List<int>();
             wpf.Invoke(() =>
             {
+                // 0.20.0 plan 45 WP3: each PC's Transfers rows, both ways (no window: a test view).
+                sent = new Transfers(System.Windows.Threading.Dispatcher.CurrentDispatcher, _ => new HiddenTransfers());
+                received = new Transfers(System.Windows.Threading.Dispatcher.CurrentDispatcher, _ => new HiddenTransfers()) { NameOfPc = _ => "Study" };
                 foreach (var pc in new[] { a, b })
                 {
                     pc.Service = new DirectService(Sync(pc.Settings), pc.Neighbors, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                    pc.Service.FilesMade += (_, files) => (pc == b ? received : sent).Watch(files);
                     pc.Service.Start();
                 }
 
                 b.Service!.Inbox = inbox;
-                sends = new PcSends(a.Service!.Files, new NoReceiving(), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                sends = new PcSends(a.Service!.Files, new NoReceiving(), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher) { Shown = sent };
                 sends.Changed += (_, _) => changes.Add(sends.Sending(b.Id)?.Percent ?? -1);
             });
             Assert.True(Until(() => Holds(() => a.Service!.IsOnline(b.Id) && b.Service!.IsOnline(a.Id))), "the two PCs did not come online");
@@ -280,15 +289,41 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
             Assert.Contains(-1, changes); // it ended
             Assert.True(Holds(() => sends!.Sending(b.Id) is null));
             Assert.True(Holds(() => a.Service!.IsOnline(b.Id))); // and the connection stays
+
+            // A row each way for the file and the folder, ended Done (kept 3 s after they ended).
+            string Rows(Transfers transfers) => string.Join("; ", transfers.Board.Rows.Select(row => $"{row.Direction} {row.Name} {row.Peer} {row.Files} {row.State}"));
+            var both = "Sending five.bin Laptop 1 Done; Sending a folder Laptop 2 Done";
+            Assert.True(Until(() => Holds(() => Rows(sent!) == both)), Rows(sent!));
+            var came = "Receiving five.bin Study 1 Done; Receiving a folder Study 2 Done";
+            Assert.True(Until(() => Holds(() => Rows(received!) == came)), Rows(received!));
         }
         finally
         {
             (DirectService.FolderQuiet, DirectService.TickEvery) = quiet;
+            Transfers.Clock = clock;
             wpf.Invoke(() =>
             {
                 a.Service?.Dispose();
                 b.Service?.Dispose();
+                sent?.Dispose();
+                received?.Dispose();
             });
+        }
+    }
+
+    /// <summary>The Transfers window's stand-in: nothing is drawn.</summary>
+    private sealed class HiddenTransfers : ITransfersView
+    {
+        public void Present(IReadOnlyList<Core.Sync.Direct.TransferRow> rows)
+        {
+        }
+
+        public void Conceal()
+        {
+        }
+
+        public void CloseForGood()
+        {
         }
     }
 

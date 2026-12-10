@@ -73,6 +73,35 @@ public enum FileSendOutcome
 /// <param name="Limit">For <see cref="FileSendOutcome.OverLimit"/>: the limit the folder is over.</param>
 public sealed record FileSendResult(FileSendOutcome Outcome, string? Reason = null, bool FromThere = false, FolderLimit? Limit = null);
 
+/// <summary>How a file or folder arriving over the connection stands (0.20.0 plan 45 WP3).</summary>
+public enum ArrivingState
+{
+    Running,
+
+    /// <summary>Kept: delivered whole.</summary>
+    Done,
+
+    /// <summary>Given up here (<see cref="FileTransfers.CancelIncoming(string)"/>) or by the sender.</summary>
+    Cancelled,
+
+    /// <summary>Not kept: a wrong hash or size, a refused file of a folder, the disk, or the connection closed.</summary>
+    Failed,
+}
+
+/// <summary>
+/// A file or folder arriving over the connection as the Transfers window shows it (0.20.0 plan 45 WP3): when it began,
+/// how far it is (at most <see cref="FileTransfers.ReportEvery"/> apart), and how it ended. Raised outside the lock on
+/// the engine's thread, so two can come out of their order: <paramref name="Sequence"/> grows with each, and a reader
+/// takes none older than the last it took of that transfer.
+/// </summary>
+/// <param name="Transfer">The file's or folder's transfer id, as <see cref="FileTransfers.CancelIncoming(string)"/> takes it.</param>
+/// <param name="Name">The name as it is saved here (through <see cref="FolderInbox.PlainName"/>).</param>
+/// <param name="Files">A folder's files as its <c>folder</c> message said; 1 for a file.</param>
+/// <param name="FilesDone">A folder's files kept so far.</param>
+/// <param name="Size">The bytes it said it has.</param>
+/// <param name="Bytes">The bytes arrived so far.</param>
+public sealed record Arriving(string Transfer, string Name, bool IsFolder, int Files, int FilesDone, long Size, long Bytes, ArrivingState State, long Sequence);
+
 /// <summary>
 /// The file messages on the channel (0.19.0 plan 44 WP4), all JSON text but the bytes: <c>file</c> (<c>transfer</c>,
 /// <c>name</c>, <c>size</c>, <c>sha256</c>) → <c>accept</c> or <c>refuse</c> (<c>reason</c>) → the bytes, as binary
@@ -150,6 +179,17 @@ public sealed class FileTransfers : IDisposable
     private string? _dropping;
     private string? _droppingFolder;
     private bool _closed;
+    private ArrivingNow? _arriving;
+    private long _sequence;
+
+    /// <summary>How far apart <see cref="Receiving"/> says how far a file or folder is (0.20.0 plan 45 WP3: five a second).</summary>
+    public static TimeSpan ReportEvery { get; internal set; } = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>
+    /// A file or folder from the other PC began, moved on, or ended (0.20.0 plan 45 WP3). Raised on the engine's thread or
+    /// the caller of <see cref="CancelIncoming()"/>, outside the lock; see <see cref="Arriving.Sequence"/>.
+    /// </summary>
+    public event EventHandler<Arriving>? Receiving;
 
     /// <param name="inbox">The receiving side's rules; <see langword="null"/> refuses every file (this PC does not take files).</param>
     public FileTransfers(DirectPeer peer, IDirectInbox? inbox)
@@ -212,18 +252,27 @@ public sealed class FileTransfers : IDisposable
     }
 
     /// <summary>Gives up the file or folder arriving now: nothing of it stays, and the sender is told.</summary>
-    public void CancelIncoming()
+    public void CancelIncoming() => CancelIncoming(null);
+
+    /// <summary>
+    /// Gives up the file or folder <paramref name="transfer"/> if it is the one arriving now (the Transfers window's ✕,
+    /// plan 45 WP3: one that ended meanwhile, and the next one, are left alone); <see langword="null"/> is whichever.
+    /// </summary>
+    public void CancelIncoming(string? transfer)
     {
         string? id;
         bool folder;
+        Arriving? ended;
         lock (_lock)
         {
             folder = _folderIn is not null;
             id = _folderIn?.Id ?? _in?.Id;
-            if (id is null)
+            if (id is null || (transfer is not null && transfer != id))
             {
                 return;
             }
+
+            ended = EndArriving(id, ArrivingState.Cancelled);
 
             if (folder)
             {
@@ -238,6 +287,7 @@ public sealed class FileTransfers : IDisposable
 
         AppLog.Default.Info("Direct", $"A {(folder ? "folder" : "file")} from {PeerId} was cancelled here");
         Say("cancel", id);
+        Report(ended);
     }
 
     public void Dispose() => OnClosed();
@@ -708,6 +758,7 @@ public sealed class FileTransfers : IDisposable
         Outgoing? outgoing;
         bool incoming;
         bool folder;
+        Arriving? ended;
         lock (_lock)
         {
             outgoing = _out is { } current && current.Id == transfer ? current : null;
@@ -721,8 +772,11 @@ public sealed class FileTransfers : IDisposable
             {
                 DropIncoming(); // nothing of it stays; the bytes it sent before the cancel came before it
             }
+
+            ended = incoming || folder ? EndArriving(transfer, ArrivingState.Cancelled) : null;
         }
 
+        Report(ended);
         outgoing?.Stopped.TrySetResult(new Reply("cancel", null));
         if (incoming || folder)
         {
@@ -805,6 +859,7 @@ public sealed class FileTransfers : IDisposable
             return;
         }
 
+        Arriving began;
         lock (_lock)
         {
             if (_closed)
@@ -814,15 +869,18 @@ public sealed class FileTransfers : IDisposable
             }
 
             _in = incoming;
+            began = BeginArriving(transfer!, Path.GetFileName(incoming.Destination), isFolder: false, 1, size);
         }
 
         Say("accept", transfer!);
+        Report(began);
     }
 
     private void OnBytes(byte[] bytes)
     {
         string? failed = null;
         string? broken = null;
+        Arriving? report = null;
         lock (_lock)
         {
             if (bytes.Length > FileMessages.ChunkSize)
@@ -840,6 +898,7 @@ public sealed class FileTransfers : IDisposable
             else
             {
                 failed = Write(incoming, bytes);
+                report = failed is null ? MovedOn(incoming.Folder is { } folder ? folder.ArrivedBytes + incoming.Got : incoming.Got) : EndArriving(failed, ArrivingState.Failed);
             }
         }
 
@@ -851,6 +910,8 @@ public sealed class FileTransfers : IDisposable
         {
             Say("failed", failed, FileMessages.Disk);
         }
+
+        Report(report);
     }
 
     /// <summary>Under the lock: the bytes go to the <c>.part</c> file and the hash; the transfer's id when the disk failed.</summary>
@@ -945,11 +1006,13 @@ public sealed class FileTransfers : IDisposable
             incoming.Remove();
             AppLog.Default.Warning("Direct", $"A file from {PeerId} was not kept: {reason}");
             Say("failed", incoming.Id, reason);
+            Report(Ending(incoming.Id, ArrivingState.Failed));
             return;
         }
 
         AppLog.Default.Info("Direct", $"Received \"{Path.GetFileName(incoming.Destination)}\" ({incoming.Size} bytes) from {PeerId} directly{(marked ? string.Empty : ", not marked as downloaded")}");
         Say("received", incoming.Id);
+        Report(Ending(incoming.Id, ArrivingState.Done));
         _inbox!.Delivered(incoming.Destination, PeerId, marked, incoming.FellBackFrom);
     }
 
@@ -957,19 +1020,24 @@ public sealed class FileTransfers : IDisposable
     private void FolderFileDone(Incoming incoming, FolderReceive folder, string? reason, bool marked)
     {
         bool open;
+        Arriving? report = null;
         lock (_lock)
         {
             open = _folderIn == folder;
             if (open && reason is null)
             {
                 folder.Arrive(incoming.Size, marked);
+                report = MovedOn(folder.ArrivedBytes, force: false);
             }
             else if (open)
             {
                 incoming.Remove();
                 DropFolderIn();
+                report = EndArriving(folder.Id, ArrivingState.Failed);
             }
         }
+
+        Report(report);
 
         if (!open)
         {
@@ -1041,6 +1109,7 @@ public sealed class FileTransfers : IDisposable
         }
 
         FolderReceive receive;
+        Arriving began;
         try
         {
             receive = new FolderReceive(transfer!, target, name, (int)files, size, fellBackFrom);
@@ -1061,10 +1130,12 @@ public sealed class FileTransfers : IDisposable
             }
 
             _folderIn = receive;
+            began = BeginArriving(transfer!, plain, isFolder: true, (int)files, size);
         }
 
         AppLog.Default.Info("Direct", $"The folder \"{plain}\" ({files} files, {size} bytes) from {PeerId} is arriving");
         Say("accept", transfer!);
+        Report(began);
     }
 
     /// <summary>
@@ -1086,6 +1157,7 @@ public sealed class FileTransfers : IDisposable
         var sha = Text(file, "sha256");
         string? broken = null;
         string? failed = null;
+        Arriving? ended = null;
         lock (_lock)
         {
             if (_droppingFolder == folderId)
@@ -1147,8 +1219,11 @@ public sealed class FileTransfers : IDisposable
             if (broken is null && failed is not null)
             {
                 DropFolderIn(); // all or nothing; what of it is still on the way is dropped
+                ended = EndArriving(folderId, ArrivingState.Failed);
             }
         }
+
+        Report(ended);
 
         if (broken is not null)
         {
@@ -1211,11 +1286,13 @@ public sealed class FileTransfers : IDisposable
             folder.Remove();
             AppLog.Default.Warning("Direct", $"A folder from {PeerId} was not kept: {reason} ({folder.Arrived} of {folder.Files} files)");
             Say("failed", folder.Id, reason);
+            Report(Ending(folder.Id, ArrivingState.Failed));
             return;
         }
 
         AppLog.Default.Info("Direct", $"Received the folder \"{Path.GetFileName(final)}\" ({folder.Files} files, {folder.Size} bytes) from {PeerId} directly{(folder.AllMarked ? string.Empty : ", not all marked as downloaded")}");
         Say("received", folder.Id);
+        Report(Ending(folder.Id, ArrivingState.Done));
         _inbox!.DeliveredFolder(final!, folder.Files, PeerId, folder.AllMarked, folder.FellBackFrom);
     }
 
@@ -1230,6 +1307,7 @@ public sealed class FileTransfers : IDisposable
     private void OnClosed()
     {
         Outgoing? outgoing;
+        Arriving? ended;
         lock (_lock)
         {
             if (_closed)
@@ -1238,6 +1316,9 @@ public sealed class FileTransfers : IDisposable
             }
 
             _closed = true;
+
+            // Only what was still arriving failed: a file or folder whose end was being delivered says so itself.
+            ended = _in is not null || _folderIn is not null ? EndArriving(null, ArrivingState.Failed) : null;
             DropIncoming();
             if (_folderIn is { } folder)
             {
@@ -1248,7 +1329,71 @@ public sealed class FileTransfers : IDisposable
             outgoing = _out;
         }
 
+        Report(ended);
         outgoing?.Stopped.TrySetResult(new Reply("closed", null));
+    }
+
+    /// <summary>Under the lock: a file or folder began arriving (plan 45 WP3).</summary>
+    private Arriving BeginArriving(string transfer, string name, bool isFolder, int files, long size)
+    {
+        _arriving = new ArrivingNow(transfer, name, isFolder, files, size) { Reported = Environment.TickCount64 };
+        return _arriving.Now(ArrivingState.Running, ++_sequence);
+    }
+
+    /// <summary>Under the lock: how far it is, when <see cref="ReportEvery"/> passed since it was last said (or always with <paramref name="force"/>).</summary>
+    private Arriving? MovedOn(long bytes, bool force = false)
+    {
+        if (_arriving is not { } now)
+        {
+            return null;
+        }
+
+        now.Bytes = bytes;
+        now.FilesDone = _folderIn?.Arrived ?? 0;
+        var tick = Environment.TickCount64;
+        if (!force && tick - now.Reported < (long)ReportEvery.TotalMilliseconds)
+        {
+            return null;
+        }
+
+        now.Reported = tick;
+        return now.Now(ArrivingState.Running, ++_sequence);
+    }
+
+    /// <summary>Under the lock: the file or folder <paramref name="transfer"/> (any with <see langword="null"/>) ended, said once.</summary>
+    private Arriving? EndArriving(string? transfer, ArrivingState state)
+    {
+        if (_arriving is not { } now || (transfer is not null && now.Transfer != transfer))
+        {
+            return null;
+        }
+
+        _arriving = null;
+        if (state == ArrivingState.Done)
+        {
+            now.Bytes = now.Size;
+            now.FilesDone = now.Files;
+        }
+
+        return now.Now(state, ++_sequence);
+    }
+
+    /// <summary><see cref="EndArriving"/> taking the lock.</summary>
+    private Arriving? Ending(string transfer, ArrivingState state)
+    {
+        lock (_lock)
+        {
+            return EndArriving(transfer, state);
+        }
+    }
+
+    /// <summary>Outside the lock: tells <see cref="Receiving"/>.</summary>
+    private void Report(Arriving? arriving)
+    {
+        if (arriving is not null)
+        {
+            Receiving?.Invoke(this, arriving);
+        }
     }
 
     /// <summary>Under the lock: what was arriving is closed and deleted.</summary>
@@ -1290,6 +1435,23 @@ public sealed class FileTransfers : IDisposable
     private sealed record Reply(string Type, string? Reason)
     {
         public static readonly Reply CancelledHere = new("cancel-here", null);
+    }
+
+    private sealed class ArrivingNow(string transfer, string name, bool isFolder, int files, long size)
+    {
+        public string Transfer { get; } = transfer;
+
+        public long Size { get; } = size;
+
+        public int Files { get; } = files;
+
+        public long Bytes { get; set; }
+
+        public int FilesDone { get; set; }
+
+        public long Reported { get; set; }
+
+        public Arriving Now(ArrivingState state, long sequence) => new(Transfer, name, isFolder, Files, FilesDone, Size, Bytes, state, sequence);
     }
 
     private sealed class Outgoing(string id)
