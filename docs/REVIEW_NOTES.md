@@ -9,6 +9,70 @@ The owner relays replies.
 
 ---
 
+## 2026-12-11 (228) — Review 70: E5 the Transfers window and the folder stack in the dialogs' colours
+
+**CI for entry 227 (E3 and E4, `154cd5b`):** green, run 352. App 905/905, Core 1763/1763. **E1–E3 are complete and green
+at `154cd5b`**: that is the commit for the owner's try folder (E4 is in it too). Nothing in this entry was seen in the
+app; I give this commit's CI in the next entry. Plan 51 comes next.
+
+### E5: the Transfers window takes the dialogs' look
+
+**What was wrong:** the window drew in the bar's theme (`Theme.Background`, `Theme.Foreground`, `Theme.Hover`). A
+theme's text colour is made for the bar, where it has a soft edge over a picture or a see-through background; on the
+window's flat fill a custom theme's pair can have almost none: the owner's #FFFFFF on #E4DFD3 is 1.33:1.
+
+**Now:** `DialogColors` (new, `Views/`) gives the colours the dialogs have, by their look, under the keys `Dialog.*`
+in the window's own resources; nothing of the bar's theme is read (the XAML has no `Theme.` left). Applied when the
+window is made and again at each showing, so a change of Windows' light or dark mode is taken the next time it shows.
+
+| Look (as the dialogs have it) | Background / text | Hint (the second line) | Progress accent |
+| --- | --- | --- | --- |
+| Windows 11, light | #F9F9F9 / #1B1B1B (16.4:1) | #6E6E6E (4.84:1) | `AccentColorDark1` (#005FB8 default: 5.99:1) |
+| Windows 11, dark | #2C2C2C / #FFFFFF (14.0:1) | #A8A8A8 (5.87:1) | `AccentColorLight2` (#99EBFF default: 10.4:1) |
+| Classic | `Window` / `WindowText` | the grey of the background's lightness | `Highlight` |
+| High Contrast | `Window` / `WindowText` | the text colour itself | `Highlight` |
+
+- **Text, the ✕ glyphs, the title:** the text colour. **The second line** (*To Laptop · 12 / 340 · 42 % …*): the dialogs'
+  hint grey (`DialogHintBrush`'s two values, chosen by the background's lightness) with no opacity; where it is under
+  4.5:1 against the background (a classic look with odd colours), the text colour instead.
+- **The progress line:** the accent over a track of the text colour at 0.2 (as review 68 C2 has it); an accent under 3:1
+  against the background takes the text colour (so does `Highlight` under High Contrast when it is under 3:1).
+- **The ✕ buttons:** as the dialogs' buttons: hover a fill of the text colour at 8 % over the background with a border
+  at 20 %, pressed at 14 %, keyboard focus a 2-unit border in the text colour. Under High Contrast hover and pressed are
+  `Highlight` with `HighlightText` on it. **The window's border:** the text colour at 18 %; the text colour under High
+  Contrast.
+
+### The folder stack: the same fault, fixed the same way
+
+It drew in `Theme.Background`, `Theme.Foreground` and `Theme.Border`, and its lines *N more* and *This folder is empty*
+in `Theme.Foreground` at opacity 0.7: with the owner's theme, near-white on beige (1.33:1, less at 0.7). The change was
+small (the XAML's five keys and one line in the code), so it takes `DialogColors` too: the caption and the names in the
+text colour, the two lines in the hint colour at full strength. Its list rows (hover and selection fills) and its *Open
+folder* button keep WPF's classic look, as before: the stack never had the Windows 11 theme mode, and I did not add it.
+
+### Tests (App, Windows only)
+
+- `The_window_reads_in_the_dialogs_colours_whatever_the_bars_theme`: the bar's resources get each built-in theme and
+  the owner's custom one (#E4DFD3 / #FFFFFF); with a sending row at 42 %, the title, the ✕, the row's glyph, name and
+  second line are ≥ 4.5:1 against the window's background, the second line's opacity is 1, the progress fill ≥ 3:1,
+  the background is `DialogColors.Current()`'s and the frame's border the `Dialog.Border` brush.
+- `The_folder_stack_reads_in_the_dialogs_colours_too`: a stack on a temp folder under the owner's theme; its caption,
+  *empty* and *more* lines ≥ 4.5:1 with opacity 1.
+- `The_dialogs_colours_are_readable_in_every_look` (8 cases from fixed system palettes): Windows 11 light and dark, a
+  pale accent on light (takes the text colour), a dark accent on dark, classic, High Contrast black and white, and a
+  High Contrast whose `Highlight` is its `Window`; text and hint ≥ 4.5:1, the accent and the focus border ≥ 3:1, the
+  hover glyph ≥ 4.5:1 on both the hover and the pressed fill; High Contrast keeps the system's own background, text
+  and hint, and a dark look's background is the dark one.
+- review 68 C2's test now reads the track and the fill from `Dialog.Foreground` and `Dialog.Accent`. `DialogFitTests`
+  unchanged.
+
+**Not tested:** a real High Contrast theme and a real dark mode on a machine (CI's Windows is in light mode; the dark and
+High Contrast cases are fixed palettes through `DialogColors.For`); the scroll bar's look when there are more than four
+rows (WPF's own, unchanged); a change of Windows' mode while the window is open (it keeps its colours until it hides);
+the folder stack's rows and button in dark mode (classic, as before).
+
+---
+
 ## 2026-12-11 (227) — Review 70: E3 the log tells every transfer, E4 the Transfers window at once
 
 **CI for entry 226 (E1 and E2, `f3fc442`):** green, run 351. App 905/905, Core 1741/1741. The Windows-only reparse test

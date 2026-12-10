@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -274,8 +275,8 @@ public sealed class TransfersTests(WpfThread wpf)
                 Settle(window!);
 
                 Assert.Equal(["running.bin", "failed.bin", "cancelled.bin", "done.bin"], window!.Shown.Select(row => row.Name));
-                var text = (Brush)window.FindResource("Theme.Foreground");
-                var accent = (Brush)window.FindResource("Theme.Accent");
+                var text = (Brush)window.FindResource(DialogColors.ForegroundKey);
+                var accent = (Brush)window.FindResource(DialogColors.AccentKey);
                 var lines = Enumerable.Range(0, 4).Select(i => LineOf(window.RowList.ItemContainerGenerator.ContainerFromIndex(i))).ToList();
                 foreach (var (line, track, _) in lines)
                 {
@@ -308,6 +309,141 @@ public sealed class TransfersTests(WpfThread wpf)
             return (named.Single(element => element.Name == "ProgressLine"),
                 (System.Windows.Shapes.Rectangle)named.Single(element => element.Name == "ProgressTrack"),
                 (System.Windows.Shapes.Rectangle)named.Single(element => element.Name == "ProgressDone"));
+        }
+    }
+
+    [Fact]
+    public void The_window_reads_in_the_dialogs_colours_whatever_the_bars_theme()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Review 70 E5: the owner's custom theme (a beige background under near-white text, made for the bar over its
+        // picture) left the window almost unreadable. Text, glyph and second line at 4.5:1 or more, the progress part at 3:1.
+        var owners = ThemeCatalog.CreateCustom("#E4DFD3") with { Foreground = "#FFFFFF" };
+        WithClock(at =>
+        {
+            foreach (var palette in ThemeCatalog.Builtin.Append(owners))
+            {
+                TransfersWindow? window = null;
+                var transfers = new Transfers(Dispatcher.CurrentDispatcher, t =>
+                {
+                    window = new TransfersWindow(t);
+                    ThemeManager.Apply(palette, window.Resources); // the bar's theme, as near as can be: it changes nothing
+                    return window;
+                });
+                try
+                {
+                    var key = transfers.BeginSending("laptop-id", "Laptop", "a.bin", false, 1, 1000, () => { });
+                    transfers.Sending(key, 500, 0);
+                    Settle(window!);
+                    var what = $"under {palette.Name} ({palette.Background} / {palette.Foreground})";
+                    var background = Solid(window!.Background);
+                    Assert.Equal(DialogColors.Current().Background, background);
+                    var named = Visuals<FrameworkElement>(window.RowList.ItemContainerGenerator.ContainerFromIndex(0)).ToList();
+                    TextBlock Text(string name) => (TextBlock)named.Single(element => element.Name == name);
+                    foreach (var (part, brush) in new (string, Brush)[]
+                    {
+                        ("the title", window.TitleText.Foreground),
+                        ("the window's ✕", window.HideButton.Foreground),
+                        ("the glyph", Text("RowGlyph").Foreground),
+                        ("the name", Text("RowName").Foreground),
+                        ("the second line", Text("RowLine").Foreground),
+                    })
+                    {
+                        var contrast = DialogColors.Contrast(Solid(brush), background);
+                        Assert.True(contrast >= DialogColors.TextContrast, $"{part} {what}: {contrast:0.00}:1");
+                    }
+
+                    Assert.Equal(1.0, Text("RowLine").Opacity); // the hint strength is in its colour, not an opacity
+                    var done = (System.Windows.Shapes.Rectangle)named.Single(element => element.Name == "ProgressDone");
+                    var part3 = DialogColors.Contrast(Solid(done.Fill), background);
+                    Assert.True(part3 >= DialogColors.PartContrast, $"the progress part {what}: {part3:0.00}:1");
+                    Assert.Equal(Solid((Brush)window.FindResource(DialogColors.BorderKey)), Solid(window.Frame.BorderBrush));
+                }
+                finally
+                {
+                    transfers.Dispose();
+                }
+            }
+        });
+
+        static Color Solid(Brush brush) => Assert.IsType<SolidColorBrush>(brush).Color;
+    }
+
+    [Fact]
+    public void The_folder_stack_reads_in_the_dialogs_colours_too()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Review 70 E5: the folder stack stood on the bar's colours as the Transfers window did; the same fix.
+        var folder = Directory.CreateTempSubdirectory("dig-stack-").FullName;
+        wpf.Invoke(() =>
+        {
+            var stack = new StackWindow("Downloads", folder, newestFirst: true, new NoIcons());
+            var closed = false;
+            stack.Closed += (_, _) => closed = true; // it closes itself when it loses the focus
+            try
+            {
+                ThemeManager.Apply(ThemeCatalog.CreateCustom("#E4DFD3") with { Foreground = "#FFFFFF" }, stack.Resources);
+                stack.Show();
+                Settle(stack);
+                var background = Assert.IsType<SolidColorBrush>(stack.Background).Color;
+                Assert.Equal(DialogColors.Current().Background, background);
+                foreach (var text in new[] { stack.Caption, stack.Empty, stack.More })
+                {
+                    var contrast = DialogColors.Contrast(Assert.IsType<SolidColorBrush>(text.Foreground).Color, background);
+                    Assert.True(contrast >= DialogColors.TextContrast, $"{text.Name}: {contrast:0.00}:1");
+                    Assert.Equal(1.0, text.Opacity);
+                }
+            }
+            finally
+            {
+                if (!closed)
+                {
+                    stack.Close();
+                }
+            }
+        });
+        Directory.Delete(folder, recursive: true);
+    }
+
+    [Theory]
+    [InlineData(false, true, false, "#FFFFFF", "#000000", "#0078D4", "#FFFFFF", "#005FB8", "#99EBFF")] // Windows 11, light
+    [InlineData(false, true, true, "#FFFFFF", "#000000", "#0078D4", "#FFFFFF", "#005FB8", "#99EBFF")] // Windows 11, dark
+    [InlineData(false, true, false, "#FFFFFF", "#000000", "#0078D4", "#FFFFFF", "#FFE45C", "#FFF3B0")] // a pale accent: the text colour
+    [InlineData(false, true, true, "#FFFFFF", "#000000", "#0078D4", "#FFFFFF", "#005FB8", "#1A1A40")] // a dark accent on dark: the text colour
+    [InlineData(false, false, false, "#FFFFFF", "#000000", "#0078D7", "#FFFFFF", "#005FB8", "#99EBFF")] // the classic look
+    [InlineData(true, true, false, "#000000", "#FFFFFF", "#1AEBFF", "#000000", "#005FB8", "#99EBFF")] // High Contrast black
+    [InlineData(true, true, false, "#FFFFFF", "#000000", "#37006E", "#FFFFFF", "#005FB8", "#99EBFF")] // High Contrast white
+    [InlineData(true, false, false, "#202020", "#FFFF00", "#202020", "#FFFF00", "#005FB8", "#99EBFF")] // High Contrast, highlight = window
+    public void The_dialogs_colours_are_readable_in_every_look(bool highContrast, bool fluent, bool dark, string window, string text, string highlight, string highlightText, string accentDark1, string accentLight2)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+        var colours = DialogColors.For(highContrast, fluent, dark, new SystemPalette(C(window), C(text), C(highlight), C(highlightText), C(accentDark1), C(accentLight2)));
+        Assert.True(DialogColors.Contrast(colours.Foreground, colours.Background) >= DialogColors.TextContrast);
+        Assert.True(DialogColors.Contrast(colours.Hint, colours.Background) >= DialogColors.TextContrast);
+        Assert.True(DialogColors.Contrast(colours.Accent, colours.Background) >= DialogColors.PartContrast);
+        Assert.True(DialogColors.Contrast(colours.HoverForeground, colours.Hover) >= DialogColors.TextContrast);
+        Assert.True(DialogColors.Contrast(colours.HoverForeground, colours.Pressed) >= DialogColors.TextContrast); // pressed is under the pointer
+        Assert.True(DialogColors.Contrast(colours.Focus, colours.Background) >= DialogColors.PartContrast);
+        if (highContrast)
+        {
+            Assert.Equal((C(window), C(text), C(text)), (colours.Background, colours.Foreground, colours.Hint)); // the system's own
+        }
+        else if (fluent)
+        {
+            Assert.Equal(dark, DialogColors.Contrast(colours.Background, Colors.Black) < DialogColors.Contrast(colours.Background, Colors.White));
         }
     }
 

@@ -59,6 +59,7 @@ public partial class StackWindow : Window
     public StackWindow(string name, string folder, bool newestFirst, IIconProvider icons)
     {
         InitializeComponent();
+        DialogColors.Current().Apply(Resources); // the dialogs' colours, not the bar's: a custom theme's text is made for the bar (review 70 E5)
         TextSharpness.Apply(this); // whole-pixel text with ClearType on its opaque background (0.15.0 WP9)
         UiFonts.Apply(this); // the dialogs' font, as the menus have (0.14.0 WP2); Chinese in Taipei Sans TC Light where this PC has it (0.12.0 WP5)
         _folder = folder;

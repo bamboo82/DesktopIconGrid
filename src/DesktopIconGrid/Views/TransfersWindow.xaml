@@ -12,17 +12,18 @@
         ShowInTaskbar="False"
         ShowActivated="False"
         Topmost="True"
-        Background="{DynamicResource Theme.Background}"
+        Background="{DynamicResource Dialog.Background}"
         Closing="Window_Closing">
   <Window.Resources>
-    <!-- ✕ in the bar's colours: the window's own (hide) and each running row's (cancel) -->
+    <!-- ✕ in the dialogs' colours (review 70 E5): the window's own (hide) and each running row's (cancel); the pointer
+         over it and a press fill it a little, the keyboard focus has a 2-unit border in the text colour -->
     <Style x:Key="TransfersCross" TargetType="Button">
       <Setter Property="Content" Value="&#xE711;" />
       <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
       <Setter Property="FontSize" Value="10" />
       <Setter Property="Width" Value="26" />
       <Setter Property="Height" Value="26" />
-      <Setter Property="Foreground" Value="{DynamicResource Theme.Foreground}" />
+      <Setter Property="Foreground" Value="{DynamicResource Dialog.Foreground}" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
@@ -36,14 +37,16 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Theme.Hover}" />
-                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Theme.HoverBorder}" />
-              </Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Theme.Focus}" />
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Dialog.Hover}" />
+                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Dialog.HoverBorder}" />
+                <Setter Property="Foreground" Value="{DynamicResource Dialog.HoverForeground}" />
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Theme.Pressed}" />
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Dialog.Pressed}" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Dialog.Focus}" />
+                <Setter TargetName="Back" Property="BorderThickness" Value="2" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -52,14 +55,15 @@
     </Style>
   </Window.Resources>
   <!-- 0.20.0 plan 45 WP3: the files and folders going to or coming from the other PCs directly, at the lower right of the
-       bar's screen; the bar's look; a row for each, at most four in sight, then it scrolls. -->
-  <Border x:Name="Frame" BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1">
+       bar's screen; the dialogs' colours (review 70 E5, DialogColors), not the bar's; a row for each, at most four in
+       sight, then it scrolls. -->
+  <Border x:Name="Frame" BorderBrush="{DynamicResource Dialog.Border}" BorderThickness="1">
     <DockPanel Margin="10,6,6,8">
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
         <Button x:Name="HideButton" DockPanel.Dock="Right" Style="{StaticResource TransfersCross}" Click="Hide_Click"
                 ToolTip="{x:Static r:Strings.Transfers_Hide}" AutomationProperties.Name="{x:Static r:Strings.Transfers_Hide}" />
         <TextBlock x:Name="TitleText" Text="{x:Static r:Strings.Transfers_Title}" FontWeight="SemiBold" VerticalAlignment="Center"
-                   Foreground="{DynamicResource Theme.Foreground}" TextTrimming="CharacterEllipsis" />
+                   Foreground="{DynamicResource Dialog.Foreground}" TextTrimming="CharacterEllipsis" />
       </DockPanel>
       <ScrollViewer x:Name="RowsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <ItemsControl x:Name="RowList" IsTabStop="False" Margin="0,0,4,0">
@@ -82,24 +86,25 @@
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <views:DecorativeText Grid.RowSpan="2" Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
-                                      VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource Theme.Foreground}" />
-                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Theme.Foreground}" />
-                <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Line}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
-                           Foreground="{DynamicResource Theme.Foreground}" Opacity="0.8" />
+                <views:DecorativeText x:Name="RowGlyph" Grid.RowSpan="2" Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                      VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource Dialog.Foreground}" />
+                <TextBlock x:Name="RowName" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Dialog.Foreground}" />
+                <TextBlock x:Name="RowLine" Grid.Column="1" Grid.Row="1" Text="{Binding Line}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
+                           Foreground="{DynamicResource Dialog.Hint}" />
                 <Button Grid.Column="2" Grid.RowSpan="2" Style="{StaticResource TransfersCross}" Tag="{Binding Key}" Click="CancelRow_Click"
                         Margin="8,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"
                         ToolTip="{x:Static r:Strings.Transfers_Cancel}" AutomationProperties.Name="{x:Static r:Strings.Transfers_Cancel}" />
-                <!-- How far: a 2-unit line along the row's bottom, the accent colour over a faint track across the row
-                     (review 68 C2); a row that failed or was cancelled has the track alone, one done the accent across -->
+                <!-- How far: a 2-unit line along the row's bottom, the system's accent over a track of the text colour at 0.2
+                     across the row (review 68 C2, review 70 E5: the text colour where the accent is under 3:1); a row that
+                     failed or was cancelled has the track alone, one done the accent across -->
                 <Grid x:Name="ProgressLine" Grid.Row="2" Grid.ColumnSpan="3" Height="2" Margin="0,5,0,0">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{Binding DoneWidth}" />
                     <ColumnDefinition Width="{Binding RestWidth}" />
                   </Grid.ColumnDefinitions>
-                  <Rectangle x:Name="ProgressTrack" Grid.ColumnSpan="2" Fill="{DynamicResource Theme.Foreground}" Opacity="0.2" />
-                  <Rectangle x:Name="ProgressDone" Fill="{DynamicResource Theme.Accent}"
+                  <Rectangle x:Name="ProgressTrack" Grid.ColumnSpan="2" Fill="{DynamicResource Dialog.Foreground}" Opacity="0.2" />
+                  <Rectangle x:Name="ProgressDone" Fill="{DynamicResource Dialog.Accent}"
                              Visibility="{Binding ShowsProgress, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
               </Grid>

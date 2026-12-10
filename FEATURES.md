@@ -232,6 +232,9 @@ opens in File Explorer, as before.
 Drag a file inside the stack onto a program, a batch file or a shortcut there to open the file with it
 (0.11.0); it goes the way a drop onto a shortcut of the bar goes, with the same checks. A shortcut to a
 folder takes no drop: the shortcut file says so itself, so its target is not asked.
+The stack has the dialogs' colours, as the Transfers window has (0.20.0, review 70 E5; until then the bar's theme,
+which a custom theme with light text on a pale background made unreadable): its lines *N more* and *This folder is
+empty* in the dialogs' hint colour at full strength, where they were the text colour at 0.7.
 
 **Health light (0.9.0).** *Properties → Advanced → Health check* gives a shortcut a light in its top-left
 corner: `ping host`, `tcp host:port`, or an `http://` or `https://` address that must answer 2xx or 3xx
@@ -703,15 +706,22 @@ first line, is cut with `…` at its own size (0.11.0).
   - The Transfers window (0.20.0 plan 45 WP3, `TransferBoard` in Core, `Transfers` and `TransfersWindow` in the app):
     one small window for both ways, so the receiving PC sees a file arrive and can stop it.
     - **The window:** at the lower right of the work area of the screen the bar is on, 12 units from its edges; 360
-      wide (by the dialogs' text size), as high as its rows, four in sight, then it scrolls. The bar's colours, its
-      border and the dialogs' font; a title line *Transfers* with ✕. On top, with no taskbar button and not in Alt+Tab;
-      it never takes the focus when it appears (a click on it is the user's own).
+      wide (by the dialogs' text size), as high as its rows, four in sight, then it scrolls. The dialogs' colours, not
+      the bar's theme (review 70 E5: a custom theme with light text on a pale background made it unreadable; until then
+      it took the bar's), and the dialogs' font; a title line *Transfers* with ✕. The colours are those of the look the
+      dialogs have (`DialogColors`): the light or dark Fluent look (#F9F9F9 / #1B1B1B, #2C2C2C / #FFFFFF), the classic
+      look's Window and WindowText, or High Contrast's system colours; the second line in the dialogs' hint colour at
+      full strength; the border and the ✕'s hover, pressed and focus looks are those of the dialogs' buttons. On top,
+      with no taskbar button and not in Alt+Tab; it never takes the focus when it appears (a click on it is the user's
+      own).
     - **A row:** ↑ for sending or ↓ for receiving (Segoe Fluent `E898` / `E896`), the file's or folder's name cut with
       "…", under it the PC (*To Laptop* / *From Study*), a folder's files (`12 / 340`), `42 %`, and from a second of
       measuring on the rate and the time left at it (*5 MB/s · about 2 min left*): what went over the last 5 s, never a
       promise; the time left rounded up (by 5 s under a minute, then by the minute, then hours and minutes). A 2-unit
-      line along its bottom says how far: a track across the row in the text colour at 0.2, the theme's accent colour
-      over it as far as the row went; a row that failed or was cancelled shows the track alone, one done the accent
+      line along its bottom says how far: a track across the row in the text colour at 0.2, Windows' accent colour
+      over it as far as the row went (the darker shade on a light look, the lighter on a dark one, Highlight under High
+      Contrast; the text colour where that is under 3:1 against the background, review 70 E5); a row that failed or
+      was cancelled shows the track alone, one done the accent
       across (review 68 C2). ✕ at its right (*Cancel*) gives up that file or
       folder alone: a sending row's own cancel (the Computer window's *Cancel* still gives up all that goes to the PC),
       a receiving row's `CancelIncoming(transfer)`, which leaves another transfer alone. Rows in the order they began.

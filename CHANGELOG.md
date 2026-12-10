@@ -47,6 +47,10 @@ folders over the direct connection; a small window of what goes and comes.
 - A shortcut on a drive letter this PC does not have (a stick that is not plugged in) says *Drive E: is not
   connected.* in its tooltip and at a click, instead of opening *Repair…* to rewrite a path that is not wrong.
 
+- The transfers window and a folder stack take the dialogs' colours (light, dark, classic or High Contrast, as Windows
+  has them) instead of the bar's theme, so a custom theme with light text on a pale background no longer makes them
+  hard to read. The transfers window's progress line is in Windows' accent colour.
+
 ## [0.19.0] – 2026-12-10
 
 "Direct": a direct connection between your PCs, *Online*, and sending to a Computer icon (plan 44); the connection's

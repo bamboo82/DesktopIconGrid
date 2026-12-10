@@ -84,8 +84,8 @@ public sealed class TransferRowView : ObservableObject
 }
 
 /// <summary>
-/// The transfers going on directly (0.20.0 plan 45 WP3): a small window in the bar's look at the lower right of the work
-/// area of the bar's screen, 12 units from its edges, 360 wide and as high as its rows, four of them in sight, then it
+/// The transfers going on directly (0.20.0 plan 45 WP3): a small window in the dialogs' colours (review 70 E5,
+/// <see cref="DialogColors"/>) at the lower right of the work area of the bar's screen, 12 units from its edges, 360 wide and as high as its rows, four of them in sight, then it
 /// scrolls. It appears without taking the focus, on top, with no taskbar button and not in Alt+Tab. Its ✕ hides it
 /// (<see cref="Transfers.Dismiss"/>), a row's ✕ gives up that row's transfer; it is closed only with the program.
 /// </summary>
@@ -105,6 +105,7 @@ public partial class TransfersWindow : Window, ITransfersView
     {
         _transfers = transfers ?? throw new ArgumentNullException(nameof(transfers));
         InitializeComponent();
+        DialogColors.Current().Apply(Resources); // the dialogs' colours, not the bar's (review 70 E5)
         UiFonts.Apply(this); // the dialogs' font, as the folder stack has it
         DialogTheme.ScaleText(this, UiFonts.TextFactor);
         TextSharpness.Apply(this, TextRenderingMode.ClearType, scaled: Content is FrameworkElement { LayoutTransform.Value.IsIdentity: false });
@@ -147,6 +148,7 @@ public partial class TransfersWindow : Window, ITransfersView
 
         if (!IsVisible)
         {
+            DialogColors.Current().Apply(Resources); // at each showing: Windows' mode may have changed meanwhile
             Show(); // ShowActivated is false: whatever has the focus keeps it
         }
 
