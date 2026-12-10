@@ -225,7 +225,7 @@ public partial class App : Application
         _direct.Inbox = _inbox; // files that come directly are taken by the inbox's own rules (WP4)
         dialogs.Direct = _direct; // the Neighbors map's 檢查連線 and 立即重試 (0.19.0 plan 47)
         _inbox.NameOfPc = id => _neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase))?.Name;
-        var computerSends = new ComputerSends(_direct.Files, _inbox, dialogs, Dispatcher); // a Computer icon's files (WP4)
+        var pcSends = new PcSends(_direct.Files, _inbox, dialogs, Dispatcher); // a Computer icon's files (WP4), a Send to PC icon's while online (0.20.0 plan 45 WP2)
         dialogs.SyncClosed = () =>
         {
             _neighbors.Nudge();
@@ -279,12 +279,12 @@ public partial class App : Application
             new VolumeHandler(_monitor, owner),
             new DriveBucketHandler(syncService, dialogs, owner, icons, cacheDirectory, Dispatcher),
             new SoundReplayerHandler(owner, AppPaths.SoundsDirectory, Dispatcher),
-            new SendToDeviceHandler(_inbox, dialogs, owner, Path.Combine(cacheDirectory, "pasted"), trust),
+            new SendToDeviceHandler(_inbox, dialogs, owner, Path.Combine(cacheDirectory, "pasted"), trust, _neighbors, () => syncService.Settings.DeviceId, pcSends), // direct while online (0.20.0 plan 45 WP2)
             new ClockTileHandler(dialogs.Show, owner, Dispatcher), // a timer's phases are notices that show the bar
             pcNames, // after the clock in the menu (0.19.0 plan 48)
             new CommandTileHandler(trust, owner, Dispatcher),
             new VoiceHandler(() => (MainWindow as MainWindow)?.ListenForVoice(), () => (MainWindow as MainWindow)?.VoiceLanguageInUse),
-            new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner, computerSends, dialogs.ShowConnectionLog), // added from the Neighbors map only (0.18.0 plan 42 WP3)
+            new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner, pcSends, dialogs.ShowConnectionLog), // added from the Neighbors map only (0.18.0 plan 42 WP3)
         ]);
         var launcher = new LaunchService(_tracker, dialogs);
         _windows = new WindowSwitcher();
@@ -355,8 +355,9 @@ public partial class App : Application
         viewModel.FlushBeforeExit = () => Task.WhenAll(_sync.FlushPendingAsync(TimeSpan.FromSeconds(5)), usageSaver.FlushAsync());
         viewModel.FlushData = usageSaver.FlushAsync; // before the data is copied to a new folder (0.13.0 WP1)
         _neighbors.CardsChanged += (_, _) => viewModel.FollowNeighbors(_neighbors.Cards); // the Computer icons follow their PCs' cards (WP3)
-        computerSends.Changed += (_, _) => viewModel.RefreshComputerIcons(); // "sending … 42 %" in the tooltip (0.19.0 plan 44 WP4)
-        _neighbors.OnlineChanged += (_, _) => viewModel.RefreshComputerIcons(); // the dot and the tooltip's line (WP6)
+        _neighbors.CardsChanged += (_, _) => viewModel.RefreshPcIcons(); // a Send to PC icon's line needs its PC's card (0.20.0 plan 45 WP2)
+        pcSends.Changed += (_, _) => viewModel.RefreshPcIcons(); // "sending … 42 %" in the tooltip (0.19.0 plan 44 WP4)
+        _neighbors.OnlineChanged += (_, _) => viewModel.RefreshPcIcons(); // the dot and the tooltip's line (WP6)
         _ = Task.Run(() => DriveCache.Purge(cacheDirectory, TimeSpan.FromDays(1)));
 
         // A portable copy never adds a Run entry by itself on the PCs it visits: only when the option is turned on there.

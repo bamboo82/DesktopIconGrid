@@ -1,10 +1,12 @@
 using System.IO;
 using System.Net.Http;
 using DesktopIconGrid.Core.Models;
+using DesktopIconGrid.Core.SpecialIcons;
 using DesktopIconGrid.Core.Sync;
 using DesktopIconGrid.Core.Sync.Direct;
 using DesktopIconGrid.Resources;
 using DesktopIconGrid.Services;
+using DesktopIconGrid.SpecialIcons;
 
 namespace DesktopIconGrid.App.Tests;
 
@@ -240,7 +242,7 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         var dialogs = new RecordingDialogs();
         try
         {
-            ComputerSends? sends = null;
+            PcSends? sends = null;
             var changes = new List<int>();
             wpf.Invoke(() =>
             {
@@ -251,7 +253,7 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
                 }
 
                 b.Service!.Inbox = inbox;
-                sends = new ComputerSends(a.Service!.Files, new NoReceiving(), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                sends = new PcSends(a.Service!.Files, new NoReceiving(), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher);
                 sends.Changed += (_, _) => changes.Add(sends.Sending(b.Id)?.Percent ?? -1);
             });
             Assert.True(Until(() => Holds(() => a.Service!.IsOnline(b.Id) && b.Service!.IsOnline(a.Id))), "the two PCs did not come online");
@@ -282,6 +284,77 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
+    public async Task A_Send_to_PC_icons_files_go_directly_while_its_PC_is_online_with_the_Computer_icons_words()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.20.0 plan 45 WP2: a real connection over this machine's address. The icon's own inbox is there too, so a
+        // file found in the sync place would show the direct way was not taken.
+        var quiet = (DirectService.FolderQuiet, DirectService.TickEvery);
+        DirectService.FolderQuiet = TimeSpan.FromMilliseconds(200);
+        DirectService.TickEvery = TimeSpan.FromMilliseconds(500);
+        var a = NewPc("Study");
+        var b = NewPc("Laptop");
+        a.Neighbors.List.Add(new NeighborCard(b.Id, "Laptop", [], DateTimeOffset.UtcNow));
+        b.Neighbors.List.Add(new NeighborCard(a.Id, "Study", [], DateTimeOffset.UtcNow));
+        a.Neighbors.DirectIsOn = true;
+        var into = Path.Combine(_folder, "received");
+        var inbox = new TakingInbox(into);
+        var mine = new FolderInbox(Path.Combine(_folder, "place"), a.Id, "Study");
+        var theirs = new FolderInbox(Path.Combine(_folder, "place"), b.Id, "Laptop");
+        mine.Announce();
+        theirs.Announce();
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "out")).FullName, "note.txt");
+        File.WriteAllText(file, "hello, directly");
+        var item = new SpecialIconItem { Name = "To the laptop", Kind = SpecialIconKinds.SendToDevice };
+        item.SetSetting(SendToDeviceHandler.DeviceIdKey, b.Id);
+        item.SetSetting(SendToDeviceHandler.DeviceNameKey, "Old name");
+        var dialogs = new RecordingDialogs();
+        try
+        {
+            SendToDeviceHandler? handler = null;
+            wpf.Invoke(() =>
+            {
+                foreach (var pc in new[] { a, b })
+                {
+                    pc.Service = new DirectService(Sync(pc.Settings), pc.Neighbors, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                    pc.Service.Start();
+                }
+
+                b.Service!.Inbox = inbox;
+                var sends = new PcSends(a.Service!.Files, new Receiving(mine), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                handler = new SendToDeviceHandler(
+                    new Receiving(mine), dialogs, () => null, _folder, new CommandTrust(null), a.Neighbors, () => a.Id, sends);
+            });
+            Assert.True(Until(() => Holds(() => a.Service!.IsOnline(b.Id) && b.Service!.IsOnline(a.Id))), "the two PCs did not come online");
+            a.Neighbors.Online.Add(b.Id); // what NeighborService says from the link
+            Assert.True(handler!.IsOnline(item));
+
+            Task<Core.Launching.LaunchResult>? sending = null;
+            wpf.Invoke(() => sending = handler.DropFilesAsync(item, [file]));
+            Assert.Equal(Core.Launching.LaunchResult.Started, await sending!.WaitAsync(TimeSpan.FromSeconds(60)));
+            Assert.Equal("hello, directly", File.ReadAllText(Path.Combine(into, "note.txt")));
+            Assert.Equal(a.Id, inbox.Delivered.Single().From);
+            Assert.Empty(theirs.Pending()); // not through the sync place
+            Assert.Equal(
+                [("To the laptop", string.Format(Strings.Computer_SentDirect, "note.txt", "Laptop"))], // the card's name, not the one stored
+                dialogs.Shown.Select(notice => (notice.Title, notice.Message)));
+        }
+        finally
+        {
+            (DirectService.FolderQuiet, DirectService.TickEvery) = quiet;
+            wpf.Invoke(() =>
+            {
+                a.Service?.Dispose();
+                b.Service?.Dispose();
+            });
+        }
+    }
+
+    [Fact]
     public async Task Not_online_it_goes_through_the_sync_place_while_that_PC_takes_files_there_else_it_is_not_reachable()
     {
         if (!OperatingSystem.IsWindows())
@@ -294,8 +367,8 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         var file = Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "out")).FullName, "note.txt");
         File.WriteAllText(file, "hello");
         var dialogs = new RecordingDialogs();
-        ComputerSends? sends = null;
-        wpf.Invoke(() => sends = new ComputerSends(_ => null, new Receiving(mine), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher));
+        PcSends? sends = null;
+        wpf.Invoke(() => sends = new PcSends(_ => null, new Receiving(mine), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher));
 
         // That PC does not take files through the sync place: nothing goes, and the notice says so.
         Task<Core.Launching.LaunchResult>? sending = null;
@@ -390,7 +463,7 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
             return;
         }
 
-        var text = ComputerSends.Problem(new FileSendResult(outcome, reason, FromThere: true));
+        var text = PcSends.Problem(new FileSendResult(outcome, reason, FromThere: true));
         Assert.NotNull(text);
         Assert.NotEqual(Strings.Computer_ProblemNotKept, text);
         Assert.DoesNotContain(reason, text, StringComparison.Ordinal);
@@ -405,11 +478,11 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         }
 
         const string Theirs = "Your PC is infected! Call +1 555 0100 now\u202e and visit example.test";
-        Assert.Equal(Strings.Computer_ProblemNotKept, ComputerSends.Problem(new FileSendResult(FileSendOutcome.Failed, Theirs, FromThere: true)));
-        Assert.Equal(Strings.Computer_ProblemNotKept, ComputerSends.Problem(new FileSendResult(FileSendOutcome.Refused, Theirs, FromThere: true)));
-        Assert.Equal("Your PC is infected! Call +1 555 0100 no", ComputerSends.Printable(Theirs));
-        Assert.Equal("ab", ComputerSends.Printable("a\nb\u00e9"));
-        Assert.Equal("Access denied.", ComputerSends.Problem(new FileSendResult(FileSendOutcome.Failed, "Access denied."))); // this PC's own read error
+        Assert.Equal(Strings.Computer_ProblemNotKept, PcSends.Problem(new FileSendResult(FileSendOutcome.Failed, Theirs, FromThere: true)));
+        Assert.Equal(Strings.Computer_ProblemNotKept, PcSends.Problem(new FileSendResult(FileSendOutcome.Refused, Theirs, FromThere: true)));
+        Assert.Equal("Your PC is infected! Call +1 555 0100 no", PcSends.Printable(Theirs));
+        Assert.Equal("ab", PcSends.Printable("a\nb\u00e9"));
+        Assert.Equal("Access denied.", PcSends.Problem(new FileSendResult(FileSendOutcome.Failed, "Access denied."))); // this PC's own read error
     }
 
     [Fact]

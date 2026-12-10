@@ -9,6 +9,58 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (219) — Plan 45 WP2: a Send to PC icon goes directly while its PC is online
+
+The second piece of plan 45, after WP4 (`b49328e`) and its test fix (`9659d71`, see entry 218's run 339 note).
+
+- **The rename:** `ComputerSends` is `PcSends` and `ComputerSending` is `PcSending` (`git mv`, so the history follows);
+  `LauncherViewModel.RefreshComputerIcons` is `RefreshPcIcons`. No behaviour changed for the Computer icon.
+- **`PcSends.SendAsync`** takes an optional `title`: the notices' title is the icon's own name for a Send to PC icon
+  (its name is usually not the PC's), the PC's name for a Computer icon as before. `PcSends.What` is internal now.
+- **`SendToDeviceHandler`** gets three optional constructor seams: `neighbors`, `thisPcId` and `sends`. Without them
+  (the old constructor, as the older tests use it) it is 0.19.0's handler.
+  - **The rule** (`Card`): the direct way is there to choose only while `sends` is given, this PC's direct connection
+    is on (`DirectIsOn`), the icon is not for this PC, and that PC has a card in Neighbors. A PC that shares a card and
+    has the switch on is the only kind that can be online, so this is the plan's "Online needs that PC's card".
+  - **A drop or paste:** with the card and `PcSends.IsOnline` (an open link) it goes through `PcSends.SendAsync` with
+    the card's name. Otherwise it goes through the sync place exactly as in 0.19.0, by the handler's own code.
+  - **The notice:** with a card, the sync-place notice is the Computer icon's `Computer_SentBySync` (*Laptop is not
+    online: a.txt goes through the sync place.*); without a card it stays `SendTo_Sent`. A direct send's notices are
+    `PcSends`' own (`Computer_SentDirect`, its problems and cancel).
+  - **The dot:** `IsOnline(item)` is true only under the rule above and while `INeighbors.IsOnline` says so, as
+    `ComputerHandler` does.
+  - **The tooltip:** *Online* or *Offline* first (only under the rule), then *Sending … %* while `PcSends` sends to
+    that PC (from this icon or a Computer icon), then the old line.
+  - **Unchanged:** its click and its properties.
+- **The app:** `App` gives the handler `_neighbors`, the sync settings' device id and the shared `PcSends`.
+  `RefreshPcIcons` now refreshes the Send to PC icons too, and it also runs on `CardsChanged`, since a card coming or
+  going changes the icon's line; it already ran on `OnlineChanged` and `PcSends.Changed`.
+
+**What to look at:**
+- `SendToDeviceHandler.DropFilesAsync`: online is checked once, at the drop. If the link drops between that check and
+  `PcSends.SendAsync`'s own, `PcSends` takes its offline way (the sync place only while that PC takes files there,
+  else *not reachable*), not the handler's 0.19.0 way. I left that as `PcSends` decides, rather than checking twice.
+- The dot and line need a card even while the link is up, so a PC that removed its card from the sync place shows
+  neither until it comes back. Its link closes when its card goes anyway (the direct connection's rule).
+
+**Tests (App, CI):**
+- `SendToDeviceTests.The_Computer_icons_dot_and_line_only_while_the_direct_connection_is_on_and_that_PC_has_a_card`:
+  - The rule step by step: direct off, then on and online, offline, no card.
+  - An icon for this PC, and the old constructor.
+  - On a `TestBar`: the dot follows `RefreshPcIcons`.
+- `SendToDeviceTests.Offline_its_files_go_through_the_sync_place_and_with_a_card_the_notice_says_which_way`: two real
+  `FolderInbox`es; with a card, the Computer icon's words; without one, 0.19.0's; both files waiting in the laptop's inbox.
+- `DirectServiceTests.A_Send_to_PC_icons_files_go_directly_while_its_PC_is_online_with_the_Computer_icons_words`:
+  - Two PCs with a real link over this machine's address.
+  - The file arrives through the receiving PC's direct inbox, and nothing waits in the sync place.
+  - The notice is titled with the icon's name and says *directly* with the card's name, not the name the icon stored.
+- The existing Computer icon, notice and Send to PC tests compile against the new names, unchanged otherwise.
+
+**Not tested:** two real PCs on a screen (the dot and the tooltip there), a paste through the direct way, and the race
+above. WP3's window will show these sends too.
+
+---
+
 ## 2026-12-10 (218) — Plan 45 WP4: grey for a path that cannot be reached; 0.20.0 begins
 
 This is the first commit of 0.20.0 "Transfers", after the release commit `448dca1` (run 337 green). The version is

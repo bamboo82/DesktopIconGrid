@@ -2381,10 +2381,13 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// with the bar's next save: it is only what the icon shows when the card cannot be read, so it alone writes and syncs
     /// nothing.
     /// </summary>
-    /// <summary>The Computer icons are drawn and told again: a PC came online or went, or files to one moved on (0.19.0).</summary>
-    public void RefreshComputerIcons()
+    /// <summary>
+    /// The Computer and Send to PC icons are drawn and told again: a PC came online or went, its card came or went, or
+    /// files to one moved on (0.19.0; the Send to PC icons since 0.20.0, plan 45 WP2).
+    /// </summary>
+    public void RefreshPcIcons()
     {
-        foreach (var icon in Model.SpecialIconsOf(SpecialIconKinds.Computer))
+        foreach (var icon in Model.SpecialIconsOf(SpecialIconKinds.Computer).Concat(Model.SpecialIconsOf(SpecialIconKinds.SendToDevice)))
         {
             if (_viewModels.TryGetValue(icon.Id, out var viewModel))
             {

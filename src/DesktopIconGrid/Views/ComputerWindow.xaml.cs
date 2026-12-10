@@ -16,11 +16,11 @@ namespace DesktopIconGrid.Views;
 /// </summary>
 public partial class ComputerWindow : Window
 {
-    private readonly ComputerSends? _sends;
+    private readonly PcSends? _sends;
     private readonly string? _peerId;
 
     /// <param name="openLog">Opens the connection log on a PC's lines (0.19.0 plan 47 W2.1); none hides 連線記錄….</param>
-    public ComputerWindow(string name, ComputerView view, DateTimeOffset now, TimeZoneInfo zone, ComputerSends? sends = null, string? peerId = null, Action<string?>? openLog = null)
+    public ComputerWindow(string name, ComputerView view, DateTimeOffset now, TimeZoneInfo zone, PcSends? sends = null, string? peerId = null, Action<string?>? openLog = null)
     {
         ArgumentNullException.ThrowIfNull(view);
         InitializeComponent();

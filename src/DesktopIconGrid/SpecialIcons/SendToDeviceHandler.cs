@@ -16,8 +16,22 @@ namespace DesktopIconGrid.SpecialIcons;
 /// "Send to PC": drop files on it (or paste them) and they go to another PC that shares the sync folder or the Google
 /// account, which puts them in its receive folder, Downloads unless changed there (<see cref="InboxService"/>). Its properties also say whether this
 /// PC receives: the icon's local mark, set or taken away there on OK and never synced.
+/// Since 0.20.0 (plan 45 WP2) it goes directly while its PC is online (<see cref="PcSends"/>), and has the Computer
+/// icon's dot and Online / Offline line, all only while this PC's direct connection is on and that PC has a card in
+/// Neighbors; else it works as in 0.19.0.
 /// </summary>
-public sealed class SendToDeviceHandler(IReceiving receiving, IDialogService dialogs, Func<Window?> ownerProvider, string pasteDirectory, CommandTrust trust) : ISpecialIconHandler
+/// <param name="neighbors">The cards and who is online; none: as in 0.19.0.</param>
+/// <param name="thisPcId">This PC's id: an icon that points at this PC (it came with a synced bar) never goes directly.</param>
+/// <param name="sends">The direct way, shared with the Computer icons.</param>
+public sealed class SendToDeviceHandler(
+    IReceiving receiving,
+    IDialogService dialogs,
+    Func<Window?> ownerProvider,
+    string pasteDirectory,
+    CommandTrust trust,
+    INeighbors? neighbors = null,
+    Func<string?>? thisPcId = null,
+    PcSends? sends = null) : ISpecialIconHandler
 {
     public const string DeviceIdKey = SendToNames.DeviceIdKey;
     public const string DeviceNameKey = SendToNames.DeviceNameKey;
@@ -38,8 +52,44 @@ public sealed class SendToDeviceHandler(IReceiving receiving, IDialogService dia
 
     public GaugeState? CreateState(SpecialIconItem item) => null;
 
-    public string? GetToolTip(SpecialIconItem item) =>
-        item.GetSetting(DeviceIdKey) is { } id ? string.Format(Strings.SendTo_ToolTip, StoredName(item, id)) : Strings.SendTo_NoDevice;
+    /// <summary>
+    /// Under the name: <em>Online</em> or <em>Offline</em> and how far a sending is, as on a Computer icon (plan 45 WP2,
+    /// only while <see cref="Card"/> has one), then what the icon is for.
+    /// </summary>
+    public string? GetToolTip(SpecialIconItem item)
+    {
+        if (item.GetSetting(DeviceIdKey) is not { } id)
+        {
+            return Strings.SendTo_NoDevice;
+        }
+
+        var lines = new List<string>();
+        if (Card(id) is not null)
+        {
+            lines.Add(neighbors!.IsOnline(id) ? Strings.Neighbors_Online : Strings.Neighbors_Offline);
+        }
+
+        if (sends?.Sending(id) is { } sending)
+        {
+            lines.Add(ComputerHandler.SendingLine(sending));
+        }
+
+        lines.Add(string.Format(Strings.SendTo_ToolTip, StoredName(item, id)));
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>The green dot at the tile's lower right while its PC is online, as on a Computer icon (plan 45 WP2).</summary>
+    public bool IsOnline(SpecialIconItem item) =>
+        item.GetSetting(DeviceIdKey) is { } id && Card(id) is not null && neighbors!.IsOnline(id);
+
+    /// <summary>
+    /// The card of the icon's PC while the direct way is there to choose: this PC's direct connection on, the direct way
+    /// given, and that PC (not this one) in Neighbors. <see langword="null"/>: the icon works as in 0.19.0.
+    /// </summary>
+    private NeighborCard? Card(string id) =>
+        sends is null || neighbors is not { DirectIsOn: true } || string.Equals(id, thisPcId?.Invoke(), StringComparison.OrdinalIgnoreCase)
+            ? null
+            : neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A click sends nothing: it says what the icon is for (a hint, not a failure).</summary>
     public LaunchResult Activate(SpecialIconItem item, ActivationModifiers modifiers)
@@ -100,6 +150,13 @@ public sealed class SendToDeviceHandler(IReceiving receiving, IDialogService dia
             return LaunchResult.Failure(Strings.SendTo_NoDevice);
         }
 
+        var card = Card(target);
+        if (card is not null && sends!.IsOnline(target))
+        {
+            // Online: over the direct connection, with the Computer icon's words (plan 45 WP2).
+            return await sends.SendAsync(target, FolderInbox.ShownName(card.Name, target), paths, item.Name);
+        }
+
         if (receiving.Current() is not { } mine)
         {
             return LaunchResult.Failure(Strings.SendTo_NeedsFolder);
@@ -123,7 +180,10 @@ public sealed class SendToDeviceHandler(IReceiving receiving, IDialogService dia
         });
         if (sent > 0)
         {
-            dialogs.Inform(item.Name, string.Format(Strings.SendTo_Sent, sent, name));
+            // With the direct way there to choose, the notice says this one went through the sync place (WP2).
+            dialogs.Inform(item.Name, card is null
+                ? string.Format(Strings.SendTo_Sent, sent, name)
+                : string.Format(Strings.Computer_SentBySync, PcSends.What(paths, sent), name));
         }
 
         return problems.Count == 0 ? LaunchResult.Started : LaunchResult.Failure(string.Join("\n", problems));

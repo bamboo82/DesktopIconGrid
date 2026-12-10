@@ -484,6 +484,16 @@ first line, is cut with `…` at its own size (0.11.0).
   Whoever can write to the sync folder can send, as they can change the synced bar. Not in: a click
   that opens the received file's folder.
 
+  **Directly while its PC is online** (0.20.0 plan 45 WP2). While this PC's direct connection is on (see *Direct
+  connection* in §2.4) and the icon's PC has a card in Neighbors, the icon goes the Computer icon's way: dropped or
+  pasted files go over the direct connection while that PC is online, by the same code (`PcSends`, named
+  `ComputerSends` in 0.19.0), else through the sync place as above. The notice, titled with the icon's name, says
+  which way, in the Computer icon's words with the PC's name from its card (*Sent … to … directly.*, *… is not online:
+  … goes through the sync place.*). The icon has the Computer icon's green dot while that PC is online, and its
+  tooltip starts with *Online* or *Offline*, then *Sending report.pdf… 42 %* while files go directly. An icon for this
+  PC (it came with a synced bar) never goes directly. Without the direct connection, or without that PC's card, the
+  icon works, says and looks as in 0.19.0. Its properties and its click are unchanged.
+
   **Settings ▸ Send to PC / Sync** (0.14.0; *Send to PC* until 0.17.1) is this PC's own tab; nothing on it travels with the bar:
   - *This PC's name* (A3) is the one name the others use for this PC: in their Send to PC lists and the captions
     made from it (`Send to {0}`), in the notices for files it sent, for the copies it saved ("saved by"), and in the
@@ -1565,7 +1575,9 @@ log's *Bar sized to …* (review 64); *Retry now* at most once a PC in 10 s and 
 
 **0.20.0 "Transfers"** *(in progress)* — plan 45, with review 64's decisions, in the order WP4, WP2, WP1, WP3. WP4: grey
 for a path that cannot be reached (a letter without a drive at once; a network, removable or optical drive and a share
-by a look at its root, 2 s, off the bar's thread).
+by a look at its root, 2 s, off the bar's thread). WP2: a Send to PC icon goes directly while its PC is online, with
+the Computer icon's dot, *Online* / *Offline* line and notices, only while the direct connection is on and that PC has a
+card.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.

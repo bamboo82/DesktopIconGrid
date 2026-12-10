@@ -263,6 +263,124 @@ public sealed class SendToDeviceTests : IDisposable
         Assert.Equal(outbox, withEmoji.TextIcon);
     }
 
+    /// <summary>An icon for the laptop, with the name it was saved with.</summary>
+    private static SpecialIconItem LaptopIcon()
+    {
+        var item = new SpecialIconItem { Name = "To the laptop", Kind = SpecialIconKinds.SendToDevice };
+        item.SetSetting(SendToDeviceHandler.DeviceIdKey, Laptop);
+        item.SetSetting(SendToDeviceHandler.DeviceNameKey, "Laptop");
+        return item;
+    }
+
+    [Fact]
+    public void The_Computer_icons_dot_and_line_only_while_the_direct_connection_is_on_and_that_PC_has_a_card()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.20.0 plan 45 WP2: the same rule as a Computer icon; otherwise the tooltip is 0.19.0's.
+        var neighbors = new FakeNeighbors();
+        var dialogs = new RecordingDialogs();
+        var sends = new PcSends(_ => null, new NoReceiving(), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        var handler = new SendToDeviceHandler(new NoReceiving(), dialogs, () => null, _folder, new CommandTrust(null), neighbors, () => Desktop, sends);
+        var item = LaptopIcon();
+        var plain = string.Format(Strings.SendTo_ToolTip, "Laptop");
+        (bool, string?) Seen() => (handler.IsOnline(item), handler.GetToolTip(item));
+
+        neighbors.List.Add(new NeighborCard(Laptop, "Laptop", [], DateTimeOffset.UtcNow));
+        neighbors.Online.Add(Laptop);
+        Assert.Equal((false, plain), Seen()); // the direct connection is off here
+
+        neighbors.DirectIsOn = true;
+        Assert.Equal((true, Strings.Neighbors_Online + Environment.NewLine + plain), Seen());
+
+        neighbors.Online.Clear();
+        Assert.Equal((false, Strings.Neighbors_Offline + Environment.NewLine + plain), Seen());
+
+        neighbors.List.Clear(); // no card: that PC does not share one or has its switch off
+        neighbors.Online.Add(Laptop);
+        Assert.Equal((false, plain), Seen());
+
+        // An icon for this PC (it came with a synced bar) never has them, nor one made without the direct way.
+        var own = new SpecialIconItem { Name = "To the desktop", Kind = SpecialIconKinds.SendToDevice };
+        own.SetSetting(SendToDeviceHandler.DeviceIdKey, Desktop);
+        own.SetSetting(SendToDeviceHandler.DeviceNameKey, "Desktop");
+        neighbors.List.Add(new NeighborCard(Desktop, "Desktop", [], DateTimeOffset.UtcNow));
+        neighbors.Online.Add(Desktop);
+        Assert.False(handler.IsOnline(own));
+        Assert.Equal(string.Format(Strings.SendTo_ToolTip, "Desktop"), handler.GetToolTip(own));
+        neighbors.List.Add(new NeighborCard(Laptop, "Laptop", [], DateTimeOffset.UtcNow));
+        var before = new SendToDeviceHandler(new NoReceiving(), dialogs, () => null, _folder, new CommandTrust(null));
+        Assert.Equal((false, plain), (before.IsOnline(item), before.GetToolTip(item)));
+        Assert.Equal((true, Strings.Neighbors_Online + Environment.NewLine + plain), Seen());
+
+        // On the bar: the dot follows a refresh, as the Computer icons' does.
+        var model = new LauncherModel();
+        model.Add(item);
+        using var bar = new TestBar(_folder, model, handlers: [handler]);
+        var tile = bar.ViewModel.RootItems.Items.Single();
+        Assert.True(tile.IsOnline);
+        var raised = new List<string?>();
+        tile.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        neighbors.Online.Clear();
+        bar.ViewModel.RefreshPcIcons();
+        Assert.False(tile.IsOnline);
+        Assert.Contains(raised, name => string.IsNullOrEmpty(name) || name == nameof(ItemViewModel.IsOnline)); // the dot is told
+        Assert.Contains(Strings.Neighbors_Offline, tile.ToolTipText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Offline_its_files_go_through_the_sync_place_and_with_a_card_the_notice_says_which_way()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.20.0 plan 45 WP2: not online, the sync place as in 0.19.0; with the direct way there to choose, the
+        // Computer icon's words say it went that way. Without a card, 0.19.0's words.
+        var sync = Path.Combine(_folder, "sync");
+        var desktop = new FolderInbox(sync, Desktop, "Desktop");
+        var laptop = new FolderInbox(sync, Laptop, "Laptop");
+        desktop.Announce();
+        laptop.Announce();
+        var file = Path.Combine(_folder, "a.txt");
+        File.WriteAllText(file, "x");
+        var neighbors = new FakeNeighbors { DirectIsOn = true };
+        neighbors.List.Add(new NeighborCard(Laptop, "Laptop", [], DateTimeOffset.UtcNow));
+        var dialogs = new RecordingDialogs();
+        var sends = new PcSends(_ => null, new NoReceiving(), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        var handler = new SendToDeviceHandler(new Receiving(desktop), dialogs, () => null, _folder, new CommandTrust(null), neighbors, () => Desktop, sends);
+        var item = LaptopIcon();
+
+        Assert.Equal(Core.Launching.LaunchResult.Started, await handler.DropFilesAsync(item, [file]));
+        neighbors.List.Clear();
+        Assert.Equal(Core.Launching.LaunchResult.Started, await handler.DropFilesAsync(item, [file]));
+
+        Assert.Equal(
+            [("To the laptop", string.Format(Strings.Computer_SentBySync, "a.txt", "Laptop")), ("To the laptop", string.Format(Strings.SendTo_Sent, 1, "Laptop"))],
+            dialogs.Shown.Select(notice => (notice.Title, notice.Message)));
+        Assert.Equal(2, laptop.Pending().Count);
+    }
+
+    /// <summary>The receiving side with this PC's inbox in the sync folder.</summary>
+    private sealed class Receiving(IInbox inbox) : IReceiving
+    {
+        public IInbox? Current() => inbox;
+
+        public bool ReceiveSetting => true;
+
+        public void Opened()
+        {
+        }
+
+        public void Changed()
+        {
+        }
+    }
+
     [Fact]
     public void A_received_file_is_marked_as_downloaded_on_Windows()
     {

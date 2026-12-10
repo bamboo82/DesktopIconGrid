@@ -5,9 +5,14 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [0.20.0] – Unreleased
 
-"Transfers" (plan 45): grey for a path that cannot be reached.
+"Transfers" (plan 45): grey for a path that cannot be reached; a Send to PC icon goes directly while its PC is online.
 
 ### Added
+
+- A Send to PC icon sends dropped or pasted files over the direct connection while its PC is online, else through the
+  sync place as before; the notice says which way. It has the Computer icon's green dot and its tooltip's *Online* /
+  *Offline* line and sending progress. All this only while this PC's direct connection is on and that PC has a card
+  in Neighbors; otherwise the icon works as in 0.19.0.
 
 - A shortcut or folder stack on a network, removable or optical drive, or on a share (`\\server\share\…`), is grey
   when its drive or share does not answer within 2 s (*… cannot be reached now.*), or when it answers and the target

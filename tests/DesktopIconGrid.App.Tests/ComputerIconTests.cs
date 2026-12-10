@@ -190,13 +190,13 @@ public sealed class ComputerIconTests(WpfThread wpf) : IDisposable
                 Assert.DoesNotContain(Strings.Neighbors_Offline, item.ToolTipText, StringComparison.Ordinal); // the connection is off
 
                 neighbors.DirectIsOn = true;
-                bar.ViewModel.RefreshComputerIcons();
+                bar.ViewModel.RefreshPcIcons();
                 window.UpdateLayout();
                 Assert.False(dot.IsVisible); // offline: no dot
                 Assert.StartsWith($"Desk\n{Strings.Neighbors_Offline}{Environment.NewLine}10.0.0.2", item.ToolTipText, StringComparison.Ordinal); // the line comes first
 
                 neighbors.Online.Add(desk.Id);
-                bar.ViewModel.RefreshComputerIcons();
+                bar.ViewModel.RefreshPcIcons();
                 window.UpdateLayout();
                 Assert.True(dot.IsVisible);
                 Assert.True(item.IsOnline);
@@ -215,7 +215,7 @@ public sealed class ComputerIconTests(WpfThread wpf) : IDisposable
                 Assert.Equal(SystemColors.HighlightColor, ((SolidColorBrush)dot.Fill).Color);
 
                 neighbors.Online.Clear();
-                bar.ViewModel.RefreshComputerIcons();
+                bar.ViewModel.RefreshPcIcons();
                 window.UpdateLayout();
                 Assert.False(dot.IsVisible);
             }
@@ -305,7 +305,7 @@ public sealed class ComputerIconTests(WpfThread wpf) : IDisposable
         wpf.Invoke(() =>
         {
             var card = FakeNeighbors.Card('a', "Desk", Seen, "10.0.0.2");
-            var sends = new ComputerSends(_ => null, new NoReceiving(), new RecordingDialogs(), System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            var sends = new PcSends(_ => null, new NoReceiving(), new RecordingDialogs(), System.Windows.Threading.Dispatcher.CurrentDispatcher);
             var window = new ComputerWindow("Desk", new ComputerView(card, false, false, Online: false), DateTimeOffset.Now, TimeZoneInfo.Local, sends, card.Id);
             try
             {

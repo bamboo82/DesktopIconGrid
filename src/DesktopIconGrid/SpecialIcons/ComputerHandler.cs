@@ -23,9 +23,9 @@ public sealed record ComputerView(NeighborCard? Card, bool IsThisPc, bool IsAway
 /// identity is the PC's device id; its caption is the PC's name, following a renamed PC until the user renames the icon
 /// (review 57 Q2) in the names table, whose original name is the PC's name as last seen. Two states: known, and not in Neighbors (the glyph at 45 %, a line in
 /// the tooltip). Nothing is sent to an address and nothing probes the network. Files dropped on it go to that PC
-/// (0.19.0 plan 44 WP4, <see cref="ComputerSends"/>): directly while it is online, else through the sync place.
+/// (0.19.0 plan 44 WP4, <see cref="PcSends"/>): directly while it is online, else through the sync place.
 /// </summary>
-public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId, Func<Window?> ownerProvider, ComputerSends? sends = null, Action<string?>? openLog = null) : ISpecialIconHandler
+public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId, Func<Window?> ownerProvider, PcSends? sends = null, Action<string?>? openLog = null) : ISpecialIconHandler
 {
     public string Kind => SpecialIconKinds.Computer;
 
@@ -70,7 +70,7 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
         string.Join(Environment.NewLine, Lines(View(item), DateTimeOffset.Now, TimeZoneInfo.Local, sends?.Sending(ComputerIcons.IdOf(item))));
 
     /// <param name="sending">What goes to the PC directly now: the first line says how far (WP4).</param>
-    internal static IReadOnlyList<string> Lines(ComputerView view, DateTimeOffset now, TimeZoneInfo zone, ComputerSending? sending = null)
+    internal static IReadOnlyList<string> Lines(ComputerView view, DateTimeOffset now, TimeZoneInfo zone, PcSending? sending = null)
     {
         ArgumentNullException.ThrowIfNull(view);
         var lines = new List<string>();
@@ -140,6 +140,6 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
     }
 
     /// <summary>"Sending report.pdf… 42 %".</summary>
-    internal static string SendingLine(ComputerSending sending) =>
+    internal static string SendingLine(PcSending sending) =>
         string.Format(CultureInfo.CurrentCulture, Strings.Computer_Sending, sending.Current, sending.Percent);
 }

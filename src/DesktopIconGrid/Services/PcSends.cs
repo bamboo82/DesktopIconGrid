@@ -10,11 +10,11 @@ using DesktopIconGrid.SpecialIcons;
 namespace DesktopIconGrid.Services;
 
 /// <summary>What is being sent to one PC now: the file going, and how far all of them are.</summary>
-public sealed class ComputerSending
+public sealed class PcSending
 {
     private readonly CancellationTokenSource _cancel = new();
 
-    internal ComputerSending(string peerId) => PeerId = peerId;
+    internal PcSending(string peerId) => PeerId = peerId;
 
     public string PeerId { get; }
 
@@ -38,21 +38,23 @@ public sealed class ComputerSending
 }
 
 /// <summary>
-/// Files dropped on a Computer icon, or picked in its window (0.19.0 plan 44 WP4): to that PC over the direct connection
-/// while it is online; else through the sync place, as a Send to PC icon sends, while that PC takes files there; else
-/// nowhere, and the notice says the PC is not reachable now. The notice always says which way. Folders are refused as
-/// a Send to PC icon refuses them. While files go directly, <see cref="Sending"/> says how far, and they can be cancelled.
+/// Files dropped on a Computer icon, or picked in its window (0.19.0 plan 44 WP4), and since 0.20.0 those dropped on a
+/// Send to PC icon whose PC is online (plan 45 WP2; until then named <c>ComputerSends</c>): to that PC over the direct
+/// connection while it is online; else, for a Computer icon, through the sync place, as a Send to PC icon sends, while
+/// that PC takes files there; else nowhere, and the notice says the PC is not reachable now. The notice always says
+/// which way. Folders are refused as a Send to PC icon refuses them. While files go directly, <see cref="Sending"/> says
+/// how far, and they can be cancelled.
 /// </summary>
 /// <remarks>Used on the dispatcher's thread; the work runs on the thread pool.</remarks>
-public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceiving receiving, IDialogService dialogs, Dispatcher dispatcher)
+public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving receiving, IDialogService dialogs, Dispatcher dispatcher)
 {
-    private readonly Dictionary<string, ComputerSending> _sending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PcSending> _sending = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>What goes to a PC changed (started, moved on by a percent, ended); raised on the dispatcher's thread.</summary>
     public event EventHandler<string>? Changed;
 
     /// <summary>What goes to <paramref name="peerId"/> directly now, if anything.</summary>
-    public ComputerSending? Sending(string? peerId) => peerId is not null ? _sending.GetValueOrDefault(peerId) : null;
+    public PcSending? Sending(string? peerId) => peerId is not null ? _sending.GetValueOrDefault(peerId) : null;
 
     /// <summary>Whether <paramref name="peerId"/> is online, so files would go directly.</summary>
     public bool IsOnline(string? peerId) => peerId is not null && direct(peerId) is not null;
@@ -75,7 +77,8 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
     }
 
     /// <param name="shownName">The PC's name as the icon shows it, for the notices.</param>
-    public async Task<LaunchResult> SendAsync(string peerId, string shownName, IReadOnlyList<string> paths)
+    /// <param name="title">The notice's title: the icon's own name where it is not the PC's (a Send to PC icon).</param>
+    public async Task<LaunchResult> SendAsync(string peerId, string shownName, IReadOnlyList<string> paths, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         var problems = new List<string>();
@@ -99,7 +102,7 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
 
         if (direct(peerId) is { } transfers)
         {
-            await SendDirectAsync(transfers, peerId, shownName, files, problems);
+            await SendDirectAsync(transfers, peerId, shownName, title ?? shownName, files, problems);
             return Ended(problems);
         }
 
@@ -110,7 +113,7 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
             problems.AddRange(failed);
             if (sent > 0)
             {
-                dialogs.Inform(shownName, string.Format(Strings.Computer_SentBySync, What(files, sent), shownName));
+                dialogs.Inform(title ?? shownName, string.Format(Strings.Computer_SentBySync, What(files, sent), shownName));
             }
 
             return Ended(problems);
@@ -120,11 +123,11 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
         return Ended(problems);
     }
 
-    private async Task SendDirectAsync(FileTransfers transfers, string peerId, string shownName, List<string> files, List<string> problems)
+    private async Task SendDirectAsync(FileTransfers transfers, string peerId, string shownName, string title, List<string> files, List<string> problems)
     {
         if (!_sending.TryGetValue(peerId, out var sending))
         {
-            _sending[peerId] = sending = new ComputerSending(peerId);
+            _sending[peerId] = sending = new PcSending(peerId);
         }
 
         var sizes = files.Select(SizeOf).ToList();
@@ -177,7 +180,7 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
 
         if (sent > 0)
         {
-            dialogs.Inform(shownName, string.Format(Strings.Computer_SentDirect, What(files, sent), shownName));
+            dialogs.Inform(title, string.Format(Strings.Computer_SentDirect, What(files, sent), shownName));
         }
     }
 
@@ -245,7 +248,7 @@ public sealed class ComputerSends(Func<string, FileTransfers?> direct, IReceivin
     }
 
     /// <summary>One file by its name, several by how many.</summary>
-    private static string What(IReadOnlyList<string> files, int sent) =>
+    internal static string What(IReadOnlyList<string> files, int sent) =>
         files.Count == 1 ? Path.GetFileName(files[0]) : string.Format(Strings.Computer_Files, sent);
 
     private static long SizeOf(string path)
