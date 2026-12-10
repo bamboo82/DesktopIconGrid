@@ -363,6 +363,21 @@ public sealed class SendToDeviceTests : IDisposable
             [("To the laptop", string.Format(Strings.Computer_SentBySync, "a.txt", "Laptop")), ("To the laptop", string.Format(Strings.SendTo_Sent, 1, "Laptop"))],
             dialogs.Shown.Select(notice => (notice.Title, notice.Message)));
         Assert.Equal(2, laptop.Pending().Count);
+
+        // A folder (plan 45 WP1): with a card it waits for that PC to be online, and the file with it goes; without one,
+        // 0.19.0's words.
+        var folder = Directory.CreateDirectory(Path.Combine(_folder, "Trip")).FullName;
+        File.WriteAllText(Path.Combine(folder, "day1.txt"), "sun");
+        neighbors.List.Add(new NeighborCard(Laptop, "Laptop", [], DateTimeOffset.UtcNow));
+        var withCard = await handler.DropFilesAsync(item, [folder, file]);
+        Assert.Equal($"Trip: {Strings.Computer_ProblemFolderDirect}", withCard.ErrorMessage);
+        Assert.Equal(3, laptop.Pending().Count);
+        Assert.Equal($"Trip: {Strings.Computer_ProblemFolderDirect}", (await handler.DropFilesAsync(item, [folder])).ErrorMessage);
+        Assert.Equal(3, laptop.Pending().Count);
+
+        neighbors.List.Clear();
+        var withoutCard = await handler.DropFilesAsync(item, [folder]);
+        Assert.Equal($"Trip: {Strings.SendTo_ProblemNotAFile}", withoutCard.ErrorMessage);
     }
 
     /// <summary>The receiving side with this PC's inbox in the sync folder.</summary>

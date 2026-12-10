@@ -244,6 +244,31 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
         _directNotices.Start();
     });
 
+    /// <summary>
+    /// A folder that came directly (0.20.0 plan 45 WP1): its own notice at once, with its name and its file count, and a
+    /// click shows it in its folder; the warning when the chosen receive folder could not be used.
+    /// </summary>
+    void IDirectInbox.DeliveredFolder(string path, int files, string fromId, bool marked, string? fellBackFrom) => _dispatcher.InvokeAsync(() =>
+    {
+        _show(ReceivedFolderNotice(path, FolderInbox.ShownName(NameOfPc?.Invoke(fromId), fromId), files, marked));
+        if (fellBackFrom is not null)
+        {
+            _show(FellBackNotice(fellBackFrom, [path]));
+        }
+    });
+
+    /// <summary>A folder received: its name, how many files, where; information, and a click shows it in its folder.</summary>
+    internal static Notice ReceivedFolderNotice(string savedPath, string sender, int files, bool marked)
+    {
+        var message = string.Format(Strings.Inbox_ReceivedFolder, Path.GetFileName(savedPath), files, FolderShownName(Path.GetDirectoryName(savedPath)));
+        return new Notice(
+            string.Format(Strings.Inbox_ReceivedFolderTitle, sender),
+            marked ? message : $"{message}\n{Strings.Inbox_NotMarked}",
+            NoticeKind.Information,
+            NoticeTarget.Folder,
+            savedPath);
+    }
+
     private void ShowCameDirectly()
     {
         _directNotices?.Stop();

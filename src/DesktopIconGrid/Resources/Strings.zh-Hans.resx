@@ -3445,4 +3445,31 @@ SHA-256：{3}
   <data name="Missing_NoReach" xml:space="preserve">
     <value>目前无法连接到 {0}。</value>
   </data>
+  <data name="Computer_ProblemFolderOld" xml:space="preserve">
+    <value>那部电脑需要 0.20.0 或更新的版本才能接收文件夹。</value>
+  </data>
+  <data name="Computer_ProblemFolderDirect" xml:space="preserve">
+    <value>文件夹只有在那部电脑在线时才能发送。</value>
+  </data>
+  <data name="Computer_ProblemFolderLimit" xml:space="preserve">
+    <value>文件夹超过上限（{0}）。</value>
+  </data>
+  <data name="Computer_LimitLevels" xml:space="preserve">
+    <value>{0} 层文件夹</value>
+  </data>
+  <data name="Computer_LimitFileSize" xml:space="preserve">
+    <value>单个文件 {0}</value>
+  </data>
+  <data name="Computer_LimitSize" xml:space="preserve">
+    <value>总共 {0}</value>
+  </data>
+  <data name="Computer_Items" xml:space="preserve">
+    <value>{0} 个项目</value>
+  </data>
+  <data name="Inbox_ReceivedFolder" xml:space="preserve">
+    <value>文件夹“{0}”（{1} 个文件）已存入“{2}”文件夹。</value>
+  </data>
+  <data name="Inbox_ReceivedFolderTitle" xml:space="preserve">
+    <value>来自 {0} 的文件夹</value>
+  </data>
 </root>

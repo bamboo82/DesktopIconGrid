@@ -442,6 +442,10 @@ first line, is cut with `…` at its own size (0.11.0).
   place. The notice always says which way (*Sent … to … directly.*, *… is not online: … goes through the sync place.*).
   Folders are refused as a Send to PC icon refuses them; files dropped on this PC's own icon are refused. While files
   go directly the tooltip's first line is *Sending report.pdf… 42 %*, and the icon's window has that line with *Cancel*.
+  Since 0.20.0 (plan 45 WP1) a dropped folder goes too, directly only, as one folder with its paths (see *Folders over
+  the connection* in §2.4), after the files and folders dropped before it; while the PC is not online it is not sent
+  and the notice says it waits for that (*a folder goes only while that PC is online.*), and the files dropped with it
+  go the way that is open. The notice for several things sent says how many items.
 
 - **Send to PC** (0.10.0; through Google Drive since 0.11.0) — drop files on it (or `Ctrl+V` with it
   focused) to send them to another PC that uses the same sync folder, or is signed in to the same Google
@@ -492,7 +496,9 @@ first line, is cut with `…` at its own size (0.11.0).
   … goes through the sync place.*). The icon has the Computer icon's green dot while that PC is online, and its
   tooltip starts with *Online* or *Offline*, then *Sending report.pdf… 42 %* while files go directly. An icon for this
   PC (it came with a synced bar) never goes directly. Without the direct connection, or without that PC's card, the
-  icon works, says and looks as in 0.19.0. Its properties and its click are unchanged.
+  icon works, says and looks as in 0.19.0. Its properties and its click are unchanged. A folder (WP1) goes as on a
+  Computer icon, only directly; offline, with that PC's card, it waits for that PC to be online; without the card it is
+  refused as in 0.19.0 (*only files can be sent, not folders.*).
 
   **Settings ▸ Send to PC / Sync** (0.14.0; *Send to PC* until 0.17.1) is this PC's own tab; nothing on it travels with the bar:
   - *This PC's name* (A3) is the one name the others use for this PC: in their Send to PC lists and the captions
@@ -649,10 +655,41 @@ first line, is cut with `…` at its own size (0.11.0).
     `.part`, its SHA-256 checked at `done`, then marked as downloaded and named (`FolderInbox.Deliver`, the inbox's own
     last steps) and announced with the inbox's notice and the sender's name from its card. A connection that closes, a
     wrong hash, a short file or a cancel leaves nothing. More bytes than `size`, a binary message over 16 KB (review 59
-    S3), bytes with no file, a `done` with no file, a second `file` before the first ended, or a text over 4 KB close
-    the connection. The other PC's `reason` is its own text: only these words choose what the sender's notice says;
-    another is told as "could not keep it" and logged at Debug as printable ASCII, at most 40 characters (S2). A message type this
-    version does not know is left alone.
+    S3), bytes with no file, a `done` with no file, a second `file` before the first ended, or a text over 4 KB (32 KB
+    since 0.20.0, for a folder's deep paths) close the connection. The other PC's `reason` is its own text: only these
+    words choose what the sender's notice says; another is told as "could not keep it" and logged at Debug as printable
+    ASCII, at most 40 characters (S2). A message type this version does not know is left alone.
+  - Folders over the connection (0.20.0 plan 45 WP1, review 64 Q2–Q4; `FolderSend` and `FolderReceive` beside
+    `FileTransfers` in Core). A folder goes only directly, and only to a PC whose `hello` says 0.20.0 or later; the
+    inbox in the sync place stays files only.
+    - **The sender** walks it on a worker before anything goes: files only; a link or junction inside it is neither
+      followed nor sent (the log counts them); a folder with no files in it is not sent. The limits: 5,000 files, 16
+      folders down, 2 GB a file, 20 GB in all. Over one, nothing is sent and the notice says which (*the folder is over
+      the limit (5,000 files).*). A folder that cannot be read whole is not sent in part.
+    - **The messages:** `folder` (`transfer`, `name`, `files`, `size`) → `accept` or `refuse`, decided once for the
+      whole folder by the file rules, with room for the whole size and the limits again. Then for each file `file` with
+      `folder` (the folder's transfer) and `path` (the folders between, `/`-separated), without a hash → the bytes →
+      `done` with its `sha256` (so the sender reads each file once). These follow one another without waiting; the
+      receiver answers each file's `received` as it goes, and the sender keeps at most 64 files or 8 MB unanswered, so a
+      cancel or a failure takes effect soon. Then `folder-done` → `received` or `failed`. A failure or a `cancel` names
+      the folder's transfer and ends all of it; what of it the sender sent before it heard is dropped.
+    - **The receiver** writes into `<receive folder>\<name>.part\`, each file as `.part` inside and named there when its
+      hash passed and it was marked as downloaded. At `folder-done` the count and the bytes are checked, and the
+      directory gets a name made free again (it may have been taken meanwhile) by a move that never replaces anything.
+      Each path is checked before anything is written: relative, `/`-separated, at most 16 folders, no empty, `.` or
+      `..` part (else the connection closes); no device name (`CON`, `NUL`, `COM1`… with or without an extension), no
+      trailing dot or space, no colon in any part, and no path received before whatever its case (else the folder
+      fails); each part then through `PlainName`. One notice for the folder, with its name and its file count (*The
+      folder "Trip" (12 files) is in the folder "Downloads".*), whose click shows it.
+    - **All or nothing:** a file that fails (its hash, its size, the disk, a name), a cancel at either side, or a closed
+      connection removes the whole `.part` directory. More files or bytes than the `folder` message said, a path that
+      leaves the folder, a `file` for a folder that is not open, or a second `folder` before the first ended close the
+      connection.
+    - **Names in the way:** a file or a folder in the way counts for both kinds, under the name and under the name +
+      `.part`; a folder's number goes after its whole name ("v1.2 (2)"). This also fixes a lone file named like a folder
+      already there, which before got that name and then failed at its move; it is now "name (2)".
+    - **Speed:** the engine's receive window is fixed at 256 KB, so across the internet a transfer is bounded by 256 KB
+      a round trip (about 5 MB/s at 50 ms, 2.5 MB/s at 100 ms); 20 GB then takes hours. Nothing promises a time.
   - What the log tells (plan 47 WP1, `DirectStory` in Core): the category `Direct`, in English, every line naming the
     other PC as `NAME (e48334aa)` (the name on its card without control or invisible characters, cut at 40, Chinese
     kept; the id's start alone without a card). The settings it runs with, once while they stay (on: the sync place,
@@ -1577,7 +1614,8 @@ log's *Bar sized to …* (review 64); *Retry now* at most once a PC in 10 s and 
 for a path that cannot be reached (a letter without a drive at once; a network, removable or optical drive and a share
 by a look at its root, 2 s, off the bar's thread). WP2: a Send to PC icon goes directly while its PC is online, with
 the Computer icon's dot, *Online* / *Offline* line and notices, only while the direct connection is on and that PC has a
-card.
+card. WP1: a folder to a Computer or Send to PC icon goes directly as one folder, all or nothing, to a PC with 0.20.0 or
+later (5,000 files, 16 levels, 20 GB), pipelined with SHA-256 in `done`.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.

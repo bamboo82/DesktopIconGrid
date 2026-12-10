@@ -9,6 +9,122 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (220) — Plan 45 WP1: folders over the direct connection
+
+The third piece of plan 45, with review 64's decisions on Q2–Q4.
+
+**WP2's CI (entry 219):** run 341 first failed one test that WP2 did not touch:
+`PeerLinkTests.Two_links_open_and_carry_text_and_a_5_MB_file_whole_and_a_close_reaches_the_other_end` timed out at
+line 70 (the engine's link not open within 20 s).
+- It was the first real link opened in the process (14:51:11). WP2's new two-PC test ran a minute later in another
+  collection, so the two did not overlap.
+- I re-ran the failed job once (no new commit), and attempt 2 was green: App 878/878, Core 1675/1675.
+- I take it for a cold start on a busy runner. It passed in every run from 316 to 340. If it comes back, I would put
+  `PeerLinkTests` in the collection of the other real-link tests rather than lengthen its wait. Not done yet.
+
+**Core:**
+- **`FolderSend`** (new, `Sync/Direct`): the walk, on the caller's worker. Files only, a directory's files before its
+  subfolders, each level by name. A reparse point inside is neither followed nor sent (`Skipped` counts them); the
+  folder itself is taken as given. A folder with no files is not sent. The limits stop the walk at once: 5,000 files,
+  16 folders down, `FolderInbox.MaxFileSize` a file, 20 GB in all (`Over`). A folder that cannot be read whole throws,
+  so it is not sent in part. `TakesFolders(version)` reads the hello's version up to its first character that is not a
+  digit or dot, and needs 0.20.0 or later.
+- **`FolderReceive`** (new): the `.part` directory, made at `folder` under a name free of both kinds (it must be empty
+  when made). `Admit(path, name, size)` returns where to write, or why not:
+  - `Leaves`, the connection closes: an empty, `.` or `..` part, a `\` or `/` in a part, more than 16 folders, a name
+    over 255, or a full path outside the directory.
+  - `TooMany` / `TooMuch` against the `folder` message, the connection closes.
+  - `TooLarge`, the folder fails.
+  - `Bad`, the folder fails: a device name in any part (`FileNames.IsDeviceName`, new, `Safe`'s own rule), a trailing
+    dot or space, a colon, a path received before whatever its case, a file where a folder is or the other way, or an
+    arriving `.part` on a file received before.
+  - Each part then goes through `PlainName`.
+  - `Finish()` checks the count and the bytes, then moves the directory to a name made free again, never replacing (two
+    more tries if something took the name meanwhile). `Remove()` deletes the tree.
+- **`FolderInbox.Unique`** (Q2): an entry of either kind in the way counts, under the name and the name + `.part`. A
+  folder's number goes after its whole name. `own` lets the folder's own `.part` not be in its way. This fixes the lone
+  file named like a folder, as you decided.
+- **`FileTransfers`:**
+  - `SendFolderAsync(FolderSend, …)` goes in the same queue as files.
+  - **The sender** sends `folder` and waits for `accept`. Then for each file: `file` with `folder` and `path`, no
+    hash; the bytes, hashed as they go; and `done` with `sha256`. It does not wait between files; `Outgoing` keeps the
+    unanswered ones and their bytes, and the next waits while 64 files or 8 MB are unanswered. Then `folder-done`.
+  - **Cancel:** the token works until all bytes went, as for a file.
+  - **A read error** sends `cancel` for the folder and names the file in the result.
+  - **The receiver** handles `folder` (checks as for a file, with room for the whole size), a folder's `file` (no
+    `accept`), `done` with the hash (a lone file keeps its hash from `file` as before; for a folder's file both may be
+    sent and must agree), and `folder-done`.
+  - **A failure or cancel** names the folder's transfer. `_droppingFolder` drops what of a given-up folder is still on
+    the way until its `folder-done` or the next transfer.
+  - `IsReceiving` and `CancelIncoming` cover a folder.
+  - `MaxTextLength` is 32 KB (was 4 KB): a file 16 folders down with 255-character names, all written as `\uXXXX` by the
+    JSON writer, is under 27,000 characters.
+  - New outcomes `TooOld` and `OverLimit` (with `FileSendResult.Limit`).
+- **`IDirectInbox.DeliveredFolder`:** one delivery for the folder, as Q3 decided.
+
+**The app:**
+- **`PcSends`** keeps the order dropped. A folder needs the link: to an older PC it is *that PC needs version 0.20.0 or
+  later…*; it is walked on a worker first, so its size counts in the progress, and one over a limit says which (*the
+  folder is over the limit (5,000 files).*). Offline, a folder is *a folder goes only while that PC is online.* and the
+  files with it go through the sync place as before. The direct notice says the one name, or *N items* when a folder was
+  among several (`Computer_Items`, new), else *N files*.
+- **A Send to PC icon:** with a card but offline, its folders get the same *only while online* words and its files go
+  through the sync place. Without a card, 0.19.0's *only files can be sent, not folders.*
+- **`InboxService.DeliveredFolder`:** its own notice at once, *Folder from Laptop*: *The folder "Trip" (12 files) is in
+  the folder "Downloads".*, a click showing it, plus the fell-back warning when the chosen folder could not be used.
+- **Strings:** the plan's three (`Computer_ProblemFolderOld`, `…FolderDirect`, `…FolderLimit`) and six more:
+  `Computer_LimitLevels`, `Computer_LimitFileSize`, `Computer_LimitSize` (the limit's words; the file count reuses
+  `Computer_Files`), `Computer_Items`, `Inbox_ReceivedFolder`, `Inbox_ReceivedFolderTitle`. Please look at their
+  Chinese.
+
+**What to look at:**
+- **An empty folder:** a dropped folder with no files anywhere is sent and arrives as an empty folder (files 0), rather
+  than being refused with words the plan does not have. Subfolders without files inside a folder are not sent, as
+  planned.
+- **The dropped folder itself as a junction:** it is followed (the user chose it); only reparse points inside are left
+  out.
+- **A `Bad` name** ends the folder rather than closing the connection: a 0.20.0 sender on Windows can hold such a name
+  only through `\\?\` paths, and an honest folder should not cost the connection.
+- **CLAUDE.md:** its direct-connection rule names the file rules only. I did not edit it; the folder rules above (all
+  or nothing, the path checks, what closes the connection) could go there on the owner's word.
+
+**Tests:**
+- **Core, `FolderTransfersTests` (new, 35)**, on the memory link with 0.20.0 hellos:
+  - A tree whole, with its paths, one `DeliveredFolder`, no per-file notice, each file marked as `.part`, and the
+    progress. The message order shows no waiting between files, no hash in `file` and one in `done`; the same folder
+    again becomes "Photos (2)".
+  - An empty folder.
+  - Six paths that leave (`..`, `a/../..`, `a//b`, `.`, `a\..\..`, `/etc`): the connection closes and nothing stays.
+  - 16 levels pass and 17 are refused before sending; 17 sent by hand close the connection.
+  - The walk's four limits with small limits, each at its most and over it; the receiver refusing 5,001 files and over
+    20 GB; more files or bytes than said closing the connection.
+  - No room for the whole: refused, nothing made, no `file` sent.
+  - A wrong hash removes the folder; what follows of it is dropped; the next transfer goes. A `failed` from there ends
+    the sender's folder.
+  - A cancel at each side and a close mid-folder leave nothing; then the next goes.
+  - A file for a folder not open, a second `folder`, and a lone `file` while a folder is open close the connection.
+  - A `folder-done` short of its files fails.
+  - A 0.19.0 peer: `TooOld` and nothing sent. `TakesFolders` on ten version strings.
+  - The window: 70 one-byte files stop at 64 unanswered and go on one per answer; three 3 MB files hold the fourth.
+  - The names Windows cannot keep, case twins, file and folder in each other's place, and a `.part` collision.
+  - A device name over the channel.
+  - `Unique` for both kinds, and the lone-file fix over the channel.
+  - A symlink and a directory link inside are skipped. On Windows CI the test returns early if the runner refuses to
+    make links; it always runs here on Linux.
+- **App (CI):**
+  - The Computer icon's real-link test now sends a file and a folder (`inner/deeper/photo.jpg`, 300 KB), and checks the
+    tree, no `.part` left, one folder delivery, the mark on a folder's file, and *2 items* (was: the folder refused).
+  - New: offline, a folder plus a file; then a folder alone.
+  - New: the limit words, `TooOld`, and the receiving notice.
+  - The Send to PC offline test gains the folder with and without a card.
+- **Core here:** 1710 passed. The folder tests ran four times without a failure.
+
+**Not tested:** two real PCs (a folder across a real network, where the 256 KB window counts); 5,000 real files on
+Windows with a scanner (the per-file create, mark and move); a junction on Windows; a folder in the Downloads fallback;
+150 %.
+
+---
+
 ## 2026-12-10 (219) — Plan 45 WP2: a Send to PC icon goes directly while its PC is online
 
 The second piece of plan 45, after WP4 (`b49328e`) and its test fix (`9659d71`, see entry 218's run 339 note).

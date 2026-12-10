@@ -218,7 +218,7 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
-    public async Task A_Computer_icons_files_go_directly_5_MB_whole_and_a_folder_is_refused()
+    public async Task A_Computer_icons_files_and_folders_go_directly_5_MB_whole_and_a_tree_as_one_folder()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -226,6 +226,7 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         }
 
         // 0.19.0 plan 44 WP4: a real connection over this machine's address; the receiving PC takes files by the rules it is lent.
+        // Since 0.20.0 (plan 45 WP1) a folder goes too, as one folder with its paths, after the file dropped before it.
         var quiet = (DirectService.FolderQuiet, DirectService.TickEvery);
         DirectService.FolderQuiet = TimeSpan.FromMilliseconds(200);
         DirectService.TickEvery = TimeSpan.FromMilliseconds(500);
@@ -239,6 +240,9 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         var file = Path.Combine(source, "five.bin");
         File.WriteAllBytes(file, System.Security.Cryptography.RandomNumberGenerator.GetBytes(5 * 1024 * 1024));
         var folder = Directory.CreateDirectory(Path.Combine(source, "a folder")).FullName;
+        Directory.CreateDirectory(Path.Combine(folder, "inner", "deeper"));
+        File.WriteAllText(Path.Combine(folder, "top.txt"), "top");
+        File.WriteAllBytes(Path.Combine(folder, "inner", "deeper", "photo.jpg"), System.Security.Cryptography.RandomNumberGenerator.GetBytes(300_000));
         var dialogs = new RecordingDialogs();
         try
         {
@@ -261,13 +265,18 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
 
             Task<Core.Launching.LaunchResult>? sending = null;
             wpf.Invoke(() => sending = sends!.SendAsync(b.Id, "Laptop", [file, folder]));
-            var result = await sending!.WaitAsync(TimeSpan.FromSeconds(60)); // the file goes within a minute
-            Assert.Equal(Core.Launching.LaunchOutcome.Failed, result.Outcome);
-            Assert.Equal($"a folder: {Strings.SendTo_ProblemNotAFile}", result.ErrorMessage);
+            var result = await sending!.WaitAsync(TimeSpan.FromSeconds(60)); // the file and the folder go within a minute
+            Assert.Equal(Core.Launching.LaunchResult.Started, result);
             Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(into, "five.bin")));
             Assert.Equal([Path.Combine(into, "five.bin")], Directory.GetFiles(into));
             Assert.Equal((Path.Combine(into, "five.bin"), a.Id), (inbox.Delivered.Single().Path, inbox.Delivered.Single().From));
-            Assert.Equal([string.Format(Strings.Computer_SentDirect, "five.bin", "Laptop")], dialogs.Shown.Select(notice => notice.Message));
+            var arrived = Path.Combine(into, "a folder");
+            Assert.Equal("top", File.ReadAllText(Path.Combine(arrived, "top.txt")));
+            Assert.Equal(File.ReadAllBytes(Path.Combine(folder, "inner", "deeper", "photo.jpg")), File.ReadAllBytes(Path.Combine(arrived, "inner", "deeper", "photo.jpg")));
+            Assert.Empty(Directory.GetFileSystemEntries(into, "*.part", SearchOption.AllDirectories));
+            Assert.Equal([(arrived, 2, a.Id, true)], inbox.Folders); // one notice for the folder
+            Assert.Contains("ZoneId=3", File.ReadAllText(Path.Combine(arrived, "top.txt") + ":Zone.Identifier")); // marked as downloaded, as a lone file is
+            Assert.Equal([string.Format(Strings.Computer_SentDirect, string.Format(Strings.Computer_Items, 2), "Laptop")], dialogs.Shown.Select(notice => notice.Message));
             Assert.Contains(-1, changes); // it ended
             Assert.True(Holds(() => sends!.Sending(b.Id) is null));
             Assert.True(Holds(() => a.Service!.IsOnline(b.Id))); // and the connection stays
@@ -382,6 +391,65 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         Assert.Equal(Core.Launching.LaunchResult.Started, await sending!.WaitAsync(TimeSpan.FromSeconds(20)));
         Assert.Equal([string.Format(Strings.Computer_SentBySync, "note.txt", "Laptop")], dialogs.Shown.Select(notice => notice.Message));
         Assert.Single(await ((IInbox)new FolderInbox(_folder, theirs, "Laptop")).PendingAsync(_ => false, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Not_online_a_folder_waits_for_the_direct_connection_and_the_files_with_it_go_through_the_sync_place()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.20.0 plan 45 WP1: a folder goes only directly; the files dropped with it go the way that is open.
+        var mine = new FolderInbox(_folder, new string('1', 32), "Study");
+        var theirs = new string('e', 32);
+        await ((IInbox)new FolderInbox(_folder, theirs, "Laptop")).AnnounceAsync(CancellationToken.None);
+        var outgoing = Directory.CreateDirectory(Path.Combine(_folder, "out")).FullName;
+        var file = Path.Combine(outgoing, "note.txt");
+        File.WriteAllText(file, "hello");
+        var folder = Directory.CreateDirectory(Path.Combine(outgoing, "Trip")).FullName;
+        File.WriteAllText(Path.Combine(folder, "day1.txt"), "sun");
+        var dialogs = new RecordingDialogs();
+        PcSends? sends = null;
+        wpf.Invoke(() => sends = new PcSends(_ => null, new Receiving(mine), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher));
+
+        Task<Core.Launching.LaunchResult>? sending = null;
+        wpf.Invoke(() => sending = sends!.SendAsync(theirs, "Laptop", [folder, file]));
+        var result = await sending!.WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal((Core.Launching.LaunchOutcome.Failed, $"Trip: {Strings.Computer_ProblemFolderDirect}"), (result.Outcome, result.ErrorMessage));
+        Assert.Equal([string.Format(Strings.Computer_SentBySync, "note.txt", "Laptop")], dialogs.Shown.Select(notice => notice.Message));
+        Assert.Equal(["note.txt"], (await ((IInbox)new FolderInbox(_folder, theirs, "Laptop")).PendingAsync(_ => false, CancellationToken.None)).Select(pending => pending.Name));
+
+        // Only a folder: nothing goes and nothing else is said.
+        wpf.Invoke(() => sending = sends!.SendAsync(theirs, "Laptop", [folder]));
+        result = await sending!.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal($"Trip: {Strings.Computer_ProblemFolderDirect}", result.ErrorMessage);
+        Assert.Single(dialogs.Shown);
+    }
+
+    [Fact]
+    public void A_folders_over_a_limit_or_to_an_older_PC_say_so_in_their_words()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Assert.Equal(string.Format(Strings.Computer_ProblemFolderLimit, string.Format(Strings.Computer_Files, FolderSend.MaxFiles.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))), PcSends.LimitProblem(FolderLimit.Files));
+        Assert.Equal(string.Format(Strings.Computer_ProblemFolderLimit, string.Format(Strings.Computer_LimitLevels, 16)), PcSends.LimitProblem(FolderLimit.Levels));
+        Assert.Equal(string.Format(Strings.Computer_ProblemFolderLimit, string.Format(Strings.Computer_LimitFileSize, "2 GB")), PcSends.LimitProblem(FolderLimit.FileSize));
+        Assert.Equal(string.Format(Strings.Computer_ProblemFolderLimit, string.Format(Strings.Computer_LimitSize, "20 GB")), PcSends.LimitProblem(FolderLimit.Size));
+        Assert.Equal(Strings.Computer_ProblemFolderOld, PcSends.Problem(new FileSendResult(FileSendOutcome.TooOld)));
+        Assert.Equal(PcSends.LimitProblem(FolderLimit.Levels), PcSends.Problem(new FileSendResult(FileSendOutcome.OverLimit, Limit: FolderLimit.Levels)));
+
+        // The receiving PC's notice for a folder: its name, its file count, where; a click shows it.
+        var notice = InboxService.ReceivedFolderNotice(Path.Combine(_folder, "Trip"), "Laptop", 12, marked: true);
+        Assert.Equal(string.Format(Strings.Inbox_ReceivedFolderTitle, "Laptop"), notice.Title);
+        Assert.Equal(string.Format(Strings.Inbox_ReceivedFolder, "Trip", 12, InboxService.FolderShownName(_folder)), notice.Message);
+        Assert.Equal((Core.Models.NoticeTarget.Folder, Path.Combine(_folder, "Trip")), (notice.Target, notice.Path));
+        Assert.EndsWith(Strings.Inbox_NotMarked, InboxService.ReceivedFolderNotice(Path.Combine(_folder, "Trip"), "Laptop", 12, marked: false).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -672,6 +740,16 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
             lock (Delivered)
             {
                 Delivered.Add((path, fromId));
+            }
+        }
+
+        public List<(string Path, int Files, string From, bool Marked)> Folders { get; } = [];
+
+        void IDirectInbox.DeliveredFolder(string path, int files, string fromId, bool marked, string? fellBackFrom)
+        {
+            lock (Folders)
+            {
+                Folders.Add((path, files, fromId, marked));
             }
         }
     }

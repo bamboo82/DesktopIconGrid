@@ -3445,4 +3445,31 @@ The place was not changed; what was copied stays there.</value>
   <data name="Missing_NoReach" xml:space="preserve">
     <value>{0} cannot be reached now.</value>
   </data>
+  <data name="Computer_ProblemFolderOld" xml:space="preserve">
+    <value>that PC needs version 0.20.0 or later to take a folder.</value>
+  </data>
+  <data name="Computer_ProblemFolderDirect" xml:space="preserve">
+    <value>a folder goes only while that PC is online.</value>
+  </data>
+  <data name="Computer_ProblemFolderLimit" xml:space="preserve">
+    <value>the folder is over the limit ({0}).</value>
+  </data>
+  <data name="Computer_LimitLevels" xml:space="preserve">
+    <value>{0} levels of folders</value>
+  </data>
+  <data name="Computer_LimitFileSize" xml:space="preserve">
+    <value>{0} for one file</value>
+  </data>
+  <data name="Computer_LimitSize" xml:space="preserve">
+    <value>{0} in all</value>
+  </data>
+  <data name="Computer_Items" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="Inbox_ReceivedFolder" xml:space="preserve">
+    <value>The folder “{0}” ({1} files) is in the folder “{2}”.</value>
+  </data>
+  <data name="Inbox_ReceivedFolderTitle" xml:space="preserve">
+    <value>Folder from {0}</value>
+  </data>
 </root>

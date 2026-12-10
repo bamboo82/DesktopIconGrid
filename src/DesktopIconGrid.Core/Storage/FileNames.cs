@@ -40,4 +40,15 @@ public static class FileNames
 
         return result;
     }
+
+    /// <summary>
+    /// Whether <paramref name="name"/> is a reserved device name such as <c>CON</c> or <c>COM1</c>, with or without an
+    /// extension (<c>nul.txt</c> is one too), as <see cref="Safe"/> reads it (0.20.0 plan 45 WP1).
+    /// </summary>
+    public static bool IsDeviceName(string? name)
+    {
+        var trimmed = (name ?? string.Empty).Trim();
+        var dot = trimmed.IndexOf('.');
+        return ReservedNames.Contains((dot < 0 ? trimmed : trimmed[..dot]).TrimEnd(' '));
+    }
 }

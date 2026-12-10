@@ -25,6 +25,15 @@ internal sealed class MemoryPeerLink : IPeerLink
     /// <summary>Everything this end sent, in order.</summary>
     public List<PeerMessage> Sent { get; } = [];
 
+    /// <summary>A copy of <see cref="Sent"/> taken under the lock, for a test that reads while another thread sends.</summary>
+    public List<PeerMessage> SentNow()
+    {
+        lock (_lock)
+        {
+            return [.. Sent];
+        }
+    }
+
     /// <summary>What <see cref="BufferedAmount"/> says; a test sets it to make a sender hold back.</summary>
     public long Buffered { get; set; }
 

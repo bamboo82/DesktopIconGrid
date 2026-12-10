@@ -18,7 +18,8 @@ namespace DesktopIconGrid.SpecialIcons;
 /// PC receives: the icon's local mark, set or taken away there on OK and never synced.
 /// Since 0.20.0 (plan 45 WP2) it goes directly while its PC is online (<see cref="PcSends"/>), and has the Computer
 /// icon's dot and Online / Offline line, all only while this PC's direct connection is on and that PC has a card in
-/// Neighbors; else it works as in 0.19.0.
+/// Neighbors; else it works as in 0.19.0. A folder goes only that way (plan 45 WP1): offline, with a card, it is said to
+/// wait for that PC to be online; without a card it is refused as in 0.19.0.
 /// </summary>
 /// <param name="neighbors">The cards and who is online; none: as in 0.19.0.</param>
 /// <param name="thisPcId">This PC's id: an icon that points at this PC (it came with a synced bar) never goes directly.</param>
@@ -157,6 +158,19 @@ public sealed class SendToDeviceHandler(
             return await sends.SendAsync(target, FolderInbox.ShownName(card.Name, target), paths, item.Name);
         }
 
+        // With the direct way there to choose, a folder waits for it: it goes only while that PC is online (plan 45 WP1).
+        var folderProblems = new List<string>();
+        var files = paths;
+        if (card is not null)
+        {
+            folderProblems.AddRange(paths.Where(Directory.Exists).Select(path => $"{PcSends.NameOf(path)}: {Strings.Computer_ProblemFolderDirect}"));
+            files = [.. paths.Where(path => !Directory.Exists(path))];
+            if (files.Count == 0)
+            {
+                return LaunchResult.Failure(string.Join("\n", folderProblems));
+            }
+        }
+
         if (receiving.Current() is not { } mine)
         {
             return LaunchResult.Failure(Strings.SendTo_NeedsFolder);
@@ -165,7 +179,7 @@ public sealed class SendToDeviceHandler(
         var stored = item.GetSetting(DeviceNameKey);
         var (sent, problems, name) = await Task.Run(async () =>
         {
-            var result = await SendAsync(mine, target, paths).ConfigureAwait(false);
+            var result = await SendAsync(mine, target, files).ConfigureAwait(false);
             string shown;
             try
             {
@@ -183,9 +197,10 @@ public sealed class SendToDeviceHandler(
             // With the direct way there to choose, the notice says this one went through the sync place (WP2).
             dialogs.Inform(item.Name, card is null
                 ? string.Format(Strings.SendTo_Sent, sent, name)
-                : string.Format(Strings.Computer_SentBySync, PcSends.What(paths, sent), name));
+                : string.Format(Strings.Computer_SentBySync, PcSends.What(files, sent), name));
         }
 
+        problems.InsertRange(0, folderProblems);
         return problems.Count == 0 ? LaunchResult.Started : LaunchResult.Failure(string.Join("\n", problems));
     }
 

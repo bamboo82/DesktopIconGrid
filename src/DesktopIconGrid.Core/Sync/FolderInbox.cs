@@ -460,18 +460,28 @@ public sealed class FolderInbox : IInbox
             : safe;
     }
 
-    internal static string Unique(string folder, string name)
+    /// <summary>
+    /// A free name in <paramref name="folder"/> for a received file or folder. A file or a folder in the way counts for
+    /// both kinds, under the name and under the name + <c>.part</c> (0.20.0 plan 45 WP1, review 64 Q2; before, a file
+    /// named like a folder there got that name and its move failed). A file's number goes before its extension
+    /// ("report (2).pdf"), a folder's after its whole name ("v1.2 (2)").
+    /// </summary>
+    /// <param name="own">A <c>.part</c> entry that is this delivery's own, so it is not in its own way.</param>
+    internal static string Unique(string folder, string name, bool isFolder = false, string? own = null)
     {
         var path = Path.Combine(folder, name);
-        var stem = Path.GetFileNameWithoutExtension(name);
-        var extension = Path.GetExtension(name);
-        for (var n = 2; File.Exists(path) || File.Exists(path + PartSuffix); n++)
+        var stem = isFolder ? name : Path.GetFileNameWithoutExtension(name);
+        var extension = isFolder ? string.Empty : Path.GetExtension(name);
+        for (var n = 2; InTheWay(path, own) || InTheWay(path + PartSuffix, own); n++)
         {
             path = Path.Combine(folder, $"{stem} ({n}){extension}");
         }
 
         return path;
     }
+
+    private static bool InTheWay(string path, string? own) =>
+        (File.Exists(path) || Directory.Exists(path)) && !string.Equals(path, own, StringComparison.OrdinalIgnoreCase);
 
     private static string NameOf(string deviceFolder, string id) => NameIn(Path.Combine(deviceFolder, DeviceFile), id) ?? id[..8];
 

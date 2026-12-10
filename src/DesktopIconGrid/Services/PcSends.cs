@@ -82,12 +82,24 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
     {
         ArgumentNullException.ThrowIfNull(paths);
         var problems = new List<string>();
+        if (paths.Count == 0)
+        {
+            return Ended(problems);
+        }
+
+        if (direct(peerId) is { } transfers)
+        {
+            await SendDirectAsync(transfers, peerId, shownName, title ?? shownName, paths, problems);
+            return Ended(problems);
+        }
+
+        // Not online: a folder goes only directly (0.20.0 plan 45 WP1); the files dropped with it go the way that is open.
         var files = new List<string>();
         foreach (var path in paths)
         {
             if (Directory.Exists(path))
             {
-                problems.Add($"{Path.GetFileName(path.TrimEnd('\\'))}: {Strings.SendTo_ProblemNotAFile}");
+                problems.Add($"{NameOf(path)}: {Strings.Computer_ProblemFolderDirect}");
             }
             else
             {
@@ -97,12 +109,6 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
 
         if (files.Count == 0)
         {
-            return Ended(problems);
-        }
-
-        if (direct(peerId) is { } transfers)
-        {
-            await SendDirectAsync(transfers, peerId, shownName, title ?? shownName, files, problems);
             return Ended(problems);
         }
 
@@ -123,28 +129,77 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
         return Ended(problems);
     }
 
-    private async Task SendDirectAsync(FileTransfers transfers, string peerId, string shownName, string title, List<string> files, List<string> problems)
+    /// <summary>
+    /// Files and folders over the connection, one after another in the order given. A folder is walked first on a worker
+    /// (<see cref="FolderSend.Walk"/>), so its size counts in the progress; one over a limit, or to a PC whose version takes
+    /// none, sends nothing and is told (plan 45 WP1).
+    /// </summary>
+    private async Task SendDirectAsync(FileTransfers transfers, string peerId, string shownName, string title, IReadOnlyList<string> paths, List<string> problems)
     {
+        var items = new List<(string Path, FolderSend? Folder, long Size)>();
+        foreach (var path in paths)
+        {
+            if (!Directory.Exists(path))
+            {
+                items.Add((path, null, SizeOf(path)));
+                continue;
+            }
+
+            if (!transfers.TakesFolders)
+            {
+                AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\" was not sent: {shownName} has a version that takes no folder");
+                problems.Add($"{NameOf(path)}: {Strings.Computer_ProblemFolderOld}");
+                continue;
+            }
+
+            try
+            {
+                var folder = await Task.Run(() => FolderSend.Walk(path));
+                if (folder.Over is { } over)
+                {
+                    AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\" was not sent: over the limit of {over}");
+                    problems.Add($"{NameOf(path)}: {LimitProblem(over)}");
+                    continue;
+                }
+
+                if (folder.Skipped > 0)
+                {
+                    AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\": {folder.Skipped} link(s) or junction(s) in it are not sent");
+                }
+
+                items.Add((path, folder, folder.Size));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                problems.Add($"{NameOf(path)}: {ex.Message}");
+            }
+        }
+
+        if (items.Count == 0)
+        {
+            return;
+        }
+
         if (!_sending.TryGetValue(peerId, out var sending))
         {
             _sending[peerId] = sending = new PcSending(peerId);
         }
 
-        var sizes = files.Select(SizeOf).ToList();
-        sending.Total += sizes.Sum();
+        var total = items.Sum(item => item.Size);
+        sending.Total += total;
         Changed?.Invoke(this, peerId);
-        var sent = 0;
+        var sent = new List<string>();
         try
         {
-            for (var i = 0; i < files.Count; i++)
+            foreach (var (path, folder, size) in items)
             {
-                var name = Path.GetFileName(files[i]);
+                var name = NameOf(path);
                 sending.Current = name;
                 var before = sending.Done;
                 var shown = sending.Percent;
                 var progress = new Throttled(done =>
                 {
-                    sending.Done = Math.Max(sending.Done, before + done); // a late report of the file before changes nothing
+                    sending.Done = Math.Max(sending.Done, before + done); // a late report of the one before changes nothing
                     if (sending.Percent != shown)
                     {
                         shown = sending.Percent;
@@ -152,13 +207,15 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
                     }
                 }, dispatcher);
                 Changed?.Invoke(this, peerId);
-                var result = await Task.Run(() => transfers.SendAsync(files[i], progress, sending.Token));
-                sending.Done = before + sizes[i];
+                var result = await Task.Run(() => folder is null
+                    ? transfers.SendAsync(path, progress, sending.Token)
+                    : transfers.SendFolderAsync(folder, progress, sending.Token));
+                sending.Done = before + size;
                 var reason = result.Reason is null ? string.Empty : $" ({(result.FromThere ? Printable(result.Reason) : result.Reason)})";
-                AppLog.Default.Info("Direct", $"\"{name}\" to {shownName}: {result.Outcome}{reason}");
+                AppLog.Default.Info("Direct", $"{(folder is null ? string.Empty : $"The folder ({folder.Files.Count} files) ")}\"{name}\" to {shownName}: {result.Outcome}{reason}");
                 if (result.Outcome == FileSendOutcome.Sent)
                 {
-                    sent++;
+                    sent.Add(path);
                 }
                 else if (Problem(result) is { } problem)
                 {
@@ -168,8 +225,8 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
         }
         finally
         {
-            sending.Total -= sizes.Sum();
-            sending.Done = Math.Max(0, sending.Done - sizes.Sum());
+            sending.Total -= total;
+            sending.Done = Math.Max(0, sending.Done - total);
             if (sending.Total <= 0)
             {
                 _sending.Remove(peerId);
@@ -178,11 +235,30 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
             Changed?.Invoke(this, peerId);
         }
 
-        if (sent > 0)
+        if (sent.Count > 0)
         {
-            dialogs.Inform(title, string.Format(Strings.Computer_SentDirect, What(files, sent), shownName));
+            var what = sent.Count == 1
+                ? NameOf(sent[0])
+                : string.Format(sent.Any(Directory.Exists) ? Strings.Computer_Items : Strings.Computer_Files, sent.Count);
+            dialogs.Inform(title, string.Format(Strings.Computer_SentDirect, what, shownName));
         }
     }
+
+    /// <summary>A file's or folder's name as the notices say it.</summary>
+    internal static string NameOf(string path) => Path.GetFileName(path.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : path;
+
+    /// <summary>"the folder is over the limit (5,000 files)." (plan 45 WP1).</summary>
+    internal static string LimitProblem(FolderLimit limit) => string.Format(
+        Strings.Computer_ProblemFolderLimit,
+        string.Format(
+            limit switch
+            {
+                FolderLimit.Files => Strings.Computer_Files,
+                FolderLimit.Levels => Strings.Computer_LimitLevels,
+                FolderLimit.FileSize => Strings.Computer_LimitFileSize,
+                _ => Strings.Computer_LimitSize,
+            },
+            FolderSend.Amount(limit)));
 
     /// <summary>Whether <paramref name="peerId"/> takes files through the sync place now: it is listed as receiving there.</summary>
     private static async Task<bool> TakesFilesAsync(IInbox inbox, string peerId)
@@ -218,6 +294,10 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
                 return Strings.Computer_ProblemCancelledThere;
             case FileSendOutcome.Closed:
                 return Strings.Computer_ProblemClosed;
+            case FileSendOutcome.TooOld:
+                return Strings.Computer_ProblemFolderOld;
+            case FileSendOutcome.OverLimit:
+                return LimitProblem(result.Limit ?? FolderLimit.Size);
             case FileSendOutcome.Failed when !result.FromThere:
                 return result.Reason ?? Strings.Computer_ProblemNotKept;
         }

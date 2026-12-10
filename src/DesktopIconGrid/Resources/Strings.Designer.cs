@@ -1698,6 +1698,42 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} items.
+        /// </summary>
+        public static string Computer_Items {
+            get {
+                return ResourceManager.GetString("Computer_Items", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} for one file.
+        /// </summary>
+        public static string Computer_LimitFileSize {
+            get {
+                return ResourceManager.GetString("Computer_LimitFileSize", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} levels of folders.
+        /// </summary>
+        public static string Computer_LimitLevels {
+            get {
+                return ResourceManager.GetString("Computer_LimitLevels", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} in all.
+        /// </summary>
+        public static string Computer_LimitSize {
+            get {
+                return ResourceManager.GetString("Computer_LimitSize", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Not in Neighbors any more..
         /// </summary>
         public static string Computer_NotInNeighbors {
@@ -1757,6 +1793,33 @@ namespace DesktopIconGrid.Resources {
         public static string Computer_ProblemDisk {
             get {
                 return ResourceManager.GetString("Computer_ProblemDisk", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to a folder goes only while that PC is online..
+        /// </summary>
+        public static string Computer_ProblemFolderDirect {
+            get {
+                return ResourceManager.GetString("Computer_ProblemFolderDirect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the folder is over the limit ({0})..
+        /// </summary>
+        public static string Computer_ProblemFolderLimit {
+            get {
+                return ResourceManager.GetString("Computer_ProblemFolderLimit", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to that PC needs version 0.20.0 or later to take a folder..
+        /// </summary>
+        public static string Computer_ProblemFolderOld {
+            get {
+                return ResourceManager.GetString("Computer_ProblemFolderOld", resourceCulture);
             }
         }
 
@@ -2567,6 +2630,24 @@ namespace DesktopIconGrid.Resources {
         public static string Inbox_Received {
             get {
                 return ResourceManager.GetString("Inbox_Received", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The folder “{0}” ({1} files) is in the folder “{2}”..
+        /// </summary>
+        public static string Inbox_ReceivedFolder {
+            get {
+                return ResourceManager.GetString("Inbox_ReceivedFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Folder from {0}.
+        /// </summary>
+        public static string Inbox_ReceivedFolderTitle {
+            get {
+                return ResourceManager.GetString("Inbox_ReceivedFolderTitle", resourceCulture);
             }
         }
 

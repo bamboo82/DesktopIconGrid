@@ -5,9 +5,15 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [0.20.0] – Unreleased
 
-"Transfers" (plan 45): grey for a path that cannot be reached; a Send to PC icon goes directly while its PC is online.
+"Transfers" (plan 45): grey for a path that cannot be reached; a Send to PC icon goes directly while its PC is online;
+folders over the direct connection.
 
 ### Added
+
+- A folder dropped on a Computer icon, or on a Send to PC icon whose PC is online, goes over the direct connection as
+  one folder with its subfolders (files only; links and junctions inside are not followed). Up to 5,000 files, 16
+  levels and 20 GB; the other PC needs 0.20.0 or later. It arrives whole or not at all, with one notice naming the
+  folder and its file count. While the PC is not online a folder waits for that, and the notice says so.
 
 - A Send to PC icon sends dropped or pasted files over the direct connection while its PC is online, else through the
   sync place as before; the notice says which way. It has the Computer icon's green dot and its tooltip's *Online* /
@@ -21,6 +27,9 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   starts it when the drive or share answers.
 
 ### Fixed
+
+- A file received with the name of a folder already in the receive folder is saved as "name (2)" instead of failing at
+  its last step.
 
 - A shortcut on a drive letter this PC does not have (a stick that is not plugged in) says *Drive E: is not
   connected.* in its tooltip and at a click, instead of opening *Repair…* to rewrite a path that is not wrong.

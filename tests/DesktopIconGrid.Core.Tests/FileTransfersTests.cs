@@ -306,7 +306,7 @@ public sealed class FileTransfersTests : IDisposable
         }
     }
 
-    private sealed class FakeInbox(string folder) : IDirectInbox
+    internal sealed class FakeInbox(string folder) : IDirectInbox
     {
         public string Folder { get; } = folder;
 
@@ -329,5 +329,9 @@ public sealed class FileTransfersTests : IDisposable
         }
 
         void IDirectInbox.Delivered(string path, string fromId, bool marked, string? fellBackFrom) => Delivered.Add((path, fromId, marked, fellBackFrom));
+
+        public List<(string Path, int Files, string FromId, bool Marked)> Folders { get; } = [];
+
+        void IDirectInbox.DeliveredFolder(string path, int files, string fromId, bool marked, string? fellBackFrom) => Folders.Add((path, files, fromId, marked));
     }
 }

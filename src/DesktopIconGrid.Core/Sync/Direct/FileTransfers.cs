@@ -25,6 +25,12 @@ public interface IDirectInbox
 
     /// <summary>A file was delivered from <paramref name="fromId"/>: the inbox's own notice.</summary>
     void Delivered(string path, string fromId, bool marked, string? fellBackFrom);
+
+    /// <summary>
+    /// A folder of <paramref name="files"/> files was delivered from <paramref name="fromId"/> (0.20.0 plan 45 WP1): one
+    /// notice for it, with its name and its file count; <paramref name="marked"/> when every file was marked.
+    /// </summary>
+    void DeliveredFolder(string path, int files, string fromId, bool marked, string? fellBackFrom);
 }
 
 /// <summary>How a file sent over the channel ended.</summary>
@@ -53,18 +59,31 @@ public enum FileSendOutcome
 
     /// <summary>Larger than <see cref="FolderInbox.MaxFileSize"/>.</summary>
     TooLarge,
+
+    /// <summary>A folder to a PC whose version takes none (before 0.20.0): nothing was sent.</summary>
+    TooOld,
+
+    /// <summary>A folder over a limit (<see cref="FileSendResult.Limit"/> says which): nothing was sent.</summary>
+    OverLimit,
 }
 
 /// <param name="Reason">For <see cref="FileSendOutcome.Refused"/> and <see cref="FileSendOutcome.Failed"/>: the other PC's word when
 /// <paramref name="FromThere"/>, which is that PC's text and shown only when it is one of <see cref="FileMessages"/>' own
 /// (review 59 S2); else this PC's own read error.</param>
-public sealed record FileSendResult(FileSendOutcome Outcome, string? Reason = null, bool FromThere = false);
+/// <param name="Limit">For <see cref="FileSendOutcome.OverLimit"/>: the limit the folder is over.</param>
+public sealed record FileSendResult(FileSendOutcome Outcome, string? Reason = null, bool FromThere = false, FolderLimit? Limit = null);
 
 /// <summary>
 /// The file messages on the channel (0.19.0 plan 44 WP4), all JSON text but the bytes: <c>file</c> (<c>transfer</c>,
 /// <c>name</c>, <c>size</c>, <c>sha256</c>) → <c>accept</c> or <c>refuse</c> (<c>reason</c>) → the bytes, as binary
 /// messages of at most <see cref="ChunkSize"/> → <c>done</c> → <c>received</c> or <c>failed</c> (<c>reason</c>);
-/// <c>cancel</c> from either side.
+/// <c>cancel</c> from either side. A folder (0.20.0 plan 45 WP1, only to a PC whose hello says 0.20.0 or later):
+/// <c>folder</c> (<c>transfer</c>, <c>name</c>, <c>files</c>, <c>size</c>) → <c>accept</c> or <c>refuse</c>, then for
+/// each file <c>file</c> with <c>folder</c> (the folder's transfer) and <c>path</c> (the folders between,
+/// <c>/</c>-separated) and no hash → the bytes → <c>done</c> with <c>sha256</c>, one after another without waiting, each
+/// answered by <c>received</c> as it goes; at most <see cref="MaxUnansweredFiles"/> files or
+/// <see cref="MaxUnansweredBytes"/> unanswered; then <c>folder-done</c> → <c>received</c> or <c>failed</c>. A folder's
+/// failure and its <c>cancel</c> name the folder's transfer, and end all of it.
 /// </summary>
 public static class FileMessages
 {
@@ -74,8 +93,17 @@ public static class FileMessages
     /// <summary>The sender holds back while the channel has more than this waiting to go.</summary>
     public const long HoldBackAbove = 1024 * 1024;
 
-    /// <summary>The longest file message read: a file message with a long name is under a kilobyte.</summary>
-    public const int MaxTextLength = 4096;
+    /// <summary>
+    /// The longest file message read. A file of a folder 16 folders down, every name 255 characters each written as
+    /// <c>\uXXXX</c>, is under 27 000 (0.20.0 plan 45 WP1; 4096 before, for a file's name alone).
+    /// </summary>
+    public const int MaxTextLength = 32 * 1024;
+
+    /// <summary>The most files of a folder sent and not yet answered by <c>received</c>.</summary>
+    public const int MaxUnansweredFiles = 64;
+
+    /// <summary>The most bytes of a folder's files sent and not yet answered (one file always goes, whatever its size).</summary>
+    public const long MaxUnansweredBytes = 8L * 1024 * 1024;
 
     /// <summary>The longest name accepted, as Windows allows one name in a path.</summary>
     public const int MaxNameLength = 255;
@@ -102,7 +130,9 @@ public static class FileMessages
 /// <see cref="FolderInbox.HasRoom"/>, the name through <see cref="FolderInbox.PlainName"/>, written as <c>.part</c> in
 /// the receive folder, its SHA-256 checked at <c>done</c>, then delivered by <see cref="FolderInbox.Deliver"/>. A
 /// connection that closes, a wrong hash or a cancel leaves no file; more bytes than said, bytes with no file, or a second
-/// file before the first ended close the connection.
+/// file before the first ended close the connection. A folder (0.20.0 plan 45 WP1) goes through <see cref="FolderSend"/>
+/// and arrives through <see cref="FolderReceive"/> by the same rules, all or nothing; more files or bytes than its
+/// <c>folder</c> message said, a path that leaves it, or a file for a folder not open close the connection.
 /// </summary>
 /// <remarks>Messages come on the engine's threads; sending runs on the thread pool; the state is under one lock.</remarks>
 public sealed class FileTransfers : IDisposable
@@ -116,7 +146,9 @@ public sealed class FileTransfers : IDisposable
     private Task _tail = Task.CompletedTask;
     private Outgoing? _out;
     private Incoming? _in;
+    private FolderReceive? _folderIn;
     private string? _dropping;
+    private string? _droppingFolder;
     private bool _closed;
 
     /// <param name="inbox">The receiving side's rules; <see langword="null"/> refuses every file (this PC does not take files).</param>
@@ -134,15 +166,33 @@ public sealed class FileTransfers : IDisposable
 
     public string PeerId => _peer.PeerId;
 
-    /// <summary>A file is arriving from the other PC now.</summary>
+    /// <summary>A file or a folder is arriving from the other PC now.</summary>
     public bool IsReceiving
     {
         get
         {
             lock (_lock)
             {
-                return _in is not null;
+                return _in is not null || _folderIn is not null;
             }
+        }
+    }
+
+    /// <summary>Whether the other PC takes a folder: its hello said 0.20.0 or later (plan 45 WP1).</summary>
+    public bool TakesFolders => FolderSend.TakesFolders(_peer.PeerVersion);
+
+    /// <summary>
+    /// Sends <paramref name="folder"/> (walked already) after what was sent before it; <paramref name="progress"/> gets
+    /// its bytes gone so far. Nothing is sent when it is over a limit or the other PC takes no folder. Never throws.
+    /// </summary>
+    public Task<FileSendResult> SendFolderAsync(FolderSend folder, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        lock (_lock)
+        {
+            var mine = _tail.ContinueWith(_ => SendFolderOneAsync(folder, progress, cancellationToken), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+            _tail = mine;
+            return mine;
         }
     }
 
@@ -161,23 +211,32 @@ public sealed class FileTransfers : IDisposable
         }
     }
 
-    /// <summary>Gives up the file arriving now: its <c>.part</c> is deleted and the sender is told.</summary>
+    /// <summary>Gives up the file or folder arriving now: nothing of it stays, and the sender is told.</summary>
     public void CancelIncoming()
     {
         string? id;
+        bool folder;
         lock (_lock)
         {
-            id = _in?.Id;
+            folder = _folderIn is not null;
+            id = _folderIn?.Id ?? _in?.Id;
             if (id is null)
             {
                 return;
             }
 
-            DropIncoming();
-            _dropping = id; // its bytes still on the way are dropped
+            if (folder)
+            {
+                DropFolderIn(); // what of it is still on the way is dropped
+            }
+            else
+            {
+                DropIncoming();
+                _dropping = id; // its bytes still on the way are dropped
+            }
         }
 
-        AppLog.Default.Info("Direct", $"A file from {PeerId} was cancelled here");
+        AppLog.Default.Info("Direct", $"A {(folder ? "folder" : "file")} from {PeerId} was cancelled here");
         Say("cancel", id);
     }
 
@@ -285,6 +344,173 @@ public sealed class FileTransfers : IDisposable
             }
         }
     }
+
+    private async Task<FileSendResult> SendFolderOneAsync(FolderSend folder, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return new FileSendResult(FileSendOutcome.Cancelled);
+        }
+
+        if (folder.Over is { } over)
+        {
+            return new FileSendResult(FileSendOutcome.OverLimit, Limit: over);
+        }
+
+        if (!TakesFolders)
+        {
+            return new FileSendResult(FileSendOutcome.TooOld);
+        }
+
+        var outgoing = new Outgoing(FileMessages.NewTransfer());
+        lock (_lock)
+        {
+            if (_closed)
+            {
+                return new FileSendResult(FileSendOutcome.Closed);
+            }
+
+            _out = outgoing;
+        }
+
+        var cancelled = default(CancellationTokenRegistration);
+        try
+        {
+            cancelled = cancellationToken.Register(() => outgoing.Stopped.TrySetResult(Reply.CancelledHere));
+            var message = new JsonObject { ["type"] = "folder", ["transfer"] = outgoing.Id, ["name"] = folder.Name, ["files"] = folder.Files.Count, ["size"] = folder.Size };
+            if (!TrySend(message.ToJsonString()))
+            {
+                return new FileSendResult(FileSendOutcome.Closed);
+            }
+
+            var answer = await Task.WhenAny(outgoing.Answer.Task, outgoing.Stopped.Task).ConfigureAwait(false);
+            var reply = await answer.ConfigureAwait(false);
+            if (reply.Type != "accept")
+            {
+                return Ended(outgoing, reply);
+            }
+
+            long gone = 0;
+            foreach (var file in folder.Files)
+            {
+                // Pipelined (review 64 Q4): the next file goes without waiting for this one's answer, up to a window.
+                while (outgoing.IsFull && !outgoing.IsOver)
+                {
+                    await Task.Delay(HoldBackWait).ConfigureAwait(false);
+                }
+
+                if (outgoing.IsOver)
+                {
+                    return Stopped(outgoing);
+                }
+
+                var id = FileMessages.NewTransfer();
+                outgoing.Wait(id, file.Size);
+                var head = new JsonObject
+                {
+                    ["type"] = "file", ["transfer"] = id, ["folder"] = outgoing.Id, ["path"] = file.Path, ["name"] = file.Name, ["size"] = file.Size,
+                };
+                if (!TrySend(head.ToJsonString()))
+                {
+                    return new FileSendResult(FileSendOutcome.Closed);
+                }
+
+                var before = gone;
+                var (sha, ended) = await SendFolderFileAsync(file, outgoing, progress is null ? null : new Offset(progress, before)).ConfigureAwait(false);
+                if (ended is not null)
+                {
+                    return ended;
+                }
+
+                gone += file.Size;
+                progress?.Report(gone);
+                if (!TrySend(new JsonObject { ["type"] = "done", ["transfer"] = id, ["sha256"] = sha }.ToJsonString()))
+                {
+                    return new FileSendResult(FileSendOutcome.Closed);
+                }
+            }
+
+            await cancelled.DisposeAsync().ConfigureAwait(false); // once all went, the folder is the other PC's to keep or not
+            if (outgoing.IsOver)
+            {
+                return Stopped(outgoing);
+            }
+
+            if (!TrySend(Message("folder-done", outgoing.Id)))
+            {
+                return new FileSendResult(FileSendOutcome.Closed);
+            }
+
+            var outcome = await Task.WhenAny(outgoing.Outcome.Task, outgoing.Stopped.Task).ConfigureAwait(false);
+            return Ended(outgoing, await outcome.ConfigureAwait(false));
+        }
+        finally
+        {
+            await cancelled.DisposeAsync().ConfigureAwait(false);
+            lock (_lock)
+            {
+                if (_out == outgoing)
+                {
+                    _out = null;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// One file of a folder: its bytes in chunks, holding back while the channel is full, hashed as they go (the hash goes
+    /// in <c>done</c>, so the file is read once). The hash, or how the folder ended.
+    /// </summary>
+    private async Task<(string? Sha, FileSendResult? Ended)> SendFolderFileAsync(FolderFile file, Outgoing outgoing, IProgress<long>? progress)
+    {
+        var buffer = new byte[FileMessages.ChunkSize];
+        long done = 0;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        try
+        {
+            await using var stream = new FileStream(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, useAsync: true);
+            while (done < file.Size)
+            {
+                while (_peer.Link.BufferedAmount > FileMessages.HoldBackAbove && !outgoing.IsOver)
+                {
+                    await Task.Delay(HoldBackWait).ConfigureAwait(false);
+                }
+
+                if (outgoing.IsOver)
+                {
+                    return (null, Stopped(outgoing));
+                }
+
+                var read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, file.Size - done))).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break; // shorter than when it was walked: the other PC says "size"
+                }
+
+                if (!TrySend(buffer, read))
+                {
+                    return (null, new FileSendResult(FileSendOutcome.Closed));
+                }
+
+                hash.AppendData(buffer, 0, read);
+                done += read;
+                progress?.Report(done);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            TrySend(Message("cancel", outgoing.Id));
+            return (null, new FileSendResult(FileSendOutcome.Failed, $"{FolderFilePath(file)}: {ex.Message}"));
+        }
+
+        return (Convert.ToHexStringLower(hash.GetHashAndReset()), null);
+    }
+
+    private static string FolderFilePath(FolderFile file) => file.Path.Length == 0 ? file.Name : $"{file.Path}/{file.Name}";
+
+    /// <summary>How a transfer ended that was stopped (closed, cancelled) or already answered (failed there).</summary>
+    private FileSendResult Stopped(Outgoing outgoing) =>
+        Ended(outgoing, outgoing.Stopped.Task.IsCompleted ? outgoing.Stopped.Task.Result : outgoing.Outcome.Task.Result);
 
     /// <summary>The bytes, in chunks, holding back while the channel is full; <see langword="null"/> when all went.</summary>
     private async Task<FileSendResult?> SendBytesAsync(string path, long size, Outgoing outgoing, IProgress<long>? progress)
@@ -427,7 +653,13 @@ public sealed class FileTransfers : IDisposable
                 OnFile(read, transfer);
                 break;
             case "done":
-                OnDone(transfer);
+                OnDone(transfer, Text(read, "sha256"));
+                break;
+            case "folder":
+                OnFolder(read, transfer);
+                break;
+            case "folder-done":
+                OnFolderDone(transfer);
                 break;
             case "accept":
             case "refuse":
@@ -454,32 +686,47 @@ public sealed class FileTransfers : IDisposable
             outgoing = _out;
         }
 
-        if (outgoing is null || outgoing.Id != transfer)
+        if (outgoing is null || transfer is null)
         {
-            return; // for a file this side gave up already
+            return;
         }
 
-        (outcome ? outgoing.Outcome : outgoing.Answer).TrySetResult(reply);
+        if (outgoing.Id == transfer)
+        {
+            (outcome ? outgoing.Outcome : outgoing.Answer).TrySetResult(reply);
+        }
+        else if (outcome && outgoing.Answered(transfer) && reply.Type != "received")
+        {
+            outgoing.Outcome.TrySetResult(reply); // a file of the folder was not kept: the folder ends (plan 45 WP1)
+        }
+
+        // Anything else is for a file or folder this side gave up already.
     }
 
     private void OnCancel(string? transfer)
     {
         Outgoing? outgoing;
         bool incoming;
+        bool folder;
         lock (_lock)
         {
             outgoing = _out is { } current && current.Id == transfer ? current : null;
-            incoming = _in is { } arriving && arriving.Id == transfer;
-            if (incoming)
+            folder = _folderIn is { } open && open.Id == transfer;
+            incoming = !folder && _in is { } arriving && arriving.Id == transfer && arriving.Folder is null;
+            if (folder)
+            {
+                DropFolderIn(); // nothing of it stays; what it sent before the cancel came before it, and what follows is dropped
+            }
+            else if (incoming)
             {
                 DropIncoming(); // nothing of it stays; the bytes it sent before the cancel came before it
             }
         }
 
         outgoing?.Stopped.TrySetResult(new Reply("cancel", null));
-        if (incoming)
+        if (incoming || folder)
         {
-            AppLog.Default.Info("Direct", $"A file from {PeerId} was cancelled there");
+            AppLog.Default.Info("Direct", $"A {(folder ? "folder" : "file")} from {PeerId} was cancelled there");
         }
     }
 
@@ -491,14 +738,21 @@ public sealed class FileTransfers : IDisposable
             return;
         }
 
+        if (file["folder"] is not null)
+        {
+            OnFolderFile(file, transfer!);
+            return;
+        }
+
         var name = Text(file, "name");
-        var size = file["size"] is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue<long>(out var number) ? number : -1;
+        var size = Number(file, "size");
         var sha = Text(file, "sha256");
         bool busy;
         lock (_lock)
         {
-            busy = _in is not null;
+            busy = _in is not null || _folderIn is not null;
             _dropping = null; // the sender saw the cancel: what follows is this file's
+            _droppingFolder = null;
         }
 
         if (busy)
@@ -577,7 +831,7 @@ public sealed class FileTransfers : IDisposable
             }
             else if (_in is not { } incoming)
             {
-                broken = _dropping is null ? "bytes without a file" : null; // else of a file cancelled or failed here, still on the way
+                broken = _dropping is null && _droppingFolder is null ? "bytes without a file" : null; // else of a file or folder given up here, still on the way
             }
             else if (incoming.Got + bytes.Length > incoming.Size)
             {
@@ -612,20 +866,27 @@ public sealed class FileTransfers : IDisposable
         catch (IOException ex)
         {
             AppLog.Default.Warning("Direct", $"A file from {PeerId} could not be written: {ex.Message}");
+            if (incoming.Folder is { } folder)
+            {
+                DropFolderIn(); // all or nothing (plan 45 WP1)
+                return folder.Id;
+            }
+
             DropIncoming();
             _dropping = incoming.Id;
             return incoming.Id;
         }
     }
 
-    private void OnDone(string? transfer)
+    /// <param name="doneSha">The hash a folder's file carries in <c>done</c> (plan 45 WP1); a lone file's is in its <c>file</c>.</param>
+    private void OnDone(string? transfer, string? doneSha)
     {
         Incoming? incoming;
         bool dropped;
         lock (_lock)
         {
             incoming = _in is { } arriving && arriving.Id == transfer ? arriving : null;
-            dropped = _dropping is not null && _dropping == transfer; // the end of a file cancelled or failed here
+            dropped = (_dropping is not null && _dropping == transfer) || _droppingFolder is not null; // the end of a file or folder given up here
             if (incoming is not null)
             {
                 _in = null;
@@ -642,6 +903,9 @@ public sealed class FileTransfers : IDisposable
             return;
         }
 
+        // A lone file's hash came first; a folder's file has it in done, and both, when sent, agree.
+        var expected = incoming.Folder is null ? incoming.Sha256 : incoming.Sha256 ?? doneSha;
+        var agrees = incoming.Folder is null || incoming.Sha256 is null || doneSha is null || doneSha == incoming.Sha256;
         string? reason = null;
         var marked = false;
         try
@@ -651,7 +915,7 @@ public sealed class FileTransfers : IDisposable
             {
                 reason = FileMessages.Size;
             }
-            else if (Convert.ToHexStringLower(incoming.Hash.GetHashAndReset()) != incoming.Sha256)
+            else if (!agrees || !FileMessages.IsHex(expected, 64) || Convert.ToHexStringLower(incoming.Hash.GetHashAndReset()) != expected)
             {
                 reason = FileMessages.Hash;
             }
@@ -670,6 +934,12 @@ public sealed class FileTransfers : IDisposable
             incoming.Hash.Dispose();
         }
 
+        if (incoming.Folder is { } folder)
+        {
+            FolderFileDone(incoming, folder, reason, marked);
+            return;
+        }
+
         if (reason is not null)
         {
             incoming.Remove();
@@ -681,6 +951,272 @@ public sealed class FileTransfers : IDisposable
         AppLog.Default.Info("Direct", $"Received \"{Path.GetFileName(incoming.Destination)}\" ({incoming.Size} bytes) from {PeerId} directly{(marked ? string.Empty : ", not marked as downloaded")}");
         Say("received", incoming.Id);
         _inbox!.Delivered(incoming.Destination, PeerId, marked, incoming.FellBackFrom);
+    }
+
+    /// <summary>A folder's file ended: answered as it goes; one that was not kept ends the folder, all of it (plan 45 WP1).</summary>
+    private void FolderFileDone(Incoming incoming, FolderReceive folder, string? reason, bool marked)
+    {
+        bool open;
+        lock (_lock)
+        {
+            open = _folderIn == folder;
+            if (open && reason is null)
+            {
+                folder.Arrive(incoming.Size, marked);
+            }
+            else if (open)
+            {
+                incoming.Remove();
+                DropFolderIn();
+            }
+        }
+
+        if (!open)
+        {
+            return; // cancelled or closed meanwhile: said then, and its directory is gone
+        }
+
+        if (reason is not null)
+        {
+            AppLog.Default.Warning("Direct", $"A folder from {PeerId} was not kept: a file of it ended with {reason}");
+            Say("failed", folder.Id, reason);
+            return;
+        }
+
+        Say("received", incoming.Id);
+    }
+
+    private void OnFolder(JsonObject message, string? transfer)
+    {
+        if (!FileMessages.IsHex(transfer, 32))
+        {
+            Break("a folder message without a transfer id");
+            return;
+        }
+
+        var name = Text(message, "name");
+        var files = Number(message, "files");
+        var size = Number(message, "size");
+        bool busy;
+        lock (_lock)
+        {
+            busy = _in is not null || _folderIn is not null;
+            _dropping = null; // the sender saw what ended before: what follows is this folder's
+            _droppingFolder = null;
+        }
+
+        if (busy)
+        {
+            Break("a folder before what came before it ended");
+            return;
+        }
+
+        if (name is not { Length: > 0 and <= FileMessages.MaxNameLength } || files < 0 || size < 0)
+        {
+            Say("refuse", transfer!, FileMessages.Bad);
+            return;
+        }
+
+        if (_inbox is null || !_inbox.Receives)
+        {
+            AppLog.Default.Info("Direct", $"A folder from {PeerId} was refused: this PC does not take files now");
+            Say("refuse", transfer!, FileMessages.Off);
+            return;
+        }
+
+        var plain = FolderInbox.PlainName(name);
+        if (files > FolderSend.MaxFiles || size > FolderSend.MaxSize)
+        {
+            AppLog.Default.Info("Direct", $"The folder \"{plain}\" ({files} files, {size} bytes) from {PeerId} was refused: over the limits");
+            Say("refuse", transfer!, FileMessages.TooLarge);
+            return;
+        }
+
+        var (target, fellBackFrom) = _inbox.Target();
+        if (_inbox.FreeBytes(target) is { } free && !FolderInbox.HasRoom(free, size))
+        {
+            AppLog.Default.Warning("Direct", $"The folder \"{plain}\" ({size} bytes) from {PeerId} was refused: {free} bytes free on the drive of {target}");
+            Say("refuse", transfer!, FileMessages.NoRoom);
+            return;
+        }
+
+        FolderReceive receive;
+        try
+        {
+            receive = new FolderReceive(transfer!, target, name, (int)files, size, fellBackFrom);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            AppLog.Default.Warning("Direct", $"The folder \"{plain}\" from {PeerId} could not be made in {target}: {ex.Message}");
+            Say("refuse", transfer!, FileMessages.Disk);
+            return;
+        }
+
+        lock (_lock)
+        {
+            if (_closed)
+            {
+                receive.Remove();
+                return;
+            }
+
+            _folderIn = receive;
+        }
+
+        AppLog.Default.Info("Direct", $"The folder \"{plain}\" ({files} files, {size} bytes) from {PeerId} is arriving");
+        Say("accept", transfer!);
+    }
+
+    /// <summary>
+    /// A file of the folder arriving: admitted by <see cref="FolderReceive.Admit"/> and written as <c>.part</c> in its
+    /// directory, without an <c>accept</c> (its bytes follow at once).
+    /// </summary>
+    private void OnFolderFile(JsonObject file, string transfer)
+    {
+        var folderId = Text(file, "folder");
+        var path = Text(file, "path");
+        if (!FileMessages.IsHex(folderId, 32) || (file["path"] is not null && path is null))
+        {
+            Break("a file of a folder without the folder's id or with a path that is not text");
+            return;
+        }
+
+        var name = Text(file, "name") ?? string.Empty;
+        var size = Number(file, "size");
+        var sha = Text(file, "sha256");
+        string? broken = null;
+        string? failed = null;
+        lock (_lock)
+        {
+            if (_droppingFolder == folderId)
+            {
+                return; // a file of a folder given up here, still on the way
+            }
+
+            if (_folderIn is not { } folder || folder.Id != folderId)
+            {
+                broken = "a file for a folder not open";
+            }
+            else if (_in is not null)
+            {
+                broken = "a second file before the first ended";
+            }
+            else if (sha is not null && !FileMessages.IsHex(sha, 64))
+            {
+                failed = FileMessages.Bad;
+            }
+            else
+            {
+                var (refusal, arriving, final) = folder.Admit(path, name, size);
+                switch (refusal)
+                {
+                    case FolderRefusal.Leaves:
+                        broken = "a path that leaves its folder";
+                        break;
+                    case FolderRefusal.TooMany:
+                        broken = "more files than its folder message said";
+                        break;
+                    case FolderRefusal.TooMuch:
+                        broken = "more bytes than its folder message said";
+                        break;
+                    case FolderRefusal.Bad:
+                        failed = FileMessages.Bad;
+                        break;
+                    case FolderRefusal.TooLarge:
+                        failed = FileMessages.TooLarge;
+                        break;
+                    case FolderRefusal.Disk:
+                        failed = FileMessages.Disk;
+                        break;
+                    default:
+                        try
+                        {
+                            var stream = new FileStream(arriving!, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                            _in = new Incoming(transfer, size, sha, final!, arriving!, stream, folder.FellBackFrom, folder);
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                        {
+                            AppLog.Default.Warning("Direct", $"A file of a folder from {PeerId} could not be written: {ex.Message}");
+                            failed = FileMessages.Disk;
+                        }
+
+                        break;
+                }
+            }
+
+            if (broken is null && failed is not null)
+            {
+                DropFolderIn(); // all or nothing; what of it is still on the way is dropped
+            }
+        }
+
+        if (broken is not null)
+        {
+            Break(broken);
+        }
+        else if (failed is not null)
+        {
+            AppLog.Default.Warning("Direct", $"A folder from {PeerId} was not kept: a file of it was refused ({failed})");
+            Say("failed", folderId!, failed);
+        }
+    }
+
+    private void OnFolderDone(string? transfer)
+    {
+        FolderReceive? folder;
+        bool dropped;
+        bool busy;
+        lock (_lock)
+        {
+            folder = _folderIn is { } open && open.Id == transfer ? open : null;
+            busy = _in is not null;
+            dropped = folder is null && _droppingFolder is not null && _droppingFolder == transfer;
+            if (dropped)
+            {
+                _droppingFolder = null; // all of it came
+            }
+
+            if (folder is not null && !busy)
+            {
+                _folderIn = null;
+            }
+        }
+
+        if (dropped)
+        {
+            return;
+        }
+
+        if (folder is null || busy)
+        {
+            Break(folder is null ? "a folder-done without its folder" : "a folder-done before its last file ended");
+            return;
+        }
+
+        string? final = null;
+        string? reason = null;
+        try
+        {
+            final = folder.Finish();
+            reason = final is null ? FileMessages.Size : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Default.Warning("Direct", $"A folder from {PeerId} could not be given its name: {ex.Message}");
+            reason = FileMessages.Disk;
+        }
+
+        if (reason is not null)
+        {
+            folder.Remove();
+            AppLog.Default.Warning("Direct", $"A folder from {PeerId} was not kept: {reason} ({folder.Arrived} of {folder.Files} files)");
+            Say("failed", folder.Id, reason);
+            return;
+        }
+
+        AppLog.Default.Info("Direct", $"Received the folder \"{Path.GetFileName(final)}\" ({folder.Files} files, {folder.Size} bytes) from {PeerId} directly{(folder.AllMarked ? string.Empty : ", not all marked as downloaded")}");
+        Say("received", folder.Id);
+        _inbox!.DeliveredFolder(final!, folder.Files, PeerId, folder.AllMarked, folder.FellBackFrom);
     }
 
     /// <summary>The other PC broke the protocol: the connection closes, and with it what was arriving.</summary>
@@ -703,6 +1239,12 @@ public sealed class FileTransfers : IDisposable
 
             _closed = true;
             DropIncoming();
+            if (_folderIn is { } folder)
+            {
+                _folderIn = null;
+                folder.Remove();
+            }
+
             outgoing = _out;
         }
 
@@ -720,8 +1262,30 @@ public sealed class FileTransfers : IDisposable
         }
     }
 
+    /// <summary>Under the lock: the folder arriving and its file are removed, and what of it is still on the way is dropped.</summary>
+    private void DropFolderIn()
+    {
+        DropIncoming();
+        if (_folderIn is { } folder)
+        {
+            _folderIn = null;
+            folder.Remove();
+            _droppingFolder = folder.Id;
+        }
+    }
+
     private static string? Text(JsonObject message, string key) =>
         message[key] is JsonValue value && value.GetValueKind() == JsonValueKind.String ? (string?)value : null;
+
+    /// <summary>A whole number in the message, or -1.</summary>
+    private static long Number(JsonObject message, string key) =>
+        message[key] is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue<long>(out var number) ? number : -1;
+
+    /// <summary>A folder's file's progress as the folder's: the bytes of the files before it added.</summary>
+    private sealed class Offset(IProgress<long> folder, long before) : IProgress<long>
+    {
+        public void Report(long value) => folder.Report(before + value);
+    }
 
     private sealed record Reply(string Type, string? Reason)
     {
@@ -740,15 +1304,59 @@ public sealed class FileTransfers : IDisposable
 
         /// <summary>Stopped (closed, cancelled), or the other PC already said how it ended (it failed while the bytes went).</summary>
         public bool IsOver => Stopped.Task.IsCompleted || Outcome.Task.IsCompleted;
+
+        private readonly Dictionary<string, long> _unanswered = new(StringComparer.Ordinal);
+        private long _unansweredBytes;
+
+        /// <summary>A folder's file went: it waits for its <c>received</c>.</summary>
+        public void Wait(string file, long size)
+        {
+            lock (_unanswered)
+            {
+                _unanswered[file] = size;
+                _unansweredBytes += size;
+            }
+        }
+
+        /// <summary>A folder's file was answered; false when it is not one of this folder's waiting.</summary>
+        public bool Answered(string file)
+        {
+            lock (_unanswered)
+            {
+                if (!_unanswered.Remove(file, out var size))
+                {
+                    return false;
+                }
+
+                _unansweredBytes -= size;
+                return true;
+            }
+        }
+
+        /// <summary>As many files or bytes of a folder are unanswered as may be (review 64 Q4): the next waits.</summary>
+        public bool IsFull
+        {
+            get
+            {
+                lock (_unanswered)
+                {
+                    return _unanswered.Count >= FileMessages.MaxUnansweredFiles || (_unanswered.Count > 0 && _unansweredBytes >= FileMessages.MaxUnansweredBytes);
+                }
+            }
+        }
     }
 
-    private sealed class Incoming(string id, long size, string sha256, string destination, string part, FileStream stream, string? fellBackFrom)
+    /// <param name="sha256">A lone file's hash from its <c>file</c>; a folder's file may have none until <c>done</c>.</param>
+    /// <param name="folder">The folder it is a file of, if any.</param>
+    private sealed class Incoming(string id, long size, string? sha256, string destination, string part, FileStream stream, string? fellBackFrom, FolderReceive? folder = null)
     {
         public string Id { get; } = id;
 
         public long Size { get; } = size;
 
-        public string Sha256 { get; } = sha256;
+        public string? Sha256 { get; } = sha256;
+
+        public FolderReceive? Folder { get; } = folder;
 
         public string Destination { get; } = destination;
 
