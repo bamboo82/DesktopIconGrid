@@ -670,11 +670,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.ShowLabels = _showLabels;
         settings.DoubleClickToLaunch = _doubleClickToLaunch;
         settings.AlwaysOnTop = _alwaysOnTop;
-        settings.Theme = _selectedTheme.Id;
+        settings.Theme = AsStored(_selectedTheme.Id, _original.Theme);
         settings.BackgroundColor = IsColorValid ? _backgroundColor : LauncherSettings.DefaultBackgroundColor;
         WriteThemeColours(settings);
         WritePicture(settings);
-        settings.BarBackdrop = _selectedBackdrop.Id;
+        settings.BarBackdrop = AsStored(_selectedBackdrop.Id, _original.BarBackdrop);
         settings.FluentDialogs = _fluentDialogs;
         settings.ChineseFont = ChineseFontToSave;
         settings.ToggleHotkey = IsHotkeyValid && HasHotkey ? _toggleHotkey : null;
@@ -692,20 +692,28 @@ public sealed partial class SettingsViewModel : ObservableObject
             }
         }
         settings.Opacity = LauncherSettings.MaxOpacity - _transparency;
-        settings.UiFont = SelectedUiFont.Id;
+        settings.UiFont = AsStored(SelectedUiFont.Id, _original.UiFont);
         settings.TextScale = SelectedTextScale.Percent == 100 ? null : SelectedTextScale.Percent;
-        settings.DialogFont = SelectedDialogFont.Id; // null: the bar's; "": Windows' own (0.14.0 WP2)
+        settings.DialogFont = AsStored(SelectedDialogFont.Id, _original.DialogFont); // null: the bar's; "": Windows' own (0.14.0 WP2)
         settings.DialogTextScale = SelectedDialogScale.Percent; // null: the bar's; 100 is kept
         settings.CloseToTray = _closeToTray;
         settings.HideFromTaskbar = _hideFromTaskbar;
         settings.StartWithWindows = _startWithWindows;
         settings.StartHidden = _startHidden;
-        settings.DockEdge = _selectedDockEdge.Id;
+        settings.DockEdge = AsStored(_selectedDockEdge.Id, _original.DockEdge);
         settings.AutoHide = _autoHide;
-        settings.Language = _selectedLanguage.Id;
+        settings.Language = AsStored(_selectedLanguage.Id, _original.Language);
         settings.Normalize();
         return settings;
     }
+
+    /// <summary>
+    /// A choice the lists matched to the stored value without regard to case is given back as it was stored, so that a
+    /// Save without a change is no change (review 63 X1: it would upload the bar for nothing).
+    /// </summary>
+    [return: NotNullIfNotNull(nameof(chosen))]
+    internal static string? AsStored(string? chosen, string? stored) =>
+        chosen is not null && string.Equals(chosen, stored, StringComparison.OrdinalIgnoreCase) ? stored : chosen;
 }
 
 /// <summary>One key of the bar's window in Settings: the action, and the combination it has (empty: none).</summary>

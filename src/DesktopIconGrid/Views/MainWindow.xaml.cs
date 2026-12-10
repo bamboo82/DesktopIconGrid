@@ -68,6 +68,16 @@ public partial class MainWindow : Window
             ExitApplication();
         };
         viewModel.PictureChanged += (_, _) => ApplyAppearance(); // the picture's file came through sync (0.15.0 WP5b)
+        // The free bar's size is every PC's (0.19.0 plan 46 WP2): taken from a loaded copy, and when the bar is free again.
+        viewModel.LayoutReplaced += (_, _) => ApplyBarSize();
+        viewModel.PresentBarSize = () => _placed && IsFree ? BarSize.Of(CurrentSize().Width, CurrentSize().Height) : null;
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Normal)
+            {
+                ApplyBarSize(); // back from maximised (or minimised): the size every PC has
+            }
+        };
         viewModel.SettingsChanged += (_, _) =>
         {
             EnsureMinimumSize();
@@ -99,6 +109,8 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         ApplyPlacement();
+        ApplyBarSize(); // where it is stays this PC's; its size is every PC's (plan 46 WP2)
+        _placed = true;
 
         ApplyTaskbarPresence(); // the tool-window style, now that there is a window to have it
         if (HwndSource.FromHwnd(new WindowInteropHelper(this).Handle) is { } source)
@@ -595,7 +607,97 @@ public partial class MainWindow : Window
             DrivesChanged();
         }
 
+        if (msg == WmEnterSizeMove)
+        {
+            StartSizeMove();
+        }
+        else if (msg == WmExitSizeMove)
+        {
+            EndSizeMove();
+        }
+
         return IntPtr.Zero;
+    }
+
+    private const int WmEnterSizeMove = 0x0231;
+    private const int WmExitSizeMove = 0x0232;
+
+    /// <summary>The bar is placed and sized at start: before that its size is XAML's, which is nobody's (plan 46 WP2).</summary>
+    private bool _placed;
+
+    /// <summary>The bar's size when a move or resize by hand began.</summary>
+    private Size? _sizeAtMoveStart;
+
+    /// <summary>Not docked and neither maximised nor minimised: the bar has the size every PC has (plan 46 WP2).</summary>
+    private bool IsFree => !IsDocked && WindowState == WindowState.Normal;
+
+    /// <summary>The bar's size now, in WPF units: as shown, else as set (a window not shown yet).</summary>
+    private Size CurrentSize() => new(ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
+
+    /// <summary>A move or resize by hand begins (WM_ENTERSIZEMOVE: the frame, Alt+Space's Size or Move).</summary>
+    internal void StartSizeMove() => _sizeAtMoveStart = CurrentSize();
+
+    /// <summary>
+    /// A move or resize by hand ended (WM_EXITSIZEMOVE): a free bar whose size changed stores it for every PC, which
+    /// uploads once (0.19.0 plan 46 WP2); a move changes nothing, nor does a docked bar's new thickness.
+    /// </summary>
+    internal void EndSizeMove()
+    {
+        if (_sizeAtMoveStart is not { } before)
+        {
+            return;
+        }
+
+        _sizeAtMoveStart = null;
+        var after = CurrentSize();
+        if (!IsFree || (Math.Abs(after.Width - before.Width) < 0.5 && Math.Abs(after.Height - before.Height) < 0.5))
+        {
+            return; // moved only
+        }
+
+        _viewModel.NoteBarSize(after.Width, after.Height);
+    }
+
+    /// <summary>The work area the bar is fitted to while it has no window handle (tests); else the monitor's it is on.</summary>
+    internal BarBounds? WorkAreaForTests { get; set; }
+
+    /// <summary>
+    /// The free bar takes the size every PC has (0.19.0 plan 46 WP2): its top-left corner stays, it is no larger than the
+    /// work area of the monitor it is on and is pulled inside it, all in that monitor's pixels; the setting is not changed
+    /// by that. A docked, maximised or minimised bar keeps its size and takes this one when it is free again.
+    /// </summary>
+    private void ApplyBarSize()
+    {
+        if (_viewModel.BarSize is not { } size || !IsFree)
+        {
+            return;
+        }
+
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            var work = WorkAreaForTests ?? new BarBounds(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top, SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
+            var placed = size.PlaceAt(double.IsFinite(Left) ? Left : 0, double.IsFinite(Top) ? Top : 0, work);
+            (Left, Top, Width, Height) = (placed.Left, placed.Top, placed.Width, placed.Height);
+            return;
+        }
+
+        if (!NativeMethods.GetWindowRect(handle, out var rect)
+            || ScreenGeometry.AreaAt((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2) is not { Scale: > 0 } area)
+        {
+            return;
+        }
+
+        var inPixels = new BarSize((int)Math.Round(size.Width * area.Scale), (int)Math.Round(size.Height * area.Scale))
+            .PlaceAt(rect.Left, rect.Top, new BarBounds(area.WorkArea.Left, area.WorkArea.Top, area.WorkArea.Width, area.WorkArea.Height));
+        var target = new PixelRect((int)inPixels.Left, (int)inPixels.Top, (int)inPixels.Width, (int)inPixels.Height);
+        if (target == new PixelRect(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top))
+        {
+            return;
+        }
+
+        ScreenGeometry.MoveToPixels(this, target);
+        AppLog.Default.Debug("App", $"Bar sized to {size.Width} × {size.Height} (every PC's), {target.Width}×{target.Height} px here");
     }
 
     private const int WmDeviceChange = 0x0219;
@@ -1439,12 +1541,13 @@ public partial class MainWindow : Window
     {
         var neededWidth = 36 + _viewModel.CellWidth;
         var neededHeight = 8 + _viewModel.CellHeight;
-        if (ActualWidth < neededWidth)
+        var size = CurrentSize(); // as set while the window is not shown yet (plan 46 WP2)
+        if (size.Width < neededWidth)
         {
             Width = neededWidth;
         }
 
-        if (ActualHeight < neededHeight)
+        if (size.Height < neededHeight)
         {
             Height = neededHeight;
         }

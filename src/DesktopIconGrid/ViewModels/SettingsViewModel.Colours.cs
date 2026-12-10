@@ -18,6 +18,9 @@ public sealed partial class SettingsViewModel
     private string _focusColorText = string.Empty;
     private int _hoverStrength = LauncherSettings.MinHoverStrength;
 
+    /// <summary>The strength the window showed when it read the bar, for a hover colour stored without one.</summary>
+    private int _hoverStrengthRead = LauncherSettings.MinHoverStrength;
+
     private void ReadThemeColours(LauncherSettings current)
     {
         var derived = DerivedPalette();
@@ -25,14 +28,19 @@ public sealed partial class SettingsViewModel
         _focusAutomatic = current.FocusColor is null;
         _hoverColorText = current.HoverColor ?? ThemeCatalog.DerivedHoverColor(derived);
         _hoverStrength = current.HoverStrength ?? ThemeCatalog.DerivedHoverStrength(derived);
+        _hoverStrengthRead = _hoverStrength;
         _focusColorText = current.FocusColor ?? derived.Accent;
     }
 
     private void WriteThemeColours(LauncherSettings settings)
     {
-        settings.HoverColor = !_hoverAutomatic && LauncherSettings.IsValidColor(_hoverColorText) ? _hoverColorText.ToUpperInvariant() : null;
-        settings.HoverStrength = settings.HoverColor is null ? null : _hoverStrength;
-        settings.FocusColor = !_focusAutomatic && LauncherSettings.IsValidColor(_focusColorText) ? _focusColorText.ToUpperInvariant() : null;
+        settings.HoverColor = !_hoverAutomatic && LauncherSettings.IsValidColor(_hoverColorText) ? AsStored(_hoverColorText.ToUpperInvariant(), _original.HoverColor) : null;
+        settings.HoverStrength = settings.HoverColor is null
+            ? null
+            : _original.HoverStrength is null && _original.HoverColor is not null && _hoverStrength == _hoverStrengthRead
+                ? null // a colour stored without a strength keeps the derived one until the strength is moved (review 63 X1)
+                : _hoverStrength;
+        settings.FocusColor = !_focusAutomatic && LauncherSettings.IsValidColor(_focusColorText) ? AsStored(_focusColorText.ToUpperInvariant(), _original.FocusColor) : null;
     }
 
     /// <summary>

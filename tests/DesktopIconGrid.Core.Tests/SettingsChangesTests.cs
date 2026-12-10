@@ -118,6 +118,7 @@ public sealed class SettingsChangesTests
                 var type when type == typeof(bool) => !(bool)property.GetValue(a)!,
                 var type when type == typeof(string) => "x" + property.GetValue(a),
                 var type when type == typeof(PointerAnchor) => new PointerAnchor(1, 2),
+                var type when type == typeof(BarSize) => new BarSize(400, 200), // plan 46 WP2
                 var type when type == typeof(BackgroundImage) => new BackgroundImage { File = "x" },
                 var type when type == typeof(Dictionary<string, string>) => new Dictionary<string, string> { ["k"] = "v" },
                 _ => throw new InvalidOperationException($"{name}: a kind this test does not know; teach it"),

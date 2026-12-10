@@ -31,6 +31,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   PC is online has a green dot at its lower right and a line in its tooltip; the icon's window says which, and has
   *Send files…*.
 
+- The bar's size is the same on every PC (`barSize`, synced): a resize by hand of the free bar is saved for all of them
+  and uploaded once; each PC keeps where its bar is. A loaded copy's size is taken at once, fitted to a smaller screen
+  without changing the setting; a docked or maximised bar takes it when it is free again.
+
 ### Changed
 
 - The small zip is about 8.4 MB instead of 1.6 MB: the connection's encryption library comes with it.

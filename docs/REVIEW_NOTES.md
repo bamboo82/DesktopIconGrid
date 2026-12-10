@@ -9,6 +9,54 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (212) — Plan 46 WP2: the bar's size on every PC; review 63 X1
+
+Into unreleased 0.19.0.
+
+- **`barSize` (Core, `Models/BarSize.cs`):** `BarSize(int Width, int Height)`, 80–10 000 each, whole WPF units; read
+  leniently by `BarSizeConverter` as `pointerAnchor` is (an object with `width` and `height`, names in any case; anything
+  else, a fraction, one missing, out of range → none, the rest read); in `LauncherSettings` with `CopyFrom`/`Clone` and
+  `Normalize`; written only when set. `ApplyChanges`/`ChangesSince` take it without being told (WP1's reflection); the
+  WP1 test that fails for a kind it does not know was taught `BarSize`. Older versions keep it in `ExtensionData`
+  (a Core test as for the anchor). FEATURES: a row in the settings table, and the sync section says the size travels.
+- **Written:** `MainWindow` notes the size at `WM_ENTERSIZEMOVE` and at `WM_EXITSIZEMOVE` calls
+  `LauncherViewModel.NoteBarSize` only when the bar is free (not docked, `WindowState.Normal`) and its size changed by half
+  a unit or more; `BarSize.AfterResize` then writes only a size other than the stored one (whole units), logs
+  `Bar size W × H saved for every PC` and saves with `LayoutChanged` (one upload). A move (the grip, the background, the
+  locked bar's drag, which all run the same loop) changes nothing. The first save of 0.19.0: `Save` fills an absent
+  `barSize` from `PresentBarSize`, which the window answers only once it is placed at start and while free; that write
+  rides on whatever save it is (with `LayoutChanged` only if that save has it), so it costs no extra upload.
+- **Taken:** `ApplyBarSize` after `ApplyPlacement` at start, on the new `LayoutReplaced` event (raised by `ReplaceLayout`
+  before `SettingsChanged`, so before `EnsureMinimumSize`), after `Undock` restores the free place, and on `StateChanged`
+  back to Normal (from maximised or minimised). Free only. With a handle it works in the bar's monitor's pixels
+  (`ScreenGeometry.AreaAt` at the bar's centre: work area and scale): size × scale, `BarSize.PlaceAt` keeps the top-left
+  corner, makes it no larger than the work area and pulls it inside, then `MoveToPixels`; nothing when the rectangle is
+  already that. The setting is not changed by the fitting. A locked bar takes it too (the lock stops the frame, not
+  this). The window at the pointer copies the bar's icon area as before, so it follows.
+- **One change beside it:** `EnsureMinimumSize` compared `ActualWidth`/`ActualHeight`, which are 0 for a window not shown
+  yet, and so made such a window the smallest; it now uses the size as set until the window is shown (`CurrentSize`).
+- **X1:** the test asked for, `Save_without_a_change_changes_nothing_after_opening_and_after_a_load`, for three bars:
+  every optional setting absent; every one set (icons 48, custom theme with colour, picture, hover 40 % and focus colours,
+  acrylic, the Chinese font, three hotkeys, the anchor, two window keys (one off), opacity, Segoe UI at 110 %, Windows'
+  own dialog font at 100 %, tray, taskbar, start, dock top with auto-hide, English, the lock, `barSize`); and one as a
+  hand edit stores it. Each after the constructor, after `ReplaceBar` of the same, and after `ReplaceBar` from the other.
+  Two gaps found by reading while writing it, fixed: a hover colour stored without a strength came back with the
+  derived strength (a change, so an upload); and a value the lists match without regard to case (a font, theme,
+  backdrop, dock edge, language, a colour in lower case) came back in the list's spelling. `ToSettings` now gives back
+  the stored spelling when it is the same choice (`AsStored`), and keeps no strength until the strength is moved.
+- **Tests:** Core `BarSizeTests` (writing, 14 damaged forms, 4 good ones, normalising and copying, whole units in range,
+  not a number, resize against move, placing on large, small and second work areas, an older version). App
+  `BarSizeWindowTests` (never shown, so in units on a given work area): a loaded copy's size from the corner; a smaller
+  work area fitted, the setting and the file unchanged; a maximised bar untouched; a resize stored and `LayoutChanged`
+  once, a move and a second end nothing; a maximised resize nothing; the first save filling only while free and only
+  once.
+- **Not tested here:** App tests run in CI only. Docked is not run in a test (docking needs a shown window); it goes the
+  same `IsFree` way as maximised. A real frame drag, Alt+Space's *Size*, a Windows snap (whether its size arrives before
+  or after `WM_EXITSIZEMOVE`; if before, a snapped size would be stored), Win+arrow (no size loop: nothing stored),
+  mixed scales between two monitors, and a second PC taking the size are for you in the test copy.
+
+---
+
 ## 2026-12-10 (211) — Plan 45: the four answers (no code)
 
 Plan 45 is read, not coded. Answers per question; the measurements were made in this container (Linux, loopback) with a

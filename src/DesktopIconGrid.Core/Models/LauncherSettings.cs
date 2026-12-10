@@ -224,6 +224,12 @@ public sealed partial class LauncherSettings
     public PointerAnchor? PointerAnchor { get; set; }
 
     /// <summary>
+    /// The free bar's size, the same on every PC (0.19.0 plan 46 WP2, the owner's request); <see langword="null"/> until
+    /// it is set. Where the bar is stays each PC's own (<see cref="WindowPlacement"/>). It syncs.
+    /// </summary>
+    public BarSize? BarSize { get; set; }
+
+    /// <summary>
     /// The bar window's keys that differ from their defaults (<see cref="Models.WindowKeys"/>), by action name; an empty
     /// text turns a key off. <see langword="null"/> when every key is its default.
     /// </summary>
@@ -270,6 +276,7 @@ public sealed partial class LauncherSettings
         ShowAtPointerHotkey = source.ShowAtPointerHotkey;
         HoldAtPointerHotkey = source.HoldAtPointerHotkey;
         PointerAnchor = source.PointerAnchor;
+        BarSize = source.BarSize;
         WindowKeys = source.WindowKeys is null ? null : new Dictionary<string, string>(source.WindowKeys);
         Opacity = source.Opacity;
         CloseToTray = source.CloseToTray;
@@ -408,6 +415,14 @@ public sealed partial class LauncherSettings
         if (anchor != PointerAnchor)
         {
             PointerAnchor = anchor;
+            changed = true;
+        }
+
+        // The free bar's size (0.19.0 plan 46 WP2): two whole units from 80 to 10 000, or none.
+        var size = BarSize?.Normalized();
+        if (size != BarSize)
+        {
+            BarSize = size;
             changed = true;
         }
 

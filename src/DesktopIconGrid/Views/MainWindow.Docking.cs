@@ -218,6 +218,7 @@ public partial class MainWindow
             _undockedPlacement = null;
         }
 
+        ApplyBarSize(); // free again: the size every PC has (plan 46 WP2)
         AppLog.Default.Info("App", "Bar undocked");
     }
 

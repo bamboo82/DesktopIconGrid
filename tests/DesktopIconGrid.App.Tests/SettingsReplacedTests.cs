@@ -44,4 +44,80 @@ public class SettingsReplacedTests
         Assert.Empty(saved.ChangesSince(viewModel.Original)); // OK now changes nothing of the loaded bar
         Assert.Equal("Ctrl+Alt+M", viewModel.ToLocalSettings().VoiceHotkey);
     }
+
+    /// <summary>A bar as review 63 X1 asks: every optional setting absent, every one set, or stored as a hand edit has them.</summary>
+    private static LauncherSettings Bar(string which)
+    {
+        var settings = which switch
+        {
+            "none" => new LauncherSettings(),
+            "all" => new LauncherSettings
+            {
+                IconSize = 48,
+                CellPadding = 12,
+                ShowLabels = false,
+                DoubleClickToLaunch = true,
+                AlwaysOnTop = true,
+                Theme = ThemeCatalog.CustomId,
+                BackgroundColor = "#203040",
+                HoverColor = "#112233",
+                HoverStrength = 40,
+                FocusColor = "#445566",
+                BackgroundImage = new BackgroundImage { File = new string('b', 32) + ".jpg" },
+                BarBackdrop = LauncherSettings.BackdropAcrylic,
+                FluentDialogs = false,
+                ChineseFont = LauncherSettings.ChineseFontSystem,
+                ToggleHotkey = "Ctrl+Alt+D",
+                ShowAtPointerHotkey = "Ctrl+Alt+P",
+                HoldAtPointerHotkey = "Ctrl+Alt+H",
+                PointerAnchor = new PointerAnchor(10, 90),
+                WindowKeys = new Dictionary<string, string> { [nameof(WindowKeyAction.NewShortcut)] = "Ctrl+Shift+N", [nameof(WindowKeyAction.Find)] = string.Empty },
+                Opacity = 80,
+                UiFont = "Segoe UI",
+                TextScale = 110,
+                DialogFont = string.Empty,
+                DialogTextScale = 100,
+                CloseToTray = true,
+                HideFromTaskbar = true,
+                StartWithWindows = true,
+                StartHidden = true,
+                DockEdge = LauncherSettings.DockTop,
+                AutoHide = true,
+                Language = LauncherSettings.LanguageEnglish,
+                LockGrid = true,
+                BarSize = new BarSize(640, 220),
+            },
+            _ => new LauncherSettings
+            {
+                Theme = ThemeCatalog.CustomId,
+                HoverColor = "#aabbcc", // lower case, and no strength of its own
+                UiFont = "segoe ui", // as Windows lists it, but in other letters
+                DialogFont = "SEGOE UI",
+            },
+        };
+        settings.Normalize(); // as a bar is held once it is loaded
+        return settings;
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("all")]
+    [InlineData("by hand")]
+    public void Save_without_a_change_changes_nothing_after_opening_and_after_a_load(string which)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var viewModel = new SettingsViewModel(Bar(which), new LocalSettings());
+        Assert.Empty(viewModel.ToSettings().ChangesSince(viewModel.Original)); // right after the constructor
+
+        viewModel.ReplaceBar(Bar(which));
+        Assert.Empty(viewModel.ToSettings().ChangesSince(viewModel.Original)); // right after a load of the same
+
+        var other = new SettingsViewModel(Bar(which == "all" ? "none" : "all"), new LocalSettings());
+        other.ReplaceBar(Bar(which));
+        Assert.Empty(other.ToSettings().ChangesSince(other.Original)); // right after a load of another bar
+    }
 }

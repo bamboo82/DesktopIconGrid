@@ -2321,6 +2321,32 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         Save(contentChanged: false);
     }
 
+    /// <summary>The free bar's size, the same on every PC (0.19.0 plan 46 WP2); none until it is set.</summary>
+    public BarSize? BarSize => Model.Settings.BarSize;
+
+    /// <summary>
+    /// The size the free bar has now, or none while it is docked, maximised or not yet placed: what the first save of
+    /// 0.19.0 writes as <see cref="BarSize"/> when there is none (plan 46 WP2). The bar's window sets it.
+    /// </summary>
+    public Func<BarSize?>? PresentBarSize { get; set; }
+
+    /// <summary>
+    /// The owner's resize of the free bar ended at <paramref name="width"/> × <paramref name="height"/> units (plan 46
+    /// WP2): stored for every PC and uploaded once; a size already stored (a move) changes nothing.
+    /// </summary>
+    public bool NoteBarSize(double width, double height)
+    {
+        if (Core.Models.BarSize.AfterResize(Model.Settings.BarSize, width, height) is not { } size)
+        {
+            return false;
+        }
+
+        Model.Settings.BarSize = size;
+        AppLog.Default.Info("Layout", $"Bar size {size.Width} × {size.Height} saved for every PC");
+        Save();
+        return true;
+    }
+
     public void SaveNow(bool contentChanged = false) => Save(contentChanged);
 
     /// <summary>Changes an item's caption. Returns false when nothing changed.</summary>
@@ -2420,8 +2446,12 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         // Every tile of the arrived bar is new and checks its target as it loads its picture (LoadImageAsync); the bar's
         // next use waits its minute from here (0.17.1 plan 43 WP2).
         _missingRecheck.Checked(Now());
+        LayoutReplaced?.Invoke(this, EventArgs.Empty); // the free bar takes the loaded size (plan 46 WP2), before the minimum is made sure of
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>The bar was replaced by a loaded copy (<see cref="ReplaceLayout"/>): a sync, the question at start, a restore.</summary>
+    public event EventHandler? LayoutReplaced;
 
     /// <summary>
     /// Restore an earlier layout…: the bar as it was at a kept save (<see cref="LayoutHistory"/>). The bar as it is now
@@ -2522,6 +2552,13 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     private void Save(bool contentChanged = true)
     {
+        if (Model.Settings.BarSize is null && PresentBarSize?.Invoke() is { } present)
+        {
+            // The first save of 0.19.0 on a free bar (plan 46 WP2): its size now is every PC's from here.
+            Model.Settings.BarSize = present;
+            AppLog.Default.Info("Layout", $"Bar size {present.Width} × {present.Height} taken from the bar as it is, for every PC");
+        }
+
         try
         {
             _storage.Save(Model.ToLayout());
