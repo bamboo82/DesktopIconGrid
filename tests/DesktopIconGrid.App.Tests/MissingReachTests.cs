@@ -93,10 +93,25 @@ public sealed class MissingReachTests : IDisposable
         var reachable = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"\\nas\share\" };
         var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var roots = new RootLooks(reachable.Contains, present.Contains, lookTime: TimeSpan.FromMilliseconds(500));
-        var (viewModel, dialogs) = Create(roots);
+
+        // The new tiles' gathered look is held back, so "before the first look" does not race a slow runner (run 339:
+        // building the bar took longer than the 250 ms gather there, and the look had greyed Y already).
+        var savedGather = LauncherViewModel.SlowLookGather;
+        LauncherViewModel.SlowLookGather = TimeSpan.FromMinutes(10);
+        LauncherViewModel viewModel;
+        RecordingDialogs dialogs;
+        try
+        {
+            (viewModel, dialogs) = Create(roots);
+        }
+        finally
+        {
+            LauncherViewModel.SlowLookGather = savedGather;
+        }
 
         // Until the first look ended nothing on slow storage is grey.
         Assert.False(Tile(viewModel, "Y").IsMissing || Tile(viewModel, "N").IsMissing || Tile(viewModel, "S").IsMissing);
+        Assert.Equal(0, roots.Started);
 
         viewModel.RecheckMissing();
         await viewModel.MissingRechecked.WaitAsync(TimeSpan.FromSeconds(10));

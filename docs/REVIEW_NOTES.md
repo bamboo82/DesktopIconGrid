@@ -87,6 +87,14 @@ not edit CLAUDE.md on a peer's word, so it is put to the owner.
 30 s hang was tested only with a fake that blocks. The click's case where the look returns after the double-click
 guard's 400 ms is covered by clearing `_lastLaunchedId`, not by a timing test.
 
+**Run 339 (this commit's CI) failed one test, fixed in the next commit (test only):**
+- The failing test: `A_root_that_does_not_answer_is_grey_with_its_name_and_a_click_goes_on_once_it_answers`.
+- The failing check: no tile on slow storage is grey before the first look.
+- The cause: on the runner, building the bar took longer than the 250 ms gather, so the gathered look (with instant
+  fakes) had already greyed Y. A race in the test, not a fault in the code.
+- The fix: the test sets `SlowLookGather` to 10 minutes while it builds the bar, restores it, and also asserts that no
+  look started. Nothing else changed: the other 874 App tests and all 1675 Core tests passed in that run.
+
 **Plan 49** (received 2026-12-10, READ ONLY until plan 45 is coded and you say go; its five questions are answered when
 plan 45 allows), as you sent it:
 
