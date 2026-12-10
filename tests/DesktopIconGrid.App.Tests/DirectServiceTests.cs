@@ -494,6 +494,26 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
             Assert.Contains($"{aboutHigher}: a retry was asked for by hand: it is online already, nothing is done", Lines(aboutHigher));
             Assert.True(Holds(() => lower.Service!.IsOnline(higher.Id)));
 
+            // Review 65 Z1: a PC that is not online gets one retry by hand in 10 s; a second click says so and does nothing.
+            // This one has no card, so the first retry is only counted (no offer goes to a PC that is not listed).
+            var stranger = new string('f', 32);
+            var aboutStranger = DirectStory.Short(stranger);
+            wpf.Invoke(() =>
+            {
+                lower.Service!.RetryNow([stranger]);
+                lower.Service!.RetryNow([stranger.ToUpperInvariant()]);
+            });
+            Assert.Equal([$"{aboutStranger}: a retry was asked for by hand less than 10 s ago"], Lines(aboutStranger));
+
+            // Review 65 Z2: this PC's own id and what is no PC's id are not checked, and nothing of them reaches the log.
+            var ownShort = DirectStory.Short(lower.Id.ToLowerInvariant());
+            Task<bool>? nothing = null;
+            wpf.Invoke(() => nothing = lower.Service!.CheckAsync([lower.Id, "not a pc", ""]));
+            Assert.False(await nothing!);
+            Assert.False(Holds(() => lower.Service!.IsChecking));
+            Assert.DoesNotContain(DesktopIconGrid.Core.Diagnostics.AppLog.Default.Snapshot(), entry => entry.Category == "Direct"
+                && entry.Message.StartsWith("Check: ", StringComparison.Ordinal) && (entry.Message.Contains(ownShort, StringComparison.Ordinal) || entry.Message.Contains("not a pc", StringComparison.Ordinal)));
+
             // 檢查連線: each step a line, the closing line last; a second check of that PC within 10 s checks nothing.
             Task<bool>? check = null;
             wpf.Invoke(() => check = lower.Service!.CheckAsync([higher.Id]));

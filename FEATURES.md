@@ -663,7 +663,8 @@ first line, is cut with `…` at its own size (0.11.0).
   - *Retry now*: a PC this one offers to is tried at once, its wait cleared (a try waiting for its answer is ended and its
     offer taken back first, so the other answers the new one); to a PC that offers to this one, this PC says it is here,
     at most once a minute (sooner, the log says when the next can go); a try under way there ends in its own way; a PC
-    online already is left as it is. Each is logged.
+    online already is left as it is. Other than that last, a PC gets at most one retry by hand every 10 s, either way (a
+    sooner click is logged as *a retry was asked for by hand less than 10 s ago* and does nothing). Each is logged.
   - *Check connection* (`DirectCheck` in Core): one line each, `Check: NAME (id): …`, Info when it passed and Warning
     when not, for each PC checked: the sync place written and cleaned up in this PC's own signal folder (a `check-….tmp`
     file, which no look reads) and how long that took; this PC's card in the sync place and when it was updated; the
@@ -1314,7 +1315,7 @@ Keeps named copies of the settings and icons where several PCs can share them: o
   with (0.8.1). The Google account stays available for Google Drive Buckets.
 - **The word** (0.19.0): in Chinese a copy is a 設定備份 (zh-Hant) or 设置备份 (zh-Hans): the heading 設定備份, the place
   設定備份存放位置, the counters 有 {0} 個設定備份。, the titles 載入設定備份 / 取代設定備份 / 刪除設定備份; before 0.19.0 it was
-  副本. 副本 stays only where it means something else: a portable copy of the program (可攜式副本, zh-Hans 便携副本) and the
+  副本. 副本 stays only where it means something else: a portable copy of the program (可攜式複本, zh-Hans 便携副本) and the
   copy of a layout file a newer version wrote. English says copy; keys, file names and the JSON did not change.
 - **Device name**: each PC has a name (defaults to the computer name) shown to other devices
   as the one that saved a copy.

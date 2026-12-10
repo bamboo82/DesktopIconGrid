@@ -9,6 +9,37 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (216) — Review 65: Z1–Z3
+
+Into unreleased 0.19.0, on top of `b3d41c1` (run 333 green). No release commit.
+
+- **Z1:** a retry by hand goes at most once a PC every 10 s, the check's rule, on both sides. The gate is Core's
+  `DirectRetryGate` (beside `DirectCheckGate`, `PerPc` the same 10 s). In `DirectService.RetryNow` it comes right after
+  *online already* and before every other branch: the offer and its withdrawal, *a try is under way*, the minute's
+  ready rule, and the ready itself. A sooner click logs `NAME (id): a retry was asked for by hand less than 10 s ago` and
+  does nothing. A click that passes the gate starts the 10 s, whichever branch follows, even one that does nothing
+  (under way, a ready less than a minute ago). A refused click does not move the start, and a clock set back does not
+  hold it. *Online already* is not gated and does not start the 10 s. Core test
+  `A_retry_by_hand_goes_at_most_once_in_ten_seconds_a_pc`. In the App story test, two clicks on a PC that is not
+  online give exactly that one line.
+- **Z2:** `CheckAsync` filters the ids as `RetryNow` does, through one `OtherPcs` helper both use: device ids only, lower
+  case, each once, never this PC's own. With none left it returns false before the gate, so nothing reaches `Who` or
+  the log, not even *checked less than 10 s ago*. The App story test asks for a check of this PC's own id, `"not a pc"`
+  and `""`: false, not checking afterwards, and no `Check:` line naming any of them.
+- **Z3:** zh-Hant `Startup_PortableQuestion` says 可攜式複本 now, as the other three do. FEATURES §9's line on the word
+  says 可攜式複本. `gen_designer.py` was run and the designer did not change. Seen in passing, not changed: zh-Hans has
+  the same mix, 便携式副本 in `Startup_PortableQuestion` and 便携副本 in `Commands_SendToPortable`, `Data_StartQuestion`
+  and `Data_ImportQuestion`. Should that one say 便携副本 too?
+- FEATURES §2.4's *Retry now* says the 10 s. CHANGELOG is not changed: its 0.19.0 line on *Retry now* has no limits in
+  it, and the portable word is not a change a user would look for.
+- **CLAUDE.md's State** (plans 46–48 and 50): not in this commit. This session does not edit CLAUDE.md on a peer's
+  word, so it is put to the owner. It follows when the owner says yes.
+
+Checked here: the build has no warnings, and Core has 1657 tests, all passed. Not tested here: the App tests, which run
+in CI.
+
+---
+
 ## 2026-12-10 (215) — Plan 48: This PC's name as a tile; plan 50's measurements
 
 Into unreleased 0.19.0. Plan 47 (`dc66a60`, run 330) and plan 50 (`a0c7448`, run 331) are green in CI, App tests

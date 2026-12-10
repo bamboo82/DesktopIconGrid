@@ -66,6 +66,7 @@ public sealed class DirectService : IDirectActions, IDisposable
     private DateTime _readyDropLogged;
     private readonly DirectStory _story;
     private readonly DirectCheckGate _checks = new();
+    private readonly DirectRetryGate _retries = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _readyWritten = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _byHand = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<SignalMessage> _toWithdraw = [];
@@ -840,9 +841,17 @@ public sealed class DirectService : IDirectActions, IDisposable
     }
 
     /// <summary>
+    /// The ids a by-hand action may act on: device ids only, lower case, each once, never this PC's own; anything else
+    /// never reaches the gates, <see cref="DirectStory.Who"/> or the log (review 65 Z2).
+    /// </summary>
+    private static IEnumerable<string> OtherPcs(IEnumerable<string> ids, string ownId) =>
+        ids.Select(id => id.ToLowerInvariant()).Distinct().Where(id => id != ownId && FolderInbox.IsDeviceId(id));
+
+    /// <summary>
     /// 立即重試 (plan 47 W3.1) for <paramref name="ids"/>: a PC this one offers to is tried now, its back-off cleared (a
     /// try that waits for its answer is ended and its offer taken back first); one that offers to this PC is told that
-    /// this PC is here, at most one such word a minute; one online already is left as it is. Each is logged.
+    /// this PC is here, at most one such word a minute; one online already is left as it is. Other than that last, a PC
+    /// gets at most one by-hand retry every 10 s, on both sides (review 65 Z1). Each is logged.
     /// </summary>
     public void RetryNow(IEnumerable<string> ids)
     {
@@ -853,11 +862,15 @@ public sealed class DirectService : IDirectActions, IDisposable
         }
 
         var ownId = _sync.Settings.DeviceId.ToLowerInvariant();
-        foreach (var id in ids.Select(id => id.ToLowerInvariant()).Distinct().Where(id => id != ownId && FolderInbox.IsDeviceId(id)))
+        foreach (var id in OtherPcs(ids, ownId))
         {
             if (IsOnline(id))
             {
                 AppLog.Default.Info("Direct", $"{_story.Who(id)}: a retry was asked for by hand: it is online already, nothing is done");
+            }
+            else if (!_retries.TryTake(id, Clock()))
+            {
+                AppLog.Default.Info("Direct", $"{_story.Who(id)}: a retry was asked for by hand less than {(int)DirectRetryGate.PerPc.TotalSeconds} s ago");
             }
             else if (SignalMessages.Offers(ownId, id))
             {
@@ -901,7 +914,14 @@ public sealed class DirectService : IDirectActions, IDisposable
     public async Task<bool> CheckAsync(IEnumerable<string> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
-        var allowed = _checks.TryStart(ids.Select(id => id.ToLowerInvariant()), Clock());
+        var ownId = _sync.Settings.DeviceId.ToLowerInvariant();
+        var wanted = OtherPcs(ids, ownId).ToList();
+        if (wanted.Count == 0)
+        {
+            return false; // no other PC's id: nothing to check, and nothing reaches the log (review 65 Z2)
+        }
+
+        var allowed = _checks.TryStart(wanted, Clock());
         if (allowed is null)
         {
             return false; // one runs: the button is greyed
@@ -917,7 +937,6 @@ public sealed class DirectService : IDirectActions, IDisposable
         try
         {
             var settings = _sync.Settings;
-            var ownId = settings.DeviceId.ToLowerInvariant();
             var place = Place();
             var placeText = PlaceText();
             var stun = settings.EffectiveStunServer;

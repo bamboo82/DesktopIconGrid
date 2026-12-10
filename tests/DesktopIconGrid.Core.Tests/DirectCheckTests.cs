@@ -148,6 +148,24 @@ public class DirectCheckTests
         Assert.Equal(["aaaa"], gate.TryStart(["aaaa"], Now - TimeSpan.FromHours(1))); // a clock set back does not hold it
     }
 
+    [Fact]
+    public void A_retry_by_hand_goes_at_most_once_in_ten_seconds_a_pc()
+    {
+        // Review 65 Z1: each retry that goes writes to the sync place and may ask the STUN server.
+        var gate = new DirectRetryGate();
+
+        Assert.Equal(TimeSpan.FromSeconds(10), DirectRetryGate.PerPc);
+        Assert.True(gate.TryTake("aaaa", Now));
+        Assert.False(gate.TryTake("aaaa", Now));
+        Assert.False(gate.TryTake("AAAA", Now + TimeSpan.FromSeconds(9.9))); // the same PC however its id is written
+        Assert.True(gate.TryTake("bbbb", Now + TimeSpan.FromSeconds(1))); // another PC has its own 10 s
+        Assert.True(gate.TryTake("aaaa", Now + TimeSpan.FromSeconds(10))); // a refused click did not move the start
+        Assert.False(gate.TryTake("aaaa", Now + TimeSpan.FromSeconds(19.9)));
+        Assert.True(gate.TryTake("aaaa", Now + TimeSpan.FromSeconds(20)));
+        Assert.True(gate.TryTake("bbbb", Now - TimeSpan.FromHours(1))); // a clock set back does not hold it
+        Assert.False(gate.TryTake("bbbb", Now - TimeSpan.FromHours(1) + TimeSpan.FromSeconds(5)));
+    }
+
     [Theory]
     [InlineData("stun.l.google.com:19302", "stun.l.google.com", 19302)]
     [InlineData("stun.example.org", "stun.example.org", 3478)]

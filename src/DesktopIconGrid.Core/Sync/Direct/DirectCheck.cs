@@ -184,6 +184,38 @@ public sealed class DirectCheckGate
     }
 }
 
+/// <summary>
+/// 立即重試's limit (review 65 Z1): at most one by-hand retry a PC every 10 s, the check's rule. Each retry that goes
+/// writes an offer or a ready to the sync place and, on the offering side, asks the STUN server again, so clicks in a
+/// row must not become a stream of them; the back-off is what a retry clears, so it cannot be the limit.
+/// </summary>
+public sealed class DirectRetryGate
+{
+    public static readonly TimeSpan PerPc = DirectCheckGate.PerPc;
+
+    private readonly object _lock = new();
+    private readonly Dictionary<string, DateTimeOffset> _asked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether a by-hand retry of <paramref name="id"/> may go at <paramref name="now"/>: none went in the last 10 s (a
+    /// clock set back does not hold it). One that may is counted from now; one that may not changes nothing.
+    /// </summary>
+    public bool TryTake(string id, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        lock (_lock)
+        {
+            if (_asked.TryGetValue(id, out var at) && now - at < PerPc && at <= now)
+            {
+                return false;
+            }
+
+            _asked[id] = now;
+            return true;
+        }
+    }
+}
+
 /// <summary>Asks a STUN server once (plan 47 W3.2 step 4): how long it took to answer, or none.</summary>
 public interface IStunProbe
 {
