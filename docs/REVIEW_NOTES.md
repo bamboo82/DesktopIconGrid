@@ -9,6 +9,283 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (223) — Plan 49: answers to its five questions (no code)
+
+Plan 49 (0.21.0 "One bar, many PCs", its text in entry 218) stays READ ONLY here. Below are the answers to its five
+questions, read from the code at `4dbd26c`. Nothing is written for it until you say go. Where an answer needs a
+decision, it is marked **your call**.
+
+**CI of WP3 (`4dbd26c`, entry 222):** run 344 green, App 903/903, Core 1729/1729. Plan 45 is now all in (entries
+218–222). No release commit for 0.20.0 until you and the owner say so.
+
+**Your earlier message asked me to set CLAUDE.md's State line for 0.19.0 to released.** I checked on GitHub: the tag
+`v0.19.0` is on `448dca1`, `main` is there, and release run 24 is green. I have not changed the line: CLAUDE.md
+changes on the owner's word, not a peer's, so I asked the owner.
+
+### Q1. The hello, and a message kind a 0.19.0 PC does not know
+
+**The hello today (0.19.0 and 0.20.0 alike):**
+- **Sending.** `DirectPeer.OnOpened` (Core/Sync/Direct/DirectPeer.cs:234) sends one text message:
+  `{"type":"hello","id":…,"session":…,"version":…}`.
+- **Size.** `DirectPeer.OnMessage` (:273) takes the first message as the hello. It must be text of 1 to 1024
+  characters (`MaxHelloBytes`, :22); anything else closes the connection with `DirectEnd.BadHello`.
+- **Reading.** `ReadHello` (:319) reads only `type`, `id`, `session` and `version`. **Other fields are ignored, not
+  refused.**
+- **Version.** A missing or odd version (over 20 characters, or characters other than letters, digits, `.`, `-` and
+  `+`) reads as `"?"`, and the hello still passes.
+
+**How a feature list would travel:**
+- **Where it goes.** A new field in the same hello, e.g. `"features":["launch","status","clip","follow"]`.
+- **Older PCs.** A 0.19.0 or 0.20.0 PC ignores the field, so the connecting itself does not change, as the plan asks.
+- **The one limit.** An older PC enforces only this: the whole hello stays within 1024 characters, or that PC closes
+  the connection with BadHello. Today id, session and version take about 150.
+- **My proposal for the format:**
+  - at most 16 names, each at most 20 characters from `a-z`, `0-9` and `-`;
+  - a list that breaks this reads as no features, the way an odd version reads as `"?"`;
+  - so the list can never cost the connection.
+- **Where it is read.** In `ReadHello`, beside the version, kept as `PeerFeatures` next to `PeerVersion`.
+- **A hello without a list** (0.19.0, 0.20.0) means no features. Folders are still decided by the version
+  (`FolderSend.TakesFolders`), as since WP1.
+- **Knows vs allows.** The features say what a version *knows*, and that is fixed per version. What the other PC
+  *allows* (its switches, rule 1) can change while the connection is up. I'd send that as its own message, after the
+  hello and again when a switch changes; WP5's panel would read it. **Your call.**
+
+**What a 0.19.0 PC does with a message kind it does not know:**
+- **The route.** After the hello, `DirectPeer` drops only the exact text `{"type":"ping"}` (`IsPing`, :340). It hands
+  everything else to `MessageReceived`. Its one reader is `FileTransfers.OnMessage` (0.19.0: FileTransfers.cs:393;
+  now :669).
+- **An unknown kind.** The `default:` of its switch logs at Debug `A message "{type}" from {id} is not known to this
+  version and is left alone`, and the connection stays (0.19.0 :443; now :725). That is the plan's rule 6.
+- **But three things close the connection before that switch** (`Break`, `DirectEnd.BrokeRules`):
+  - text over 4096 characters (`FileMessages.MaxTextLength` was 4096 in 0.19.0; it has been 32 K since WP1);
+  - text that is not a JSON object with a string `type`;
+  - any binary message while no file is arriving (`OnBytes`).
+- **So** a new kind is left alone by a 0.19.0 PC only while it is a JSON text object of at most 4096 characters.
+  Rule 7 (nothing is sent to a PC without the feature) is the first wall; this is the second.
+- **For 0.21.0 itself:**
+  - `FileTransfers` is still the only reader. It breaks on any text over 32 K and on bytes without a file, whatever
+    the kind.
+  - New kinds need either a reader beside it (subscribing to `MessageReceived`, with `FileTransfers` no longer logging
+    the kinds another reader takes) or a router by `type` in `DirectPeer`.
+  - Their texts stay under 32 K; WP3's text of up to 1 MB goes in parts (Q4).
+
+### Q2. Remote launch by id: the path a click takes
+
+**The path of a click:**
+1. **The click.** `IconGridControl`'s click (Views/IconGridControl.xaml.cs:137, 150, 163) calls
+   `LauncherViewModel.Activate(item, anchor, modifiers)` (ViewModels/LauncherViewModel.cs:1010), which calls
+   **`ActivateAndReport`** (:1018).
+2. **A shortcut:**
+   - `ILaunchService.Launch(shortcut, asAdministrator)` (:1119) calls `LaunchService.Launch`
+     (Services/LaunchService.cs:19), which calls `LaunchCore` (:142).
+   - `LaunchCore` runs `RefusedPlacement` (:289); then `AskForValues` (:229) for `{clipboard}` and `{ask:}`, each
+     value through `Refuse` (:316); then `LaunchPlaceholders.Fill`.
+   - Then `LaunchPlanner.Plan` (Core/Launching/LaunchPlanner.cs:41; `runas` at :98).
+   - Then `ProcessLauncher.Start` (Core/Launching/ProcessLauncher.cs:11), or `StartWithLog` (:393) when the output is
+     captured.
+3. **A special icon** branches at :1048 to its handler's `Activate(special, modifiers)`. A command tile's is
+   `CommandTileHandler.Activate` (SpecialIcons/CommandTileHandler.cs:80). It checks `CommandTrust.IsApproved(hash)`
+   (:89) and otherwise opens `CommandApprovalWindow` (`AskInWindow`, :152).
+4. **Other ways in:**
+   - `--launch` (`LaunchByName`, :1644) and voice (`VoiceLaunch.cs:252`) reach `ActivateAndReport` too.
+   - A workspace calls `_launcher.Launch(member)` directly (:2117). That skips the "missing" check and the switch to a
+     running window.
+
+So the receiving PC would start an item through `ActivateAndReport` on its own `ItemViewModel`, found by id. That is
+the path the plan asks for. **Nothing on it knows who asked:** its only inputs are `ActivationModifiers` (None,
+Control, Shift, Alt, NewInstance) and the anchor.
+
+**What needs a caller ("who asked": here, or a PC's id and name), and what I'd have each step do for a remote start:**
+
+- **Modifiers.**
+  - `asAdministrator` comes from Ctrl+Shift (:1102), and a new instance from Shift. Remotely they are always `None`;
+    the message carries no modifiers.
+  - An item's own `RunAsAdministrator` still gives `runas`, i.e. the receiving PC's own UAC prompt (the plan's "own
+    UAC answer").
+  - The catch: `ProcessLauncher.Start` runs synchronously on the UI thread. With `runas` it returns only when the
+    prompt there is answered or cancelled, so with nobody at that PC its bar waits. I have not measured what Windows
+    does with a prompt nobody answers.
+  - **Your call:** refuse elevated items remotely in 0.21.0 (the sender is told "needs this PC's administrator
+    answer"), or start them off the UI thread.
+
+- **Placeholders.**
+  - `RefusedPlacement` and `Refuse` stay as they are. They judge the receiving PC's own item, and no text comes over
+    the wire.
+  - But `AskForValues` needs a person at that PC: it opens a question window for `{ask:}` and reads that PC's
+    clipboard for `{clipboard}`.
+  - **Proposal:** an item with `{ask:}` or `{clipboard}` is refused remotely, and the sender is told why.
+
+- **Command tiles and other special icons.**
+  - `CommandTileHandler.Activate` opens `CommandApprovalWindow` when the hash is not approved. Remotely it must refuse
+    instead (the plan: "refused remotely unless approved on the receiving PC").
+  - Other handlers do things a remote start must not: the Voice icon opens the microphone (the security rule says
+    only when asked here), and Send to PC and the Drive bucket open pickers.
+  - **Proposal:** a remote start takes shortcuts, and command tiles already approved there; every other special icon
+    is refused. This needs the caller in `ISpecialIconHandler.Activate`, or a check before it in `ActivateAndReport`.
+
+- **Already running.**
+  - For a running program, a click brings its window forward; a click on the one already in front minimises it
+    (`WindowSwitcher.TrySwitch`, `SwitchKind.Minimize`; :1104–1117).
+  - **Proposal:** remotely, bring it forward or start it, never minimise. That is also WP2's "bring its window to the
+    front".
+
+- **Missing there.**
+  - `ActivateAndReport` (:1064–1080) shows a notice or opens the repair window (`MissingClicked` :792, `RepairItem`).
+    On slow storage it looks first (`LookThenActivate` :762).
+  - **Proposal:** remotely, no window; the sender is told "missing there" and the kind.
+
+- **The person at that PC.**
+  - The click debounce (`_lastLaunchedId`, :1031–1038) would drop a remote start of an item clicked there just before.
+  - `IsGroupPopupOpen = false` and `ItemActivated` close an open group, the search, and the window at the pointer
+    (MainWindow.xaml.cs:61, PointerWindow.xaml.cs:59).
+  - **Proposal:** a remote start does none of these.
+
+- **Usage counts.** `CountUse` (:2504) counts on the receiving PC. Whether a remote start counts there is **your
+  call**; I'd count it, since `usage.json` is that PC's.
+
+- **Notice and log.** The plan's notice for every remote start and log line for every refusal need the caller's name.
+  `LaunchService.Log` (:25) logs each start today without one.
+
+**So the caller goes into three places:**
+- `ActivateAndReport`, as a parameter;
+- `ILaunchService.Launch`, for the log and the placeholder refusal;
+- the special icon check.
+
+The limit of 6 a minute and `allowRemoteLaunch` sit before all of it, in the new message's reader.
+
+### Q3. "Visible": where it would be decided
+
+**Today nothing samples by visibility:**
+- **Monitor widgets.**
+  - `SystemMonitor.Register` / `RegisterSlow` (SpecialIcons/SystemMonitor.cs:33, 68) sample on a 2 s
+    `DispatcherTimer`, seen or not.
+  - They start when the item's gauge is made (`ItemViewModel.RebuildGauge`). They stop when it is detached
+    (`GaugeState.Detach`, when the item leaves the bar or the layout is replaced).
+  - `GaugeState.IsVisible` means "a gauge rather than the picture", not "on the screen".
+  - Items in groups that have a gauge or a health check get their view model at start (`StartLiveItemsInGroups`,
+    LauncherViewModel.cs:182), so they sample while their group is closed.
+- **Computer icons** are pushed, not sampled:
+  - `RefreshPcIcons` (:2416) runs on a card change, a send's change and `OnlineChanged` (App.xaml.cs:368–370);
+  - the tooltip's text is read when it is shown (`ComputerHandler.GetToolTip`, :69).
+- **The window at the pointer and the bar share their view models.** `PointerWindow` sets
+  `Icons.DataContext = viewModel.RootItems` (PointerWindow.xaml.cs:57, 417), or a group's `Children` (:407). So no one
+  window can decide that someone looks at an item: it is the bar showing it, or the window at the pointer showing it.
+  That has to be counted per item.
+
+**Where it would be decided:**
+- **The bar.**
+  - It shows its icons when it is visible, not minimised, not `_collapsed` and not `_hiddenForFullScreen`
+    (Views/MainWindow.Docking.cs:29, 31, 249–329).
+  - `_collapsed` matters on its own: an auto-hidden bar tucked away stays visible as a strip, and its tiles'
+    `IsVisible` stays true.
+  - `NoteIconArea` (MainWindow.xaml.cs:1399) already tests `!IsVisible || _collapsed || Minimized`.
+  - Inside a group, an item counts only while the group's popup is open (`IsGroupPopupOpen`).
+- **The window at the pointer:** from `ShowAtPointer` (:213) to `Dismiss` (:271), for the root or for the group it
+  shows.
+- **My proposal:**
+  - **A count per item.** Each `ItemViewModel` keeps a look count. The two windows raise and lower it from the states
+    above: the bar from its state; the window at the pointer at show, dismiss and a group change.
+  - **When to ask.** A PC's status is asked for while any of its Computer icons or remote monitors has a count above
+    0. The asking stops one period (5 s) after the last count goes.
+  - **What still counts.** A tile scrolled out of the bar's view, or a bar behind other windows, still counts as
+    looked at. I would not measure overlap.
+  - **The other side.** The sending PC sends only while asked, and stops by itself if not asked again within about
+    15 s. A lost "stop" then costs at most three sends.
+- **A remote monitor** does not use `SystemMonitor` at all: its value comes from the message, and offline it shows
+  "—".
+
+### Q4. Clipboard: which formats, and what size checks
+
+**What reads the clipboard today** (all on the UI thread, none retried):
+- **`ClipboardFiles.Take`** (Services/ClipboardFiles.cs:22), for Ctrl+V on a Send to PC or Drive bucket icon. It
+  takes the first of:
+  1. a file list (`GetFileDropList`, only paths that exist);
+  2. a picture (`GetImage`, saved as a PNG);
+  3. text (`GetText`, at most `PasteNames.MaxTextChars`, 10 M characters). Text is asked about first, because "text
+     may just be what was copied last", i.e. a password.
+- **`DialogService.ClipboardText`** (:209), for `{clipboard}`.
+- **The Properties window's picture address** (ItemPropertiesWindow.xaml.cs:100).
+
+**Delayed data:**
+- **How it works.** A program can list a format on the clipboard without its data. The data is made only when someone
+  asks for it (`WM_RENDERFORMAT`, or the copying program's `IDataObject` across processes), and the asking thread
+  waits for that program.
+- **So no format is safe by its kind;** it depends on the program that copied. In practice:
+  - Explorer's file list and an editor's text are there at once;
+  - Office (a range of cells, a slide) and a browser's picture are often made only when asked, and can be large.
+- **Renders nothing:** asking which formats are there. WPF's `Contains…` asks `IsClipboardFormatAvailable`; that is
+  from WPF's source as I know it, not checked in this repository.
+- **Renders:** every `Get…`.
+- **Today's size checks come after the read.** `GetText` reads all the text before the 10 M check. `GetImage` decodes
+  the whole picture before the PNG is written, with no pixel limit.
+
+**My proposal for WP3:**
+- **Off the UI thread.** Read on its own STA thread, one read at a time, with a time limit (2 s?). After that the bar
+  says the program that copied did not hand the data over, and leaves the thread to end by itself.
+- **Order.** For a range of cells, Office lists both a picture and text, and today's order (files, picture, text)
+  takes the picture. For 傳送剪貼簿 I'd take text before a picture. **Your call.**
+- **Secrets.**
+  - Text a password manager marks as not to be kept is not sent: the format
+    `ExcludeClipboardContentFromMonitorProcessing`, or `CanIncludeInClipboardHistory` set to 0. That is the
+    convention Windows' clipboard history follows.
+  - Other text is shown before it goes, as today. The hotkey's "pick one, done" then needs that one question.
+
+**Size checks before sending:**
+- **Files:** as Send to PC today, nothing new.
+  - The sender checks each file against `FolderInbox.MaxFileSize` (2 GB) in `FileTransfers.SendAsync`
+    (FileTransfers.cs:317, `TooLarge`).
+  - Folders are checked by `FolderSend`: 5000 files, 16 levels, 20 GB (FolderSend.cs:33–39).
+  - The receiving PC applies its own rules: `HasRoom` with the 1 GB floor, and `MaxPerLook` 20 / `MaxBytesPerLook`
+    4 GB for the sync place.
+- **A picture:**
+  - after the read and before decoding, read the width, height and bits from its DIB header, and refuse it over a
+    limit (**your call**; I'd say 100 megapixels, more than three 4K screens);
+  - then it is made a PNG and goes as a file, by the inbox's rules.
+- **Text:**
+  - the plan's 1 MB, measured after the read (the clipboard gives no size before it);
+  - over the channel a text message stays under 32 K (`MaxTextLength`), and JSON can make one character into six
+    (`\uXXXX`), so text goes in parts of at most 4096 characters, each its own text message;
+  - the receiver keeps at most 1 MB from a sender and one text at a time, and closes the connection on anything over,
+    as it does for a file's extra bytes;
+  - it is shown through the printable-name rule.
+- **A link:** only `http` or `https` (a `Uri` with that scheme), at most 2048 characters, and opened only by a click
+  there.
+
+### Q5. Workspaces on another PC
+
+**What is per PC today: only where the windows go.**
+- **The file.** `WorkspacePositions` (Core/Launching/Workspaces.cs:133) keeps `workspaces.json` in the data folder,
+  by workspace name (case ignored) and shortcut id.
+- **What it keeps.** Each entry is `SavedWindow(Left, Top, Width, Height, Maximized, Screen)`, in device pixels (:13).
+- **Not by device id.** The file is local and never synced (its doc says why: pixels belong to this PC's monitors).
+  `OnScreen` moves a window whose monitor is gone onto the first monitor.
+- **It moves only in the data-folder copy** (`DataImport.Files`, Storage/DataImport.cs:27).
+
+**Already synced: who is in a workspace.** `ShortcutItem.MultiLaunch` (the built-in Multi Launch) and
+`ShortcutItem.Workspaces` (the names; Models/ShortcutItem.cs:91, 97) are in the layout. An item's id is the same on
+both PCs.
+
+**What would have to travel:**
+- **To start a workspace there: only its name.**
+  - The receiving PC finds its own members (`Workspaces.Members`) and starts them with its own `StartWorkspaceAsync`
+    (LauncherViewModel.cs:2066), placing them by its own `workspaces.json`.
+  - Today a workspace start skips the "missing" check and the switch to a running window. Remotely it should follow
+    Q2's rules with the caller: no prompts, and no elevation in 0.21.0.
+- **For "proportionally from the sender's" when that PC has no placements:**
+  - the sender's placement of each member, as fractions of the work area of the monitor it is on, plus which monitor
+    (the primary or the n-th); raw pixels mean nothing on another PC's screens;
+  - the sender only has what `CaptureWorkspace` (:2233) saved.
+- **Open document paths: there is no source today.**
+  - A member is a `ShortcutItem` (a location and parameters). Both are synced, so the other PC already has them.
+  - `WorkspaceWindows` follows windows by process id only, and nothing reads what a window has open (its title, or
+    its process's command line).
+  - WP4's documents would need such a new source, and reading another program's title or command line is what rule 5
+    keeps out of status.
+  - **Your call.** Unless you want that source, I'd make WP4 "the same items, placed". Then the 共用資料夾對應 table is
+    not needed in 0.21.0: the only paths the bar knows are an item's own, and both PCs have the same item.
+
+---
+
 ## 2026-12-10 (222) — Plan 45 WP3: the Transfers window
 
 The last piece of plan 45. All four work packages of 0.20.0 are now in; no release commit until you and the owner say
