@@ -610,6 +610,74 @@ public sealed class LauncherViewModelTests : IDisposable
         Assert.Equal("web; 網頁", saved.Items[1].AlsoSay);
     }
 
+    /// <summary>Bar B of plan 46's test: other items, and settings that differ from the test bar's in every kind.</summary>
+    private static LauncherLayout LoadedBar(Guid? sameIdAs = null)
+    {
+        var bar = new LauncherModel();
+        bar.Add(new ShortcutItem { Id = sameIdAs ?? Guid.NewGuid(), Name = "Loaded", Location = "C:\\x.exe" });
+        bar.Add(new ShortcutItem { Name = "Y", Location = "C:\\y.exe" });
+        bar.Settings.IconSize = 64;
+        bar.Settings.Theme = ThemeCatalog.CustomId;
+        bar.Settings.BackgroundImage = new BackgroundImage { File = new string('a', 32) + ".png" };
+        bar.Settings.LockGrid = true;
+        return bar.ToLayout();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_copy_loaded_while_Settings_was_open_keeps_its_settings_and_takes_only_what_was_changed(bool oneEdit)
+    {
+        // Plan 46 WP1 (the owner's two-PC try): Settings opened on bar A, a copy B loaded from the Sync window over it, then
+        // OK. Before, every setting of B was overwritten by A's and the mix was uploaded.
+        var (viewModel, model, dialogs) = Create();
+        model.Settings.IconSize = 32;
+        model.Settings.Theme = ThemeCatalog.ClassicId;
+        var changes = 0;
+        viewModel.LayoutChanged += (_, _) => changes++;
+        dialogs.SettingsAnswer = (settings, local) =>
+        {
+            viewModel.ReplaceLayout(LoadedBar());
+            var edited = settings.Clone();
+            if (oneEdit)
+            {
+                edited.Opacity = 70;
+            }
+
+            return new SettingsResult(edited, local);
+        };
+
+        viewModel.OpenSettings();
+
+        var now = viewModel.Model.Settings;
+        Assert.Equal((64, ThemeCatalog.CustomId, true), (now.IconSize, now.Theme, now.LockGrid));
+        Assert.Equal(new string('a', 32) + ".png", now.BackgroundImage?.File);
+        Assert.Equal(["Loaded", "Y"], Names(viewModel.Model.Items));
+        Assert.Equal(oneEdit ? 70 : LauncherSettings.MaxOpacity, now.Opacity);
+        Assert.Equal(oneEdit ? 1 : 0, changes); // nothing changed: nothing that uploads (W1.3)
+        var saved = new LayoutStorage(Path.Combine(_directory, "layout.json")).Load().Layout;
+        Assert.Equal(64, saved.Settings.IconSize);
+    }
+
+    [Fact]
+    public void Properties_OK_after_a_copy_was_loaded_does_not_bring_the_old_item_back()
+    {
+        // Plan 46 W1.4: the loaded bar has an item of the same id; the window's draft was made from the old one.
+        var (viewModel, model, dialogs) = Create();
+        var id = model.Items[0].Id;
+        dialogs.PropertiesEdit = draft =>
+        {
+            viewModel.ReplaceLayout(LoadedBar(sameIdAs: id));
+            draft.Name = "Renamed";
+        };
+
+        viewModel.EditItem(viewModel.RootItems.Items[0]);
+
+        Assert.Equal("Loaded", viewModel.Model.Find(id)!.Name);
+        Assert.Equal("C:\\x.exe", ((ShortcutItem)viewModel.Model.Find(id)!).Location);
+        Assert.Contains(dialogs.Shown, notice => notice.Message == Strings.Bar_ReplacedNotSaved);
+    }
+
     [Fact]
     public void The_names_table_leaves_separators_out_and_filters_by_colour_tag()
     {

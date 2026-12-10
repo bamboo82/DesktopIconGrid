@@ -102,9 +102,17 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
 
         viewModel.UseNeighbors(map);
         var window = new SettingsWindow { DataContext = viewModel, Owner = Owner };
+        var shown = names?.LayoutGeneration;
         viewModel.OpenSync = () =>
         {
             ShowSync(window); // over the Settings window, which waits for it
+            if (names is not null && names.LayoutGeneration != shown)
+            {
+                // A copy was loaded there: the window shows its settings now, never the ones it was opened with (plan 46 WP1).
+                shown = names.LayoutGeneration;
+                viewModel.ReplaceBar(names.Model.Settings);
+            }
+
             return ThisPcNow?.Invoke();
         };
         if (names is not null)
@@ -113,7 +121,7 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         }
 
         return window.ShowDialog() == true
-            ? new SettingsResult(viewModel.ToSettings(), viewModel.ToLocalSettings(), viewModel.PlannedMove, viewModel.ImportThisPcRequested, viewModel.ToThisPc())
+            ? new SettingsResult(viewModel.ToSettings(), viewModel.ToLocalSettings(), viewModel.PlannedMove, viewModel.ImportThisPcRequested, viewModel.ToThisPc(), viewModel.Original)
             : null;
     }
 

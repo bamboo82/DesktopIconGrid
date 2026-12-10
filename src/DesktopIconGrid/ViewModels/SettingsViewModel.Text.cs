@@ -57,6 +57,20 @@ public sealed partial class SettingsViewModel
         _selectedDialogScale = _dialogScaleOptions.First(option => option.Percent == current.DialogTextScale);
     }
 
+    /// <summary>
+    /// After <see cref="ReplaceBar"/>: the font lists choose again from the loaded bar's fonts, and the Chinese font's row
+    /// from its choice.
+    /// </summary>
+    private void ForgetFontChoices()
+    {
+        _uiFontOptions = null;
+        _selectedUiFont = null;
+        _dialogFontOptions = null;
+        _selectedDialogFont = null;
+        _chineseFontChosen = false;
+        _selectedChineseFont = ChineseFonts.UsesTaipei(_original.ChineseFont, CultureInfo.CurrentUICulture, _fontFound) ? TaipeiOption : SystemOption;
+    }
+
     /// <summary>90, 100, 110, 125 and 150 %, and a size between them that a layout holds.</summary>
     private static IEnumerable<int> Sizes(int? stored) =>
         (stored is { } kept ? LauncherSettings.TextScales.Append(kept) : LauncherSettings.TextScales).Distinct().Order();

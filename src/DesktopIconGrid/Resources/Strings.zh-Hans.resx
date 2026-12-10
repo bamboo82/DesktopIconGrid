@@ -3382,4 +3382,10 @@ SHA-256：{3}
   <data name="Computer_ProblemDamaged" xml:space="preserve">
     <value>它没有完整送达那台电脑，那里不会留下任何部分。</value>
   </data>
+  <data name="Settings_ReplacedHint" xml:space="preserve">
+    <value>已载入一份设置：这里现在是它的设置。</value>
+  </data>
+  <data name="Bar_ReplacedNotSaved" xml:space="preserve">
+    <value>窗口打开期间已载入一份设置，所以它的更改没有保存。如仍需要，请在载入的栏上再做一次。</value>
+  </data>
 </root>

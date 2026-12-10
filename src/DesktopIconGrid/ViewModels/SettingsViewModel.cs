@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Media;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Infrastructure;
@@ -60,8 +61,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _autoHide;
     private LanguageOption _selectedLanguage;
 
-    /// <summary>The settings as they were; <see cref="ToSettings"/> starts from them, so whatever the dialog does not show is kept.</summary>
-    private readonly LauncherSettings _original;
+    /// <summary>
+    /// The settings as they were, or as a copy loaded meanwhile has them (<see cref="ReplaceBar"/>); <see cref="ToSettings"/>
+    /// starts from them, so whatever the dialog does not show is kept.
+    /// </summary>
+    private LauncherSettings _original;
 
     /// <param name="current">The bar's settings, which travel with it.</param>
     /// <param name="local">This PC's own (the voice hotkey and language, review 27 B4); none when not given (tests).</param>
@@ -70,6 +74,23 @@ public sealed partial class SettingsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(current);
         _original = current.Clone();
         _originalLocal = local?.Clone() ?? new DesktopIconGrid.Core.Storage.LocalSettings();
+        _voiceHotkey = _originalLocal.VoiceHotkey ?? string.Empty;
+        VoiceLanguages = VoiceLanguageOptions(InstalledVoiceLanguages(), _originalLocal.VoiceLanguage);
+        _selectedVoiceLanguage = VoiceLanguages.FirstOrDefault(l => string.Equals(l.Id, _originalLocal.VoiceLanguage, StringComparison.OrdinalIgnoreCase)) ?? VoiceLanguages[0];
+        InitMicrophones(); // the saved choice only: the devices are read when the Voice tab is shown (0.17.0 WP3)
+        Languages = LanguageOptions();
+        ReadBar(current);
+        SelectPresetCommand = new RelayCommand<string>(preset => BackgroundColor = preset);
+    }
+
+    /// <summary>
+    /// The bar's own settings, the ones that travel with it: everything the window shows but this PC's (the voice keys,
+    /// language and microphone; the Send to PC tab; the data location). The constructor reads them, and
+    /// <see cref="ReplaceBar"/> again.
+    /// </summary>
+    [MemberNotNull(nameof(Themes), nameof(_selectedTheme), nameof(_selectedBackdrop), nameof(_selectedDockEdge), nameof(_selectedLanguage), nameof(WindowKeyRows), nameof(_backgroundColor), nameof(_toggleHotkey), nameof(_pointerHotkey), nameof(_holdHotkey))]
+    private void ReadBar(LauncherSettings current)
+    {
         _iconSize = current.IconSize;
         _cellPadding = current.CellPadding;
         _showLabels = current.ShowLabels;
@@ -82,10 +103,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         _pointerHotkey = current.ShowAtPointerHotkey ?? string.Empty;
         _holdHotkey = current.HoldAtPointerHotkey ?? string.Empty;
         ReadPointerAnchor(current); // where the window at the pointer sits (0.16.0 WP2)
-        _voiceHotkey = _originalLocal.VoiceHotkey ?? string.Empty;
-        VoiceLanguages = VoiceLanguageOptions(InstalledVoiceLanguages(), _originalLocal.VoiceLanguage);
-        _selectedVoiceLanguage = VoiceLanguages.FirstOrDefault(l => string.Equals(l.Id, _originalLocal.VoiceLanguage, StringComparison.OrdinalIgnoreCase)) ?? VoiceLanguages[0];
-        InitMicrophones(); // the saved choice only: the devices are read when the Voice tab is shown (0.17.0 WP3)
         WindowKeyRows = Enum.GetValues<WindowKeyAction>().Select(action => new WindowKeyRow(action, WindowKeys.For(current, action))).ToList();
         _transparency = LauncherSettings.MaxOpacity - current.Opacity;
         _closeToTray = current.CloseToTray;
@@ -100,11 +117,29 @@ public sealed partial class SettingsViewModel : ObservableObject
         _selectedBackdrop = BackdropOptions.FirstOrDefault(b => string.Equals(b.Id, current.BarBackdrop, StringComparison.OrdinalIgnoreCase)) ?? BackdropOptions[0];
         _selectedDockEdge = DockEdgeOptions.FirstOrDefault(d => string.Equals(d.Id, current.DockEdge, StringComparison.OrdinalIgnoreCase)) ?? DockEdgeOptions[0];
         _autoHide = current.AutoHide;
-        Languages = LanguageOptions();
         _selectedLanguage = Languages.FirstOrDefault(l => string.Equals(l.Id, current.Language, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
-
-        SelectPresetCommand = new RelayCommand<string>(preset => BackgroundColor = preset);
     }
+
+    /// <summary>
+    /// A copy was loaded while the window was open (the Sync window over it, plan 46 WP1): every tab shows the loaded
+    /// bar's settings, what was typed in them before is dropped, and <see cref="IsReplaced"/> says so once. This PC's own
+    /// parts keep what was typed.
+    /// </summary>
+    public void ReplaceBar(LauncherSettings current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        _original = current.Clone();
+        ReadBar(current);
+        ForgetFontChoices(); // the lists' choices are made again from the loaded fonts
+        IsReplaced = true;
+        OnAllPropertiesChanged();
+    }
+
+    /// <summary>A copy was loaded while the window was open: the line at its bottom says these are its settings now.</summary>
+    public bool IsReplaced { get; private set; }
+
+    /// <summary>The settings the window shows now came from: those it was handed, or the loaded copy's (plan 46 WP1).</summary>
+    public LauncherSettings Original => _original.Clone();
 
     /// <summary>"Same as Windows" (in the current UI language) followed by every shipped language, each in its own language.</summary>
     public static IReadOnlyList<LanguageOption> LanguageOptions() =>
@@ -129,7 +164,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> Presets => ColorPresets;
 
     /// <summary>Built-in themes followed by "Custom".</summary>
-    public IReadOnlyList<ThemePalette> Themes { get; }
+    public IReadOnlyList<ThemePalette> Themes { get; private set; }
 
     public IReadOnlyList<BackdropOption> Backdrops => BackdropOptions;
 
@@ -597,7 +632,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// show (and properties written by a newer version) are kept.
     /// </summary>
     /// <summary>The bar window's keys, one row per action (<see cref="WindowKeys"/>).</summary>
-    public IReadOnlyList<WindowKeyRow> WindowKeyRows { get; }
+    public IReadOnlyList<WindowKeyRow> WindowKeyRows { get; private set; }
 
     /// <summary>
     /// Gives <paramref name="row"/> the combination <paramref name="text"/> (empty: none), unless another key of the window

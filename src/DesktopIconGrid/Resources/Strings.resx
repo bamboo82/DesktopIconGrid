@@ -3382,4 +3382,10 @@ The place was not changed; what was copied stays there.</value>
   <data name="Computer_ProblemDamaged" xml:space="preserve">
     <value>it did not arrive whole on that PC; nothing of it stays there.</value>
   </data>
+  <data name="Settings_ReplacedHint" xml:space="preserve">
+    <value>A copy was loaded: these are its settings now.</value>
+  </data>
+  <data name="Bar_ReplacedNotSaved" xml:space="preserve">
+    <value>A copy was loaded while the window was open, so its change was not saved. Make it again on the loaded bar if you still want it.</value>
+  </data>
 </root>

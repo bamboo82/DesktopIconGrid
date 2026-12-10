@@ -1122,6 +1122,17 @@ its name, and the line beside Save names the first such tab. Ctrl+Tab and Ctrl+S
 focus on its first control; Enter saves and Esc cancels. The page area is as tall as the tallest page, at most 560,
 and each page scrolls on a screen too short for it.
 
+A copy loaded while Settings is open (0.19.0 plan 46 WP1; from the Sync window opened over it, or from the tray's) never
+has its settings overwritten by the window. When the Sync window over it closes after a load, every tab shows the loaded
+bar's settings, what had been typed there for the bar is dropped, and a line under the tabs says *A copy was loaded:
+these are its settings now.*; this PC's own parts keep what was typed (the voice keys, language and microphone; this
+PC's name, receiving, the receive folder, the Neighbors and direct switches and the STUN box; the data location). And
+whatever the window shows, *Save* after a replace puts only the settings changed in the window onto the bar there now
+(`LauncherSettings.ApplyChanges`, every stored property, never the unknown JSON); with none changed nothing is saved and
+nothing is uploaded. The item windows (Properties, a new shortcut, group or special icon, a label's or row line's text,
+*Text look…*, *Repair…*, *Add apps…*, *Import…*, a new workspace's name) do not apply their change when the bar was
+replaced while they were open, and a notice says so: it was made on the bar before.
+
 ## 8. Persistence
 
 - File: `%LocalAppData%\DesktopIconGrid\layout.json`, written atomically

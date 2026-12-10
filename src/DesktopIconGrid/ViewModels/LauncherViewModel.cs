@@ -950,8 +950,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         var separator = new SeparatorItem { Kind = kind };
         if (separator.EffectiveKind == SeparatorItem.Label)
         {
+            var generation = LayoutGeneration;
             var text = _dialogs.AskText(Strings.Separator_LabelTitle, Strings.Separator_LabelPrompt, null)?.Trim();
-            if (string.IsNullOrEmpty(text))
+            if (string.IsNullOrEmpty(text) || ReplacedSince(generation, text))
             {
                 return;
             }
@@ -990,8 +991,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         {
             if (separator.EffectiveKind == SeparatorItem.Label || text.Length == 0)
             {
+                var generation = LayoutGeneration;
                 text = _dialogs.AskText(Strings.Separator_LabelTitle, Strings.Separator_LabelPrompt, separator.EffectiveKind == SeparatorItem.Label ? text : null)?.Trim() ?? string.Empty;
-                if (text.Length == 0)
+                if (text.Length == 0 || ReplacedSince(generation, separator.Name))
                 {
                     return;
                 }
@@ -1024,7 +1026,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
             return;
         }
 
-        if (_dialogs.EditCaption(separator.Name, separator.CaptionLook, CaptionDefaults) is not { } answer)
+        var generation = LayoutGeneration;
+        if (_dialogs.EditCaption(separator.Name, separator.CaptionLook, CaptionDefaults) is not { } answer || ReplacedSince(generation, separator.Name))
         {
             return;
         }
@@ -1060,7 +1063,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         var request = new WidgetLookRequest(
             special.Name, sample, special.TextLook, defaults, special.NameLook, NameLookDefaults,
             string.Equals(special.Kind, SpecialIconKinds.Clock, StringComparison.OrdinalIgnoreCase));
-        if (_dialogs.EditTextLook(request) is not { } answer)
+        var generation = LayoutGeneration;
+        if (_dialogs.EditTextLook(request) is not { } answer || ReplacedSince(generation, special.Name))
         {
             return;
         }
@@ -1196,7 +1200,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     public void NewShortcut(ItemListViewModel list, int index)
     {
         var draft = new ShortcutItem();
-        if (!_dialogs.ShowItemProperties(draft, isNew: true, IconSize))
+        var generation = LayoutGeneration;
+        if (!_dialogs.ShowItemProperties(draft, isNew: true, IconSize) || ReplacedSince(generation, draft.Name))
         {
             return;
         }
@@ -1223,7 +1228,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         }
 
         var draft = new GroupItem { Name = Strings.Common_Group };
-        if (!_dialogs.ShowItemProperties(draft, isNew: true, IconSize))
+        var generation = LayoutGeneration;
+        if (!_dialogs.ShowItemProperties(draft, isNew: true, IconSize) || ReplacedSince(generation, draft.Name))
         {
             return;
         }
@@ -1256,7 +1262,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     public void AddSpecialIcon(ISpecialIconHandler handler, ItemListViewModel list, int index)
     {
         var item = handler.CreateItem();
-        if (!handler.ShowProperties(item, isNew: true))
+        var generation = LayoutGeneration;
+        if (!handler.ShowProperties(item, isNew: true) || ReplacedSince(generation, item.Name))
         {
             return;
         }
@@ -1273,7 +1280,17 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     }
 
     /// <summary>Add apps…: the installed apps the user ticks become shortcuts at <paramref name="index"/>.</summary>
-    public void AddApp(ItemListViewModel list, int index) => AddApps(_dialogs.ShowAddApp(LocationsOnBar()), list, index);
+    public void AddApp(ItemListViewModel list, int index)
+    {
+        var generation = LayoutGeneration;
+        var apps = _dialogs.ShowAddApp(LocationsOnBar());
+        if (apps.Count > 0 && ReplacedSince(generation, null))
+        {
+            return;
+        }
+
+        AddApps(apps, list, index);
+    }
 
     public void AddAppAfter(ItemViewModel item)
     {
@@ -1287,7 +1304,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// </summary>
     public void Import(ItemListViewModel list, int index)
     {
-        if (_dialogs.ShowImport(Model.AllShortcuts().ToList(), canGroup: list.IsRoot) is not { Chosen.Count: > 0 } request)
+        var generation = LayoutGeneration;
+        if (_dialogs.ShowImport(Model.AllShortcuts().ToList(), canGroup: list.IsRoot) is not { Chosen.Count: > 0 } request || ReplacedSince(generation, null))
         {
             return;
         }
@@ -1458,10 +1476,11 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         var draft = item.Model.Clone();
         var healthBefore = item.Model is ShortcutItem shortcutBefore ? HealthCheck.HashOf(shortcutBefore) : null;
         var hadCheckBefore = item.Model is ShortcutItem { HealthCheck: { } textBefore } && !string.IsNullOrWhiteSpace(textBefore);
+        var generation = LayoutGeneration;
         var saved = draft is SpecialIconItem specialDraft
             ? item.SpecialHandler.ShowProperties(specialDraft, isNew: false)
             : _dialogs.ShowItemProperties(draft, isNew: false, IconSize);
-        if (!saved)
+        if (!saved || ReplacedSince(generation, item.Name))
         {
             return;
         }
@@ -1494,7 +1513,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// </summary>
     public void RepairItem(ItemViewModel item)
     {
-        if (item.Model is not ShortcutItem shortcut || _dialogs.ShowRepair(shortcut) is not { } repair)
+        var generation = LayoutGeneration;
+        if (item.Model is not ShortcutItem shortcut || _dialogs.ShowRepair(shortcut) is not { } repair || ReplacedSince(generation, shortcut.Name))
         {
             return;
         }
@@ -2023,7 +2043,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// <summary>Asks for a name and puts the shortcut into that (new or existing) workspace.</summary>
     public void AddToNewWorkspace(ItemViewModel item)
     {
-        if (item.Model is not ShortcutItem shortcut || _dialogs.AskText(Strings.Workspace_NewTitle, Strings.Workspace_NewPrompt, null) is not { } typed)
+        var generation = LayoutGeneration;
+        if (item.Model is not ShortcutItem shortcut || _dialogs.AskText(Strings.Workspace_NewTitle, Strings.Workspace_NewPrompt, null) is not { } typed
+            || ReplacedSince(generation, shortcut.Name))
         {
             return;
         }
@@ -2041,9 +2063,34 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         }
     }
 
+    /// <summary>
+    /// Moves each time <see cref="ReplaceLayout"/> puts another bar in place (a copy loaded, a restore, an import), so a
+    /// window that waited over the bar can tell that what it was handed is no longer the bar's (0.19.0 plan 46 WP1).
+    /// </summary>
+    public int LayoutGeneration { get; private set; }
+
+    /// <summary>
+    /// Whether the bar was replaced since <paramref name="generation"/>, while a window waited over it (plan 46 WP1, W1.4):
+    /// then the window's change is not applied, since it was made on items or settings the bar no longer has, and a notice
+    /// says so. Writing it would bring the old item's content back over the loaded one of the same id.
+    /// </summary>
+    private bool ReplacedSince(int generation, string? name)
+    {
+        if (LayoutGeneration == generation)
+        {
+            return false;
+        }
+
+        AppLog.Default.Info("Layout", $"The change made in a window for \"{name}\" was not applied: the bar was replaced while the window was open");
+        _dialogs.Notify(string.IsNullOrWhiteSpace(name) ? Strings.App_Name : name, Strings.Bar_ReplacedNotSaved);
+        return true;
+    }
+
     public void OpenSettings()
     {
-        var edited = _dialogs.ShowSettings(Model.Settings.Clone(), Local.Clone(), this); // this bar's names table, from the Voice tab (plan 41 WP6)
+        var opened = LayoutGeneration;
+        var handed = Model.Settings.Clone();
+        var edited = _dialogs.ShowSettings(handed.Clone(), Local.Clone(), this); // this bar's names table, from the Voice tab (plan 41 WP6)
         if (edited is null)
         {
             return;
@@ -2056,7 +2103,20 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         }
 
         ApplyLocalSettings(edited.Local); // first: ApplySettings' SettingsChanged registers the hotkeys from it
-        ApplySettings(edited.Settings);
+        if (LayoutGeneration == opened)
+        {
+            ApplySettings(edited.Settings);
+        }
+        else
+        {
+            // The bar was replaced while the window was open (a copy loaded from the Sync window over it, a restore…): only
+            // what the window changed goes onto the bar there now, against what the window last showed (plan 46 WP1).
+            var merged = Model.Settings.Clone();
+            var changed = merged.ApplyChanges(edited.Original ?? handed, edited.Settings);
+            AppLog.Default.Info("Settings", $"Settings: the bar was replaced while the window was open; only {changed.Count} changed settings are applied{(changed.Count == 0 ? string.Empty : $" ({string.Join(", ", changed)})")}");
+            ApplySettings(merged, save: changed.Count > 0); // nothing changed: nothing saved, so nothing is uploaded (W1.3)
+        }
+
         if (edited.ThisPc is { } thisPc)
         {
             ApplyThisPc?.Invoke(thisPc); // this PC's name and receiving, kept in sync.json (0.14.0 WP5, A3)
@@ -2233,7 +2293,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         }
     }
 
-    public void ApplySettings(LauncherSettings settings)
+    /// <param name="save">False when nothing of the bar changed: the hotkeys and the look are applied, nothing is written.</param>
+    public void ApplySettings(LauncherSettings settings, bool save = true)
     {
         var previousIconSize = IconSize;
         Model.ApplySettings(settings);
@@ -2246,7 +2307,11 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
             ReloadImages();
         }
 
-        Save();
+        if (save)
+        {
+            Save();
+        }
+
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -2338,6 +2403,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
         IsGroupPopupOpen = false;
         Model = model;
+        LayoutGeneration++;
         foreach (var viewModel in _viewModels.Values)
         {
             viewModel.Detach();

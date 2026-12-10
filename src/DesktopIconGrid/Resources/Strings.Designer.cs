@@ -312,6 +312,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to A copy was loaded while the window was open, so its change was not saved. Make i [rest of string was truncated]";.
+        /// </summary>
+        public static string Bar_ReplacedNotSaved {
+            get {
+                return ResourceManager.GetString("Bar_ReplacedNotSaved", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Access:.
         /// </summary>
         public static string Bucket_Access {
@@ -7067,6 +7076,15 @@ namespace DesktopIconGrid.Resources {
         public static string Settings_RemovePicture {
             get {
                 return ResourceManager.GetString("Settings_RemovePicture", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A copy was loaded: these are its settings now..
+        /// </summary>
+        public static string Settings_ReplacedHint {
+            get {
+                return ResourceManager.GetString("Settings_ReplacedHint", resourceCulture);
             }
         }
 

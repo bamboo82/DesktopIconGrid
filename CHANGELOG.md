@@ -35,6 +35,12 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 - The small zip is about 8.4 MB instead of 1.6 MB: the connection's encryption library comes with it.
 
+### Fixed
+
+- Settings' *Save* no longer puts the old settings back over a copy loaded while the window was open (and no longer
+  uploads that mix): the window shows the loaded copy's settings, and only what was changed in it is saved. The item
+  windows (Properties and the others) no longer bring an item's old content back over a loaded copy.
+
 ## [0.18.0] – 2026-12-05
 
 "Neighbors": each PC's card in the sync place (plan 42). Nothing is sent to an address, no socket is opened, no package

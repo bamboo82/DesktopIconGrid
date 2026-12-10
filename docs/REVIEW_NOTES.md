@@ -9,6 +9,60 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (210) — Plan 46 WP1: a loaded copy keeps its settings
+
+Into unreleased 0.19.0. Plan 45 is read only; its answers come in the next entry, without code.
+
+- **W1.1 (the window shows the loaded bar):** `SettingsViewModel`'s constructor now reads the bar's part through one
+  method, `ReadBar` (everything the window shows but this PC's own: icon size … language, the custom theme's block, the
+  picture, the fonts, the keys of the bar's window, the pointer anchor, the window options); the voice keys, language
+  and microphone are read once in the constructor, and the Send to PC tab and the data location are untouched.
+  `ReplaceBar(settings)` reads it again from the loaded bar, makes the font lists choose again, sets `IsReplaced` and
+  refreshes every binding. `DialogService.ShowSettings` notes `LayoutGeneration` when the window opens and, after the
+  Sync window over it closes, calls `ReplaceBar(names.Model.Settings)` when it moved. The line `Settings_ReplacedHint`
+  (hint style) sits under the problem line beside Save, shown while `IsReplaced`.
+- **W1.2 (the safety net):** `LauncherViewModel.LayoutGeneration`, moved by `ReplaceLayout` (so by a load from either
+  Sync window, the start-up question and Restore). `OpenSettings` keeps the generation and a clone of what it handed
+  in. At Save, when the generation moved, `merged = Model.Settings.Clone(); merged.ApplyChanges(baseline, edited)`,
+  where the baseline is `SettingsResult.Original` (new, optional: what the window last showed, so after W1.1 the loaded
+  bar's settings) or else the clone handed in. `LauncherSettings.ApplyChanges`/`ChangesSince` (Core, new partial file)
+  compare every stored property by reflection: public, read and write, not `[JsonIgnore]` always, not
+  `ExtensionData`; a `Dictionary<string,string>` by its contents and copied, records by value; `Normalize` after. A
+  property added later (WP2's `barSize`) is compared without being listed; a Core test fails for a property kind it does
+  not know. Log line as asked: `Settings: the bar was replaced while the window was open; only N changed settings are
+  applied (names…)`.
+- **W1.3:** with no change after a replace, `ApplySettings(merged, save: false)`: the look and hotkeys are applied
+  (this PC's own hotkeys may have changed) and nothing is written, so `LayoutChanged` does not fire. Without a replace,
+  Save behaves as before.
+- **W1.4 (the other windows), checked one by one:**
+  - Properties (shortcut, group, a special icon's own window), a new shortcut, group or special icon, a label's text
+    (new or changed kind), a row line's caption, 文字外觀…, *Repair…*, *Add apps…*, *Import…*, a new workspace's name:
+    all wait modally and then write by id (`Model.Update` copies the whole content over the item of that id, so the
+    old item came back over the loaded one; for an id the loaded bar lacks it threw) or insert into a list of the old
+    bar. Now each notes the generation before its window and, when it moved, applies nothing, logs it and shows a
+    warning notice `Bar_ReplacedNotSaved` titled with the item's name (`App_Name` when none).
+  - The names table (from the menu or Settings ▸ Voice): its Save writes only the rows changed, each by id
+    (`RenameItem`, `SetAlsoSay`), so a loaded bar keeps every name not changed there; a row whose id the loaded bar
+    lacks changes nothing. Left as it is.
+  - The colour picker, the picture position dialog and the hover/focus colours: they write into Settings' window, not
+    the bar, so W1.1/W1.2 cover them (a colour chosen after a load is a change and is applied).
+- **Strings:** `Settings_ReplacedHint` (your wording), `Bar_ReplacedNotSaved` (en "A copy was loaded while the window
+  was open, so its change was not saved. Make it again on the loaded bar if you still want it.", zh-Hant
+  "視窗開啟期間已載入一份設定，所以它的變更沒有儲存。如仍需要，請在載入的列上再做一次。", zh-Hans likewise).
+- **Tests:** Core `SettingsChangesTests` (nothing changed; plain; nullable set and cleared; dictionary by contents and
+  copied; record by value; unknown JSON never from the window; every property the file holds is compared). App
+  `A_copy_loaded_while_Settings_was_open_keeps_its_settings_and_takes_only_what_was_changed` (no edit: B's settings and
+  items, `LayoutChanged` 0; opacity: B with 70, once), `Properties_OK_after_a_copy_was_loaded_does_not_bring_the_old_item_back`,
+  `SettingsReplacedTests` (the window after `ReplaceBar`: B's values, the voice key typed kept, `ToSettings` has no
+  change against `Original`).
+- **One limit to know:** the comparison is with what the window gives back untouched. A value the window cannot show
+  (a theme, backdrop, dock edge or language id from a later version) comes back as the first choice, so it counts as
+  changed; that was already so for every Save.
+- **Not tested here:** App tests run in CI only; the window itself after a load (the hint's place, every tab
+  refreshed) is for you in the test copy.
+
+---
+
 ## 2026-12-05 (209) — Review 61, and the owner's answer to Windows' firewall question
 
 Review 61 agreed T1 and T2 at `4f17fa7` (run 325 green); nothing changed since.
