@@ -35,6 +35,9 @@ Into unreleased 0.19.0, on top of `b3d41c1` (run 333 green). No release commit.
 - **CLAUDE.md's State** (plans 46–48 and 50): not in `f39b660`. This session does not edit CLAUDE.md on a peer's word,
   so it was put to the owner. The owner said yes (in this session, 2026-12-10), and the next commit has it: the
   *In progress* line names the commits and entries 210–216, and *Not seen anywhere* has a line for 0.19.0.
+- **Review 66** (a later commit): zh-Hans `Startup_PortableQuestion` says 便携副本 now, as the other three do. It was
+  pushed at once rather than held for the next change, because a commit that is only in this container is lost if the
+  container is reclaimed during the wait.
 
 Checked here: the build has no warnings, and Core has 1657 tests, all passed. Not tested here: the App tests, which run
 in CI.
