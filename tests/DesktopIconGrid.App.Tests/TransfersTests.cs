@@ -269,7 +269,7 @@ public sealed class TransfersTests(WpfThread wpf)
                     Assert.True(line.ActualWidth > 200, $"the line is {line.ActualWidth} wide");
                     Assert.Equal(2, line.ActualHeight, 3);
                     Assert.True(track.IsVisible);
-                    Assert.Equal(line.ActualWidth, track.ActualWidth, 1); // across the row, whatever the row did
+                    Assert.Equal(line.ActualWidth, track.ActualWidth, tolerance: 1.0); // across the row, whatever the row did
                     Assert.Same(text, track.Fill);
                     Assert.Equal(0.2, track.Opacity, 3);
                 }
@@ -277,11 +277,11 @@ public sealed class TransfersTests(WpfThread wpf)
                 var (runningLine, _, runningPart) = lines[0];
                 Assert.True(runningPart.IsVisible);
                 Assert.Same(accent, runningPart.Fill);
-                Assert.Equal(runningLine.ActualWidth * 0.6, runningPart.ActualWidth, 1);
+                Assert.Equal(runningLine.ActualWidth * 0.6, runningPart.ActualWidth, tolerance: 1.0); // ±1: layout rounds to whole pixels
                 Assert.False(lines[1].Done.IsVisible); // failed at 60 %: the track alone
                 Assert.False(lines[2].Done.IsVisible); // cancelled at 60 %: the track alone
                 Assert.True(lines[3].Done.IsVisible);
-                Assert.Equal(lines[3].Line.ActualWidth, lines[3].Done.ActualWidth, 1); // done: the accent across
+                Assert.Equal(lines[3].Line.ActualWidth, lines[3].Done.ActualWidth, tolerance: 1.0); // done: the accent across
             }
             finally
             {

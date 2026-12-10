@@ -60,6 +60,9 @@ running at 60 %, failed at 60 %, cancelled at 60 %, and done.
 - The failed and cancelled rows have no accent part in sight.
 - The done row's accent is across.
 - I did not change `DialogFitTests`: the line's height is unchanged.
+- **CI of `e1f438a` (run 348):** Core 1731/1731 with the C1 fix. App 903 of 904: this test failed on my mistake. I
+  wrote the ±1 as `Assert.Equal(a, b, 1)`, which means one decimal place, and layout gave 203 for 202.8. It is now
+  `tolerance: 1.0` in the next commit; nothing else changed.
 
 **Docs:**
 - FEATURES §2.4: the Transfers window's row, and the folder's "All or nothing".
