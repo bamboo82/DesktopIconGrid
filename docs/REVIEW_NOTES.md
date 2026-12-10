@@ -72,6 +72,9 @@ of them. It was two lines with 副本 too: it is about 70 characters in a 584-un
   item on two PCs with different names and id lines, its JSON without either; the tooltip's lines; click and
   `Activate` opening Settings at `PcName`, *Copy name*; Settings opened that way on the tab with the name focused and
   selected, and opened otherwise on the first tab; 文字外觀… with 電腦名稱, 34 semi-bold, and a size of 20 and of 200.
+- **CI:** run 332 failed one test of mine, not the app. It expected two Settings openings from two `Activate` calls in a
+  row. The bar's double-click guard (`LaunchDebounce`) rightly drops the second, so the tile opens Settings once on a
+  double-click. The test now expects one opening for each of the two calls. Nothing was skipped or widened.
 - **Not tested here:** App tests run in CI only. Not seen on a screen: the two-line drawing at real icon sizes, the
   caption inside the tile, the edge over a picture, the twin, voice, the copy, and a 0.18.0 copy opening a bar with
   the tile (described from its code above).

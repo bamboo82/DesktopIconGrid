@@ -177,8 +177,9 @@ public sealed class PcNameTileTests(WpfThread wpf) : IDisposable
             {
                 var item = bar.ViewModel.RootItems.Items[0];
                 bar.ViewModel.Activate(item, null); // what a click and Enter on the tile do
-                bar.ViewModel.Activate(item, null, ActivationModifiers.None);
-                Assert.Equal([SettingsStart.PcName, SettingsStart.PcName], bar.Dialogs.SettingsStarts);
+                Assert.Equal([SettingsStart.PcName], bar.Dialogs.SettingsStarts);
+                bar.ViewModel.Activate(item, null, ActivationModifiers.None); // at once again: a double-click, which opens it once
+                Assert.Equal([SettingsStart.PcName], bar.Dialogs.SettingsStarts);
                 Assert.Empty(bar.Dialogs.Notices);
 
                 var action = Assert.Single(handler.GetActions((SpecialIconItem)item.Model));
