@@ -91,13 +91,16 @@
                         Margin="8,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"
                         ToolTip="{x:Static r:Strings.Transfers_Cancel}" AutomationProperties.Name="{x:Static r:Strings.Transfers_Cancel}" />
-                <!-- How far: a 2-unit line along the row's bottom in the accent colour -->
-                <Grid Grid.Row="2" Grid.ColumnSpan="3" Height="2" Margin="0,5,0,0">
+                <!-- How far: a 2-unit line along the row's bottom, the accent colour over a faint track across the row
+                     (review 68 C2); a row that failed or was cancelled has the track alone, one done the accent across -->
+                <Grid x:Name="ProgressLine" Grid.Row="2" Grid.ColumnSpan="3" Height="2" Margin="0,5,0,0">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{Binding DoneWidth}" />
                     <ColumnDefinition Width="{Binding RestWidth}" />
                   </Grid.ColumnDefinitions>
-                  <Rectangle Fill="{DynamicResource Theme.Accent}" />
+                  <Rectangle x:Name="ProgressTrack" Grid.ColumnSpan="2" Fill="{DynamicResource Theme.Foreground}" Opacity="0.2" />
+                  <Rectangle x:Name="ProgressDone" Fill="{DynamicResource Theme.Accent}"
+                             Visibility="{Binding ShowsProgress, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
               </Grid>
             </DataTemplate>

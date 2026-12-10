@@ -225,6 +225,79 @@ public sealed class TransfersTests(WpfThread wpf)
         });
     }
 
+    /// <summary>
+    /// Review 68 C2: the line has a faint track across the row (the text colour at 0.2) with the accent over it as far as
+    /// the row went; a row that failed or was cancelled shows the track alone, one done the accent across.
+    /// </summary>
+    [Fact]
+    public void The_line_has_a_track_across_the_row_and_a_stopped_row_shows_the_track_alone()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        WithClock(at =>
+        {
+            TransfersWindow? window = null;
+            var transfers = new Transfers(Dispatcher.CurrentDispatcher, t => window = new TransfersWindow(t));
+            try
+            {
+                var running = transfers.BeginSending("laptop-id", "Laptop", "running.bin", false, 1, 1000, () => { });
+                var failed = transfers.BeginSending("laptop-id", "Laptop", "failed.bin", false, 1, 1000, () => { });
+                var cancelled = transfers.BeginSending("laptop-id", "Laptop", "cancelled.bin", false, 1, 1000, () => { });
+                var done = transfers.BeginSending("laptop-id", "Laptop", "done.bin", false, 1, 1000, () => { });
+                at(2);
+                foreach (var key in new[] { running, failed, cancelled, done })
+                {
+                    transfers.Sending(key, 600, 0);
+                }
+
+                transfers.EndSending(failed, FileSendOutcome.Failed);
+                transfers.EndSending(cancelled, FileSendOutcome.Cancelled);
+                transfers.Sending(done, 1000, 1);
+                transfers.EndSending(done, FileSendOutcome.Sent);
+                transfers.Refresh();
+                Settle(window!);
+
+                Assert.Equal(["running.bin", "failed.bin", "cancelled.bin", "done.bin"], window!.Shown.Select(row => row.Name));
+                var text = (Brush)window.FindResource("Theme.Foreground");
+                var accent = (Brush)window.FindResource("Theme.Accent");
+                var lines = Enumerable.Range(0, 4).Select(i => LineOf(window.RowList.ItemContainerGenerator.ContainerFromIndex(i))).ToList();
+                foreach (var (line, track, _) in lines)
+                {
+                    Assert.True(line.ActualWidth > 200, $"the line is {line.ActualWidth} wide");
+                    Assert.Equal(2, line.ActualHeight, 3);
+                    Assert.True(track.IsVisible);
+                    Assert.Equal(line.ActualWidth, track.ActualWidth, 1); // across the row, whatever the row did
+                    Assert.Same(text, track.Fill);
+                    Assert.Equal(0.2, track.Opacity, 3);
+                }
+
+                var (runningLine, _, runningPart) = lines[0];
+                Assert.True(runningPart.IsVisible);
+                Assert.Same(accent, runningPart.Fill);
+                Assert.Equal(runningLine.ActualWidth * 0.6, runningPart.ActualWidth, 1);
+                Assert.False(lines[1].Done.IsVisible); // failed at 60 %: the track alone
+                Assert.False(lines[2].Done.IsVisible); // cancelled at 60 %: the track alone
+                Assert.True(lines[3].Done.IsVisible);
+                Assert.Equal(lines[3].Line.ActualWidth, lines[3].Done.ActualWidth, 1); // done: the accent across
+            }
+            finally
+            {
+                transfers.Dispose();
+            }
+        });
+
+        static (FrameworkElement Line, System.Windows.Shapes.Rectangle Track, System.Windows.Shapes.Rectangle Done) LineOf(DependencyObject row)
+        {
+            var named = Visuals<FrameworkElement>(row).ToList();
+            return (named.Single(element => element.Name == "ProgressLine"),
+                (System.Windows.Shapes.Rectangle)named.Single(element => element.Name == "ProgressTrack"),
+                (System.Windows.Shapes.Rectangle)named.Single(element => element.Name == "ProgressDone"));
+        }
+    }
+
     [Fact]
     public void Five_rows_show_four_in_sight_and_scroll()
     {

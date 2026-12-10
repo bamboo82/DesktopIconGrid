@@ -685,7 +685,8 @@ first line, is cut with `…` at its own size (0.11.0).
       fails); each part then through `PlainName`. One notice for the folder, with its name and its file count (*The
       folder "Trip" (12 files) is in the folder "Downloads".*), whose click shows it.
     - **All or nothing:** a file that fails (its hash, its size, the disk, a name), a cancel at either side, or a closed
-      connection removes the whole `.part` directory. More files or bytes than the `folder` message said, a path that
+      connection removes the whole `.part` directory; one that lands while a file of it is being delivered (held by the
+      mark, or moved in after) removes that file and the directory again when the delivery ends (review 68 C1). More files or bytes than the `folder` message said, a path that
       leaves the folder, a `file` for a folder that is not open, or a second `folder` before the first ended close the
       connection.
     - **Names in the way:** a file or a folder in the way counts for both kinds, under the name and under the name +
@@ -703,7 +704,9 @@ first line, is cut with `…` at its own size (0.11.0).
       "…", under it the PC (*To Laptop* / *From Study*), a folder's files (`12 / 340`), `42 %`, and from a second of
       measuring on the rate and the time left at it (*5 MB/s · about 2 min left*): what went over the last 5 s, never a
       promise; the time left rounded up (by 5 s under a minute, then by the minute, then hours and minutes). A 2-unit
-      line in the theme's accent colour along its bottom says how far. ✕ at its right (*Cancel*) gives up that file or
+      line along its bottom says how far: a track across the row in the text colour at 0.2, the theme's accent colour
+      over it as far as the row went; a row that failed or was cancelled shows the track alone, one done the accent
+      across (review 68 C2). ✕ at its right (*Cancel*) gives up that file or
       folder alone: a sending row's own cancel (the Computer window's *Cancel* still gives up all that goes to the PC),
       a receiving row's `CancelIncoming(transfer)`, which leaves another transfer alone. Rows in the order they began.
     - **When:** it appears once a transfer has run 2 s and has not ended (one that ends sooner never shows it), and

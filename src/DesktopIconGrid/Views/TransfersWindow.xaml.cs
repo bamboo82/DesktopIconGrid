@@ -15,6 +15,7 @@ public sealed class TransferRowView : ObservableObject
 {
     private string _line = string.Empty;
     private bool _isRunning = true;
+    private bool _showsProgress = true;
     private GridLength _doneWidth = new(0, GridUnitType.Star);
     private GridLength _restWidth = new(100, GridUnitType.Star);
 
@@ -46,6 +47,16 @@ public sealed class TransferRowView : ObservableObject
         private set => SetProperty(ref _isRunning, value);
     }
 
+    /// <summary>
+    /// The accent part of the line over its track: none once the row failed or was cancelled, so a row stopped at 60 % does
+    /// not look as if it were still on its way (review 68 C2); a row done has it across.
+    /// </summary>
+    public bool ShowsProgress
+    {
+        get => _showsProgress;
+        private set => SetProperty(ref _showsProgress, value);
+    }
+
     public GridLength DoneWidth
     {
         get => _doneWidth;
@@ -62,6 +73,7 @@ public sealed class TransferRowView : ObservableObject
     {
         Line = Transfers.LineOf(row);
         IsRunning = row.State == TransferState.Running;
+        ShowsProgress = row.State is TransferState.Running or TransferState.Done;
         var percent = row.Percent;
         if (DoneWidth.Value != percent)
         {

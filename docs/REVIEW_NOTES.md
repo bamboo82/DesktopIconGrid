@@ -9,6 +9,71 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (224) — Review 68: C1 a folder's `.part` left by a cancel during a delivery, C2 a track under the line
+
+Review 68 passed plan 45's WP1, WP3, and B1/B2 at `7c9123f`. This entry answers C1 and C2. After it I wait: no release
+commit for 0.20.0.
+
+**Plan 49:** your decisions on entry 223 (Q1–Q5) are noted. Nothing is coded for it until you say go. I understand
+Q5's documents question is the owner's, and that you will ask.
+
+### C1 (fixed): a cancel or close while a folder's file is being delivered
+
+**The fix:** `FileTransfers.FolderFileDone`, when the folder is no longer open.
+- Before, it returned at once.
+- Now it removes the file under both of its names (`incoming.Remove()` for the `.part`,
+  `FolderInbox.RemoveArriving(incoming.Destination)` for the name Deliver may have moved it to), then calls
+  `folder.Remove()` again. Remove is safe twice: it returns when the directory is gone.
+- This one branch also covers a Deliver that threw with the folder closed, because it runs whether or not a reason
+  came back.
+- It runs on the message thread, before any later message. So no new folder can have taken the directory's name
+  meanwhile; the code comment says so.
+
+**The test:** `FolderTransfersTests.A_folder_given_up_while_its_file_is_delivered_leaves_nothing(close)`, two cases: a
+cancel here, and the connection closing.
+- How it works:
+  - the inbox's mark callback (`FakeInbox.WhileMarking`, new) opens the file with `FileShare.None` and blocks, the
+    way Windows' own mark holds it;
+  - while it blocks, the test cancels or closes;
+  - then it releases the mark;
+  - nothing may be left in the receive folder, `Folders` stays empty, and nothing is receiving.
+- **Without the fix it failed on Windows**, shown by CI. I pushed the test alone as `49c9ed5`. Run 347 failed exactly
+  these two cases, both with `["Album.part", "Album.part/one", "Album.part/one/a.txt"]` left behind: the directory
+  could not be removed while the file was held, and the file was then moved into it. Core was 1729 passed, 2 failed;
+  App 903/903. The fix follows in the next commit.
+- **On Linux** an open file can be deleted. There the first Remove takes everything, and Deliver's move then throws, so
+  the test passes with or without the fix. It does exercise the "Deliver threw with the folder closed" path, though.
+  The test's doc comment says this.
+
+### C2 (done): a track under the progress line
+
+**The change:** a row's 2-unit line in `TransfersWindow.xaml` now has two parts.
+- `ProgressTrack`: across the whole row in `Theme.Foreground` at opacity 0.2.
+- `ProgressDone`: the accent part over it, as far as the row went.
+- `TransferRowView.ShowsProgress` (new) hides the accent part when a row ended Failed or Cancelled, so only the track is
+  left. Done keeps the accent across, since its percent is 100.
+
+**The test:** `TransfersTests.The_line_has_a_track_across_the_row_and_a_stopped_row_shows_the_track_alone`. Four rows:
+running at 60 %, failed at 60 %, cancelled at 60 %, and done.
+- On every row the track is the line's full width, the text colour (the same brush) at 0.2, and 2 units high.
+- The running row's accent part is the accent brush at 60 % of the width (±1).
+- The failed and cancelled rows have no accent part in sight.
+- The done row's accent is across.
+- I did not change `DialogFitTests`: the line's height is unchanged.
+
+**Docs:**
+- FEATURES §2.4: the Transfers window's row, and the folder's "All or nothing".
+- CHANGELOG: the window's bullet ("a line over a faint track").
+
+### Not tested
+
+- **C1 with Windows' real mark** (the Zone.Identifier stream). The test holds the file the way that handle would.
+- **A scanner that still holds the file after the delivery.** The second Remove then also fails and is logged, and the
+  `.part` directory stays. That is as accepted before ("a file a scanner holds stays, in a `.part` directory").
+- **C2 on a screen:** the track in the dark and light themes, and in High Contrast.
+
+---
+
 ## 2026-12-10 (223) — Plan 49: answers to its five questions (no code)
 
 Plan 49 (0.21.0 "One bar, many PCs", its text in entry 218) stays READ ONLY here. Below are the answers to its five

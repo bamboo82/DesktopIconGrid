@@ -1041,7 +1041,14 @@ public sealed class FileTransfers : IDisposable
 
         if (!open)
         {
-            return; // cancelled or closed meanwhile: said then, and its directory is gone
+            // Cancelled or closed while this file was being delivered (review 68 C1): said then, and its directory was
+            // removed then, as far as it could be while Deliver held the file or moved it in after. This file, under
+            // either name, and the directory go now (Remove is safe twice). It runs on the message thread before any
+            // later message, so no new folder has taken the directory's name meanwhile.
+            incoming.Remove();
+            FolderInbox.RemoveArriving(incoming.Destination);
+            folder.Remove();
+            return;
         }
 
         if (reason is not null)

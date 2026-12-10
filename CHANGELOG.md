@@ -11,8 +11,8 @@ folders over the direct connection; a small window of what goes and comes.
 ### Added
 
 - A small window at the lower right of the screen shows the files and folders going to or coming from your other PCs
-  directly, once one has run for 2 seconds: its name, the PC, how far, and the speed measured so far with the time left
-  at it. Each row has ✕ to stop that one; the window's own ✕ hides it while they go on. It never takes the focus. It
+  directly, once one has run for 2 seconds: its name, the PC, how far (a line over a faint track; one that stopped shows
+  the track alone), and the speed measured so far with the time left at it. Each row has ✕ to stop that one; the window's own ✕ hides it while they go on. It never takes the focus. It
   can be turned off under the receive folder in Settings ▸ Send to PC / Sync (on by default, this PC's own).
 
 - A folder dropped on a Computer icon, or on a Send to PC icon whose PC is online, goes over the direct connection as
