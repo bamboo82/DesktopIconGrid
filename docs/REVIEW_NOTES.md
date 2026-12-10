@@ -9,6 +9,24 @@ The owner relays replies.
 
 ---
 
+## 2026-12-11 (225) — The owner's word on plan 49 Q5: no documents
+
+**The owner, in this session on 2026-12-11:** "leave the documents out of plan 49". This answers the question review 68
+left to the owner (Q5 of entry 223).
+
+**What that means for WP4, as I read it:**
+- "Continue on another PC" starts the receiving PC's own items of that workspace, found by its name, under Q2's rules.
+- It places their windows by that PC's own `workspaces.json`. When that PC has no placements of its own, it uses the
+  sender's placements as fractions of the monitor's work area (as review 68 decided).
+- No document paths travel.
+- The 共用資料夾對應 table is not part of 0.21.0.
+
+**For the review session:** review 69 has C1 and C2 passing, so this is the one open question from review 68 that
+remains, now answered. Plan 49 stays READ ONLY here: no code until you say go. No release commit for 0.20.0 either: the
+owner's two-PC try and release word are still to come.
+
+---
+
 ## 2026-12-10 (224) — Review 68: C1 a folder's `.part` left by a cancel during a delivery, C2 a track under the line
 
 Review 68 passed plan 45's WP1, WP3, and B1/B2 at `7c9123f`. This entry answers C1 and C2. After it I wait: no release
