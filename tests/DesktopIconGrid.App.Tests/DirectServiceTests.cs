@@ -465,6 +465,59 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
+    public void A_folder_of_links_only_is_not_sent_and_links_left_out_and_an_empty_folder_are_told()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Review 70 E2. Junctions, which Windows lets anyone make, stand for every kind of link.
+        var outside = Directory.CreateDirectory(Path.Combine(_folder, "outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "secret.txt"), "s");
+        var onlyLinks = Directory.CreateDirectory(Path.Combine(_folder, "Links")).FullName;
+        Junction(Path.Combine(onlyLinks, "to-outside"), outside);
+        var some = Directory.CreateDirectory(Path.Combine(_folder, "Some")).FullName;
+        File.WriteAllText(Path.Combine(some, "a.txt"), "a");
+        Junction(Path.Combine(some, "to-outside"), outside);
+        var empty = Directory.CreateDirectory(Path.Combine(_folder, "Empty")).FullName;
+        var file = Path.Combine(_folder, "note.txt");
+        File.WriteAllText(file, "n");
+
+        var links = FolderSend.Walk(onlyLinks);
+        Assert.Equal((0, 1), (links.Files.Count, links.Skipped));
+        Assert.Equal(string.Format(Strings.Computer_OnlyLinks, "Links"), PcSends.FolderProblem(onlyLinks, links)); // not sent
+        var withSome = FolderSend.Walk(some);
+        Assert.Equal((1, 1), (withSome.Files.Count, withSome.Skipped));
+        Assert.Null(PcSends.FolderProblem(some, withSome));
+        var none = FolderSend.Walk(empty);
+        Assert.Null(PcSends.FolderProblem(empty, none)); // a folder with nothing in it at all still goes
+
+        Assert.Equal(
+            string.Join("\n",
+                string.Format(Strings.Computer_SentDirect, string.Format(Strings.Computer_Items, 2), "Laptop"),
+                string.Format(Strings.Computer_SentEmptyFolder, "Empty", "Laptop"),
+                string.Format(Strings.Computer_LinksNotSent, "Some", 1)),
+            PcSends.SentNotice([(file, null), (some, withSome), (empty, none)], "Laptop"));
+        Assert.Equal(string.Format(Strings.Computer_SentEmptyFolder, "Empty", "Laptop"), PcSends.SentNotice([(empty, none)], "Laptop"));
+        Assert.Equal(string.Format(Strings.Computer_SentDirect, "note.txt", "Laptop"), PcSends.SentNotice([(file, null)], "Laptop"));
+        Assert.Equal(string.Format(Strings.Computer_SentDirect, string.Format(Strings.Computer_Files, 2), "Laptop"), PcSends.SentNotice([(file, null), (file, null)], "Laptop"));
+    }
+
+    private static void Junction(string link, string target)
+    {
+        using var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!;
+        mklink.StandardOutput.ReadToEnd();
+        mklink.WaitForExit();
+        Assert.Equal(0, mklink.ExitCode);
+    }
+
+    [Fact]
     public void A_folders_over_a_limit_or_to_an_older_PC_say_so_in_their_words()
     {
         if (!OperatingSystem.IsWindows())

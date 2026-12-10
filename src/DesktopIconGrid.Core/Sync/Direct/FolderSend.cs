@@ -23,8 +23,9 @@ public sealed record FolderFile(string FullPath, string Path, string Name, long 
 
 /// <summary>
 /// A folder to send over the direct connection (0.20.0 plan 45 WP1, review 64 Q3), walked before anything is sent:
-/// files only; a link or junction (a reparse point) is neither followed nor sent; a folder with no files in it is not
-/// sent. Over a limit (<see cref="MaxFiles"/>, <see cref="MaxLevels"/>, <see cref="FolderInbox.MaxFileSize"/> a file,
+/// files only; a symbolic link, junction or mount point (<see cref="FileLinks.IsLink(FileSystemInfo)"/>) is neither
+/// followed nor sent, while any other reparse point (OneDrive's files and folders, review 70 E1) is walked as what it is;
+/// an empty folder inside is not made on the other PC. Over a limit (<see cref="MaxFiles"/>, <see cref="MaxLevels"/>, <see cref="FolderInbox.MaxFileSize"/> a file,
 /// <see cref="MaxSize"/> in all) the walk stops and <see cref="Over"/> says which, and nothing is sent.
 /// </summary>
 public sealed class FolderSend
@@ -66,16 +67,24 @@ public sealed class FolderSend
     public int Skipped { get; }
 
     /// <summary>
-    /// Walks <paramref name="folder"/> (the folder itself is taken as given; inside it no reparse point is followed).
+    /// Walks <paramref name="folder"/> (the folder itself is taken as given; inside it no link is followed).
     /// Throws what reading a folder throws (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>): a
     /// folder that cannot be read whole is not sent in part.
     /// </summary>
     public static FolderSend Walk(string folder) => Walk(folder, MaxFiles, MaxLevels, FolderInbox.MaxFileSize, MaxSize);
 
     /// <summary>The walk with its limits given (tests: small ones instead of a 20 GB folder).</summary>
-    internal static FolderSend Walk(string folder, int maxFiles, int maxLevels, long maxFileSize, long maxSize)
+    internal static FolderSend Walk(string folder, int maxFiles, int maxLevels, long maxFileSize, long maxSize) =>
+        Walk(folder, maxFiles, maxLevels, maxFileSize, maxSize, FileLinks.IsLink);
+
+    /// <summary>
+    /// The walk with the link rule given: tests make every entry look as OneDrive's do (a reparse point without a link
+    /// target), which Linux cannot make.
+    /// </summary>
+    internal static FolderSend Walk(string folder, int maxFiles, int maxLevels, long maxFileSize, long maxSize, Func<FileSystemInfo, bool> isLink)
     {
         ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(isLink);
         var root = new DirectoryInfo(folder);
         if (!root.Exists)
         {
@@ -95,9 +104,9 @@ public sealed class FolderSend
             var subfolders = new List<DirectoryInfo>();
             foreach (var entry in entries)
             {
-                if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                if (isLink(entry))
                 {
-                    skipped++;
+                    skipped++; // a symbolic link or junction: neither followed nor sent (review 70 E1: only those)
                     continue;
                 }
 

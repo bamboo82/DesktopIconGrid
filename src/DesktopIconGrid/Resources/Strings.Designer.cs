@@ -1734,6 +1734,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {1} link(s) in “{0}” were not sent..
+        /// </summary>
+        public static string Computer_LinksNotSent {
+            get {
+                return ResourceManager.GetString("Computer_LinksNotSent", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Not in Neighbors any more..
         /// </summary>
         public static string Computer_NotInNeighbors {
@@ -1748,6 +1757,15 @@ namespace DesktopIconGrid.Resources {
         public static string Computer_NotReachable {
             get {
                 return ResourceManager.GetString("Computer_NotReachable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to “{0}” has nothing to send (only links inside)..
+        /// </summary>
+        public static string Computer_OnlyLinks {
+            get {
+                return ResourceManager.GetString("Computer_OnlyLinks", resourceCulture);
             }
         }
 
@@ -1883,6 +1901,15 @@ namespace DesktopIconGrid.Resources {
         public static string Computer_SentDirect {
             get {
                 return ResourceManager.GetString("Computer_SentDirect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The empty folder “{0}” was sent to {1}..
+        /// </summary>
+        public static string Computer_SentEmptyFolder {
+            get {
+                return ResourceManager.GetString("Computer_SentEmptyFolder", resourceCulture);
             }
         }
 

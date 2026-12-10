@@ -16,9 +16,11 @@ folders over the direct connection; a small window of what goes and comes.
   can be turned off under the receive folder in Settings ▸ Send to PC / Sync (on by default, this PC's own).
 
 - A folder dropped on a Computer icon, or on a Send to PC icon whose PC is online, goes over the direct connection as
-  one folder with its subfolders (files only; links and junctions inside are not followed). Up to 5,000 files, 16
-  levels and 20 GB; the other PC needs 0.20.0 or later. It arrives whole or not at all, with one notice naming the
-  folder and its file count. While the PC is not online a folder waits for that, and the notice says so.
+  one folder with its subfolders (files only; links and junctions inside are not followed, and the notice says how
+  many were left out; OneDrive's files and folders are sent as what they are). Up to 5,000 files, 16 levels and
+  20 GB; the other PC needs 0.20.0 or later. It arrives whole or not at all, with one notice naming the folder and its
+  file count. A folder with only links inside is not sent, and an empty one is sent with a notice that says it was
+  empty. While the PC is not online a folder waits for that, and the notice says so.
 
 - A Send to PC icon sends dropped or pasted files over the direct connection while its PC is online, else through the
   sync place as before; the notice says which way. It has the Computer icon's green dot and its tooltip's *Online* /

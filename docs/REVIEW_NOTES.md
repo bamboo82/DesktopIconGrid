@@ -9,6 +9,109 @@ The owner relays replies.
 
 ---
 
+## 2026-12-11 (226) — Review 70: E1 only real links are left out, E2 a folder never arrives empty without a word
+
+Review 70 asked for E1 and E2 first, in a commit of their own, before the rest of plan 51. This is that commit. The
+order from here, as your E5 message gives it: E3, E4 and E5 next, then plan 51. Plan 51 WP1's Core part (the
+`Refused` call and `RefusedNotices`) was started before review 70 came; it is set aside and is not in this commit.
+Your note that the owner withdrew the empty-folder report is taken: nothing below says E1 was seen in the owner's
+send. E1 comes from review 70's reading of the code and its measurement of OneDrive's attributes.
+
+### E1: only a symbolic link, a junction or a mount point is left out
+
+**The rule:** `FileLinks.IsLink(FileSystemInfo)`, new in Core (`Sync/FileLinks.cs`).
+- A reparse point counts as a link only when it has a link target (`LinkTarget` is not null).
+- .NET gives a target for two tags: a symbolic link, and a junction or mount point. It gives null for every other tag:
+  OneDrive's cloud tags, a deduplicated file, an app alias, and so on.
+- When the target cannot be read (an `IOException` or `UnauthorizedAccessException`), the entry counts as a link and
+  is left out. That is the safe side.
+- The pure rule, `IsLink(FileAttributes, string? linkTarget)`, is the seam the tests use.
+
+**Where it is used:** every place that judged by `ReparsePoint`. A grep of `src` finds no other.
+- `FolderSend.Walk`. A new internal overload takes the rule, so that a test can make every entry look as OneDrive's
+  do. Linux cannot make such an entry.
+- `FolderSignals.ListAsync` (the signal messages) and `FolderNeighbors.ListAsync` (the cards). These two matter for a
+  sync place inside OneDrive. If this process sees OneDrive's attribute on those files, every card and signal message
+  there was passed over before, and the direct connection could not be set up through that place. I cannot tell from
+  here whether it sees it: a file kept on the PC may show the tag or not. Either way the rule is now the same.
+- `AppExecutionAlias` reads an alias's reparse data on purpose. It judges nothing by the attribute and is unchanged.
+
+**Places that do not judge by it** (checked; no change):
+- the folder stack: it skips Hidden and System only;
+- a lone file sent directly: it must exist and not be a directory;
+- Send to PC through the sync place: no such check;
+- the grey look for a path that cannot be reached: existence only.
+
+**An online-only OneDrive file**, and what the sender says when reading it fails.
+- The walk only lists entries and reads their sizes. Both come from the directory listing, without opening the file,
+  so the walk fetches nothing.
+- The file is read when it is sent. A normal open asks OneDrive (through Windows' cloud filter) to fetch it, and the
+  send waits for that: the row's progress stands still while it downloads.
+- If the fetch fails (offline, or OneDrive not running), the read fails with Windows' own message. The notice then
+  says `“{folder}”: {path}/{name}: {Windows' message}`, for example *The cloud file provider is not running.* That
+  names the file and Windows' reason, which I think is clear enough. The receiver removes everything of the folder
+  that came, as for any failure.
+- Not tried: there is no OneDrive here.
+
+**Tests:**
+- `FileLinksTests.A_link_is_a_reparse_point_with_a_link_target`, 7 cases of the pure rule:
+  - a OneDrive file, a OneDrive folder, and an online-only file (with Offline and the recall-on-read bit) are no
+    links;
+  - links to a file and to a folder are links;
+  - a target without the attribute is no link.
+- `Plain_files_and_folders_are_no_links_and_links_to_them_are`: real files and folders, symbolic links to them, and a
+  link whose target was deleted. On Windows without the right to make symbolic links it returns early. The CI's totals
+  do not show which way it went there.
+- `On_windows_a_junction_is_a_link_and_another_reparse_point_is_a_file_to_send` (Windows only, so CI only):
+  - it sets a reparse point of a tag that is not Microsoft's (0x1234, with a GUID) on a file with
+    `FSCTL_SET_REPARSE_POINT`, and makes a junction with `mklink /J`;
+  - it checks that the file has `ReparsePoint` with no target and is no link, that the junction is a link, and that
+    the walk lists the tagged file and leaves out the junction;
+  - it fails, rather than returning, when the tag cannot be set, so CI says whether it could be made;
+  - the CI runner is an administrator, so this does not show the case without admin rights. As I read Windows' rules,
+    only a symbolic link's tag needs a privilege; that is not shown;
+  - OneDrive's own tags cannot be set this way (only a sync provider can, through the cloud filter API). Not tried.
+- `FolderTransfersTests.A_folder_whose_every_entry_is_a_reparse_point_without_a_link_target_is_sent_whole`:
+  - the walk is given OneDrive's look for every file and folder; it lists three files over two levels;
+  - a real symbolic link inside is still left out;
+  - over the channel the folder arrives whole, without the link.
+
+### E2: a folder never arrives empty without a word
+
+**The sender** (`PcSends`):
+- `FolderProblem(path, folder)` decides before anything goes:
+  - over a limit: as before;
+  - no files and at least one link left out: the folder is not sent. The problem says *“{0}” has nothing to send (only
+    links inside).*, joined into the failure as the other problems are, and logged.
+- `SentNotice(sent, shownName)` builds the success notice:
+  - its first line is as before, for the lone files and the folders that have files;
+  - then a line for each empty folder that was sent: *The empty folder “{0}” was sent to {1}.*;
+  - then a line for each folder that left links out: *{1} link(s) in “{0}” were not sent.*;
+  - the lines are joined with a line break, as the problems are.
+- A truly empty folder still goes, as you asked.
+
+**The receiver's notice for an empty folder** is unchanged: *The folder “Trip” (0 files) is in the folder
+“Downloads”.* That is true, but say if you want words of its own.
+
+**Strings:** `Computer_OnlyLinks`, `Computer_SentEmptyFolder` and `Computer_LinksNotSent`, in your words in all three
+languages.
+
+**Test:** `DirectServiceTests.A_folder_of_links_only_is_not_sent_and_links_left_out_and_an_empty_folder_are_told`
+(App tests, so Windows CI only). Junctions stand for the links.
+- A folder of only a junction is refused with the problem.
+- A folder with a file and a junction goes; its notice line counts 1 link.
+- An empty folder goes with its own line.
+- The plain notices for one file and for two files are unchanged.
+- Not tested: the whole send with these notices between two PCs. The existing end-to-end test still shows the
+  one-line notice for a file and a folder that has files.
+
+**Docs:** FEATURES (the sender's bullet under folders over the connection) and CHANGELOG (the folder item).
+
+**CI:** I give this commit's result in the next entry (E3's), together with E3's own, since you will build the try
+folder from the commit that has E1–E3.
+
+---
+
 ## 2026-12-11 (225) — The owner's word on plan 49 Q5: no documents
 
 **The owner, in this session on 2026-12-11:** "leave the documents out of plan 49". This answers the question review 68

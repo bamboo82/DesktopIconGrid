@@ -158,10 +158,9 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
             try
             {
                 var folder = await Task.Run(() => FolderSend.Walk(path));
-                if (folder.Over is { } over)
+                if (FolderProblem(path, folder) is { } problem)
                 {
-                    AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\" was not sent: over the limit of {over}");
-                    problems.Add($"{NameOf(path)}: {LimitProblem(over)}");
+                    problems.Add(problem);
                     continue;
                 }
 
@@ -191,7 +190,7 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
         var total = items.Sum(item => item.Size);
         sending.Total += total;
         Changed?.Invoke(this, peerId);
-        var sent = new List<string>();
+        var sent = new List<(string Path, FolderSend? Folder)>();
         try
         {
             foreach (var (path, folder, size) in items)
@@ -233,7 +232,7 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
                 AppLog.Default.Info("Direct", $"{(folder is null ? string.Empty : $"The folder ({folder.Files.Count} files) ")}\"{name}\" to {shownName}: {result.Outcome}{reason}");
                 if (result.Outcome == FileSendOutcome.Sent)
                 {
-                    sent.Add(path);
+                    sent.Add((path, folder));
                 }
                 else if (Problem(result) is { } problem)
                 {
@@ -255,11 +254,52 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
 
         if (sent.Count > 0)
         {
-            var what = sent.Count == 1
-                ? NameOf(sent[0])
-                : string.Format(sent.Any(Directory.Exists) ? Strings.Computer_Items : Strings.Computer_Files, sent.Count);
-            dialogs.Inform(title, string.Format(Strings.Computer_SentDirect, what, shownName));
+            dialogs.Inform(title, SentNotice(sent, shownName));
         }
+    }
+
+    /// <summary>
+    /// Why a walked folder is not sent, logged; null when it goes. Over a limit; or nothing in it but links, which would
+    /// arrive as an empty folder without a word (review 70 E2). A folder with nothing in it at all goes, and its notice
+    /// says it was empty (<see cref="SentNotice"/>).
+    /// </summary>
+    internal static string? FolderProblem(string path, FolderSend folder)
+    {
+        if (folder.Over is { } over)
+        {
+            AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\" was not sent: over the limit of {over}");
+            return $"{NameOf(path)}: {LimitProblem(over)}";
+        }
+
+        if (folder.Files.Count == 0 && folder.Skipped > 0)
+        {
+            AppLog.Default.Info("Direct", $"The folder \"{NameOf(path)}\" was not sent: it holds only links ({folder.Skipped}), which are not sent");
+            return string.Format(Strings.Computer_OnlyLinks, NameOf(path));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// What the notice says of the files and folders sent directly: the ones with files in one line as before; an empty
+    /// folder in a line of its own, so that it is never taken for one whose files went missing; and the links a folder
+    /// left out (review 70 E2).
+    /// </summary>
+    internal static string SentNotice(IReadOnlyList<(string Path, FolderSend? Folder)> sent, string shownName)
+    {
+        var lines = new List<string>();
+        var withFiles = sent.Where(item => item.Folder is not { Files.Count: 0 }).ToList();
+        if (withFiles.Count > 0)
+        {
+            var what = withFiles.Count == 1
+                ? NameOf(withFiles[0].Path)
+                : string.Format(withFiles.Any(item => item.Folder is not null) ? Strings.Computer_Items : Strings.Computer_Files, withFiles.Count);
+            lines.Add(string.Format(Strings.Computer_SentDirect, what, shownName));
+        }
+
+        lines.AddRange(sent.Where(item => item.Folder is { Files.Count: 0 }).Select(item => string.Format(Strings.Computer_SentEmptyFolder, NameOf(item.Path), shownName)));
+        lines.AddRange(sent.Where(item => item.Folder is { Skipped: > 0 }).Select(item => string.Format(Strings.Computer_LinksNotSent, NameOf(item.Path), item.Folder!.Skipped)));
+        return string.Join("\n", lines);
     }
 
     /// <summary>Where each of a folder's files ends in its bytes, in the order they go.</summary>

@@ -62,7 +62,7 @@ public sealed class FolderNeighbors(string syncFolder) : INeighborPlace
         var stamps = new List<NeighborStamp>();
         foreach (var file in new DirectoryInfo(_folder).EnumerateFiles("*.json"))
         {
-            if (NeighborCards.IdOf(file.Name) is { } id && (file.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0)
+            if (NeighborCards.IdOf(file.Name) is { } id && (file.Attributes & FileAttributes.Directory) == 0 && !FileLinks.IsLink(file)) // a link is not read; OneDrive's own files are (review 70 E1)
             {
                 stamps.Add(new NeighborStamp(id, file.FullName, file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero)));
             }

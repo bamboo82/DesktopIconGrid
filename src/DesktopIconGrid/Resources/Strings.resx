@@ -3514,4 +3514,13 @@ The place was not changed; what was copied stays there.</value>
   <data name="Transfers_Hours" xml:space="preserve">
     <value>{0} h {1} min</value>
   </data>
+  <data name="Computer_LinksNotSent" xml:space="preserve">
+    <value>{1} link(s) in “{0}” were not sent.</value>
+  </data>
+  <data name="Computer_OnlyLinks" xml:space="preserve">
+    <value>“{0}” has nothing to send (only links inside).</value>
+  </data>
+  <data name="Computer_SentEmptyFolder" xml:space="preserve">
+    <value>The empty folder “{0}” was sent to {1}.</value>
+  </data>
 </root>

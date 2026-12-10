@@ -3514,4 +3514,13 @@ SHA-256：{3}
   <data name="Transfers_Hours" xml:space="preserve">
     <value>{0} 小时 {1} 分钟</value>
   </data>
+  <data name="Computer_LinksNotSent" xml:space="preserve">
+    <value>“{0}”中有 {1} 个链接未发送。</value>
+  </data>
+  <data name="Computer_OnlyLinks" xml:space="preserve">
+    <value>“{0}”没有可发送的文件（里面只有链接）。</value>
+  </data>
+  <data name="Computer_SentEmptyFolder" xml:space="preserve">
+    <value>已发送空文件夹“{0}”到 {1}。</value>
+  </data>
 </root>

@@ -569,6 +569,36 @@ public sealed class FolderTransfersTests : IDisposable
         Assert.Equal(2, walk.Skipped);
     }
 
+    [Fact]
+    public async Task A_folder_whose_every_entry_is_a_reparse_point_without_a_link_target_is_sent_whole()
+    {
+        // OneDrive marks every file and folder it keeps as a reparse point, none with a link target (review 70 E1);
+        // Linux cannot make one, so the walk is given that look of every entry.
+        static bool AsOneDriveShowsIt(FileSystemInfo entry) => FileLinks.IsLink(entry.Attributes | FileAttributes.ReparsePoint, entry.LinkTarget);
+        var tree = MakeTree("Cloud", ("a.txt", 30), ("Sub/b.bin", 400), ("Sub/Deeper/c.txt", 50));
+        var outside = MakeTree("Elsewhere", ("secret.txt", 5));
+        var linked = true;
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(tree, "Sub", "to-elsewhere"), outside);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            linked = false; // Windows without the right to make links: the files are still walked
+        }
+
+        var walk = FolderSend.Walk(tree, FolderSend.MaxFiles, FolderSend.MaxLevels, FolderInbox.MaxFileSize, FolderSend.MaxSize, AsOneDriveShowsIt);
+
+        Assert.Null(walk.Over);
+        Assert.Equal(["Sub/Deeper/c.txt", "Sub/b.bin", "a.txt"], walk.Files.Select(file => file.Path.Length == 0 ? file.Name : $"{file.Path}/{file.Name}").Order(StringComparer.Ordinal));
+        Assert.Equal(linked ? 1 : 0, walk.Skipped); // a real link is left out still
+
+        var pcs = Connect();
+        Assert.Equal(FileSendOutcome.Sent, (await pcs.Sender.SendFolderAsync(walk, null, CancellationToken.None)).Outcome);
+        Assert.Equal(400, new FileInfo(Path.Combine(pcs.Inbox.Folder, "Cloud", "Sub", "b.bin")).Length);
+        Assert.False(Directory.Exists(Path.Combine(pcs.Inbox.Folder, "Cloud", "Sub", "to-elsewhere")));
+    }
+
     private FolderReceive NewReceive(int files, long size) =>
         new(FileMessages.NewTransfer(), Path.Combine(_root, "admit"), "Admit", files, size, null);
 

@@ -77,7 +77,7 @@ public sealed class FolderSignals(string syncFolder) : ISignalPlace
         var stamps = new List<SignalStamp>();
         foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.json"))
         {
-            if (SignalMessages.NameOf(file.Name) is not null && (file.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0)
+            if (SignalMessages.NameOf(file.Name) is not null && (file.Attributes & FileAttributes.Directory) == 0 && !FileLinks.IsLink(file)) // a link is not read; OneDrive's own files are (review 70 E1)
             {
                 stamps.Add(new SignalStamp(file.Name, file.FullName, file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero)));
             }

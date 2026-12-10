@@ -665,10 +665,16 @@ first line, is cut with `…` at its own size (0.11.0).
   - Folders over the connection (0.20.0 plan 45 WP1, review 64 Q2–Q4; `FolderSend` and `FolderReceive` beside
     `FileTransfers` in Core). A folder goes only directly, and only to a PC whose `hello` says 0.20.0 or later; the
     inbox in the sync place stays files only.
-    - **The sender** walks it on a worker before anything goes: files only; a link or junction inside it is neither
-      followed nor sent (the log counts them); a folder with no files in it is not sent. The limits: 5,000 files, 16
-      folders down, 2 GB a file, 20 GB in all. Over one, nothing is sent and the notice says which (*the folder is over
-      the limit (5,000 files).*). A folder that cannot be read whole is not sent in part.
+    - **The sender** walks it on a worker before anything goes: files only; a link inside it (a symbolic link, a
+      junction or a mount point: a reparse point with a link target) is neither followed nor sent, while any other
+      reparse point, such as the one OneDrive puts on every file and folder it keeps, is walked and sent as what it is
+      (review 70 E1; `FileLinks.IsLink`, which the sync place's cards and signals use too); an empty folder inside it
+      is not made on the other PC. The notice says how many links were left out (*1 link(s) in "Trip" were not
+      sent.*); a folder with nothing but links in it is not sent (*"Trip" has nothing to send (only links inside).*);
+      one with nothing in it at all goes, and the notice says it was empty (*The empty folder "Trip" was sent to
+      Laptop.*) (review 70 E2). The limits: 5,000 files, 16 folders down, 2 GB a file, 20 GB in all. Over one, nothing
+      is sent and the notice says which (*the folder is over the limit (5,000 files).*). A folder that cannot be read
+      whole is not sent in part.
     - **The messages:** `folder` (`transfer`, `name`, `files`, `size`) → `accept` or `refuse`, decided once for the
       whole folder by the file rules, with room for the whole size and the limits again. Then for each file `file` with
       `folder` (the folder's transfer) and `path` (the folders between, `/`-separated), without a hash → the bytes →
