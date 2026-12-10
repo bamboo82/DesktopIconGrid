@@ -127,8 +127,14 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
 - In progress: 0.19.0 "Direct" (plan 44, WP1–WP6: the SIPSorcery link, signalling through the sync place, Online,
   sending to a Computer icon, the setting, what is seen). All six are coded, entries 201–206 (`56a491e`, `1934dda`,
   `06e6813`, `315977d`, `ce128a4`, `eb84f13`); questions for the review wait in 203 (the answerer cannot ask for a try),
-  204 (progress and Cancel, `receiveFiles` or the inbox's rule, a receiving-side cancel) and 205. A word the owner gives
-  in this session goes into the notes and waits for the review session's go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
+  204 (progress and Cancel, `receiveFiles` or the inbox's rule, a receiving-side cancel) and 205; reviews 59–61 are
+  answered in 207–209. Since then also coded, CI green: plan 46 WP1 (`84bfe32`, Settings never writes back over a bar
+  replaced under it, entry 210) and WP2 (`14ae2d8`, `barSize` synced, entry 212); plan 47 (`dc66a60`, the connection's
+  story in the log, *Check connection*, *Retry now*, *Connection log…*, entry 213); plan 50 (`a0c7448`, 設定備份 / 设置备份
+  for the sync copies, entry 214); plan 48 (`ff61fc8`, `b3d41c1`, the `pc-name` tile, entry 215); review 65 (`f39b660`,
+  entry 216). Plan 45's answers are in entry 211; no plan 45 code until the review session says so. A word the owner
+  gives in this session goes into the notes and waits for the review session's go before a release commit. 1.0.0 keeps
+  the installer, code signing and the Windows toast with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
     has NoResize and no resize border, so its edge is its own (no resize cursor; Size, Maximize and Minimize greyed; no
@@ -295,5 +301,9 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
     the name over a picture while see-through; 150 %; English and zh-Hans; the zips;
   - for 0.16.1: an account connected in the line; the line opening by itself around a sign-in; the line in the classic
     look and High Contrast; the docked bar with the lock; Win+arrows and a snap while locked; Alt+Space's menu itself; a
-    bar maximised before locking; Mica or Acrylic on a focused bar; 150 %; English and zh-Hans; the zips.
+    bar maximised before locking; Mica or Acrylic on a focused bar; 150 %; English and zh-Hans; the zips;
+  - for 0.19.0: all of it in the app: two PCs online and a file sent over the channel, the log's story, *Check
+    connection* and *Retry now*, the bar's size arriving from another PC, the PC name tile (one and two lines, a rename,
+    文字外觀…), 設定備份 / 设置备份 in the Sync window (the in-app checks are the review session's, with the owner's bar
+    closed).
 - Nothing is open for the owner from this session.

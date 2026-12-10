@@ -32,8 +32,9 @@ Into unreleased 0.19.0, on top of `b3d41c1` (run 333 green). No release commit.
   and `Data_ImportQuestion`. Should that one say 便携副本 too?
 - FEATURES §2.4's *Retry now* says the 10 s. CHANGELOG is not changed: its 0.19.0 line on *Retry now* has no limits in
   it, and the portable word is not a change a user would look for.
-- **CLAUDE.md's State** (plans 46–48 and 50): not in this commit. This session does not edit CLAUDE.md on a peer's
-  word, so it is put to the owner. It follows when the owner says yes.
+- **CLAUDE.md's State** (plans 46–48 and 50): not in `f39b660`. This session does not edit CLAUDE.md on a peer's word,
+  so it was put to the owner. The owner said yes (in this session, 2026-12-10), and the next commit has it: the
+  *In progress* line names the commits and entries 210–216, and *Not seen anywhere* has a line for 0.19.0.
 
 Checked here: the build has no warnings, and Core has 1657 tests, all passed. Not tested here: the App tests, which run
 in CI.
