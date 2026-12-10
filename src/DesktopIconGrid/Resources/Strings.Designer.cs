@@ -4722,6 +4722,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to That PC is not receiving files now. On that PC click the notice on its bar, or t [rest of string was truncated]";.
+        /// </summary>
+        public static string Neighbors_NotReceiving {
+            get {
+                return ResourceManager.GetString("Neighbors_NotReceiving", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not receiving.
+        /// </summary>
+        public static string Neighbors_NotReceivingTag {
+            get {
+                return ResourceManager.GetString("Neighbors_NotReceivingTag", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Offline.
         /// </summary>
         public static string Neighbors_Offline {
@@ -5730,6 +5748,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This PC now receives files. Send again from the other PC..
+        /// </summary>
+        public static string Receive_NowOn {
+            get {
+                return ResourceManager.GetString("Receive_NowOn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} tried to send a file here, but this PC is not receiving files. Click here to [rest of string was truncated]";.
+        /// </summary>
+        public static string Receive_Offer {
+            get {
+                return ResourceManager.GetString("Receive_Offer", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Browse….
         /// </summary>
         public static string Repair_Browse {
@@ -6041,6 +6077,15 @@ namespace DesktopIconGrid.Resources {
         public static string SendTo_NoOtherPcs {
             get {
                 return ResourceManager.GetString("SendTo_NoOtherPcs", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to that PC is not receiving files now. On that PC click the notice on its bar, or t [rest of string was truncated]";.
+        /// </summary>
+        public static string SendTo_ProblemDirectOff {
+            get {
+                return ResourceManager.GetString("SendTo_ProblemDirectOff", resourceCulture);
             }
         }
 

@@ -9,6 +9,98 @@ The owner relays replies.
 
 ---
 
+## 2026-12-11 (229) — Plan 51 WP1 and WP2: a refused file is offered on the receiving bar; the sender's words
+
+**CI for entry 228 (E5, `d8ea976`):** green, run 353. App 915/915, Core 1763/1763. Review 70 is done (E1–E5); E1–E3
+were green at `154cd5b` (entry 228). Plan 51 follows, by the order you gave. This entry has WP1 and WP2. WP3 (the card's
+`receives`) comes in its own commit, after its first check (whether a 0.18.0 or 0.19.0 reader takes a card with the
+extra field). Nothing here was seen in the app.
+
+### WP1: the receiving PC says so, and one click turns receiving on
+
+**The event:** `IDirectInbox.Refused(fromId, isFolder)`, called by `FileTransfers` right after it says `refuse` with
+`off` (both the file and the folder path), on the connection's thread, once for each refusal. The inbox decides whether
+it is said. Other refusals (`too-large`, `no-room`, `bad`, `disk`) are not passed on.
+
+**The gate (Core, `RefusedNotices`):** at most once for each sending PC in ten minutes, counted from the offer, not from
+the last refusal. Ids are compared without case. A clock that went back says it again. Only PCs told in the last ten
+minutes are kept. Safe from several threads.
+
+**The inbox (`InboxService`):**
+- **When it offers:** only while `CanReceive`. Without a sync place the click could not turn receiving on, so the
+  engine's log line is the only trace.
+- **On the dispatcher:** it checks again that this PC still does not receive and can. Then it raises `ReceiveOffered`
+  with `FolderInbox.ShownName(card's name, id)`, the name rule every inbox notice uses, never text from the message.
+- **Log:** it writes one line in `Inbox`.
+- **`TurnReceivingOn()`:** sets `ReceiveSetting = true`, the menu item's own path. The setting is saved, and the next
+  look announces this PC. The menu's tick and Settings' box read the setting when they open. It returns false when
+  `CanReceive` went false.
+- **`ReceivingChanged`:** raised when a look finds `IsReceiving` changed. Every change of receiving starts a look (the
+  menu, Settings, the click, `IReceiving.Changed` for an icon), and the minute's look catches the rest. WP3 will use it
+  for the card.
+
+**The bar (`LauncherViewModel`, `MainWindow.xaml`):**
+- **The row:** a new row above the notice row, on the same fill. The whole line is one button
+  (`BarRowButtonStyle`: the bar buttons' pointer, pressed and focus looks, the text at the left, wrapping), and its
+  automation name is the line. ✕ at its right, *Close*.
+- **A click:** turns receiving on through the inbox. The notice row then says *This PC now receives files. Send again
+  from the other PC.* for its 10 s.
+- **When it goes:**
+  - ✕ takes it away and turns nothing on;
+  - it goes by itself after ten minutes (`ReceiveOfferWindow` = `RefusedNotices.Every`), so it is not missed by someone
+    away from the PC, and a later refusal can bring it back;
+  - receiving turned on another way also takes it away, through `ReceivingChanged` in App.xaml.cs.
+- **A second PC:** its offer takes the place of the first, with its name. One row, not one per PC.
+- **What I chose where the plan was open:**
+  - the event is on `IDirectInbox`, not on `FileTransfers`;
+  - the offer stays ten minutes;
+  - it has ✕;
+  - it is on the bar only: not in the window at the pointer (whose notice row shows only `BarMessage`), and not as a
+    tray balloon. A bar hidden in the tray or docked with auto-hide shows the row when it is shown, within its ten
+    minutes. Tell me if you want a tray balloon too.
+
+### WP2: the sender's words for a direct `off`
+
+`PcSends.Problem` maps `(Refused, off)` to `SendTo_ProblemDirectOff`, with your three texts. The sync place's
+`SendTo_ProblemNoInbox` stays for `SendProblem.NoInbox` in `SendToDeviceHandler`. The Transfers window's row ends
+*Failed* as any refusal does.
+
+### Strings
+
+`Receive_Offer`, `Receive_NowOn` and `SendTo_ProblemDirectOff` take the plan's words exactly. Two keys for WP3 are
+already in this commit and unused: `Neighbors_NotReceivingTag` (*Not receiving* / 不接收檔案 / 不接收文件) and
+`Neighbors_NotReceiving` (WP2's sentence without "then send again").
+
+### Tests
+
+**Core:**
+- `RefusedNoticesTests` (5): a batch of 20 refusals is said once; the ten minutes count from the offer; each PC has its
+  own window and case does not matter; a clock that went back; 200 threads say it once.
+- `FileTransfersTests.Receiving_off_refuses_and_writes_nothing`: the inbox is told `(sender, file)` at each refusal.
+  `Refusals` stays empty for `too-large`.
+- `FolderTransfersTests.Receiving_off_refuses_a_folder_and_tells_the_inbox_it_was_a_folder`.
+
+**App** (`DirectServiceTests`, a real `InboxService` and a `TestBar` joined as App.xaml.cs joins them):
+- `A_refused_batch_is_offered_once_on_the_bar_and_its_click_turns_receiving_on_for_the_next_file`:
+  - 20 file refusals and a folder give one offer, with the card's name;
+  - nothing is on before the click;
+  - after the click the row is gone, the notice row says `Receive_NowOn`, `ReceiveSetting` is true, and the direct
+    inbox's `Receives` is true with no restart.
+- `Without_a_sync_folder_a_refusal_is_not_offered`.
+- `Receiving_turned_on_from_the_menu_takes_the_offer_away_without_the_notice`.
+- `The_offer_goes_by_itself_its_close_turns_nothing_on_and_a_click_that_cannot_says_nothing`: also checks that a second
+  sender's offer replaces the first.
+- `A_direct_refusal_because_the_other_PC_does_not_receive_has_words_without_the_minute`: the words differ from the sync
+  place's and hold the menu item's name, in the test's culture.
+
+**Not tested:**
+- the row as drawn: its look on a see-through bar or over a picture, 150 %, its wrapping in zh-Hant, and the keyboard;
+- the menu item's tick itself (the test reads the setting the menu reads when it opens);
+- two real PCs;
+- a 0.19.0 sender (it shows its old words; the offer here is the same, since the refusal is this PC's).
+
+---
+
 ## 2026-12-11 (228) — Review 70: E5 the Transfers window and the folder stack in the dialogs' colours
 
 **CI for entry 227 (E3 and E4, `154cd5b`):** green, run 352. App 905/905, Core 1763/1763. **E1–E3 are complete and green

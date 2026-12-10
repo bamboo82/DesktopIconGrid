@@ -387,7 +387,7 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
 
         var known = (result.Outcome, result.Reason) switch
         {
-            (FileSendOutcome.Refused, FileMessages.Off) => Strings.SendTo_ProblemNoInbox,
+            (FileSendOutcome.Refused, FileMessages.Off) => Strings.SendTo_ProblemDirectOff, // the setting counts at once here, no minute to wait (plan 51 WP2)
             (FileSendOutcome.Refused, FileMessages.TooLarge) => Strings.SendTo_ProblemTooLarge,
             (FileSendOutcome.Refused, FileMessages.NoRoom) => Strings.Computer_ProblemNoRoom,
             (FileSendOutcome.Refused, FileMessages.Bad) => Strings.Computer_ProblemBad,

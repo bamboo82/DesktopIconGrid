@@ -3523,4 +3523,19 @@ The place was not changed; what was copied stays there.</value>
   <data name="Computer_SentEmptyFolder" xml:space="preserve">
     <value>The empty folder “{0}” was sent to {1}.</value>
   </data>
+  <data name="Receive_Offer" xml:space="preserve">
+    <value>{0} tried to send a file here, but this PC is not receiving files. Click here to start receiving.</value>
+  </data>
+  <data name="Receive_NowOn" xml:space="preserve">
+    <value>This PC now receives files. Send again from the other PC.</value>
+  </data>
+  <data name="SendTo_ProblemDirectOff" xml:space="preserve">
+    <value>that PC is not receiving files now. On that PC click the notice on its bar, or tick “Receive files from my other PCs” in the menu, then send again.</value>
+  </data>
+  <data name="Neighbors_NotReceivingTag" xml:space="preserve">
+    <value>Not receiving</value>
+  </data>
+  <data name="Neighbors_NotReceiving" xml:space="preserve">
+    <value>That PC is not receiving files now. On that PC click the notice on its bar, or tick “Receive files from my other PCs” in the menu.</value>
+  </data>
 </root>

@@ -320,6 +320,20 @@ public sealed class FolderTransfersTests : IDisposable
     }
 
     [Fact]
+    public async Task Receiving_off_refuses_a_folder_and_tells_the_inbox_it_was_a_folder()
+    {
+        var pcs = Connect();
+        pcs.Inbox.Receives = false;
+
+        var result = await pcs.Sender.SendFolderAsync(FolderSend.Walk(MakeTree("Album", ("a.txt", 3))), null, CancellationToken.None);
+
+        Assert.Equal(new FileSendResult(FileSendOutcome.Refused, FileMessages.Off, FromThere: true), result);
+        Assert.Equal([(Low, true)], pcs.Inbox.Refusals); // plan 51 WP1
+        Assert.Empty(Under(pcs.Inbox.Folder));
+        Assert.True(pcs.High.IsOnline);
+    }
+
+    [Fact]
     public async Task A_close_mid_folder_leaves_nothing()
     {
         var pcs = Connect();

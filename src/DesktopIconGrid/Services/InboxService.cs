@@ -226,6 +226,86 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
 
     bool IDirectInbox.Mark(string path) => MarkAsDownloaded(path);
 
+    /// <summary>Whether a refusal is offered on the bar: once for each sending PC in ten minutes (plan 51 WP1).</summary>
+    private readonly RefusedNotices _refusedNotices = new();
+
+    /// <summary>The clock of <see cref="RefusedNotices"/>; tests give their own.</summary>
+    internal Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// Another PC's file or folder was refused because this PC does not take files now (0.20.0 plan 51 WP1): the bar offers
+    /// to turn receiving on. Raised on the dispatcher's thread with the sender's name from its card (the inbox's own name
+    /// rule, never text from the message), at most once for each sending PC in ten minutes, and only while this PC can
+    /// receive at all and still does not.
+    /// </summary>
+    public event Action<string>? ReceiveOffered;
+
+    /// <summary>
+    /// Raised on the dispatcher's thread when whether this PC takes files (<see cref="IsReceiving"/>) changed, as a look sees
+    /// it: the menu item, Settings, the offer's click, a Send to PC icon added or removed, a sync folder gone (plan 51).
+    /// </summary>
+    public event EventHandler? ReceivingChanged;
+
+    /// <summary>What <see cref="IsReceiving"/> was at the last look; <see langword="null"/> before the first.</summary>
+    private bool? _receivingWas;
+
+    /// <summary>
+    /// A refusal because this PC does not take files now (plan 51 WP1). Without a sync folder the click could not turn
+    /// receiving on, so only the engine's log line says it; else the bar offers it, at most once for each PC in ten
+    /// minutes (a batch of 20 files is 20 refusals). The refused file is not asked for again: the other PC sends it again.
+    /// </summary>
+    void IDirectInbox.Refused(string fromId, bool isFolder)
+    {
+        if (!CanReceive || !_refusedNotices.Tell(fromId, Now()))
+        {
+            return;
+        }
+
+        _dispatcher.InvokeAsync(() =>
+        {
+            if (IsReceiving || !CanReceive)
+            {
+                return; // turned on meanwhile, or the sync folder went
+            }
+
+            var name = FolderInbox.ShownName(NameOfPc?.Invoke(fromId), fromId);
+            AppLog.Default.Info("Inbox", $"{name} tried to send {(isFolder ? "a folder" : "a file")} here while this PC does not receive files; the bar offers to turn receiving on");
+            ReceiveOffered?.Invoke(name);
+        });
+    }
+
+    /// <summary>
+    /// The offer's click (plan 51 WP1): receiving on by the menu item's own path, so its tick, Settings and the inbox follow;
+    /// <see langword="false"/> when it cannot be (the sync folder went since the offer).
+    /// </summary>
+    public bool TurnReceivingOn()
+    {
+        if (!CanReceive)
+        {
+            return false;
+        }
+
+        ReceiveSetting = true;
+        return true;
+    }
+
+    /// <summary>Raises <see cref="ReceivingChanged"/> when a look finds <see cref="IsReceiving"/> other than the last one did.</summary>
+    private void NoteReceiving()
+    {
+        var receiving = IsReceiving;
+        if (_receivingWas == receiving)
+        {
+            return;
+        }
+
+        var first = _receivingWas is null;
+        _receivingWas = receiving;
+        if (!first)
+        {
+            ReceivingChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     /// <summary>How long files that came directly are gathered into one notice per sender, as a look's are (WP1 F1).</summary>
     internal static TimeSpan DirectNoticeQuiet { get; set; } = TimeSpan.FromSeconds(2);
 
@@ -339,6 +419,7 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
     private async void Look()
     {
         RememberSendIcon();
+        NoteReceiving();
         if (_busy)
         {
             _lookAgain = true; // a change while a look runs: looked at again when it ends

@@ -114,6 +114,7 @@ public sealed class FileTransfersTests : IDisposable
         var reply = LastFrom(_highLink);
         Assert.Equal(("refuse", FileMessages.TooLarge), (reply["type"]!.GetValue<string>(), reply["reason"]!.GetValue<string>()));
         Assert.False(Directory.Exists(_inbox.Folder) && Directory.EnumerateFileSystemEntries(_inbox.Folder).Any());
+        Assert.Empty(_inbox.Refusals); // only "this PC does not take files now" is told to the inbox (plan 51 WP1)
     }
 
     [Fact]
@@ -128,6 +129,11 @@ public sealed class FileTransfersTests : IDisposable
         var lines = Lines();
         Assert.Contains($"{FromStudy}: \"a.txt\" (10 bytes) was refused: this PC does not take files now", lines);
         Assert.Contains(lines, line => line.StartsWith($"{ToLaptop}: \"a.txt\": refused there (off): 0 bytes in ", StringComparison.Ordinal));
+        Assert.Equal([(Low, false)], _inbox.Refusals); // the inbox is told who, and that it was a file (plan 51 WP1)
+
+        // Each refusal is told; how often it is said is the inbox's (RefusedNotices).
+        await _sender.SendAsync(MakeFile("b.txt", 10), null, CancellationToken.None);
+        Assert.Equal([(Low, false), (Low, false)], _inbox.Refusals);
     }
 
     [Fact]
@@ -367,5 +373,16 @@ public sealed class FileTransfersTests : IDisposable
         public List<(string Path, int Files, string FromId, bool Marked)> Folders { get; } = [];
 
         void IDirectInbox.DeliveredFolder(string path, int files, string fromId, bool marked, string? fellBackFrom) => Folders.Add((path, files, fromId, marked));
+
+        /// <summary>Each refusal because this PC does not take files now (plan 51 WP1): the sender and whether a folder.</summary>
+        public List<(string FromId, bool IsFolder)> Refusals { get; } = [];
+
+        void IDirectInbox.Refused(string fromId, bool isFolder)
+        {
+            lock (Refusals)
+            {
+                Refusals.Add((fromId, isFolder));
+            }
+        }
     }
 }

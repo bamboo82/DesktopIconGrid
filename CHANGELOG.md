@@ -39,6 +39,17 @@ folders over the direct connection; a small window of what goes and comes.
   at Debug, with a line every 100). Each line names the other PC, so *Connection log…* shows them. Files sent through
   the sync place have a line each too.
 
+- When another PC's file or folder is refused because this PC does not receive files, the bar says so in a row above
+  its icons, with the sender's name: a click there turns *Receive files from my other PCs* on and says to send again
+  from the other PC; ✕ takes it away. At most once for each PC in ten minutes; nothing is turned on without the click,
+  and nothing is offered without a sync place.
+
+### Changed
+
+- When a file sent directly is refused because that PC does not receive files, the notice says to click the notice on
+  that PC's bar or tick *Receive files from my other PCs* there and send again, without "give it a minute", which is
+  the sync place's delay.
+
 ### Fixed
 
 - A file received with the name of a folder already in the receive folder is saved as "name (2)" instead of failing at

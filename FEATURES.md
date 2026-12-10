@@ -665,6 +665,21 @@ first line, is cut with `…` at its own size (0.11.0).
     since 0.20.0, for a folder's deep paths) close the connection. The other PC's `reason` is its own text: only these
     words choose what the sender's notice says; another is told as "could not keep it" and logged at Debug as printable
     ASCII, at most 40 characters (S2). A message type this version does not know is left alone.
+  - A file refused because this PC does not take files (`off`; 0.20.0 plan 51 WP1, WP2). **Here**, besides the log line,
+    the bar offers to turn receiving on, in a row above its notice row: *Laptop tried to send a file here, but this PC is
+    not receiving files. Click here to start receiving.*, the name from the sender's card (the inbox's name rule, never
+    the message's text). A click on the row turns *Receive files from my other PCs* on, by the menu item's own path
+    (its tick, Settings' box and the inbox follow; the next file from that PC is taken at once), and the notice row
+    says *This PC now receives files. Send again from the other PC.* for 10 s; the refused file is not asked for again.
+    ✕ takes the offer away; it goes by itself after ten minutes, and when receiving is turned on another way (the menu,
+    Settings, a Send to PC icon). Nothing is turned on without the click. At most one offer for each sending PC in ten
+    minutes (`RefusedNotices`: a batch of 20 files is 20 refusals and one offer; each keeps its log line); a second
+    PC's offer takes the place of the first's. None without a sync place (the click could not turn receiving on then):
+    the log line only. Folders count as files. **At the sender** the notice's words for it are *that PC is not
+    receiving files now. On that PC click the notice on its bar, or tick “Receive files from my other PCs” in the
+    menu, then send again.*, without the sync place's "give it a minute" (over the connection the setting counts at
+    once); through the sync place the words are as before. A 0.19.0 receiver offers nothing, and the words still name
+    the menu item.
   - Folders over the connection (0.20.0 plan 45 WP1, review 64 Q2–Q4; `FolderSend` and `FolderReceive` beside
     `FileTransfers` in Core). A folder goes only directly, and only to a PC whose `hello` says 0.20.0 or later; the
     inbox in the sync place stays files only.

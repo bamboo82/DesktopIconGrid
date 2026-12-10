@@ -3523,4 +3523,19 @@ SHA-256：{3}
   <data name="Computer_SentEmptyFolder" xml:space="preserve">
     <value>已傳送空資料夾「{0}」到 {1}。</value>
   </data>
+  <data name="Receive_Offer" xml:space="preserve">
+    <value>{0} 想傳送檔案到這台電腦，但這台電腦目前不接收檔案。按一下這裡開始接收。</value>
+  </data>
+  <data name="Receive_NowOn" xml:space="preserve">
+    <value>這台電腦現在會接收檔案。請在另一台電腦再傳送一次。</value>
+  </data>
+  <data name="SendTo_ProblemDirectOff" xml:space="preserve">
+    <value>那部電腦目前不接收檔案。請在那部電腦按一下工具列上出現的通知，或勾選功能表的「接收來自我其他電腦的檔案」，然後再傳送一次。</value>
+  </data>
+  <data name="Neighbors_NotReceivingTag" xml:space="preserve">
+    <value>不接收檔案</value>
+  </data>
+  <data name="Neighbors_NotReceiving" xml:space="preserve">
+    <value>那部電腦目前不接收檔案。請在那部電腦按一下工具列上出現的通知，或勾選功能表的「接收來自我其他電腦的檔案」。</value>
+  </data>
 </root>

@@ -123,6 +123,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         OpenNameTableCommand = new RelayCommand(() => _dialogs.ShowNameTable(this));
         OpenLogViewerCommand = new RelayCommand(() => _dialogs.ShowAppLog());
         UndoRemoveCommand = new RelayCommand(UndoRemove);
+        AcceptReceiveOfferCommand = new RelayCommand(AcceptReceiveOffer);
+        DismissReceiveOfferCommand = new RelayCommand(WithdrawReceiveOffer);
     }
 
     public LauncherModel Model { get; private set; }
@@ -2007,6 +2009,79 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         if (version == _barMessageVersion && BarMessage is not null)
         {
             SetBarMessage(null);
+        }
+    }
+
+    // ----- the offer to receive (0.20.0 plan 51 WP1) -----------------------------------------------------------------
+
+    /// <summary>
+    /// How long the offer stays without a click: as long as no second one would come from that PC (ten minutes); shortened
+    /// by tests.
+    /// </summary>
+    internal static TimeSpan ReceiveOfferWindow { get; set; } = Core.Sync.Direct.RefusedNotices.Every;
+
+    private Func<bool>? _acceptOffer;
+    private int _receiveOfferVersion;
+
+    /// <summary>
+    /// The line of the row that offers to turn receiving on, after another PC's file was refused because this PC does not
+    /// take files now (plan 51 WP1); <see langword="null"/> when there is none. A click on the row turns receiving on.
+    /// </summary>
+    public string? ReceiveOffer { get; private set; }
+
+    public bool HasReceiveOffer => ReceiveOffer is not null;
+
+    public ICommand AcceptReceiveOfferCommand { get; }
+
+    public ICommand DismissReceiveOfferCommand { get; }
+
+    /// <summary>Completes when the current offer has gone by itself (at once when there is none); tests await it.</summary>
+    internal Task ReceiveOfferExpiry { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Offers to turn receiving on for <paramref name="sender"/>'s refused file; <paramref name="turnOn"/> is the inbox's
+    /// own way, which says whether it could. A second offer while one is shown takes its place, with its sender's name.
+    /// </summary>
+    internal void OfferReceiving(string sender, Func<bool> turnOn)
+    {
+        ArgumentNullException.ThrowIfNull(turnOn);
+        _acceptOffer = turnOn;
+        SetReceiveOffer(string.Format(Strings.Receive_Offer, sender));
+    }
+
+    /// <summary>The row's click: receiving on, and the notice row says so for its 10 s.</summary>
+    internal void AcceptReceiveOffer()
+    {
+        var turnOn = _acceptOffer;
+        WithdrawReceiveOffer();
+        if (turnOn?.Invoke() == true)
+        {
+            SetBarMessage(Strings.Receive_NowOn);
+        }
+    }
+
+    /// <summary>Takes the offer away: its ✕, or receiving turned on some other way meanwhile.</summary>
+    internal void WithdrawReceiveOffer()
+    {
+        _acceptOffer = null;
+        SetReceiveOffer(null);
+    }
+
+    private void SetReceiveOffer(string? text)
+    {
+        ReceiveOffer = text;
+        var version = ++_receiveOfferVersion;
+        OnPropertyChanged(nameof(ReceiveOffer));
+        OnPropertyChanged(nameof(HasReceiveOffer));
+        ReceiveOfferExpiry = text is null ? Task.CompletedTask : ExpireReceiveOfferAsync(version);
+    }
+
+    private async Task ExpireReceiveOfferAsync(int version)
+    {
+        await Task.Delay(ReceiveOfferWindow);
+        if (version == _receiveOfferVersion && ReceiveOffer is not null)
+        {
+            WithdrawReceiveOffer();
         }
     }
 

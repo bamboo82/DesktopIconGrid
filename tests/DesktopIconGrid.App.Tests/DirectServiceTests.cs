@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net.Http;
+using DesktopIconGrid.Core;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Core.SpecialIcons;
 using DesktopIconGrid.Core.Sync;
@@ -7,6 +8,7 @@ using DesktopIconGrid.Core.Sync.Direct;
 using DesktopIconGrid.Resources;
 using DesktopIconGrid.Services;
 using DesktopIconGrid.SpecialIcons;
+using DesktopIconGrid.ViewModels;
 
 namespace DesktopIconGrid.App.Tests;
 
@@ -636,6 +638,21 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
+    public void A_direct_refusal_because_the_other_PC_does_not_receive_has_words_without_the_minute()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Plan 51 WP2: over the direct connection the setting counts at once, so the words name the bar's notice and the
+        // menu item and do not ask for a minute; through the sync place the words stay (SendToDeviceHandler's NoInbox).
+        Assert.Equal(Strings.SendTo_ProblemDirectOff, PcSends.Problem(new FileSendResult(FileSendOutcome.Refused, FileMessages.Off, FromThere: true)));
+        Assert.NotEqual(Strings.SendTo_ProblemNoInbox, Strings.SendTo_ProblemDirectOff);
+        Assert.Contains(Strings.Menu_ReceiveFiles.Replace("_", string.Empty, StringComparison.Ordinal), Strings.SendTo_ProblemDirectOff, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_other_PCs_own_text_is_never_shown_and_is_logged_cut()
     {
         if (!OperatingSystem.IsWindows())
@@ -786,6 +803,172 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         Assert.Contains(Lines(aboutHigher).Concat(Lines(aboutLower)), line => line.EndsWith(": the program is closing", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A bar and an inbox as the app joins them (plan 51 WP1, App.xaml.cs): the inbox's offer goes to the bar's row, the
+    /// row's click goes back to the inbox, and receiving turned on another way takes the offer away. Made on the WPF thread.
+    /// </summary>
+    private (InboxService Inbox, TestBar Bar, List<string> Offers) OfferingBar(SyncSettings settings, string sender, string name)
+    {
+        InboxService? inbox = null;
+        TestBar? bar = null;
+        var offers = new List<string>();
+        wpf.Invoke(() =>
+        {
+            bar = new TestBar(Directory.CreateDirectory(Path.Combine(_folder, "bar")).FullName, new LauncherModel());
+            inbox = new InboxService(Sync(settings), _ => { }, System.Windows.Threading.Dispatcher.CurrentDispatcher)
+            {
+                NameOfPc = id => id == sender ? name : null,
+            };
+            var made = inbox;
+            made.ReceiveOffered += who =>
+            {
+                offers.Add(who);
+                bar.ViewModel.OfferReceiving(who, made.TurnReceivingOn);
+            };
+            made.ReceivingChanged += (_, _) =>
+            {
+                if (made.IsReceiving)
+                {
+                    bar.ViewModel.WithdrawReceiveOffer();
+                }
+            };
+            made.Start();
+        });
+        wpf.Settle();
+        return (inbox!, bar!, offers);
+    }
+
+    [Fact]
+    public void A_refused_batch_is_offered_once_on_the_bar_and_its_click_turns_receiving_on_for_the_next_file()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var laptop = new string('e', 32);
+        var (inbox, bar, offers) = OfferingBar(new SyncSettings { SyncFolder = _folder, DeviceId = new string('a', 32), ReceiveFiles = false }, laptop, "Laptop");
+        IDirectInbox direct = inbox;
+        Assert.False(direct.Receives);
+
+        // A batch of 20 files and a folder, refused on the engine's threads (here the test's): one offer, by the card's name.
+        for (var i = 0; i < 20; i++)
+        {
+            direct.Refused(laptop, isFolder: false);
+        }
+
+        direct.Refused(laptop, isFolder: true);
+        wpf.Settle();
+        Assert.Equal(["Laptop"], offers);
+        Assert.True(Holds(() => bar.ViewModel.HasReceiveOffer));
+        Assert.Equal(string.Format(Strings.Receive_Offer, "Laptop"), bar.ViewModel.ReceiveOffer);
+        Assert.False(Holds(() => inbox.ReceiveSetting)); // nothing is turned on without the click
+
+        wpf.Invoke(() => bar.ViewModel.AcceptReceiveOfferCommand.Execute(null));
+        wpf.Settle();
+        Assert.False(Holds(() => bar.ViewModel.HasReceiveOffer));
+        Assert.Equal(Strings.Receive_NowOn, bar.ViewModel.BarMessage); // the notice row, for its 10 s
+        Assert.True(Holds(() => inbox.ReceiveSetting)); // the menu item's tick and Settings' box read this
+        Assert.True(direct.Receives); // the next file from that PC is taken, without a restart
+
+        wpf.Invoke(() =>
+        {
+            inbox.Dispose();
+            bar.Dispose();
+        });
+    }
+
+    [Fact]
+    public void Without_a_sync_folder_a_refusal_is_not_offered()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // The click could not turn receiving on (CanReceive is false), so only the engine's log line says it.
+        var laptop = new string('e', 32);
+        var (inbox, bar, offers) = OfferingBar(new SyncSettings { SyncFolder = null, DeviceId = new string('a', 32), ReceiveFiles = false }, laptop, "Laptop");
+        Assert.False(inbox.CanReceive);
+
+        ((IDirectInbox)inbox).Refused(laptop, isFolder: false);
+        wpf.Settle();
+
+        Assert.Empty(offers);
+        Assert.False(Holds(() => bar.ViewModel.HasReceiveOffer));
+        wpf.Invoke(() =>
+        {
+            inbox.Dispose();
+            bar.Dispose();
+        });
+    }
+
+    [Fact]
+    public void Receiving_turned_on_from_the_menu_takes_the_offer_away_without_the_notice()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var laptop = new string('e', 32);
+        var (inbox, bar, offers) = OfferingBar(new SyncSettings { SyncFolder = _folder, DeviceId = new string('a', 32), ReceiveFiles = false }, laptop, "Laptop");
+        ((IDirectInbox)inbox).Refused(laptop, isFolder: false);
+        wpf.Settle();
+        Assert.True(Holds(() => bar.ViewModel.HasReceiveOffer));
+
+        wpf.Invoke(() => inbox.ReceiveSetting = true); // the menu item's click
+        wpf.Settle();
+
+        Assert.False(Holds(() => bar.ViewModel.HasReceiveOffer));
+        Assert.Null(bar.ViewModel.BarMessage);
+        Assert.Single(offers);
+        wpf.Invoke(() =>
+        {
+            inbox.Dispose();
+            bar.Dispose();
+        });
+    }
+
+    [Fact]
+    public async Task The_offer_goes_by_itself_its_close_turns_nothing_on_and_a_click_that_cannot_says_nothing()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var window = LauncherViewModel.ReceiveOfferWindow;
+        LauncherViewModel.ReceiveOfferWindow = TimeSpan.FromMilliseconds(50);
+        try
+        {
+            using var bar = new TestBar(Directory.CreateDirectory(Path.Combine(_folder, "bar")).FullName, new LauncherModel());
+            var viewModel = bar.ViewModel;
+            Assert.Equal(TimeSpan.FromMinutes(10), Core.Sync.Direct.RefusedNotices.Every);
+            var asked = 0;
+
+            viewModel.OfferReceiving("Laptop", () => ++asked > 0);
+            viewModel.OfferReceiving("Study", () => ++asked > 0); // a second sender's offer takes the place of the first
+            Assert.Equal(string.Format(Strings.Receive_Offer, "Study"), viewModel.ReceiveOffer);
+            await viewModel.ReceiveOfferExpiry;
+            Assert.False(viewModel.HasReceiveOffer);
+
+            viewModel.OfferReceiving("Laptop", () => ++asked > 0);
+            viewModel.DismissReceiveOfferCommand.Execute(null);
+            Assert.False(viewModel.HasReceiveOffer);
+            Assert.Equal(0, asked); // ✕ turns nothing on
+
+            viewModel.OfferReceiving("Laptop", () => false); // the sync folder went since the offer
+            viewModel.AcceptReceiveOfferCommand.Execute(null);
+            Assert.False(viewModel.HasReceiveOffer);
+            Assert.Null(viewModel.BarMessage);
+        }
+        finally
+        {
+            LauncherViewModel.ReceiveOfferWindow = window;
+        }
+    }
+
     private Pc NewPc(string name) => new()
     {
         Settings = new SyncSettings { SyncFolder = _folder, DeviceName = name, DirectConnect = true, StunServer = string.Empty },
@@ -849,6 +1032,10 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
             {
                 Folders.Add((path, files, fromId, marked));
             }
+        }
+
+        void IDirectInbox.Refused(string fromId, bool isFolder)
+        {
         }
     }
 

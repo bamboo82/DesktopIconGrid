@@ -32,6 +32,13 @@ public interface IDirectInbox
     /// notice for it, with its name and its file count; <paramref name="marked"/> when every file was marked.
     /// </summary>
     void DeliveredFolder(string path, int files, string fromId, bool marked, string? fellBackFrom);
+
+    /// <summary>
+    /// A file or folder from <paramref name="fromId"/> was refused because this PC does not take files now
+    /// (<see cref="FileMessages.Off"/>; 0.20.0 plan 51 WP1): the inbox may offer to turn receiving on. Called on the
+    /// connection's thread, once for each refusal; whether and how often it is said is the inbox's (<see cref="RefusedNotices"/>).
+    /// </summary>
+    void Refused(string fromId, bool isFolder);
 }
 
 /// <summary>How a file sent over the channel ended.</summary>
@@ -869,6 +876,7 @@ public sealed class FileTransfers : IDisposable
         {
             Log.Info("Direct", $"{Who}: {TransferLog.Quoted(name)} ({TransferLog.Bytes(size)}) was refused: this PC does not take files now");
             Say("refuse", transfer!, FileMessages.Off);
+            _inbox?.Refused(PeerId, isFolder: false);
             return;
         }
 
@@ -1144,6 +1152,7 @@ public sealed class FileTransfers : IDisposable
         {
             Log.Info("Direct", $"{Who}: the folder {TransferLog.Quoted(name)} ({files} files, {TransferLog.Bytes(size)}) was refused: this PC does not take files now");
             Say("refuse", transfer!, FileMessages.Off);
+            _inbox?.Refused(PeerId, isFolder: true);
             return;
         }
 

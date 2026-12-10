@@ -412,6 +412,18 @@ public partial class App : Application
         // Only an icon added or saved on this PC counts (its local mark); one that came with a synced bar does not.
         _inbox.HasSendIcon = () => viewModel.Model.SpecialIconsOf(SpecialIconKinds.SendToDevice).Any(icon => trust.IsApproved(FolderInbox.IconMark(icon.Id)));
 
+        // 0.20.0 plan 51 WP1: a file refused because this PC does not receive is offered on the bar, and a click turns
+        // receiving on; receiving turned on some other way takes the offer away.
+        var inbox = _inbox;
+        inbox.ReceiveOffered += sender => viewModel.OfferReceiving(sender, inbox.TurnReceivingOn);
+        inbox.ReceivingChanged += (_, _) =>
+        {
+            if (inbox.IsReceiving)
+            {
+                viewModel.WithdrawReceiveOffer();
+            }
+        };
+
         // 0.14.0 WP5, A3: Settings' Send to PC tab (this PC's name, receiving, the receive folder), and icons that follow a renamed PC.
         _inbox.HasSendTargets = viewModel.HasSendTargets;
         _inbox.FollowNames = viewModel.FollowDeviceNames;

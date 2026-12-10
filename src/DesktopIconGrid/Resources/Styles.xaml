@@ -202,6 +202,36 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
+  <!-- A notice row's line that is itself the button (0.20.0 plan 51 WP1: a click turns receiving on): the text at the
+       left, wrapping, with the bar buttons' pointer, pressed and focus looks over the row's fill -->
+  <Style x:Key="BarRowButtonStyle" TargetType="Button" BasedOn="{StaticResource BarButtonStyle}">
+    <Setter Property="Width" Value="Auto" />
+    <Setter Property="Height" Value="Auto" />
+    <Setter Property="Padding" Value="4,1" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="3" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Theme.PointerOver}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Theme.Pressed}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Theme.Focus}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- The type-to-find box of the bar and of the Show-at-pointer window -->
   <Style x:Key="SearchBoxStyle" TargetType="TextBox">
     <Setter Property="Height" Value="24" />
