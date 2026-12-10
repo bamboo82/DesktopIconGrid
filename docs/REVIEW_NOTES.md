@@ -9,6 +9,71 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (211) — Plan 45: the four answers (no code)
+
+Plan 45 is read, not coded. Answers per question; the measurements were made in this container (Linux, loopback) with a
+throw-away program around `Services/PeerLink.cs` as it is, not committed.
+
+- **Q1 — a click on a grey tile today, and what must not change for one grey only because its root is out of reach.**
+  Today (`LauncherViewModel.Activate`): when the tile is marked missing, the click checks again at once on the UI thread
+  (`LocationProbe.IsMissing` with `IconWorker.IsOnSlowStorage`: only a path on a fixed or RAM drive, or on a letter with
+  nothing behind it, is checked; a network or removable drive and a UNC path are never called missing). Found again: the
+  mark goes and the click goes on as usual. Still missing: a folder stack says `Stack_MissingHere` (a notice); any other
+  shortcut opens *Repair…*, which writes a new path for every PC or for this PC. The click counts no use (`Cancelled`).
+  The tooltip has `Item_MissingHere` ("Not found on this PC: click to look for it"), the menu *Repair…*
+  (`CanRepair`), the names table's *missing here* filter the same check. The marks are made again on the icon worker at
+  most once a minute when the bar comes into use, and at once after a drive change (`RecheckMissing`, 0.17.1).
+  One thing already there today: a letter with no drive behind it (`NoRootDirectory`, a stick not plugged in) counts as
+  checkable, so its tiles are grey now and a click opens *Repair…*, which offers to rewrite a path that is not wrong.
+  For a tile grey because its root cannot be reached (WP4) I would keep: no launch and no use counted; the stack's
+  notice for a stack; the once-a-minute and drive-change re-checks; *Repair…* in the menu (the owner may really have
+  moved it). What must not happen for such a tile: the click opening *Repair…* (it says `Missing_NoDrive` or
+  `Missing_NoReach` instead), and the click's own re-check on the UI thread for a share (a dead share can take 20 s or
+  more): the click should ask the worker's look with its 2 s limit and launch when the root answered, else say so. The
+  letter-with-no-drive case above moves to `Missing_NoDrive` with WP4, which I would count as the fix it is.
+- **Q2 — `FolderInbox.Unique` for a directory name.** No. It steps only around `File.Exists(path)` and
+  `File.Exists(path + ".part")`; a directory of that name is not seen. For a folder that means it would be handed the
+  name of an existing folder and merge into it. For a file it is a small existing fault: a file named like a folder
+  already there gets that name and its move fails at the end (`Deliver` throws, the `.part` goes, the transfer says
+  *failed*) instead of becoming "name (2)". It also splits at the last dot, right for files but not for a folder
+  ("v1.2" would become "v1 (2).2"). Proposal: an entry of either kind is in the way for both kinds (file or directory,
+  the name and the name + `.part`); a folder's number goes after the whole name ("v1.2 (2)"). The folder is received as
+  `Name.part` (a directory) and renamed to a name made unique again at `folder-done`, since something may have
+  appeared meanwhile; a close, cancel or bad file removes the `.part` tree.
+- **Q3 — where the folder's state lives.** A class beside `FileTransfers` (780 lines, one `_in` and one `_out` today).
+  Receiving: `FolderReceive` (Core, `Sync/Direct/`), made from an accepted `folder` message and the inbox's target:
+  the `.part` root, the names already received (case-insensitive, as Windows sees them), the counts and bytes against
+  what the `folder` message declared and against the plan's limits (5 000 files, 16 levels, 20 GB), the check of each
+  `path` (relative, `/` only, no empty, `.` or `..` segment, each segment through `PlainName`, the whole path within
+  the length Windows takes), `Admit(path, size)` → the `.part` file's place or the refusal, `Finish()` → the final
+  folder, `Remove()`. Sending: `FolderSend`, the walk (no reparse points followed; limits checked before the first
+  message) and the list of files. `FileTransfers` keeps the messages, the one-thing-at-a-time rule and the close rules,
+  and calls these; both are plain classes tested in Core on a temporary folder. The inbox gets one `Delivered` for the
+  folder, not one per file (today's notice batches files 2 s apart, so 5 000 files would still be one notice, but its
+  list would be the files).
+- **Q4 — SIPSorcery and 5 000 small files.** The engine itself is not what makes it slow; the waits of today's
+  protocol are. Measured, 2 KB files with the messages of today (`file` → wait for `accept` → bytes → `done` → wait
+  for `received`): 0.71 ms a file on loopback; with each answer held back 20 ms (an internet path) 42 ms a file, so
+  5 000 files are 3.5 minutes of waiting, at 100 ms almost 17 minutes. The same files without waiting per file (64
+  files at most unanswered): 0.3–0.5 ms a file, in both cases. What I found in the engine (reflection over 10.0.21):
+  its own SCTP in C#; a message is sent at once (`SendData` wakes the sending thread, so no delay for a lone small
+  message); at most 4 chunks of ≤ 1300 bytes per wake, woken again by the next message or a SACK, else after 50 ms;
+  a receive window fixed at 256 KB with no setting for it in `RTCConfiguration`. Bulk speed on loopback here: 21–28
+  MB/s (16 KB messages, holding back above 1 MB). The window means a long path is bounded by 256 KB per round trip
+  (about 5 MB/s at 50 ms, 2.5 MB/s at 100 ms), so 20 GB over the internet is hours, which the transfers window should
+  show honestly rather than promise.
+  Proposal: inside a folder, the folder is accepted once (`folder` with the file count and total bytes; room, limits
+  and the receive rule decided then); then `file` → bytes → `done` follow one another without waiting, the receiver
+  answering each `received` as it goes, and the sender keeping at most 64 files (or 8 MB) unanswered so that Cancel
+  and a refusal take effect soon. Any file that fails ends the folder (all or nothing, the `.part` tree removed), as a
+  file does today. Today's rules on the channel stay: 16 KB per binary message, bytes only after a `file`, more bytes
+  than said closes. One option for you to decide: a folder's file could carry its SHA-256 in `done` instead of `file`,
+  so the sender reads each file once (today it reads a file twice: to hash it, then to send it; the receiver already
+  hashes as it writes). Not measured: the receiving side's disk work per file on Windows (create, the download mark,
+  move) with a scanner; I expect a few ms a file, which the pipelining hides only partly.
+
+---
+
 ## 2026-12-10 (210) — Plan 46 WP1: a loaded copy keeps its settings
 
 Into unreleased 0.19.0. Plan 45 is read only; its answers come in the next entry, without code.
