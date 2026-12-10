@@ -232,6 +232,43 @@ public partial class App : Application
             _direct.Nudge(); // the sync place may be another now
         };
         dialogs.Neighbors = _neighbors; // Settings' map (WP2)
+
+        // This PC's name tile (0.19.0 plan 48): this PC's own name and id, its card's addresses while it shares one, how many
+        // PCs are online while the direct connection works; a click opens Settings on the name once the bar is made.
+        LauncherViewModel? bar = null;
+        IReadOnlyList<string> pcAddresses = [];
+        var pcNames = new PcNameHandler(
+            () => new ThisPcFacts(
+                syncService.Settings.DeviceName,
+                syncService.Settings.DeviceId,
+                syncService.Settings.ShareNeighbors ? pcAddresses : null,
+                _neighbors.DirectIsOn ? _neighbors.Cards.Count(card => _neighbors.IsOnline(card.Id)) : null),
+            () => bar?.OpenSettings(SettingsStart.PcName),
+            name =>
+            {
+                try
+                {
+                    Clipboard.SetText(name);
+                }
+                catch (System.Runtime.InteropServices.ExternalException)
+                {
+                    // another program holds the clipboard: nothing is copied, as anywhere else in the program
+                }
+            });
+        async void RefreshPcNames()
+        {
+            pcNames.Refresh(); // the name at once
+            try
+            {
+                pcAddresses = (await _neighbors.ThisPcAsync()).Addresses; // the addresses on a worker, then the tooltip again
+                pcNames.Refresh();
+            }
+            catch (Exception ex) when (ex is System.Net.NetworkInformation.NetworkInformationException or InvalidOperationException)
+            {
+                AppLog.Default.Debug("Neighbors", $"This PC's addresses could not be read for its name tile: {ex.Message}");
+            }
+        }
+
         var specialIcons = new SpecialIconRegistry([
             new CpuUsageHandler(_monitor, owner),
             new DiskUsageHandler(_monitor, owner),
@@ -244,6 +281,7 @@ public partial class App : Application
             new SoundReplayerHandler(owner, AppPaths.SoundsDirectory, Dispatcher),
             new SendToDeviceHandler(_inbox, dialogs, owner, Path.Combine(cacheDirectory, "pasted"), trust),
             new ClockTileHandler(dialogs.Show, owner, Dispatcher), // a timer's phases are notices that show the bar
+            pcNames, // after the clock in the menu (0.19.0 plan 48)
             new CommandTileHandler(trust, owner, Dispatcher),
             new VoiceHandler(() => (MainWindow as MainWindow)?.ListenForVoice(), () => (MainWindow as MainWindow)?.VoiceLanguageInUse),
             new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner, computerSends, dialogs.ShowConnectionLog), // added from the Neighbors map only (0.18.0 plan 42 WP3)
@@ -263,6 +301,15 @@ public partial class App : Application
             trust: trust,
             workspacePositions: new WorkspacePositions(Path.Combine(AppPaths.DataDirectory, WorkspacePositions.FileName)));
         viewModel.IconScale = ScreenGeometry.HighestScale(); // before the first icons load, which wait for the dispatcher (0.15.0 WP8)
+        bar = viewModel;
+
+        // This PC's name tile follows a rename at once (Settings or the Sync window save the name), the cards (its own
+        // addresses), the PCs online, and the bar's font (0.19.0 plan 48).
+        syncService.SettingsSaved += (_, _) => Dispatcher.BeginInvoke(RefreshPcNames);
+        _neighbors.CardsChanged += (_, _) => RefreshPcNames();
+        _neighbors.OnlineChanged += (_, _) => pcNames.Refresh();
+        viewModel.SettingsChanged += (_, _) => pcNames.Refresh();
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, RefreshPcNames);
         viewModel.UseLocalSettings(new LocalSettingsStore(Path.Combine(AppPaths.DataDirectory, LocalSettings.FileName))); // before the window registers hotkeys
         var usage = new UsageLog(Path.Combine(AppPaths.DataDirectory, UsageLog.FileName)); // this PC's own: never synced (0.12.0 WP4)
         usage.Load();

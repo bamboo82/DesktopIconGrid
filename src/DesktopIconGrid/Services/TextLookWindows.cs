@@ -54,7 +54,8 @@ public static class TextLookWindows
         var parts = new WidgetLookParts(
             TextIconViewModel.ForWidget(request.Name, request.Sample, request.Look, request.Defaults),
             TextIconViewModel.ForWidgetName(request.Name, request.NameLook, request.NameDefaults),
-            request.IsClock);
+            request.IsClock,
+            request.ValuePart);
         var window = new TextIconWindow { DataContext = parts.Value, Parts = parts, Owner = owner };
         return window.ShowDialog() == true ? parts.ToAnswer() : null;
     }

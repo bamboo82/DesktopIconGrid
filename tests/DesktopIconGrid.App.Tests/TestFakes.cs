@@ -40,11 +40,15 @@ internal sealed class RecordingDialogs : IDialogService
     /// <summary>What "the user" saves in Settings; <see langword="null"/> cancels.</summary>
     public Func<LauncherSettings, LocalSettings, SettingsResult?> SettingsAnswer { get; set; } = (_, _) => null;
 
-    public SettingsResult? ShowSettings(LauncherSettings current, LocalSettings local, LauncherViewModel? names = null)
+    public SettingsResult? ShowSettings(LauncherSettings current, LocalSettings local, LauncherViewModel? names = null, SettingsStart start = SettingsStart.Default)
     {
         NamesForSettings = names;
+        SettingsStarts.Add(start);
         return SettingsAnswer(current, local);
     }
+
+    /// <summary>Where each Settings asked for opened (0.19.0 plan 48).</summary>
+    public List<SettingsStart> SettingsStarts { get; } = [];
 
     /// <summary>The bar whose names table Settings' Voice tab would open (0.17.0 plan 41 WP6).</summary>
     public LauncherViewModel? NamesForSettings { get; private set; }
@@ -161,10 +165,14 @@ internal sealed class RecordingDialogs : IDialogService
     /// <summary>The name's look and defaults it was opened with, and whether the widget is the clock (0.16.0 WP4).</summary>
     public (TextLook? NameLook, TextLookDefaults NameDefaults, bool IsClock)? OfferedNameLook { get; private set; }
 
+    /// <summary>The value part's own word the window was opened with: 電腦名稱 for This PC's name (0.19.0 plan 48).</summary>
+    public string? OfferedValuePart { get; private set; }
+
     public LookAnswer? EditTextLook(WidgetLookRequest request)
     {
         OfferedLook = (request.Name, request.Sample, request.Look, request.Defaults);
         OfferedNameLook = (request.NameLook, request.NameDefaults, request.IsClock);
+        OfferedValuePart = request.ValuePart;
         return LookAnswer;
     }
 

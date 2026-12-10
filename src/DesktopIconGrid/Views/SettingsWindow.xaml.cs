@@ -46,6 +46,32 @@ public partial class SettingsWindow : Window
         // The picture's row follows a fetch of it through sync while the window is open (0.15.0 WP5b).
         PictureTransfers.StateChanged += OnPictureTransfer;
         Closed += (_, _) => PictureTransfers.StateChanged -= OnPictureTransfer;
+        Loaded += (_, _) =>
+        {
+            if (Start == SettingsStart.PcName)
+            {
+                ShowPcName();
+            }
+        };
+    }
+
+    /// <summary>Where the window opens (0.19.0 plan 48): This PC's name tile opens it on the name.</summary>
+    public SettingsStart Start { get; init; }
+
+    /// <summary>
+    /// 傳送到電腦/同步 with this PC's name focused and its text selected, so typing replaces it (0.19.0 plan 48 P7): where a click
+    /// on This PC's name tile leads.
+    /// </summary>
+    internal void ShowPcName()
+    {
+        Tabs.SelectedIndex = PageList.ToList().IndexOf(SendToPage);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            PcNameBox.BringIntoView();
+            PcNameBox.Focus();
+            Keyboard.Focus(PcNameBox);
+            PcNameBox.SelectAll();
+        });
     }
 
     /// <summary>

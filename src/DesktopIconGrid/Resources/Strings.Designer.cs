@@ -195,6 +195,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This PC's name.
+        /// </summary>
+        public static string Add_PcName {
+            get {
+                return ResourceManager.GetString("Add_PcName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This PC.
+        /// </summary>
+        public static string Add_PcNameCaption {
+            get {
+                return ResourceManager.GetString("Add_PcNameCaption", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to This layout was saved by a newer version of Desktop Icon Grid. Items this versio [rest of string was truncated]";.
         /// </summary>
         public static string App_LayoutNewer {
@@ -4718,6 +4736,42 @@ namespace DesktopIconGrid.Resources {
         public static string Paste_TextTitle {
             get {
                 return ResourceManager.GetString("Paste_TextTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Copy name.
+        /// </summary>
+        public static string PcName_Copy {
+            get {
+                return ResourceManager.GetString("PcName_Copy", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Shows this PC's name, so a bar synced to several PCs says which one it is on. A [rest of string was truncated]";.
+        /// </summary>
+        public static string PcName_Desc {
+            get {
+                return ResourceManager.GetString("PcName_Desc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to ID {0}….
+        /// </summary>
+        public static string PcName_Id {
+            get {
+                return ResourceManager.GetString("PcName_Id", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} online.
+        /// </summary>
+        public static string PcName_Online {
+            get {
+                return ResourceManager.GetString("PcName_Online", resourceCulture);
             }
         }
 
@@ -9344,6 +9398,15 @@ namespace DesktopIconGrid.Resources {
         public static string TextLook_PartsName {
             get {
                 return ResourceManager.GetString("TextLook_PartsName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to PC name.
+        /// </summary>
+        public static string TextLook_PcName {
+            get {
+                return ResourceManager.GetString("TextLook_PcName", resourceCulture);
             }
         }
 

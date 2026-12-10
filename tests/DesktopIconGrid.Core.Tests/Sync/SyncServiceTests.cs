@@ -120,6 +120,27 @@ public class SyncServiceTests
         public Task DeleteAsync(string fileId, CancellationToken cancellationToken) => Inner.DeleteAsync(fileId, cancellationToken);
     }
 
+    [Fact]
+    public void Saving_the_settings_says_so_after_they_are_written_so_This_PCs_name_tile_follows_a_rename()
+    {
+        // 0.19.0 plan 48: Settings' 傳送到電腦/同步 tab and the Sync window both save the name through SaveSettings.
+        var (service, _) = HeldService();
+        var order = new List<string>();
+        var written = new SyncService(
+            new GoogleAuthorization(new HttpClient(new FakeHttpHandler()), new InMemoryTokenStore(), () => new OAuthClientCredentials("id", "secret")),
+            new HeldDrive(),
+            service.Settings,
+            () => order.Add("written:" + service.Settings.DeviceName),
+            "0.19.0",
+            () => Now);
+        written.SettingsSaved += (_, _) => order.Add("saved:" + written.Settings.DeviceName);
+
+        written.Settings.DeviceName = "Study";
+        written.SaveSettings();
+
+        Assert.Equal(["written:Study", "saved:Study"], order);
+    }
+
     private static (SyncService Service, HeldDrive Drive) HeldService()
     {
         var store = new InMemoryTokenStore { Token = new OAuthToken("at", "rt", Now.AddHours(1), null) };

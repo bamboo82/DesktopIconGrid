@@ -6,8 +6,8 @@ using DesktopIconGrid.Services;
 namespace DesktopIconGrid.ViewModels;
 
 /// <summary>
-/// The two parts of a widget's 文字外觀… (0.16.0 WP4, the owner's request): its value (時間 for the clock, 數值 for the
-/// others) and its name, each a look of its own edited with the same controls in the text icon window, which shows one
+/// The two parts of a widget's 文字外觀… (0.16.0 WP4, the owner's request): its value (時間 for the clock, 電腦名稱 for This
+/// PC's name since 0.19.0, 數值 for the others) and its name, each a look of its own edited with the same controls in the text icon window, which shows one
 /// part at a time (a two-button choice at its top). Switching keeps what was changed in the other part; OK saves both,
 /// Cancel neither; a reset in one part leaves the other.
 /// </summary>
@@ -15,13 +15,14 @@ public sealed class WidgetLookParts : ObservableObject
 {
     private TextIconViewModel _current;
 
-    public WidgetLookParts(TextIconViewModel value, TextIconViewModel name, bool isClock)
+    /// <param name="valuePart">The value part's own word (This PC's name: 電腦名稱, plan 48 P4); <see langword="null"/> for 時間 or 數值.</param>
+    public WidgetLookParts(TextIconViewModel value, TextIconViewModel name, bool isClock, string? valuePart = null)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(name);
         Value = value;
         Name = name;
-        ValuePartLabel = isClock ? Strings.TextLook_PartTime : Strings.TextLook_PartValue;
+        ValuePartLabel = valuePart ?? (isClock ? Strings.TextLook_PartTime : Strings.TextLook_PartValue);
         _current = value;
         value.PropertyChanged += OnPartChanged;
         name.PropertyChanged += OnPartChanged;
@@ -33,7 +34,7 @@ public sealed class WidgetLookParts : ObservableObject
     /// <summary>The name's part.</summary>
     public TextIconViewModel Name { get; }
 
-    /// <summary>The value part's button: 時間 for the clock, 數值 for the others.</summary>
+    /// <summary>The value part's button: 時間 for the clock, 電腦名稱 for This PC's name, 數值 for the others.</summary>
     public string ValuePartLabel { get; }
 
     /// <summary>The name part's button: 名稱.</summary>

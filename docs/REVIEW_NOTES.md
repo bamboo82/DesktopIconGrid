@@ -9,6 +9,75 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (215) — Plan 48: This PC's name as a tile; plan 50's measurements
+
+Into unreleased 0.19.0. Plan 47 (`dc66a60`, run 330) and plan 50 (`a0c7448`, run 331) are green in CI, App tests
+included.
+
+**Plan 50, measured (R5).** `SyncCopyWordTests` in run 331, both Chinese, 100 % and 150 %, the four places with every
+expander open: every text with 設定備份 / 设置备份 is on one line except `Sync_FolderHint`, which is two lines in all
+of them. It was two lines with 副本 too: it is about 70 characters in a 584-unit column. The headings 設定備份 and
+設定備份存放位置 are on one line. Nothing was widened. 150 % lays out as 100 % does (the dialog is scaled whole: 589 against
+584 units wide), so no row wraps there that does not wrap at 100 %. `DialogFitTests` passed unchanged.
+
+**Plan 48, per id:**
+- **P1:** `SpecialIconKinds.PcName = "pc-name"`; `PcNameHandler`, registered right after the clock, so the menu lists
+  *This PC's name* after *Clock*. No settings, any number of them.
+- **P2:** the name through `FolderInbox.ShownName`, the one-name rule: control and format characters dropped, cut at 64,
+  the id's start when empty. `ComputerSends.Printable`, the other `Printable`, keeps printable ASCII only and would
+  drop a Chinese name, so it is not used. The item stores neither name nor id (tested on its JSON). Every PC draws its
+  own from `ThisPcFacts`. A rename shows at once: `SyncService.SaveSettings` now raises `SettingsSaved` after writing,
+  and both renames (Settings' tab and the Sync window) go through it. The handler also redraws when the cards are read,
+  when a PC comes online or goes, and when the bar's settings change (its font).
+- **P3:** Core `PcNameFit.Choose(name, widthAtOne, start, tileWidth)`, a pure function. The room is 100 − 2 × 6 = 88. One
+  line from the start size, made smaller to fit, down to 16. Below that, two lines at the break whose longer line is
+  shortest: a space (dropped), after a hyphen (kept on the first line), or between a CJK and a Latin run. With none of
+  those, the middle by text elements. Each line is as large as fits up to the start and never below 16, and a line
+  still too wide is `Cut` and ends in "…". A look smaller than 16 sets that floor instead, so it is not broken for being
+  small. The tile template has a fourth form beside ring, bar and number (`IsName`): the lines in a `Viewbox` at most 88
+  wide that only shrinks, so a few units of glyph rounding make the box that little smaller instead of cutting a line.
+  Only a `Cut` line gets a `MaxWidth` and the ellipsis. Text is the theme's colour, semi-bold, with `Theme.GaugeTextEdge`
+  as the ring's value has, and a look's colour edged as the widgets' are. The caption inside the tile shows as the
+  number's does (from 40 px with names off). **Tile colour:** special icons' Properties has none, so the widgets' tile
+  colour is the plate in 文字外觀… (`tileColor`), with the text by the contrast rule. There is none by default.
+- **P4:** 文字外觀… is in the menu (`HasTextLook`). Its value part is called 電腦名稱 (`WidgetLookRequest.ValuePart`, new
+  and optional; the clock still says 時間, the others 數值) and opens from the name at 34, semi-bold. `textLook`,
+  `nameLook` and `offsetY` apply. A size set there is where the fitting starts, and shrinking still applies (tested
+  at 20 and 200).
+- **P5:** a new one is named `Add_PcNameCaption` (This PC / 這台電腦 / 这台电脑) and renamed like any item.
+- **P6:** the tooltip under the caption: the name; `ID 01234567…` (`PcName_Id`; zh-Hant and zh-Hans say ID too, as 資料夾
+  ID does); the addresses as this PC's card would list them now (`ThisPcAsync`, read on a worker), left out while
+  *Show this PC…* is off; with the direct connection working, `PcName_Online`. The count is the cards whose PCs are
+  online.
+- **P7:** a click or Enter calls `OpenSettings(SettingsStart.PcName)`. `SettingsStart` is a new optional parameter of
+  `ShowSettings`. Settings opens on 傳送到電腦/同步 with `PcNameBox` focused and all its text selected. *Copy name* copies
+  the shown name; another program holding the clipboard copies nothing, as elsewhere. **Order:** *Copy name* is where a
+  special icon's own entries go (above *Remove*), and 文字外觀… stays where every widget has it (above *Properties*).
+  Moving both to the top for one kind would split the menu's pattern. Say if you want them first anyway. Properties
+  does nothing (as the Voice icon's).
+- **P8:** the window at the pointer uses the same tile template, so it draws the same. Voice (every special icon but
+  Voice's own) and type-to-find know it by its caption; what they start goes through the same `Activate`, so they open
+  Settings. **Before 0.19.0** (read from `v0.18.0`): the kind is unknown, so `UnknownSpecialIconHandler`. With no gauge,
+  `DrawnTextIcon` falls to the item's own text icon, so 0.18.0 draws the PC symbol under 這台電腦, not the placeholder.
+  The tooltip and a click say *This icon needs a newer version of Desktop Icon Grid.*, and there is no 文字外觀… or
+  Properties. On save the item is written as read: its kind, name, text icon and both looks are properties 0.18.0 knows.
+- **P9:** the add menu has no icons for any kind, so none was added there. E977 is the stand-in for older versions:
+  `BuiltInTextIcons.PcName` is stored in a new item, and `BuiltInTextIcons.IsStandIn` keeps this version from drawing
+  it (the gauge shows). A text icon chosen in any other way is drawn as on any widget. No drawn icon is needed.
+- **Tests:** Core `PcNameFitTests` (one line at 34, shrinking to 16, a space, a hyphen, a CJK/Latin boundary choosing
+  the more even break, several spaces, the middle and a surrogate pair kept whole, the floor and the cut, one
+  character, a look's size both ways and under 16, empty, CJK and Latin told apart, the stand-in) and a `SyncService`
+  test (written, then `SettingsSaved`). App `PcNameTileTests`: the tile in a real grid (the name in the theme colour at
+  34 semi-bold, a rename at once, `DESKTOP-7H3K2QF` on two lines at the hyphen within 88, the stand-in not drawn); one
+  item on two PCs with different names and id lines, its JSON without either; the tooltip's lines; click and
+  `Activate` opening Settings at `PcName`, *Copy name*; Settings opened that way on the tab with the name focused and
+  selected, and opened otherwise on the first tab; 文字外觀… with 電腦名稱, 34 semi-bold, and a size of 20 and of 200.
+- **Not tested here:** App tests run in CI only. Not seen on a screen: the two-line drawing at real icon sizes, the
+  caption inside the tile, the edge over a picture, the twin, voice, the copy, and a 0.18.0 copy opening a bar with
+  the tile (described from its code above).
+
+---
+
 ## 2026-12-10 (214) — Plan 50: 設定備份 / 设置备份 for the sync copies
 
 Into unreleased 0.19.0, after plan 47 (`dc66a60`). Plan 48 comes next.

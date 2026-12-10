@@ -30,6 +30,23 @@ public static class LookFonts
     }
 
     /// <summary>
+    /// How wide <paramref name="text"/> is at size 1 in <paramref name="family"/> and <paramref name="weight"/> (measured at
+    /// 100 for its precision): what This PC's name is fitted with (0.19.0 plan 48, <c>PcNameFit</c>).
+    /// </summary>
+    public static double WidthAtOne(string text, FontFamily family, FontWeight weight)
+    {
+        ArgumentNullException.ThrowIfNull(family);
+        if (string.IsNullOrEmpty(text))
+        {
+            return 0;
+        }
+
+        var typeface = new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal);
+        var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, 100, Brushes.Black, 1.0);
+        return formatted.WidthIncludingTrailingWhitespace / 100;
+    }
+
+    /// <summary>
     /// The largest size up to <paramref name="size"/> at which <paramref name="text"/> is at most <paramref name="width"/>
     /// wide in <paramref name="family"/> and <paramref name="weight"/>: a size too large for where it is drawn is made
     /// smaller rather than cut at the sides.

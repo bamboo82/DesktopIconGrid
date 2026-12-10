@@ -13,9 +13,11 @@ public interface IDialogService
     /// </summary>
     bool ShowItemProperties(LauncherItem item, bool isNew, int iconSize);
 
-    /// <summary>Shows the Settings dialog; returns the edited settings or <see langword="null"/> on cancel.</summary>
-    /// <summary>The Settings dialog over copies of the bar's settings and this PC's own; what was saved, or <see langword="null"/>.</summary>
-    SettingsResult? ShowSettings(LauncherSettings current, DesktopIconGrid.Core.Storage.LocalSettings local, LauncherViewModel? names = null);
+    /// <summary>
+    /// The Settings dialog over copies of the bar's settings and this PC's own; what was saved, or <see langword="null"/>.
+    /// <paramref name="start"/> says where it opens (This PC's name tile: on 傳送到電腦/同步 with the name selected).
+    /// </summary>
+    SettingsResult? ShowSettings(LauncherSettings current, DesktopIconGrid.Core.Storage.LocalSettings local, LauncherViewModel? names = null, SettingsStart start = SettingsStart.Default);
 
     bool Confirm(string title, string message);
 
@@ -135,6 +137,16 @@ public sealed record SettingsResult(LauncherSettings Settings, DesktopIconGrid.C
 /// <param name="Copy">The bar's data is copied there from the folder in use now.</param>
 public sealed record DataMove(bool Portable, string MarkerText, string Folder, bool Copy);
 
+/// <summary>Where Settings opens (0.19.0 plan 48).</summary>
+public enum SettingsStart
+{
+    /// <summary>On its first tab, as before.</summary>
+    Default,
+
+    /// <summary>On 傳送到電腦/同步, with this PC's name focused and selected: a click on This PC's name tile.</summary>
+    PcName,
+}
+
 /// <summary>A row line's caption as the Caption mode saved it (0.15.0 WP7b): its text, empty for none, and its look.</summary>
 public sealed record CaptionAnswer(string Text, TextLook? Look);
 
@@ -147,7 +159,8 @@ public sealed record LookAnswer(TextLook? Look, TextLook? NameLook = null);
 /// <summary>
 /// What 文字外觀… of a widget opens with (0.16.0 WP4): its name, what it shows now (<paramref name="Sample"/>), its value's
 /// look and that text without one, its name's look and the name without one (the bar's name size and weight), and whether
-/// it is the clock, whose value part is called 時間.
+/// it is the clock, whose value part is called 時間; <paramref name="ValuePart"/> names the value part otherwise (This PC's
+/// name: 電腦名稱, 0.19.0 plan 48), <see langword="null"/> for 數值.
 /// </summary>
 public sealed record WidgetLookRequest(
-    string Name, string Sample, TextLook? Look, TextLookDefaults Defaults, TextLook? NameLook, TextLookDefaults NameDefaults, bool IsClock);
+    string Name, string Sample, TextLook? Look, TextLookDefaults Defaults, TextLook? NameLook, TextLookDefaults NameDefaults, bool IsClock, string? ValuePart = null);

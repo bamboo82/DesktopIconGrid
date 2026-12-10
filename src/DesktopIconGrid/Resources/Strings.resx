@@ -3418,4 +3418,25 @@ The place was not changed; what was copied stays there.</value>
   <data name="Neighbors_CheckToolTip" xml:space="preserve">
     <value>Checks the sync place, the STUN server and the connection of the selected PC, or of every PC listed, and shows each step in the connection log.</value>
   </data>
+  <data name="Add_PcName" xml:space="preserve">
+    <value>This PC's name</value>
+  </data>
+  <data name="Add_PcNameCaption" xml:space="preserve">
+    <value>This PC</value>
+  </data>
+  <data name="TextLook_PcName" xml:space="preserve">
+    <value>PC name</value>
+  </data>
+  <data name="PcName_Online" xml:space="preserve">
+    <value>{0} online</value>
+  </data>
+  <data name="PcName_Copy" xml:space="preserve">
+    <value>Copy name</value>
+  </data>
+  <data name="PcName_Id" xml:space="preserve">
+    <value>ID {0}…</value>
+  </data>
+  <data name="PcName_Desc" xml:space="preserve">
+    <value>Shows this PC's name, so a bar synced to several PCs says which one it is on. A click opens Settings, where the name is changed.</value>
+  </data>
 </root>

@@ -39,6 +39,11 @@ public static class SpecialIconKinds
 
     /// <summary>One of the user's other PCs, from Neighbors (0.18.0 plan 42 WP3): added only from the map's menu.</summary>
     public const string Computer = "computer";
+
+    /// <summary>
+    /// This PC's name as a tile (0.19.0 plan 48): every PC draws its own name, so one synced bar tells which PC it is on.
+    /// </summary>
+    public const string PcName = "pc-name";
 }
 
 /// <summary>How a gauge icon draws its percentage.</summary>

@@ -190,6 +190,43 @@
                       </MultiDataTrigger>
                     </Style.Triggers>
                   </Style>
+                  <!-- This PC's name (0.19.0 plan 48): as the ring's value takes a look, without its size (the fitting has it,
+                       NameSize) or its up or down (the name's box has it); a line ends in "…" only when the fitting says it is cut -->
+                  <Style x:Key="GaugeNameLook" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                    <Setter Property="FontSize" Value="{Binding NameSize}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="MaxWidth" Value="{Binding NameMaxWidth}" />
+                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                    <Setter Property="HorizontalAlignment" Value="Center" />
+                    <Setter Property="Foreground" Value="{DynamicResource Theme.Foreground}" />
+                    <Setter Property="Effect" Value="{DynamicResource Theme.GaugeTextEdge}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Look.HasFont}" Value="True">
+                        <Setter Property="FontFamily" Value="{Binding Look.Family}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Look.HasBold}" Value="True">
+                        <Setter Property="FontWeight" Value="{Binding Look.Weight}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Look.HasColor}" Value="True">
+                        <Setter Property="Foreground" Value="{Binding Look.TextBrush}" />
+                        <Setter Property="Effect" Value="{x:Null}" />
+                      </DataTrigger>
+                      <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                          <Condition Binding="{Binding Look.EdgesColor}" Value="True" />
+                          <Condition Binding="{Binding Look.IsLightText}" Value="True" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Effect" Value="{DynamicResource Theme.GaugeLightTextEdge}" />
+                      </MultiDataTrigger>
+                      <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                          <Condition Binding="{Binding Look.EdgesColor}" Value="True" />
+                          <Condition Binding="{Binding Look.IsLightText}" Value="False" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Effect" Value="{DynamicResource Theme.GaugeDarkTextEdge}" />
+                      </MultiDataTrigger>
+                    </Style.Triggers>
+                  </Style>
                 </Grid.Resources>
                 <!-- A look's plate is the tile's fill, with a text icon's tile corner (0.15.0 WP7b) -->
                 <Border x:Name="GaugePlate" Background="{Binding Look.PlateBrush}" CornerRadius="{Binding Look.PlateCornerRadius, FallbackValue=0}"
@@ -331,6 +368,43 @@
                     </TextBlock>
                   </Viewbox>
                   <TextBlock x:Name="NumberCaption" Text="{Binding Caption}" MaxWidth="96" TextTrimming="CharacterEllipsis"
+                             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"
+                             Visibility="{Binding DataContext.Root.ShowsNumberCaptions, RelativeSource={RelativeSource AncestorType=Viewbox}, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock" BasedOn="{StaticResource GaugeCaptionLook}">
+                        <Setter Property="FontSize" Value="22" />
+                        <Setter Property="Foreground" Value="{DynamicResource Theme.Foreground}" />
+                        <Setter Property="Effect" Value="{DynamicResource Theme.GaugeTextEdge}" />
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </Grid>
+                <!-- This PC's name (0.19.0 plan 48): one line, or two, fitted to the tile's width less 6 each side (PcNameFit);
+                     a box a few units too wide for its glyphs' rounding, or too tall over the caption, is made that little
+                     smaller. Up or down on the box, as the number's; the caption under it as the number's. -->
+                <Grid Visibility="{Binding IsName, Converter={StaticResource BoolToVisibility}}">
+                  <Viewbox x:Name="NameFit" Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="88"
+                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Viewbox.Style>
+                      <Style TargetType="Viewbox">
+                        <Setter Property="Margin" Value="0,4,0,32" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding DataContext.Root.ShowsNumberCaptions, RelativeSource={RelativeSource AncestorType=Viewbox}}" Value="False">
+                            <Setter Property="Margin" Value="0,4" />
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding Look.HasShift}" Value="True">
+                            <Setter Property="RenderTransform" Value="{Binding Look.Shift}" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Viewbox.Style>
+                    <StackPanel>
+                      <TextBlock x:Name="NameFirstLine" Text="{Binding NameFirst}" Style="{StaticResource GaugeNameLook}" />
+                      <TextBlock x:Name="NameSecondLine" Text="{Binding NameSecond}" Style="{StaticResource GaugeNameLook}"
+                                 Visibility="{Binding HasNameSecond, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                  </Viewbox>
+                  <TextBlock x:Name="NameCaption" Text="{Binding Caption}" MaxWidth="96" TextTrimming="CharacterEllipsis"
                              HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"
                              Visibility="{Binding DataContext.Root.ShowsNumberCaptions, RelativeSource={RelativeSource AncestorType=Viewbox}, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock.Style>

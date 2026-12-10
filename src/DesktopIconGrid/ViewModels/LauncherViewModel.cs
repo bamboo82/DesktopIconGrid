@@ -98,7 +98,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
         NewShortcutCommand = new RelayCommand(() => NewShortcut(RootItems, int.MaxValue));
         NewGroupCommand = new RelayCommand(() => NewGroup(RootItems, int.MaxValue));
-        OpenSettingsCommand = new RelayCommand(OpenSettings);
+        OpenSettingsCommand = new RelayCommand(() => OpenSettings());
         LaunchMultiLaunchCommand = new RelayCommand(() => _ = LaunchMultiLaunchGroupAsync());
         OpenLayoutFolderCommand = new RelayCommand(OpenLayoutFolder);
         RestoreLayoutCommand = new RelayCommand(RestoreLayout);
@@ -1062,7 +1062,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         var (sample, defaults) = WidgetTile(item) ?? (special.Name, TextLookWindows.FallbackDefaults());
         var request = new WidgetLookRequest(
             special.Name, sample, special.TextLook, defaults, special.NameLook, NameLookDefaults,
-            string.Equals(special.Kind, SpecialIconKinds.Clock, StringComparison.OrdinalIgnoreCase));
+            string.Equals(special.Kind, SpecialIconKinds.Clock, StringComparison.OrdinalIgnoreCase),
+            string.Equals(special.Kind, SpecialIconKinds.PcName, StringComparison.OrdinalIgnoreCase) ? Strings.TextLook_PcName : null);
         var generation = LayoutGeneration;
         if (_dialogs.EditTextLook(request) is not { } answer || ReplacedSince(generation, special.Name))
         {
@@ -2086,11 +2087,12 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         return true;
     }
 
-    public void OpenSettings()
+    /// <param name="start">Where it opens: This PC's name tile opens it on the name (0.19.0 plan 48).</param>
+    public void OpenSettings(SettingsStart start = SettingsStart.Default)
     {
         var opened = LayoutGeneration;
         var handed = Model.Settings.Clone();
-        var edited = _dialogs.ShowSettings(handed.Clone(), Local.Clone(), this); // this bar's names table, from the Voice tab (plan 41 WP6)
+        var edited = _dialogs.ShowSettings(handed.Clone(), Local.Clone(), this, start); // this bar's names table, from the Voice tab (plan 41 WP6)
         if (edited is null)
         {
             return;

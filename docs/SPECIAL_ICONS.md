@@ -225,6 +225,18 @@ writes the reading (`CommandTileOutput`) into the tile's `GaugeState` (`Level` f
 holds its `Hash()`, which covers program, arguments, start folder, interval and the click's target; see
 FEATURES §2.4 for when saving approves and for the approval window.
 
+## 6b. This PC's name (implemented, 0.19.0 plan 48)
+
+Kind `pc-name`; no settings. `PcNameHandler` makes a `GaugeState` with `IsName` per tile and keeps the live ones, so
+`Refresh` draws them again when this PC is renamed (`SyncService.SettingsSaved`), the cards are read (its own addresses),
+a PC comes online or goes, or the bar's settings change (its font). What it draws comes from `ThisPcFacts` (name, id,
+addresses while shared, the number online while the direct connection works), never from the item. The tile template's
+fourth form (beside ring, bar and number) draws `NameFirst` and `NameSecond` at `NameSize`, laid out by the Core
+`PcNameFit` (a pure function of the name and the font's widths: 34 down to 16 on one line, then two lines, then "…"),
+in a `Viewbox` 88 wide that makes a few units of glyph rounding fit instead of cutting. A new item carries
+`BuiltInTextIcons.PcName` as its text icon only for versions before 0.19.0; `BuiltInTextIcons.IsStandIn` keeps this
+version from drawing it. A click calls `LauncherViewModel.OpenSettings(SettingsStart.PcName)`.
+
 ## 7. Testing
 
 - Core: `SpecialIconItem` JSON round trip including unknown kinds; settings wrapper defaults;

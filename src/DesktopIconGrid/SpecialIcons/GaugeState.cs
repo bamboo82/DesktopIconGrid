@@ -42,6 +42,7 @@ public sealed class GaugeState : ObservableObject
     private double? _historyMax;
     private GaugeLook? _look;
     private GaugeLook? _nameLook;
+    private PcNameLayout? _name;
 
     /// <summary>How wide the ring's value may be with a size of its own (0.15.0 WP7b): inside the ring, 64 units across.</summary>
     public const double RingTextWidth = 60;
@@ -66,7 +67,58 @@ public sealed class GaugeState : ObservableObject
 
     public bool IsBar => Style == GaugeStyle.Bar;
 
-    public bool IsNumber => Style == GaugeStyle.Number;
+    public bool IsNumber => Style == GaugeStyle.Number && !IsName;
+
+    /// <summary>
+    /// This PC's name (0.19.0 plan 48): the tile draws <see cref="Label"/> as one or two lines fitted to its width
+    /// (<see cref="PcNameFit"/>) in the theme's text colour, semi-bold, instead of a number. Its caption and look work as the
+    /// number's do.
+    /// </summary>
+    public bool IsName { get; init; }
+
+    /// <summary>The name's lines and size, fitted again when the text or the look changes (<see cref="Refit"/>).</summary>
+    public PcNameLayout NameLayout => _name ??= FitName();
+
+    public string NameFirst => NameLayout.First;
+
+    public string? NameSecond => NameLayout.Second;
+
+    public bool HasNameSecond => NameLayout.HasSecond;
+
+    /// <summary>The name's size in the tile's 100 units: the look's size, or 34, made smaller to fit.</summary>
+    public double NameSize => NameLayout.Size;
+
+    /// <summary>
+    /// How wide a line of the name may be before it ends in "…": only a name still too wide at the smallest size is cut;
+    /// one that fits is never cut for a rounding of its glyphs, the box it is in makes it that little smaller instead.
+    /// </summary>
+    public double NameMaxWidth => NameLayout.Cut ? PcNameFit.Room() : double.PositiveInfinity;
+
+    /// <summary>Lays the name out again: its text, its look or the bar's font changed.</summary>
+    public void Refit()
+    {
+        if (!IsName)
+        {
+            return;
+        }
+
+        _name = null;
+        OnPropertyChanged(nameof(NameLayout));
+        OnPropertyChanged(nameof(NameFirst));
+        OnPropertyChanged(nameof(NameSecond));
+        OnPropertyChanged(nameof(HasNameSecond));
+        OnPropertyChanged(nameof(NameSize));
+        OnPropertyChanged(nameof(NameMaxWidth));
+    }
+
+    /// <summary>In the look's font and bold where it sets them, else the bar's font, semi-bold; from the look's size, else 34.</summary>
+    private PcNameLayout FitName()
+    {
+        var family = _look?.Family ?? UiFonts.BarFontFamily();
+        var weight = _look is { HasBold: true } bold ? bold.Weight : FontWeights.SemiBold;
+        var start = _look is { HasSize: true } sized ? sized.Size : PcNameFit.StartSize;
+        return PcNameFit.Choose(Label, text => LookFonts.WidthAtOne(text, family, weight), start);
+    }
 
     /// <summary>Set when the owning icon is removed so the monitor stops sampling it.</summary>
     public bool IsDetached { get; private set; }
@@ -92,6 +144,7 @@ public sealed class GaugeState : ObservableObject
                 OnPropertyChanged(nameof(LabelFontSize));
                 OnPropertyChanged(nameof(LabelMaxWidth));
                 OnPropertyChanged(nameof(LookLabelSize));
+                Refit();
             }
         }
     }
@@ -146,6 +199,7 @@ public sealed class GaugeState : ObservableObject
             {
                 OnPropertyChanged(nameof(LookLabelSize));
                 OnPropertyChanged(nameof(CaptionLook));
+                Refit();
             }
         }
     }
@@ -204,12 +258,14 @@ public sealed class GaugeState : ObservableObject
     /// the ring's at 26 semi-bold, the bar's at 22, the number's at its size for the text shown now, bold; in
     /// <paramref name="family"/>, the bar's font. <paramref name="tileSize"/> is the icon size its preview is drawn at.
     /// </summary>
-    public ViewModels.TextLookDefaults LookDefaults(FontFamily family, int tileSize) => Style switch
-    {
-        GaugeStyle.Ring => new(26, FontWeights.SemiBold, family, tileSize),
-        GaugeStyle.Bar => new(22, FontWeights.Normal, family, tileSize),
-        _ => new(LabelFontSize, FontWeights.Bold, family, tileSize),
-    };
+    public ViewModels.TextLookDefaults LookDefaults(FontFamily family, int tileSize) => IsName
+        ? new(PcNameFit.StartSize, FontWeights.SemiBold, family, tileSize) // This PC's name starts at 34, semi-bold (plan 48)
+        : Style switch
+        {
+            GaugeStyle.Ring => new(26, FontWeights.SemiBold, family, tileSize),
+            GaugeStyle.Bar => new(22, FontWeights.Normal, family, tileSize),
+            _ => new(LabelFontSize, FontWeights.Bold, family, tileSize),
+        };
 
     /// <summary>The value is in the warning or the alarm colour, which win over a look's colour (0.15.0 WP7b).</summary>
     public bool IsAlarm => ReferenceEquals(LevelBrush, WarningBrush) || ReferenceEquals(LevelBrush, CriticalBrush);

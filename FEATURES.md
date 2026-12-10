@@ -691,6 +691,23 @@ first line, is cut with `…` at its own size (0.11.0).
   An id that Windows understands without listing it (an IANA id such as `Asia/Tokyo`) is listed with its
   zone's name and the id, and kept as well (0.11.0).
 
+- **This PC's name** (0.19.0, `pc-name`) — after the clock in the menu, any number of them: the tile shows the name of
+  the PC it is on, as Settings ▸ 傳送到電腦/同步 has it (`SyncSettings.DeviceName`, the one name of 0.14.0, printable, the
+  id's start when empty), so one synced bar tells which PC this is. The item stores no name or id: every PC draws its
+  own, and a rename (in Settings or the Sync window) shows at once. Drawn as the widgets' text: centred, in the theme's
+  text colour, semi-bold, from 34 of the tile's 100 and made smaller to fit its width less 6 each side; below 16 it
+  goes on two lines, broken at a space, after a hyphen or between a CJK and a Latin run (the break whose longer line is
+  shortest), else in the middle, each line as large as fits up to the start and never below 16; a line still too wide
+  ends in "…". No tile colour unless *Text look…* gives one (text then by the contrast rule); the widgets' edge over a
+  picture and while see-through. *Text look…* has 電腦名稱 and 名稱: the value's font, bold, colour, tile colour and up or
+  down; a size set there is where the fitting starts. Under the tile it is named 這台電腦 (This PC) until renamed. The
+  tooltip: the name, `ID` and the first 8 characters of the id, the addresses this PC's card lists (left out while
+  *Show this PC…* is off), and with the direct connection working how many PCs are online. A click or Enter (and the
+  voice or type-to-find by its name) opens Settings on 傳送到電腦/同步 with the name focused and selected; its menu has
+  *Copy name* above *Remove*; Properties has nothing to set. A new one carries the PC symbol (E977) as its text icon for
+  versions before 0.19.0, which do not know the kind: they draw that symbol under its name, say it needs a newer version
+  on a click and in the tooltip, and keep it as it is when they save. This version does not draw that symbol.
+
 - **Command tile** (0.9.0) — runs a program without a window, every N seconds (at least 10) or only on a
   click, and shows the first line of its output, or the first number in it as a ring, bar or number with
   amber and red thresholds. The exit code picks the colour (0 green, 1 amber, anything else red); a run

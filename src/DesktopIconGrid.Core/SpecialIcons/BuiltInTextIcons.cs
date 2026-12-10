@@ -19,6 +19,13 @@ public static class BuiltInTextIcons
     /// <summary>Computer: the PC (E977), as on the Neighbors map (0.18.0 plan 42 WP3).</summary>
     public static TextIcon Computer { get; } = SymbolCatalog.Icon(SymbolCatalog.Find("\uE977")!);
 
+    /// <summary>
+    /// This PC's name (0.19.0 plan 48): the PC (E977), stored in a new icon only for a version before 0.19.0, which does not
+    /// know the kind and draws an icon's own text icon in place of the placeholder; this version draws the name instead
+    /// (<see cref="IsStandIn"/>).
+    /// </summary>
+    public static TextIcon PcName { get; } = SymbolCatalog.Icon(SymbolCatalog.Find("\uE977")!);
+
     /// <summary>What 0.10.0 and 0.11.0 stored for a new Send to PC icon: the outbox emoji at 22.</summary>
     private static readonly TextIcon OlderSendToDevice = new("\U0001F4E4", "Segoe UI Emoji", 22);
 
@@ -33,6 +40,14 @@ public static class BuiltInTextIcons
         SpecialIconKinds.Computer => Computer,
         _ => null,
     };
+
+    /// <summary>
+    /// Whether <paramref name="icon"/> is the picture a new icon of <paramref name="kind"/> carries only for older versions
+    /// (<see cref="PcName"/>), which this version does not draw: the tile shows what the kind draws instead. A text icon
+    /// chosen in any other way is drawn as any other.
+    /// </summary>
+    public static bool IsStandIn(string? kind, TextIcon? icon) =>
+        icon is { ExtensionData: null } && string.Equals(kind, SpecialIconKinds.PcName, StringComparison.OrdinalIgnoreCase) && icon == PcName;
 
     /// <summary>
     /// Whether <paramref name="icon"/> is exactly what an older version stored for a new icon of <paramref name="kind"/>

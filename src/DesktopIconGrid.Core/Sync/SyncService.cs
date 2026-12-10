@@ -598,7 +598,17 @@ public sealed class SyncService
         return trimmed;
     }
 
-    public void SaveSettings() => _saveSettings();
+    public void SaveSettings()
+    {
+        _saveSettings();
+        SettingsSaved?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// The settings were written, this PC's name among them (from Settings or the Sync window): This PC's name tile follows a
+    /// rename at once (0.19.0 plan 48). Raised on the thread that saved.
+    /// </summary>
+    public event EventHandler? SettingsSaved;
 
     /// <summary>
     /// After this PC uploaded a layout naming <paramref name="storedName"/> (0.15.0 WP5b): puts that picture from

@@ -42,6 +42,11 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - The bar's size is the same on every PC (`barSize`, synced): a resize by hand of the free bar is saved for all of them
   and uploaded once; each PC keeps where its bar is. A loaded copy's size is taken at once, fitted to a smaller screen
   without changing the setting; a docked or maximised bar takes it when it is free again. A bar Windows snapped keeps Windows' size, which is not saved.
+- *This PC's name*, a special icon after the clock: the tile shows the name of the PC it is on (Settings ▸ Send to PC),
+  so one synced bar tells which PC this is; every PC draws its own, and a rename shows at once. The name is fitted to
+  the tile, on two lines when it is long; *Text look…* sets its font, size, colour and tile colour. A click opens
+  Settings on the name; its menu has *Copy name*. Its tooltip has the name, the start of the PC's id, its addresses and
+  how many PCs are online. A version before 0.19.0 shows it as a PC symbol that needs a newer version, and keeps it.
 
 ### Changed
 

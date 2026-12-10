@@ -223,6 +223,7 @@ public sealed class ItemViewModel : ObservableObject
     /// </summary>
     public TextIcon? DrawnTextIcon => Model switch
     {
+        SpecialIconItem special when BuiltInTextIcons.IsStandIn(special.Kind, special.TextIcon) => null, // for older versions only (plan 48)
         SpecialIconItem special when special.TextIcon is null || BuiltInTextIcons.IsOlderDefault(special.Kind, special.TextIcon)
             => SpecialHandler.DefaultTextIcon ?? special.TextIcon,
         _ => Model.TextIcon,

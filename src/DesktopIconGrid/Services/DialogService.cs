@@ -109,7 +109,7 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         return window.ShowDialog() == true;
     }
 
-    public SettingsResult? ShowSettings(LauncherSettings current, DesktopIconGrid.Core.Storage.LocalSettings local, LauncherViewModel? names = null)
+    public SettingsResult? ShowSettings(LauncherSettings current, DesktopIconGrid.Core.Storage.LocalSettings local, LauncherViewModel? names = null, SettingsStart start = SettingsStart.Default)
     {
         var viewModel = new SettingsViewModel(current, local);
         viewModel.UseChineseFont(ChineseFonts);
@@ -129,7 +129,7 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         }
 
         viewModel.UseNeighbors(map);
-        var window = new SettingsWindow { DataContext = viewModel, Owner = Owner };
+        var window = new SettingsWindow { DataContext = viewModel, Owner = Owner, Start = start };
         var shown = names?.LayoutGeneration;
         viewModel.OpenSync = () =>
         {
