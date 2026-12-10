@@ -4,9 +4,11 @@ namespace DesktopIconGrid.Core.Launching;
 /// Looks at the roots of slow storage (0.20.0 plan 45 WP4): a network, removable or optical drive's <c>E:\</c>, or a
 /// share's <c>\\server\share\</c>. A look runs on a thread of its own, never the caller's: whether the root answers, then
 /// whether each path asked under it is there. It is given <see cref="LookTime"/>; one that does not answer in time
-/// counts as not reachable, and no new look of that root starts while it still hangs. A root is looked at again at
-/// most once in <see cref="Every"/>, unless a click asks or the network's addresses changed (<see cref="MakeDue"/>).
-/// Until a root's first look ended nothing under it is said (<see cref="StateOf"/> gives none).
+/// counts as not reachable, and no new look of that root starts while it still hangs. When such a look returns at last
+/// with the root there, what it found is taken and <see cref="Changed"/> says so (review 67 B1: a NAS or a disk waking
+/// from sleep often answers after 3–10 s); a late "not there" or a late failure changes nothing. A root is looked at
+/// again at most once in <see cref="Every"/>, unless a click asks or the network's addresses changed
+/// (<see cref="MakeDue"/>). Until a root's first look ended nothing under it is said (<see cref="StateOf"/> gives none).
 /// </summary>
 public sealed class RootLooks
 {
@@ -36,6 +38,14 @@ public sealed class RootLooks
 
     /// <summary>How many looks were started, all roots together (tests).</summary>
     public int Started { get; private set; }
+
+    /// <summary>
+    /// A look that ran out of its time returned with its root there, and what it found is now what <see cref="StateOf"/>
+    /// says (the root, once per such look). Raised on the look's thread, outside the lock: a bar sets the marks of the
+    /// tiles under that root again on its own thread. Not raised for a look that answered in time: its caller of
+    /// <see cref="LookAsync"/> does that.
+    /// </summary>
+    public event EventHandler<string>? Changed;
 
     /// <summary>
     /// What the last look of <paramref name="root"/> said of <paramref name="path"/>, without any I/O: none until a look
@@ -94,6 +104,7 @@ public sealed class RootLooks
                 entry.Reachable = null;
                 entry.Paths = new(StringComparer.OrdinalIgnoreCase);
                 entry.LastStart = null;
+                entry.Forgotten++; // a look still hanging answers of the drive before: its late answer is not taken
             }
         }
     }
@@ -185,14 +196,19 @@ public sealed class RootLooks
             TaskCreationOptions.LongRunning, // its own thread: one that hangs on a dead share holds nothing else up
             TaskScheduler.Default);
         entry.Running = look;
-        var timed = WaitAsync(root, entry, look);
+        var timed = WaitAsync(root, entry, look, entry.Forgotten);
         entry.Timed = timed;
         return timed;
     }
 
-    private async Task WaitAsync(string root, Root entry, Task<(bool There, Dictionary<string, bool>? Paths)> look)
+    private async Task WaitAsync(string root, Root entry, Task<(bool There, Dictionary<string, bool>? Paths)> look, int forgotten)
     {
         var inTime = await Task.WhenAny(look, Task.Delay(LookTime)).ConfigureAwait(false) == look;
+        if (inTime)
+        {
+            _ = look.Exception; // a look that failed otherwise than by I/O: read here, so it never reaches the finaliser
+        }
+
         lock (_lock)
         {
             if (inTime && look.IsCompletedSuccessfully)
@@ -214,16 +230,31 @@ public sealed class RootLooks
 
         if (!inTime)
         {
-            // It still hangs: no new look of this root starts until it returns; what it finds then is not taken.
+            // It still hangs: no new look of this root starts until it returns. If it then says the root is there, what
+            // it found is taken (review 67 B1), unless the root's drive went meanwhile (Forget); anything else changes
+            // nothing.
             _ = look.ContinueWith(
-                _ =>
+                ended =>
                 {
+                    _ = ended.Exception; // review 67 B2: a late failure is read, so it never reaches the finaliser
+                    var taken = false;
                     lock (_lock)
                     {
                         if (ReferenceEquals(entry.Running, look))
                         {
                             entry.Running = null;
+                            if (look.IsCompletedSuccessfully && look.Result.There && entry.Forgotten == forgotten)
+                            {
+                                entry.Reachable = true;
+                                entry.Paths = look.Result.Paths ?? new(StringComparer.OrdinalIgnoreCase);
+                                taken = true;
+                            }
                         }
+                    }
+
+                    if (taken)
+                    {
+                        Changed?.Invoke(this, root);
                     }
                 },
                 CancellationToken.None,
@@ -245,5 +276,8 @@ public sealed class RootLooks
         public Task? Running { get; set; }
 
         public Task? Timed { get; set; }
+
+        /// <summary>How many times the root's drive went (<see cref="Forget"/>), so a late answer knows it is stale.</summary>
+        public int Forgotten { get; set; }
     }
 }

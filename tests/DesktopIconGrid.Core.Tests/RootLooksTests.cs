@@ -135,14 +135,154 @@ public class RootLooksTests
         Assert.Equal(1, looks.Started);
         Assert.Equal(MissingState.NoReach(root), looks.StateOf(root, path));
 
-        // It returns at last (with the root there): what it found is not taken, and a new look may start.
-        answer = true;
+        // It returns at last saying the root is not there: nothing changes, and a new look may start.
+        answer = false;
         release.Set();
         Assert.True(SpinWait.SpinUntil(() => !looks.IsLooking(root), TimeSpan.FromSeconds(10)));
         Assert.Equal(MissingState.NoReach(root), looks.StateOf(root, path));
+        answer = true;
         await looks.LookAsync([(root, path)], force: true).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(2, looks.Started);
         Assert.Equal(MissingState.None, looks.StateOf(root, path));
+    }
+
+    [Fact]
+    public async Task A_look_that_answers_after_3_times_its_time_that_the_root_is_there_is_taken_and_said_once()
+    {
+        // Review 67 B1: a NAS or a disk waking from sleep answers after 3–10 s; its tiles should not stay grey a minute.
+        using var release = new ManualResetEventSlim(false);
+        var root = @"\\nas\share\";
+        var watch = Stopwatch.StartNew();
+        var looks = new RootLooks(
+            _ =>
+            {
+                release.Wait(TimeSpan.FromSeconds(30));
+                return true;
+            },
+            path => !path.EndsWith("gone.exe", StringComparison.Ordinal),
+            () => T0,
+            TimeSpan.FromMilliseconds(200));
+        var changed = new List<string>();
+        looks.Changed += (_, which) =>
+        {
+            lock (changed)
+            {
+                changed.Add(which);
+            }
+        };
+
+        await looks.LookAsync([(root, root + "a.exe"), (root, root + "gone.exe")]).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(MissingState.NoReach(root), looks.StateOf(root, root + "a.exe")); // its time ran out first
+        lock (changed)
+        {
+            Assert.Empty(changed);
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(600) - watch.Elapsed is { Ticks: > 0 } rest ? rest : TimeSpan.Zero);
+        release.Set(); // it answers after 3 × its 200 ms
+        Assert.True(SpinWait.SpinUntil(() => !looks.IsLooking(root), TimeSpan.FromSeconds(10)));
+        Assert.Equal(MissingState.None, looks.StateOf(root, root + "a.exe"));
+        Assert.Equal(MissingState.Gone, looks.StateOf(root, root + "gone.exe")); // the paths it found, too
+        Assert.True(looks.Knows(root, root + "gone.exe"));
+        await Task.Delay(100);
+        lock (changed)
+        {
+            Assert.Equal([root], changed); // once
+        }
+
+        Assert.Equal(1, looks.Started);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_late_failure_changes_nothing_and_its_exception_is_read(bool late)
+    {
+        // Review 67 B2: a look that fails otherwise than by I/O, in its time or after it, never leaves an exception
+        // nobody read for the finaliser.
+        var token = "not I/O " + Guid.NewGuid();
+        var unobserved = 0;
+        EventHandler<UnobservedTaskExceptionEventArgs> seen = (_, e) =>
+        {
+            if (e.Exception.Flatten().InnerExceptions.Any(ex => ex.Message == token))
+            {
+                Interlocked.Increment(ref unobserved);
+            }
+        };
+        TaskScheduler.UnobservedTaskException += seen;
+        try
+        {
+            await FailOnce(late, token);
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+
+            Assert.Equal(0, Volatile.Read(ref unobserved));
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= seen;
+        }
+    }
+
+    /// <summary>A look of E:\ that throws <paramref name="token"/>, after its time or in it; nothing of it is kept here.</summary>
+    private static async Task FailOnce(bool late, string token)
+    {
+        using var release = new ManualResetEventSlim(!late);
+        var root = @"E:\";
+        var looks = new RootLooks(
+            _ =>
+            {
+                release.Wait(TimeSpan.FromSeconds(30));
+                throw new InvalidOperationException(token);
+            },
+            _ => true,
+            () => T0,
+            TimeSpan.FromMilliseconds(late ? 100 : 5000));
+        var changed = 0;
+        looks.Changed += (_, _) => Interlocked.Increment(ref changed);
+
+        await looks.LookAsync([(root, root + "a.exe")]).WaitAsync(TimeSpan.FromSeconds(10));
+        release.Set();
+        Assert.True(SpinWait.SpinUntil(() => !looks.IsLooking(root), TimeSpan.FromSeconds(10)));
+        Assert.Equal(MissingState.NoReach(root), looks.StateOf(root, root + "a.exe"));
+        Assert.Equal(0, Volatile.Read(ref changed));
+    }
+
+    [Fact]
+    public async Task A_late_not_there_changes_nothing()
+    {
+        using var release = new ManualResetEventSlim(false);
+        var root = @"\\nas\share\";
+        var looks = new RootLooks(_ => !release.Wait(TimeSpan.FromSeconds(30)), _ => true, () => T0, TimeSpan.FromMilliseconds(100));
+        var changed = 0;
+        looks.Changed += (_, _) => Interlocked.Increment(ref changed);
+        await looks.LookAsync([(root, root + "a.exe")]).WaitAsync(TimeSpan.FromSeconds(10));
+
+        release.Set(); // returns false: not there
+        Assert.True(SpinWait.SpinUntil(() => !looks.IsLooking(root), TimeSpan.FromSeconds(10)));
+        Assert.Equal(MissingState.NoReach(root), looks.StateOf(root, root + "a.exe"));
+        Assert.Equal(0, Volatile.Read(ref changed));
+    }
+
+    [Fact]
+    public async Task A_late_answer_of_a_drive_that_went_meanwhile_is_not_taken()
+    {
+        using var release = new ManualResetEventSlim(false);
+        var root = @"F:\";
+        var looks = new RootLooks(_ => release.Wait(TimeSpan.FromSeconds(30)), _ => true, () => T0, TimeSpan.FromMilliseconds(100));
+        var changed = 0;
+        looks.Changed += (_, _) => Interlocked.Increment(ref changed);
+        await looks.LookAsync([(root, root + "a.exe")]).WaitAsync(TimeSpan.FromSeconds(10));
+
+        looks.Forget(root); // the stick was pulled while its look hung
+        release.Set();
+        Assert.True(SpinWait.SpinUntil(() => !looks.IsLooking(root), TimeSpan.FromSeconds(10)));
+        Assert.Equal(MissingState.None, looks.StateOf(root, root + "a.exe"));
+        Assert.False(looks.Knows(root, root + "a.exe"));
+        Assert.Equal(0, Volatile.Read(ref changed));
     }
 
     [Fact]

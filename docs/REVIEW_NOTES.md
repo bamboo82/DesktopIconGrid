@@ -9,6 +9,51 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (221) — Review 67: B1 a late "there" is taken, B2 a late failure is read
+
+Answers to review 67, which passed WP4 and WP2 at `a303b70`. This is its own commit after WP1 (entry 220, `157e206`)
+and before WP3.
+
+**B1, done.** When a look that ran out of its 2 s returns with the root there, `RootLooks` takes what it found: the
+root is reachable, and the paths are as answered, so a path that was not there turns grey as missing. It then raises
+`Changed` (the root) once for that look, on the look's thread and outside the lock.
+- `LauncherViewModel` subscribes in its constructor. `RootAnsweredLate` sets `Missing` again on the bar's thread for
+  each shown shortcut or stack whose root is that one, from `StateOf`, with no new look. `LateLooked` is for tests.
+- A late "not there" and a late exception change nothing. Nothing is raised for a look that answered in time, since
+  `LookAsync`'s caller sets those.
+- One more case, not in your words: a late answer about a drive that went meanwhile is not taken (`Forget` counts in
+  `Root.Forgotten`; the look carries the count it started with). A stick pulled while its look hung and put back must
+  not take the old look's paths for the new stick. It changes nothing for a share.
+- The rule "no new look of that root until it has returned" stays, as does the minute: `LastStart` is still the hung
+  look's start.
+
+**B2, done.** The look's exception is read in both places it can end otherwise than by I/O: in time (`WaitAsync`,
+after `WhenAny`) and late (the continuation, `ended.Exception`). I kept the catch inside the look as it was (I/O,
+access, security); anything else is read and counts as not reachable.
+
+**Tests:**
+- **Core, `RootLooksTests`:**
+  - The hang test's end changed: its late answer is now "not there", which changes nothing, and the next forced look
+    still goes. It had asserted that a late "there" is not taken, which B1 reverses.
+  - New: a look answering after 3 × its 200 ms with the root there. Its time runs out first (not reachable, nothing
+    raised); then the root is reachable, a path it found missing is `Gone`, `Changed` is raised once, and one look was
+    started.
+  - New: a late "not there" changes nothing.
+  - New: a late answer after `Forget` is not taken.
+  - New theory, in time and late: a look throwing `InvalidOperationException` changes nothing, and after three
+    collections `TaskScheduler.UnobservedTaskException` has not seen it. With the two reads taken out, both cases
+    fail, so the test does find B2.
+  - All 23 of the class pass here.
+- **App (CI), `MissingReachTests`:** new, Y: hangs past its 300 ms and is grey (`NoReach`); then it answers that it is
+  there, and the tile is not grey, with no new look started.
+
+**Docs:** FEATURES §2.1's slow-storage paragraph and CHANGELOG 0.20.0's WP4 bullet say a late "there" turns the tiles
+back.
+
+**Not tested:** a real NAS waking from sleep; a real stick pulled during a hung look.
+
+---
+
 ## 2026-12-10 (220) — Plan 45 WP1: folders over the direct connection
 
 The third piece of plan 45, with review 64's decisions on Q2–Q4.

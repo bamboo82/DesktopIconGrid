@@ -97,6 +97,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         _defer = defer ?? (action => action());
         _windows = windows;
         _uiScheduler = SynchronizationContext.Current is null ? TaskScheduler.Default : TaskScheduler.FromCurrentSynchronizationContext();
+        _roots.Changed += (_, root) => RootAnsweredLate(root);
         tracker.RunningChanged += (_, id) =>
         {
             if (_viewModels.TryGetValue(id, out var viewModel))
@@ -581,6 +582,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// <summary>Done when the look a click on a tile on slow storage asked for has done what it does (tests).</summary>
     internal Task ClickLooked { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Done when the tiles under a root whose look answered after its time have their marks again (tests).</summary>
+    internal Task LateLooked { get; private set; } = Task.CompletedTask;
+
     /// <summary>How long new tiles on slow storage are gathered before their roots are looked at, all in one look.</summary>
     internal static TimeSpan SlowLookGather { get; set; } = TimeSpan.FromMilliseconds(250);
 
@@ -667,6 +671,30 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
             },
             CancellationToken.None,
             TaskContinuationOptions.None,
+            _uiScheduler);
+    }
+
+    /// <summary>
+    /// A look of <paramref name="root"/> that ran out of its time answered at last that the root is there (review 67 B1):
+    /// the shown tiles under it take what it found, on the bar's thread, without a new look. Raised on the look's thread.
+    /// </summary>
+    private void RootAnsweredLate(string root)
+    {
+        LateLooked = Task.Factory.StartNew(
+            () =>
+            {
+                foreach (var viewModel in _viewModels.Values.ToList())
+                {
+                    if (viewModel.Model is ShortcutItem shortcut
+                        && LocationProbe.Classify(shortcut, _storageOf) is { Kind: StorageKind.Slow, Root: { } under, Path: { } path }
+                        && string.Equals(under, root, StringComparison.OrdinalIgnoreCase))
+                    {
+                        viewModel.Missing = _roots.StateOf(under, path);
+                    }
+                }
+            },
+            CancellationToken.None,
+            TaskCreationOptions.None,
             _uiScheduler);
     }
 

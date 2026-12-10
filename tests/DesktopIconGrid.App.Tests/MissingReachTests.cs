@@ -195,6 +195,46 @@ public sealed class MissingReachTests : IDisposable
     }
 
     [Fact]
+    public async Task A_root_that_answers_after_its_time_that_it_is_there_turns_its_tiles_back_without_a_new_look()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Review 67 B1: a disk waking from sleep answers after its 2 s; its tiles do not stay grey for the minute.
+        using var release = new ManualResetEventSlim(false);
+        var roots = new RootLooks(
+            root => root.StartsWith(@"\\", StringComparison.Ordinal) || release.Wait(TimeSpan.FromSeconds(30)),
+            _ => true,
+            lookTime: TimeSpan.FromMilliseconds(300));
+        try
+        {
+            var (viewModel, _) = Create(roots);
+            viewModel.RecheckMissing();
+            await viewModel.MissingRechecked.WaitAsync(TimeSpan.FromSeconds(10));
+            var y = Tile(viewModel, "Y");
+            Assert.Equal(MissingState.NoReach(@"Y:\"), y.Missing);
+            var started = roots.Started;
+
+            release.Set(); // it answers at last: the root is there
+            for (var i = 0; i < 200 && y.Missing != MissingState.None; i++)
+            {
+                await Task.Delay(50);
+            }
+
+            await viewModel.LateLooked.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(MissingState.None, y.Missing);
+            Assert.False(y.IsMissing);
+            Assert.Equal(started, roots.Started); // what the late look found, no new one
+        }
+        finally
+        {
+            release.Set();
+        }
+    }
+
+    [Fact]
     public async Task The_network_changing_looks_at_the_roots_again_after_five_seconds()
     {
         if (!OperatingSystem.IsWindows())

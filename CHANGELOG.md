@@ -23,8 +23,9 @@ folders over the direct connection.
 - A shortcut or folder stack on a network, removable or optical drive, or on a share (`\\server\share\…`), is grey
   when its drive or share does not answer within 2 s (*… cannot be reached now.*), or when it answers and the target
   is not there. The drive or share is looked at off the bar's thread, one look at a time, at most once a minute, 5 s
-  after the network changed, and at a click; a look that hangs holds nothing up. A click on such a tile asks again and
-  starts it when the drive or share answers.
+  after the network changed, and at a click; a look that hangs holds nothing up, and when it answers later that the
+  drive or share is there (a disk waking from sleep), its tiles turn back at once. A click on such a tile asks again
+  and starts it when the drive or share answers.
 
 ### Fixed
 

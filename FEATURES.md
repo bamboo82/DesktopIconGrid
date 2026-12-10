@@ -176,7 +176,10 @@ text on its tile.
     once, with *Drive E: is not connected.* as its tooltip line. A network, removable or optical drive and a UNC path
     (`\\server\share\…`) are looked at by their root (`E:\`, `\\server\share\`) on a thread of the look's own, never
     the bar's: one look at a time a root, given 2 s; one that does not answer in time counts as not reachable, and no
-    new look of that root starts while it still hangs. A root that did not answer makes every tile under it grey with
+    new look of that root starts while it still hangs. When such a look answers at last that its root is there (a NAS
+    or a disk waking from sleep often takes 3–10 s), what it found is taken and the tiles under it are set again at
+    once; a late "not there" or a late failure changes nothing, and neither does an answer about a drive that went
+    meanwhile. A root that did not answer makes every tile under it grey with
     *`\\server\share` cannot be reached now.*; a root that answered without the target makes it grey as a missing
     target; else it is not grey. Until a root's first look ended nothing under it is grey. A root is looked at at the
     moments above, but at most once a minute; 5 s after the network's addresses change; and at a click. A folder stack
