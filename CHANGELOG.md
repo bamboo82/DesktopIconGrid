@@ -46,6 +46,8 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - The small zip is about 8.4 MB instead of 1.6 MB: the connection's encryption library comes with it.
+- In Chinese the sync copies are called 設定備份 (zh-Hant) and 设置备份 (zh-Hans) instead of 副本, in the Sync window, its
+  questions and messages, and Settings' note after a copy was loaded. English keeps "copy".
 
 ### Fixed
 

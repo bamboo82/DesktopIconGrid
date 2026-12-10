@@ -847,19 +847,19 @@
     <value>设备名称：</value>
   </data>
   <data name="Sync_DeviceNameHint" xml:space="preserve">
-    <value>在您的其他设备上显示为保存副本的设备。</value>
+    <value>在您的其他设备上显示为保存设置备份的设备。</value>
   </data>
   <data name="Sync_AutoUpload" xml:space="preserve">
-    <value>自动将我的更改上传到已链接的副本</value>
+    <value>自动将我的更改上传到已链接的设置备份</value>
   </data>
   <data name="Sync_OfferNewer" xml:space="preserve">
-    <value>启动时，若其他设备保存了较新版本，提示加载已链接的副本</value>
+    <value>启动时，若其他设备保存了较新版本，提示加载已链接的设置备份</value>
   </data>
   <data name="Sync_UnlinkDevice" xml:space="preserve">
     <value>取消链接这台设备</value>
   </data>
   <data name="Sync_Copies" xml:space="preserve">
-    <value>设置副本</value>
+    <value>设置备份</value>
   </data>
   <data name="Sync_SavedBy" xml:space="preserve">
     <value>保存者</value>
@@ -877,10 +877,10 @@
     <value>删除…</value>
   </data>
   <data name="Sync_OverwriteToolTip" xml:space="preserve">
-    <value>以这台设备的设置和图标替换选中的副本</value>
+    <value>以这台设备的设置和图标替换选中的设置备份</value>
   </data>
   <data name="Sync_LoadToolTip" xml:space="preserve">
-    <value>以选中的副本替换这台设备的设置和图标</value>
+    <value>以选中的设置备份替换这台设备的设置和图标</value>
   </data>
   <data name="Sync_ConsoleHelp" xml:space="preserve">
     <value>Desktop Icon Grid 需要在您的 Google Cloud 项目中有自己的 OAuth 客户端。在控制台中：创建项目，启用 Google Drive API，配置 OAuth 同意屏幕（外部）并发布，这样登录才不会在七天后过期，然后添加类型为“桌面应用”的凭据。将其客户端 ID 和密钥粘贴到这里，或导入控制台提供下载的 client_secret JSON 文件。</value>
@@ -895,7 +895,7 @@
     <value>未连接</value>
   </data>
   <data name="Sync_NotLinked" xml:space="preserve">
-    <value>这台设备尚未链接到任何副本。保存或加载副本即可链接。</value>
+    <value>这台设备尚未链接到任何设置备份。保存或加载设置备份即可链接。</value>
   </data>
   <data name="Sync_LastSynced" xml:space="preserve">
     <value> 上次同步：{0}。</value>
@@ -913,7 +913,7 @@
     <value>该文件不含 OAuth 客户端 ID 和密钥。请从 Google Cloud Console 下载“桌面应用”OAuth 客户端的 JSON。</value>
   </data>
   <data name="Sync_DisconnectQuestion" xml:space="preserve">
-    <value>要将这台设备与 Google 云端硬盘断开连接吗？云端硬盘上的副本会保留。</value>
+    <value>要将这台设备与 Google 云端硬盘断开连接吗？云端硬盘上的设置备份会保留。</value>
   </data>
   <data name="Sync_Disconnecting" xml:space="preserve">
     <value>正在断开连接…</value>
@@ -922,22 +922,22 @@
     <value>已断开连接。</value>
   </data>
   <data name="Sync_LoadingCopies" xml:space="preserve">
-    <value>正在加载副本…</value>
+    <value>正在加载设置备份…</value>
   </data>
   <data name="Sync_NoCopies" xml:space="preserve">
-    <value>尚无设置副本。输入名称并单击“保存”。</value>
+    <value>尚无设置备份。输入名称并单击“保存”。</value>
   </data>
   <data name="Sync_OneCopy" xml:space="preserve">
-    <value>有 1 个副本。</value>
+    <value>有 1 个设置备份。</value>
   </data>
   <data name="Sync_CopyCount" xml:space="preserve">
-    <value>有 {0} 个副本。</value>
+    <value>有 {0} 个设置备份。</value>
   </data>
   <data name="Sync_ReplaceCopyTitle" xml:space="preserve">
-    <value>替换副本</value>
+    <value>替换设置备份</value>
   </data>
   <data name="Sync_ReplaceExisting" xml:space="preserve">
-    <value>已有名为“{0}”的副本（由 {1} 于 {2} 保存）。
+    <value>已有名为“{0}”的设置备份（由 {1} 于 {2} 保存）。
 
 要以这台设备的设置替换吗？</value>
   </data>
@@ -951,7 +951,7 @@
     <value>已保存“{0}”。这台设备现已链接到它。</value>
   </data>
   <data name="Sync_LoadCopyTitle" xml:space="preserve">
-    <value>加载副本</value>
+    <value>加载设置备份</value>
   </data>
   <data name="Sync_LoadQuestion" xml:space="preserve">
     <value>要以“{0}”（由 {1} 于 {2} 保存）替换这台设备的设置和图标吗？</value>
@@ -960,10 +960,10 @@
     <value>已加载“{0}”。这台设备现已链接到它。</value>
   </data>
   <data name="Sync_DeleteCopyTitle" xml:space="preserve">
-    <value>删除副本</value>
+    <value>删除设置备份</value>
   </data>
   <data name="Sync_DeleteQuestion" xml:space="preserve">
-    <value>要删除副本“{0}”吗？链接到它的其他设备将找不到它。</value>
+    <value>要删除设置备份“{0}”吗？链接到它的其他设备将找不到它。</value>
   </data>
   <data name="Sync_Deleting" xml:space="preserve">
     <value>正在删除“{0}”…</value>
@@ -972,7 +972,7 @@
     <value>已删除“{0}”。</value>
   </data>
   <data name="Sync_Unlinked" xml:space="preserve">
-    <value>这台设备不再链接到任何副本。</value>
+    <value>这台设备不再链接到任何设置备份。</value>
   </data>
   <data name="Sync_SaveFailed" xml:space="preserve">
     <value>无法保存同步设置：{0}</value>
@@ -999,7 +999,7 @@
     <value>“{0}”已是最新。</value>
   </data>
   <data name="Sync_NewerTitle" xml:space="preserve">
-    <value>有较新的设置副本</value>
+    <value>有较新的设置备份</value>
   </data>
   <data name="Sync_NewerQuestion" xml:space="preserve">
     <value>“{0}”已由 {1} 于 {2} 保存。
@@ -1500,7 +1500,7 @@
     <value>显示有此颜色标签的项目</value>
   </data>
   <data name="Sync_Storage" xml:space="preserve">
-    <value>副本存放位置</value>
+    <value>设置备份存放位置</value>
   </data>
   <data name="Sync_UseGoogle" xml:space="preserve">
     <value>Google 云端硬盘（需要 Google 登录）</value>
@@ -1515,22 +1515,22 @@
     <value>同步文件夹</value>
   </data>
   <data name="Sync_PickFolderTitle" xml:space="preserve">
-    <value>选择存放设置副本的文件夹</value>
+    <value>选择存放设置备份的文件夹</value>
   </data>
   <data name="Sync_FolderHint" xml:space="preserve">
-    <value>使用同一个同步文件夹的每台电脑都会看到相同的副本。OneDrive 或 Dropbox 因冲突而产生的副本会以各自的文件名列出，可加载或删除。</value>
+    <value>使用同一个同步文件夹的每台电脑都会看到相同的设置备份。OneDrive 或 Dropbox 因冲突而产生的设置备份会以各自的文件名列出，可加载或删除。</value>
   </data>
   <data name="Sync_SwitchStorageTitle" xml:space="preserve">
-    <value>更改副本存放位置</value>
+    <value>更改设置备份存放位置</value>
   </data>
   <data name="Sync_SwitchUnlinks" xml:space="preserve">
-    <value>这台设备已链接到“{0}”。更改副本存放位置会取消链接；副本本身仍留在原处。要继续吗？</value>
+    <value>这台设备已链接到“{0}”。更改设置备份存放位置会取消链接；设置备份本身仍留在原处。要继续吗？</value>
   </data>
   <data name="Sync_UsingFolder" xml:space="preserve">
-    <value>副本现在存放在 {0}。</value>
+    <value>设置备份现在存放在 {0}。</value>
   </data>
   <data name="Sync_UsingGoogle" xml:space="preserve">
-    <value>副本现在存放在 Google 云端硬盘。</value>
+    <value>设置备份现在存放在 Google 云端硬盘。</value>
   </data>
   <data name="Sync_AccountForBuckets" xml:space="preserve">
     <value>Google 账户</value>
@@ -1728,13 +1728,13 @@
     <value>未启动：文字中有一个词以“-”开头，ssh 在另一台电脑上运行的命令会把它当成选项。</value>
   </data>
   <data name="Sync_ConflictCopies" xml:space="preserve">
-    <value>同步程序另外保留了电脑彼此无法连接时保存的“{1}”副本：{0}。请打开“跨电脑同步”加载或删除它们。</value>
+    <value>同步程序另外保留了电脑彼此无法连接时保存的“{1}”设置备份：{0}。请打开“跨电脑同步”加载或删除它们。</value>
   </data>
   <data name="Sync_WaitingForUpload" xml:space="preserve">
     <value>正在等待进行中的上传…</value>
   </data>
   <data name="Sync_LoadedConflictCopy" xml:space="preserve">
-    <value>已加载“{0}”，这是同步程序保留的“{1}”副本。这台设备仍链接到“{1}”，下次上传若会替换其他电脑保存的内容，会先询问。</value>
+    <value>已加载“{0}”，这是同步程序保留的“{1}”设置备份。这台设备仍链接到“{1}”，下次上传若会替换其他电脑保存的内容，会先询问。</value>
   </data>
   <data name="Startup_PortableQuestion" xml:space="preserve">
     <value>这是便携式副本，位于 {0}。要在这台电脑上随 Windows 启动它吗？只有在该驱动器存在时，Windows 才能找到它。</value>
@@ -1755,7 +1755,7 @@
     <value>未启动：主机或用户名以“-”开头，或在“@”后紧接着“-”，ssh 或它启动的程序可能会把它当作选项。</value>
   </data>
   <data name="Sync_ReplaceConflictCopy" xml:space="preserve">
-    <value>要用这台电脑的工具栏替换“{0}”吗？它是同步程序为“{1}”保留的副本。之后这台电脑会链接到“{0}”并离开“{1}”，其他电脑则继续使用原来的副本。若要把这个工具栏带给它们，请改为覆盖“{1}”。</value>
+    <value>要用这台电脑的工具栏替换“{0}”吗？它是同步程序为“{1}”保留的设置备份。之后这台电脑会链接到“{0}”并离开“{1}”，其他电脑则继续使用原来的设置备份。若要把这个工具栏带给它们，请改为覆盖“{1}”。</value>
   </data>
   <data name="Launch_PlaceholderInQuotes" xml:space="preserve">
     <value>未启动：占位符与其他文字一起放在引号内，它的值会结束这对引号。请把占位符写成单独的参数，或单独放在引号内（"{file}"）。</value>
@@ -2643,7 +2643,7 @@ SHA-256：{3}
     <value>Windows 已为另一个文件列出同名的字体：{0}。没有安装任何东西。</value>
   </data>
   <data name="Sync_AccountForBucketsHint" xml:space="preserve">
-    <value>用于 Google 云端硬盘上的副本与 Google 云端硬盘投递箱。</value>
+    <value>用于 Google 云端硬盘上的设置备份与 Google 云端硬盘投递箱。</value>
   </data>
   <data name="SendTo_AddedWithoutSync" xml:space="preserve">
     <value>图标已加入工具栏。请先设置“跨电脑同步”，再右键单击它 ›“属性”选择电脑。</value>
@@ -3383,10 +3383,10 @@ SHA-256：{3}
     <value>它没有完整送达那台电脑，那里不会留下任何部分。</value>
   </data>
   <data name="Settings_ReplacedHint" xml:space="preserve">
-    <value>已载入一份设置：这里现在是它的设置。</value>
+    <value>已载入一份设置备份：这里现在是它的设置。</value>
   </data>
   <data name="Bar_ReplacedNotSaved" xml:space="preserve">
-    <value>窗口打开期间已载入一份设置，所以它的更改没有保存。如仍需要，请在载入的栏上再做一次。</value>
+    <value>窗口打开期间已载入一份设置备份，所以它的更改没有保存。如仍需要，请在载入的栏上再做一次。</value>
   </data>
   <data name="Neighbors_ConnectionLog" xml:space="preserve">
     <value>连接记录…</value>

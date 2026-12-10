@@ -1295,6 +1295,10 @@ Keeps named copies of the settings and icons where several PCs can share them: o
   the linked copy's conflict copies. Choosing another place unlinks the device (after asking) and moves
   nothing; it waits for an upload that is running, and every sync operation uses the place it started
   with (0.8.1). The Google account stays available for Google Drive Buckets.
+- **The word** (0.19.0): in Chinese a copy is a 設定備份 (zh-Hant) or 设置备份 (zh-Hans): the heading 設定備份, the place
+  設定備份存放位置, the counters 有 {0} 個設定備份。, the titles 載入設定備份 / 取代設定備份 / 刪除設定備份; before 0.19.0 it was
+  副本. 副本 stays only where it means something else: a portable copy of the program (可攜式副本, zh-Hans 便携副本) and the
+  copy of a layout file a newer version wrote. English says copy; keys, file names and the JSON did not change.
 - **Device name**: each PC has a name (defaults to the computer name) shown to other devices
   as the one that saved a copy.
 - **Dialog** (options menu ▸ *Sync across PCs…*, called *Sync with Google Drive…* before 0.8.0):

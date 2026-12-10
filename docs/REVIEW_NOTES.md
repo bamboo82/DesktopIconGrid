@@ -9,6 +9,40 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (214) — Plan 50: 設定備份 / 设置备份 for the sync copies
+
+Into unreleased 0.19.0, after plan 47 (`dc66a60`). Plan 48 comes next.
+
+- **R1 zh-Hant (32 values):** the 30 `Sync_*` values with 副本 (設定副本 first, so never 設定設定備份), and R4's two hints.
+  Counters 有 1 個設定備份。/ 有 {0} 個設定備份。; heading 設定備份; titles 載入設定備份 / 取代設定備份 / 刪除設定備份; 有較新的設定備份;
+  已連結的設定備份; 設定備份存放位置 and 變更設定備份存放位置; 以選取的設定備份取代這部裝置的設定與圖示 kept with 設定 twice, as you
+  said. `Settings_ReplacedHint` 已載入一份設定備份：這裡現在是它的設定。 and `Bar_ReplacedNotSaved` 視窗開啟期間已載入一份設定備份，
+  所以它的變更沒有儲存。…
+- **R2 zh-Hans (32 values):** the same 30 with 设置备份, and 已载入一份设置备份：这里现在是它的设置。 / 窗口打开期间已载入一份设置备份，….
+  Your 35 lines are these 30 and R4's five below.
+- **R3:** English, keys, file names, log lines and the JSON are unchanged. `gen_designer.py` was run (the designer reads
+  the English file, so it did not change).
+- **R4, left as 副本 (each means something else):** `App_LayoutNewer` (原始檔案的副本 / 原始文件的副本: the file a newer
+  version wrote, kept beside it); `Startup_PortableQuestion` (可攜式副本 / 便携式副本: a copy of the program); in zh-Hans
+  only, `Commands_SendToPortable`, `Data_StartQuestion`, `Data_ImportQuestion` (便携副本; zh-Hant already says 可攜式複本
+  there). The sync program's conflict copies are copies of the bar, so they took the word: `Sync_FolderHint`
+  因衝突而產生的設定備份 (the sentence already said 因衝突而產生的, so not 衝突的設定備份); `Sync_ConflictCopies`,
+  `Sync_LoadedConflictCopy`, `Sync_ReplaceConflictCopy` say 同步程式（另外）保留的「{1}」設定備份 and 原本的設定備份; I did not add
+  衝突的 there, as 同步程式保留的 already says what they are. Say if you want 衝突的 in them.
+  Not in the plan, seen in passing: zh-Hant says 可攜式複本 in three strings and 可攜式副本 in `Startup_PortableQuestion`.
+  I left both.
+- **R5:** FEATURES §9 has a bullet *The word* (the Chinese names, what stays 副本); CHANGELOG 0.19.0 *Changed* has one
+  line. No other doc quoted the word except older entries here, which stay as written; the comment in
+  `SyncWindowPlaceTests` now says 設定備份. `DialogFitTests` already measures the Sync window in both Chinese at 100 % and
+  150 % in all four places with every expander open (`Sync_fits_in_each_place_of_the_copies_with_everything_open`), and
+  the headings test checks every heading fits. Nothing was widened. The new `SyncCopyWordTests` writes how many lines
+  each text with the word takes and keeps 設定備份 and 設定備份存放位置 on one line. The measured lines go in the next entry,
+  from this commit's CI run.
+- **Not tested here:** App tests run in CI only. The message boxes' titles (載入設定備份 …) and the tooltips are not
+  measured, and nothing has been seen on a screen yet.
+
+---
+
 ## 2026-12-10 (213) — Plan 47: the connection's story, Check connection, Retry now; review 64 Y1, Y2
 
 Into unreleased 0.19.0. Review 64's plan 45 decisions (Q1–Q4) are noted; plan 45 stays without code until you say.

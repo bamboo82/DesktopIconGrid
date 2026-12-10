@@ -173,7 +173,7 @@ public sealed class SyncWindowPlaceTests(WpfThread wpf) : IDisposable
                 Assert.Same(line ? window.AccountLine : window.AccountGroup, window.AccountPanel.Parent); // hidden: where it was
                 Assert.Equal(google, window.AccountPanel.IsVisible); // in the closed line it is out of the tab order and of UI Automation
 
-                // The choice and the account's group first, the line last of the sections; 此裝置 and 副本 stay.
+                // The choice and the account's group first, the line last of the sections; 此裝置 and 設定備份 (副本 before 0.19.0) stay.
                 var sections = ((Panel)window.StorageGroup.Parent).Children.OfType<HeaderedContentControl>().ToList();
                 Assert.Same(window.StorageGroup, sections[0]);
                 Assert.Same(window.AccountGroup, sections[1]);

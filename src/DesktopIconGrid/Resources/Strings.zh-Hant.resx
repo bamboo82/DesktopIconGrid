@@ -847,19 +847,19 @@
     <value>裝置名稱：</value>
   </data>
   <data name="Sync_DeviceNameHint" xml:space="preserve">
-    <value>在您的其他裝置上顯示為儲存副本的裝置。</value>
+    <value>在您的其他裝置上顯示為儲存設定備份的裝置。</value>
   </data>
   <data name="Sync_AutoUpload" xml:space="preserve">
-    <value>自動將我的變更上傳到已連結的副本</value>
+    <value>自動將我的變更上傳到已連結的設定備份</value>
   </data>
   <data name="Sync_OfferNewer" xml:space="preserve">
-    <value>啟動時，若其他裝置儲存了較新版本，提示載入已連結的副本</value>
+    <value>啟動時，若其他裝置儲存了較新版本，提示載入已連結的設定備份</value>
   </data>
   <data name="Sync_UnlinkDevice" xml:space="preserve">
     <value>取消連結這部裝置</value>
   </data>
   <data name="Sync_Copies" xml:space="preserve">
-    <value>設定副本</value>
+    <value>設定備份</value>
   </data>
   <data name="Sync_SavedBy" xml:space="preserve">
     <value>儲存者</value>
@@ -877,10 +877,10 @@
     <value>刪除…</value>
   </data>
   <data name="Sync_OverwriteToolTip" xml:space="preserve">
-    <value>以這部裝置的設定與圖示取代選取的副本</value>
+    <value>以這部裝置的設定與圖示取代選取的設定備份</value>
   </data>
   <data name="Sync_LoadToolTip" xml:space="preserve">
-    <value>以選取的副本取代這部裝置的設定與圖示</value>
+    <value>以選取的設定備份取代這部裝置的設定與圖示</value>
   </data>
   <data name="Sync_ConsoleHelp" xml:space="preserve">
     <value>Desktop Icon Grid 需要在您的 Google Cloud 專案中有自己的 OAuth 用戶端。在主控台中：建立專案，啟用 Google Drive API，設定 OAuth 同意畫面（外部）並發布，這樣登入才不會在七天後過期，然後新增類型為「電腦版應用程式」的憑證。將其用戶端 ID 與密鑰貼到這裡，或匯入主控台提供下載的 client_secret JSON 檔。</value>
@@ -895,7 +895,7 @@
     <value>未連線</value>
   </data>
   <data name="Sync_NotLinked" xml:space="preserve">
-    <value>這部裝置尚未連結到任何副本。儲存或載入副本即可連結。</value>
+    <value>這部裝置尚未連結到任何設定備份。儲存或載入設定備份即可連結。</value>
   </data>
   <data name="Sync_LastSynced" xml:space="preserve">
     <value> 上次同步：{0}。</value>
@@ -913,7 +913,7 @@
     <value>該檔案不含 OAuth 用戶端 ID 與密鑰。請從 Google Cloud Console 下載「電腦版應用程式」OAuth 用戶端的 JSON。</value>
   </data>
   <data name="Sync_DisconnectQuestion" xml:space="preserve">
-    <value>要將這部裝置與 Google 雲端硬碟中斷連線嗎？雲端硬碟上的副本會保留。</value>
+    <value>要將這部裝置與 Google 雲端硬碟中斷連線嗎？雲端硬碟上的設定備份會保留。</value>
   </data>
   <data name="Sync_Disconnecting" xml:space="preserve">
     <value>正在中斷連線…</value>
@@ -922,22 +922,22 @@
     <value>已中斷連線。</value>
   </data>
   <data name="Sync_LoadingCopies" xml:space="preserve">
-    <value>正在載入副本…</value>
+    <value>正在載入設定備份…</value>
   </data>
   <data name="Sync_NoCopies" xml:space="preserve">
-    <value>尚無設定副本。輸入名稱並按「儲存」。</value>
+    <value>尚無設定備份。輸入名稱並按「儲存」。</value>
   </data>
   <data name="Sync_OneCopy" xml:space="preserve">
-    <value>有 1 個副本。</value>
+    <value>有 1 個設定備份。</value>
   </data>
   <data name="Sync_CopyCount" xml:space="preserve">
-    <value>有 {0} 個副本。</value>
+    <value>有 {0} 個設定備份。</value>
   </data>
   <data name="Sync_ReplaceCopyTitle" xml:space="preserve">
-    <value>取代副本</value>
+    <value>取代設定備份</value>
   </data>
   <data name="Sync_ReplaceExisting" xml:space="preserve">
-    <value>已有名為「{0}」的副本（由 {1} 於 {2} 儲存）。
+    <value>已有名為「{0}」的設定備份（由 {1} 於 {2} 儲存）。
 
 要以這部裝置的設定取代嗎？</value>
   </data>
@@ -951,7 +951,7 @@
     <value>已儲存「{0}」。這部裝置現已連結到它。</value>
   </data>
   <data name="Sync_LoadCopyTitle" xml:space="preserve">
-    <value>載入副本</value>
+    <value>載入設定備份</value>
   </data>
   <data name="Sync_LoadQuestion" xml:space="preserve">
     <value>要以「{0}」（由 {1} 於 {2} 儲存）取代這部裝置的設定與圖示嗎？</value>
@@ -960,10 +960,10 @@
     <value>已載入「{0}」。這部裝置現已連結到它。</value>
   </data>
   <data name="Sync_DeleteCopyTitle" xml:space="preserve">
-    <value>刪除副本</value>
+    <value>刪除設定備份</value>
   </data>
   <data name="Sync_DeleteQuestion" xml:space="preserve">
-    <value>要刪除副本「{0}」嗎？連結到它的其他裝置將找不到它。</value>
+    <value>要刪除設定備份「{0}」嗎？連結到它的其他裝置將找不到它。</value>
   </data>
   <data name="Sync_Deleting" xml:space="preserve">
     <value>正在刪除「{0}」…</value>
@@ -972,7 +972,7 @@
     <value>已刪除「{0}」。</value>
   </data>
   <data name="Sync_Unlinked" xml:space="preserve">
-    <value>這部裝置不再連結到任何副本。</value>
+    <value>這部裝置不再連結到任何設定備份。</value>
   </data>
   <data name="Sync_SaveFailed" xml:space="preserve">
     <value>無法儲存同步設定：{0}</value>
@@ -999,7 +999,7 @@
     <value>「{0}」已是最新。</value>
   </data>
   <data name="Sync_NewerTitle" xml:space="preserve">
-    <value>有較新的設定副本</value>
+    <value>有較新的設定備份</value>
   </data>
   <data name="Sync_NewerQuestion" xml:space="preserve">
     <value>「{0}」已由 {1} 於 {2} 儲存。
@@ -1500,7 +1500,7 @@
     <value>顯示有此色彩標籤的項目</value>
   </data>
   <data name="Sync_Storage" xml:space="preserve">
-    <value>副本存放位置</value>
+    <value>設定備份存放位置</value>
   </data>
   <data name="Sync_UseGoogle" xml:space="preserve">
     <value>Google 雲端硬碟（需要 Google 登入）</value>
@@ -1515,22 +1515,22 @@
     <value>同步資料夾</value>
   </data>
   <data name="Sync_PickFolderTitle" xml:space="preserve">
-    <value>選擇存放設定副本的資料夾</value>
+    <value>選擇存放設定備份的資料夾</value>
   </data>
   <data name="Sync_FolderHint" xml:space="preserve">
-    <value>使用同一個同步資料夾的每部電腦都會看到相同的副本。OneDrive 或 Dropbox 因衝突而產生的副本會以各自的檔名列出，可載入或刪除。</value>
+    <value>使用同一個同步資料夾的每部電腦都會看到相同的設定備份。OneDrive 或 Dropbox 因衝突而產生的設定備份會以各自的檔名列出，可載入或刪除。</value>
   </data>
   <data name="Sync_SwitchStorageTitle" xml:space="preserve">
-    <value>變更副本存放位置</value>
+    <value>變更設定備份存放位置</value>
   </data>
   <data name="Sync_SwitchUnlinks" xml:space="preserve">
-    <value>這部裝置已連結到「{0}」。變更副本存放位置會取消連結；副本本身仍留在原處。要繼續嗎？</value>
+    <value>這部裝置已連結到「{0}」。變更設定備份存放位置會取消連結；設定備份本身仍留在原處。要繼續嗎？</value>
   </data>
   <data name="Sync_UsingFolder" xml:space="preserve">
-    <value>副本現在存放在 {0}。</value>
+    <value>設定備份現在存放在 {0}。</value>
   </data>
   <data name="Sync_UsingGoogle" xml:space="preserve">
-    <value>副本現在存放在 Google 雲端硬碟。</value>
+    <value>設定備份現在存放在 Google 雲端硬碟。</value>
   </data>
   <data name="Sync_AccountForBuckets" xml:space="preserve">
     <value>Google 帳戶</value>
@@ -1728,13 +1728,13 @@
     <value>未啟動：文字中有一個字以「-」開頭，ssh 在另一部電腦上執行的命令會把它當成選項。</value>
   </data>
   <data name="Sync_ConflictCopies" xml:space="preserve">
-    <value>同步程式另外保留了電腦彼此無法連線時儲存的「{1}」副本：{0}。請開啟「跨電腦同步」載入或刪除它們。</value>
+    <value>同步程式另外保留了電腦彼此無法連線時儲存的「{1}」設定備份：{0}。請開啟「跨電腦同步」載入或刪除它們。</value>
   </data>
   <data name="Sync_WaitingForUpload" xml:space="preserve">
     <value>正在等候進行中的上傳…</value>
   </data>
   <data name="Sync_LoadedConflictCopy" xml:space="preserve">
-    <value>已載入「{0}」，這是同步程式保留的「{1}」副本。這部裝置仍連結到「{1}」，下次上傳若會取代其他電腦的儲存內容，會先詢問。</value>
+    <value>已載入「{0}」，這是同步程式保留的「{1}」設定備份。這部裝置仍連結到「{1}」，下次上傳若會取代其他電腦的儲存內容，會先詢問。</value>
   </data>
   <data name="Startup_PortableQuestion" xml:space="preserve">
     <value>這是可攜式副本，位於 {0}。要在這部電腦上隨 Windows 啟動它嗎？只有在該磁碟機存在時，Windows 才找得到它。</value>
@@ -1755,7 +1755,7 @@
     <value>未啟動：主機或使用者名稱以「-」開頭，或在「@」後緊接著「-」，ssh 或它啟動的程式可能會把它當成選項。</value>
   </data>
   <data name="Sync_ReplaceConflictCopy" xml:space="preserve">
-    <value>要以這部電腦的工具列取代「{0}」嗎？它是同步程式為「{1}」保留的副本。之後這部電腦會連結到「{0}」並離開「{1}」，其他電腦則繼續使用原本的副本。若要把這個工具列帶給它們，請改為覆寫「{1}」。</value>
+    <value>要以這部電腦的工具列取代「{0}」嗎？它是同步程式為「{1}」保留的設定備份。之後這部電腦會連結到「{0}」並離開「{1}」，其他電腦則繼續使用原本的設定備份。若要把這個工具列帶給它們，請改為覆寫「{1}」。</value>
   </data>
   <data name="Launch_PlaceholderInQuotes" xml:space="preserve">
     <value>未啟動：預留位置與其他文字一起放在引號內，它的值會結束這組引號。請把預留位置寫成單獨的引數，或單獨放在引號內（"{file}"）。</value>
@@ -2643,7 +2643,7 @@ SHA-256：{3}
     <value>Windows 已為另一個檔案列出同名的字型：{0}。沒有安裝任何東西。</value>
   </data>
   <data name="Sync_AccountForBucketsHint" xml:space="preserve">
-    <value>用於 Google 雲端硬碟上的副本與 Google 雲端硬碟投遞箱。</value>
+    <value>用於 Google 雲端硬碟上的設定備份與 Google 雲端硬碟投遞箱。</value>
   </data>
   <data name="SendTo_AddedWithoutSync" xml:space="preserve">
     <value>圖示已加入工具列。請先設定「跨電腦同步」，再以滑鼠右鍵按一下它 ›「內容」選擇電腦。</value>
@@ -3383,10 +3383,10 @@ SHA-256：{3}
     <value>它沒有完整送達那部電腦，那裡不會留下任何部分。</value>
   </data>
   <data name="Settings_ReplacedHint" xml:space="preserve">
-    <value>已載入一份設定：這裡現在是它的設定。</value>
+    <value>已載入一份設定備份：這裡現在是它的設定。</value>
   </data>
   <data name="Bar_ReplacedNotSaved" xml:space="preserve">
-    <value>視窗開啟期間已載入一份設定，所以它的變更沒有儲存。如仍需要，請在載入的列上再做一次。</value>
+    <value>視窗開啟期間已載入一份設定備份，所以它的變更沒有儲存。如仍需要，請在載入的列上再做一次。</value>
   </data>
   <data name="Neighbors_ConnectionLog" xml:space="preserve">
     <value>連線記錄…</value>
