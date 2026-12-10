@@ -124,15 +124,15 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   has its table), the owner's requests after 0.17.0 (plan 43: WP1, WP2) and plan 42 WP4.
 - Released too: 0.18.0 "Neighbors" on 2026-12-05 (release commit `cd91b83`, annotated tag `v0.18.0` on it, `main` there,
   release run 23; entry 200 has its table).
-- Release commit too: 0.19.0 "Direct" on 2026-12-10 (the commit after `537921b`; entry 217 has its table), plans 44, 46,
-  47, 48 and 50 with reviews 59–66 (entries 201–216). The tag `v0.19.0` and `main` are the review session's to make, on
-  the owner's explicit word; not checked here yet.
-- In progress: 0.20.0 "Transfers" (plan 45 with review 64's decisions, the answers in entry 211), in the order WP4,
-  WP2, WP1, WP3, one entry each; the version goes to 0.20.0 in the first of those commits. Plan 49 (0.21.0 "One bar,
-  many PCs": what one PC can do with the others once they are connected; its text goes into the notes with plan 45's
-  first entry) is READ ONLY: its five questions are answered in the notes when plan 45 allows, and no code until the
-  review session says go. A word the owner gives in this session goes into the notes and waits for the review session's
-  go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with actions.
+- Released too: 0.19.0 "Direct" on 2026-12-10 (release commit `448dca1`, annotated tag `v0.19.0` on it, `main` there,
+  release run 24; entry 217 has its table), plans 44, 46, 47, 48 and 50 with reviews 59–66 (entries 201–216).
+- In progress: 0.20.0 "Transfers" (plan 45 with review 64's decisions, the answers in entry 211): all four work packages
+  are in (WP4 entry 218, WP2 219, WP1 220, WP3 222; review 67's B1 and B2 in 221), the version is 0.20.0; no release
+  commit until the review session and the owner say so. Plan 49 (0.21.0 "One bar, many PCs": what one PC can do with
+  the others once they are connected; its text in entry 218) is READ ONLY: its five questions are answered in entry 223,
+  and no code until the review session says go. A word the owner gives in this session goes into the notes and waits for
+  the review session's go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with
+  actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
     has NoResize and no resize border, so its edge is its own (no resize cursor; Size, Maximize and Minimize greyed; no
