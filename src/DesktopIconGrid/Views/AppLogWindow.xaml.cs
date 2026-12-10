@@ -36,6 +36,13 @@ public partial class AppLogWindow : Window
         DialogTheme.BaseGridViewRows(Entries, (Style)Entries.Resources["LogRow"]);
     }
 
+    /// <summary>Not disabled by a dialog that stands over the bar (Windows' own state, which WPF's <c>IsEnabled</c> does not show).</summary>
+    internal bool IsEnabledNow => new System.Windows.Interop.WindowInteropHelper(this).Handle is var handle && (handle == IntPtr.Zero || IsWindowEnabled(handle));
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool IsWindowEnabled(IntPtr window);
+
     public ICommand FocusFilterCommand { get; }
 
     public ICommand SaveCommand { get; }

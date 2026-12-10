@@ -153,6 +153,10 @@ public sealed class NeighborService : IDisposable, INeighbors
         return Task.Run(() => NeighborCards.Make(id, name, NeighborAddresses.OfThisPc(), DateTimeOffset.UtcNow, Version));
     }
 
+    /// <summary>The card of <paramref name="id"/> as it is in the sync place now, read on a worker; none without a place.</summary>
+    public Task<NeighborCard?> CardInPlaceAsync(string id) =>
+        Place() is { } place ? Task.Run(() => NeighborBook.ReadOneAsync(place, id, CancellationToken.None)) : Task.FromResult<NeighborCard?>(null);
+
     /// <summary>
     /// Removes a PC from Neighbors (plan 42 WP2): gone from the map at once, and its card deleted from the sync place, so
     /// it stays gone until that PC writes its card again (the next time the program runs there). False when the card could

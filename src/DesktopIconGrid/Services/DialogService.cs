@@ -59,6 +59,28 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         _logWindow.Show();
     }
 
+    /// <summary>
+    /// 連線記錄… (0.19.0 plan 47 W2.1): the program's log on its <c>Direct</c> lines, following the newest, and on one PC's
+    /// (its id's start) when <paramref name="peerId"/> is given. A log window that stood before a dialog opened over the
+    /// bar is disabled with the bar until that dialog closes: it is opened anew, so it can be used beside the dialog.
+    /// </summary>
+    public void ShowConnectionLog(string? peerId)
+    {
+        if (_logWindow is { IsLoaded: true } standing && !standing.IsEnabledNow)
+        {
+            standing.Close();
+        }
+
+        ShowAppLog();
+        if (_logWindow?.DataContext is AppLogViewModel log)
+        {
+            log.FilterTo("Direct", peerId is null ? null : DesktopIconGrid.Core.Sync.Direct.DirectStory.Short(peerId.ToLowerInvariant()));
+        }
+    }
+
+    /// <summary>The direct connection's actions for Settings' Neighbors map (0.19.0 plan 47); none in tests.</summary>
+    public IDirectActions? Direct { get; set; }
+
     public void ShowSync() => ShowSync(Owner);
 
     private void ShowSync(Window? owner)
@@ -98,6 +120,12 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         {
             map.HasIcon = names.HasComputerIcon; // the map's menu adds a Computer icon to this bar at once (WP3)
             map.AddIcon = names.AddComputerIcon;
+        }
+
+        if (map is not null)
+        {
+            map.Direct = Direct; // 檢查連線, 立即重試, the offline word's tooltip (0.19.0 plan 47)
+            map.OpenLog = ShowConnectionLog;
         }
 
         viewModel.UseNeighbors(map);

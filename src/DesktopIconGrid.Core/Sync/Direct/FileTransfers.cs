@@ -687,7 +687,7 @@ public sealed class FileTransfers : IDisposable
     private void Break(string what)
     {
         AppLog.Default.Warning("Direct", $"The connection to {PeerId} is closed: it sent {what}");
-        _peer.Close();
+        _peer.Close(DirectEnd.BrokeRules);
         OnClosed(); // at once, whatever the link's own Closed does
     }
 

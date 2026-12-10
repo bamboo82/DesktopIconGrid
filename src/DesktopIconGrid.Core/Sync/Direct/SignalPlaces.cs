@@ -34,6 +34,18 @@ public interface ISignalPlace
     /// off does not look there, so offers would wait for it. Only the file this PC wrote; nothing else there.
     /// </summary>
     Task WithdrawAsync(SignalMessage message, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether <paramref name="message"/>, written by this PC, is still in its addressee's folder (plan 47 L7): not taken
+    /// yet. Throws when the place cannot be asked.
+    /// </summary>
+    Task<bool> IsThereAsync(SignalMessage message, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The check's first step (plan 47 W3.2): a small file is written in this PC's own signal folder and deleted again.
+    /// Its name is not a signal message's, so nothing reads it. Throws when either fails.
+    /// </summary>
+    Task ProbeAsync(string ownId, CancellationToken cancellationToken);
 }
 
 /// <summary>The messages in a sync folder: <c>&lt;sync folder&gt;\signal\&lt;to id&gt;\&lt;from id&gt;-&lt;session&gt;.json</c>.</summary>
@@ -118,6 +130,21 @@ public sealed class FolderSignals(string syncFolder) : ISignalPlace
     }
 
     /// <summary>A sync folder that is not there is a failed look, and nothing is made there (as for the cards, review 57 Q3).</summary>
+    public Task<bool> IsThereAsync(SignalMessage message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        SyncFolderIsThere();
+        return Task.FromResult(File.Exists(Path.Combine(FolderOf(message.To), SignalMessages.FileName(message.From, message.Session))));
+    }
+
+    public Task ProbeAsync(string ownId, CancellationToken cancellationToken)
+    {
+        var probe = Path.Combine(MakeOwnFolder(ownId), SignalMessages.ProbeName());
+        File.WriteAllBytes(probe, "check"u8.ToArray());
+        File.Delete(probe);
+        return Task.CompletedTask;
+    }
+
     private void SyncFolderIsThere()
     {
         if (!Directory.Exists(syncFolder))
@@ -196,6 +223,28 @@ public sealed class DriveSignals(IDriveFiles files, string? account) : ISignalPl
             await files.DeleteEntryAsync(entry.Id, cancellationToken).ConfigureAwait(false);
         }
 
+        return true;
+    });
+
+    public Task<bool> IsThereAsync(SignalMessage message, CancellationToken cancellationToken) => Guarded(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (await FolderOfAsync(message.To, create: false, cancellationToken).ConfigureAwait(false) is not { } folder)
+        {
+            return false;
+        }
+
+        var name = SignalMessages.FileName(message.From, message.Session);
+        return (await files.ListChildrenAsync(folder, cancellationToken).ConfigureAwait(false)).Any(entry => !entry.IsFolder && entry.Name == name);
+    });
+
+    public Task ProbeAsync(string ownId, CancellationToken cancellationToken) => Guarded(async () =>
+    {
+        var folder = (await FolderOfAsync(ownId, create: true, cancellationToken).ConfigureAwait(false))!;
+        var bytes = "check"u8.ToArray();
+        using var content = new MemoryStream(bytes);
+        var made = await files.UploadAsync(folder, SignalMessages.ProbeName(), "text/plain", content, bytes.Length, null, null, cancellationToken).ConfigureAwait(false);
+        await files.DeleteEntryAsync(made.Id, cancellationToken).ConfigureAwait(false);
         return true;
     });
 

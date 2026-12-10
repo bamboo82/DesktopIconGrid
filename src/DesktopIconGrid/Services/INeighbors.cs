@@ -20,6 +20,9 @@ public interface INeighbors
     /// <summary>This PC's card as it would be written now.</summary>
     Task<NeighborCard> ThisPcAsync();
 
+    /// <summary>The card of <paramref name="id"/> as it is in the sync place now (0.19.0 plan 47's check); none when not there.</summary>
+    Task<NeighborCard?> CardInPlaceAsync(string id);
+
     /// <summary>Reads the cards again; done when that look ended.</summary>
     Task RefreshAsync();
 

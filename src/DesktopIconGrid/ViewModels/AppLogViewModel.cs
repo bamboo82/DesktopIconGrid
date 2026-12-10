@@ -245,6 +245,28 @@ public sealed class AppLogViewModel : ObservableObject, IDisposable
         Refilter();
     }
 
+    /// <summary>
+    /// Shows one category's lines, those with <paramref name="text"/> when given, the newest in view (0.19.0 plan 47 W2.1:
+    /// the connection log); the level and the time range stay as chosen, and Reset gives the whole log again.
+    /// </summary>
+    public void FilterTo(string category, string? text)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(category);
+        if (!Categories.Contains(category))
+        {
+            Categories.Add(category); // the box shows it even before its first line
+        }
+
+        _category = category;
+        _filterText = text ?? string.Empty;
+        OnPropertyChanged(nameof(Category));
+        OnPropertyChanged(nameof(FilterText));
+        Refilter();
+        _followTail = true;
+        OnPropertyChanged(nameof(FollowTail));
+        Appended?.Invoke(this, EventArgs.Empty);
+    }
+
     public void Dispose() => _log.EntryAdded -= OnEntryAdded;
 
     private void OnEntryAdded(object? sender, LogEntry entry)

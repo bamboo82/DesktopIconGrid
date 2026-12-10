@@ -629,6 +629,54 @@ first line, is cut with `…` at its own size (0.11.0).
     the connection. The other PC's `reason` is its own text: only these words choose what the sender's notice says;
     another is told as "could not keep it" and logged at Debug as printable ASCII, at most 40 characters (S2). A message type this
     version does not know is left alone.
+  - What the log tells (plan 47 WP1, `DirectStory` in Core): the category `Direct`, in English, every line naming the
+    other PC as `NAME (e48334aa)` (the name on its card without control or invisible characters, cut at 40, Chinese
+    kept; the id's start alone without a card). The settings it runs with, once while they stay (on: the sync place,
+    the folder or *Google Drive*; the STUN server or none; this PC's id start; for each PC whether this PC offers, its id
+    being lower, or waits for its offer; off: why). Each try by its number since the start: offer written (its session's
+    start) or its offer answered, and *asked for by hand* for 立即重試. How long the sync place took to carry each
+    message, from the `created` it says (over 30 s: *the sync place is slow, the connection waits on it*; in the future
+    or over 10 minutes old: *the clocks of the two PCs differ by about N s*). The engine's steps, with the seconds since
+    the try began: gathering, what was gathered (*2 on this network, 1 from the STUN server, 0 relayed*), the STUN server
+    not answering (told by no address from it when gathering ends: the engine has no event of its own for that), the
+    address pairs tried, connected *on the same network (192.168.1.20 ↔ 192.168.1.31)* or *across the internet (through
+    the STUN server's addresses: …)*, the channel open, then online with the hello. Why it is offline and for how long it
+    was online (*the other PC closed it*, *no keep-alive answer for 60 s*, *the connection failed (network path lost)*,
+    *its card is gone*, *the switch was turned off*, *the sync place changed*, *the program is closing*, and a few more
+    of a try that never came online). The next try (*next try at 19:12:03 (in 2 min; 4th wait)*), or that this PC waits
+    for its offer, or that it was tried now because the other said it is here; a word that it is here dropped, and
+    which of its three reasons. An offer not answered: whether it is still in the other PC's folder (*not taken: the other
+    PC is not running, its switch is off, or the sync place has not carried it yet*) or not (*taken but no answer came
+    back*). At Debug: each address gathered, each state of the engine, a keep-alive missed (30 s of silence, once). A line
+    is written when something happens: an idle minute writes nothing, and a next try or a wait is said once while it
+    stays the same. Never an SDP, a fingerprint, a key, or a signal file's path; the other PC's text only through the
+    name's rule. Another sync place ends the tries that wait in the old one (online connections stay) and tries at once.
+  - The buttons (plan 47 WP2, WP3): under the Neighbors map *Check connection*, *Retry now* and *Connection log…* (↻
+    stays where 0.18.0 put it, in the group's heading), and the same three in a row's menu. Check and retry act on the
+    selected PC, or on every PC listed, and only while the direct connection is on (else greyed, with *Turn on the
+    direct connection first.*); the log whatever the switch says. *Connection log…* opens the program's log on its
+    `Direct` lines, following the newest; from a row's menu and from a Computer icon's window (left of *Copy*, not on
+    this PC's own) on that PC's lines (its id's start as the filter text); *Reset* gives the whole log. A log window that
+    stood before a dialog opened over the bar is opened anew, so it can be used beside the dialog. On the map a row's
+    *Offline* has a tooltip, asked each time it opens: *Offline: Next try at 19:12:03* or *Offline: Waiting for that PC to
+    connect*, then the log's last line of why (in the log's English).
+  - *Retry now*: a PC this one offers to is tried at once, its wait cleared (a try waiting for its answer is ended and its
+    offer taken back first, so the other answers the new one); to a PC that offers to this one, this PC says it is here,
+    at most once a minute (sooner, the log says when the next can go); a try under way there ends in its own way; a PC
+    online already is left as it is. Each is logged.
+  - *Check connection* (`DirectCheck` in Core): one line each, `Check: NAME (id): …`, Info when it passed and Warning
+    when not, for each PC checked: the sync place written and cleaned up in this PC's own signal folder (a `check-….tmp`
+    file, which no look reads) and how long that took; this PC's card in the sync place and when it was updated; the
+    other PC's card, when it was updated (a card changes only when a name or an address does, so its age says nothing of
+    whether that PC runs), its version (before 0.19.0: no direct connection) and a network both list (*both are on
+    192.168.1.x*) or none (*the connection has to go across the internet*); the STUN server asked once over UDP (a
+    binding request, its answer within 5 s, the address in it not read; skipped when none is set; one that does not
+    answer fails only for two PCs without a common network, a warning otherwise); the connection now (online for how
+    long and which way, or the last reason and the next try); and the closing line, *everything needed is there* (online
+    now, or nothing failed) or *not connected yet:* the first failure's fix (start the bar on that PC, update it there,
+    wait for the sync place, check the STUN server, or turn its direct connection on and allow the program in Windows'
+    firewall on both PCs). One check at a time (the button greyed while it runs) and a PC at most once in 10 s; then the
+    connection log opens on its lines. Nothing but the sync place and the STUN server of the setting is contacted.
   - The licences of SIPSorcery and the eight packages it brings are in `THIRD-PARTY-NOTICES.md` (SIPSorcery's sections 1
     and 2 whole and unchanged), next to the program in both zips; *About* has *Third-party notices*, which opens it in
     Notepad. The small zip grows from about 1.6 MB to about 8.4 MB, mostly the cryptography library.
@@ -1085,7 +1133,7 @@ error colour in semibold, the message as a tooltip. The last 2000 entries stay i
 | Show-at-pointer hotkey | none (needs Ctrl, Alt or Win, and a combination other than the show/hide one) |
 | Show at pointer while held | none (0.15.0; stored as `holdAtPointerHotkey` and synced; needs Ctrl, Alt or Win, and a combination other than the show/hide and show-at-pointer ones, and the voice key other than all three) |
 | Window position at the pointer | none (0.16.0, the owner's request; stored as `pointerAnchor` `{ "x": 0–100, "y": 0–100 }` beside `showAtPointerHotkey`, written only when set, and synced; anything else at load is none and the rest is read). The point of the window at the pointer, in whole percent of its width and height, that is put under the pointer, in both forms: left = pointer − width × x / 100, top = pointer − height × y / 100, in pixels, then kept inside the work area as before. None is the placement before it: centred across, the top edge 14 units above the pointer. A group opening or closing places the window again from the pointer where it opened, so the point stays where it was. Set on the *Keys* tab under the hold key's row: a picture of the window (168 × 104, the theme's colours as its preview has them) with nine dots at 0, 50 and 100 % each way and the point as a ring; a click or a drag puts it there, on a dot when within 6 % of one each way; the arrows move it by 1 %, with Ctrl to the next dot, Home to the centre; *Horizontal* and *Vertical* boxes (whole numbers 0–100, a wrong one said in red and Save waits); *Reset to default*, off while none is chosen, when a line says *Default: top centre*. Always enabled. |
-| Bar size | none until set (0.19.0, the owner's request; stored as `barSize` `{ "width": 80–10000, "height": 80–10000 }` in whole WPF units, written only when set, and synced; anything else at load is none and the rest is read; a version before 0.19.0 keeps it and writes it back). The free bar's size, the same on every PC; where the bar is stays each PC's own. Written when a resize of the free bar by hand ends (its frame, or *Size* in Alt+Space's menu), one upload for it; a move changes nothing, nor does a docked bar's new thickness or a maximised bar. With none stored, the first save of 0.19.0 on a free bar writes the size it has then. Taken at start, from a loaded copy (sync, the start-up question, *Restore an earlier layout…*) and when the bar is free again (undocked, back from maximised): its top-left corner stays, it is no larger than the work area of the monitor it is on and pulled inside it, which does not change the setting. A docked or maximised bar keeps its size until then; a locked bar takes it too. The window at the pointer has the bar's icon area, so it follows. Not in Settings. |
+| Bar size | none until set (0.19.0, the owner's request; stored as `barSize` `{ "width": 80–10000, "height": 80–10000 }` in whole WPF units, written only when set, and synced; anything else at load is none and the rest is read; a version before 0.19.0 keeps it and writes it back). The free bar's size, the same on every PC; where the bar is stays each PC's own. Written when a resize of the free bar by hand ends (its frame, or *Size* in Alt+Space's menu), one upload for it; a move changes nothing, nor does a docked bar's new thickness or a maximised bar. With none stored, the first save of 0.19.0 on a free bar writes the size it has then. Taken at start, from a loaded copy (sync, the start-up question, *Restore an earlier layout…*) and when the bar is free again (undocked, back from maximised): its top-left corner stays, it is no larger than the work area of the monitor it is on and pulled inside it, which does not change the setting. A docked or maximised bar keeps its size until then; a locked bar takes it too. A bar Windows arranged (snapped to a half or a quarter, or into a snap layout; `IsWindowArranged`, Windows 10 1903 on) is not free for this either way: its size is not stored (a Debug line says so), and a size that comes meanwhile is taken when a drag takes the bar out of the arrangement, instead of the size Windows gives back (review 64 Y1). The log says *Bar sized to …* at Info, category `Layout`, each time the bar takes it (Y2). The window at the pointer has the bar's icon area, so it follows. Not in Settings. |
 | Voice hotkey, voice language and microphone | none, the bar's language (0.11.0), and Windows' default recording device (0.17.0); kept on this PC in `this-pc.json`, never in the layout, so a synced, restored or imported bar cannot set them. The microphone: §6.1, *Voice launch* |
 | Usage counts | kept on this PC in `usage.json` next to the layout (0.12.0): one block per PC, item ids and UTC times only, written at most every 10 s, at exit, and when Windows signs out or shuts down (0.12.1); never synced, restored, imported or exported, and a removed item's count goes 400 days after its last use. A write that fails (the file held for a moment) is tried again at the next save and at exit; a file that cannot be read at the start is read again at the first save and its counts joined; one that is not the JSON this app writes (empty, damaged) is kept beside it as `usage.json.corrupt-<date>` and this PC counts anew (0.12.1). What this version cannot read in the file (other PCs' blocks, entries, properties) is written back as it was, and no file over 1 MB is written: the oldest uses of items gone from the bar go first. The counts stay in memory for the session when this PC's own id cannot be read, the folder cannot be written, the file is over 1 MB, or it still cannot be read at the first save |
 | Keys in the bar | New shortcut Ctrl+N, New group Ctrl+G, Settings Ctrl+, , Find Ctrl+F, Undo remove Ctrl+Z, Remove (the focused icon) Delete, Properties (the focused icon) F2; each can be changed or turned off (Backspace), with Ctrl, Alt or Win unless it is an F-key, Delete or Insert, and no two actions or a system-wide hotkey may share one; menus show the current key; Escape stays fixed (0.9.0) |

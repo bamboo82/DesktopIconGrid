@@ -407,6 +407,67 @@ public partial class SettingsWindow : Window
         var map = ViewModel!.NeighborMap!;
         AddNeighborIconItem.IsEnabled = map.CanAddIcon(row);
         AddNeighborIconItem.ToolTip = !AddNeighborIconItem.IsEnabled && map.HasIcon?.Invoke(row.Id) == true ? Strings.Neighbors_AlreadyOnBar : null;
+        CheckNeighborItem.IsEnabled = map.CanCheck; // the row's PC alone (0.19.0 plan 47 W3)
+        CheckNeighborItem.ToolTip = map.DirectIsOn ? null : Strings.Neighbors_DirectOffHint;
+        RetryNeighborItem.IsEnabled = map.CanRetry;
+        RetryNeighborItem.ToolTip = map.DirectIsOn ? null : Strings.Neighbors_DirectOffHint;
+        NeighborLogItem.IsEnabled = map.CanOpenLog;
+    }
+
+    /// <summary>檢查連線 under the map: the selected PC, or every PC listed; then the connection log on its lines (plan 47 W3.2).</summary>
+    private async void CheckConnection_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.NeighborMap is { } map)
+        {
+            await map.CheckAsync();
+        }
+    }
+
+    /// <summary>立即重試 under the map: the selected PC, or every PC listed (plan 47 W3.1).</summary>
+    private void RetryNow_Click(object sender, RoutedEventArgs e) => ViewModel?.NeighborMap?.RetryNow();
+
+    /// <summary>連線記錄… under the map: every PC's lines (plan 47 W2.1).</summary>
+    private void ConnectionLog_Click(object sender, RoutedEventArgs e) => ViewModel?.NeighborMap?.OpenConnectionLog();
+
+    private async void CheckNeighbor_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.NeighborMap is { SelectedRow: { } row } map)
+        {
+            await map.CheckAsync(row);
+        }
+    }
+
+    private void RetryNeighbor_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.NeighborMap is { SelectedRow: { } row } map)
+        {
+            map.RetryNow(row);
+        }
+    }
+
+    /// <summary>連線記錄… in a row's menu: that PC's lines (W2.1).</summary>
+    private void NeighborLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.NeighborMap is { SelectedRow: { } row } map)
+        {
+            map.OpenConnectionLog(row);
+        }
+    }
+
+    /// <summary>The offline word's tooltip as it is when it opens: the next try moves on while the dialog is open (W2.3).</summary>
+    private void NeighborState_ToolTipOpening(object sender, ToolTipEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: NeighborRow row } element)
+        {
+            if (row.StateToolTip is { } text)
+            {
+                element.ToolTip = text;
+            }
+            else
+            {
+                e.Handled = true; // online now, or the connection went off
+            }
+        }
     }
 
     /// <summary><em>Add to the bar as a Computer icon</em> (0.18.0 plan 42 WP3): on the bar at once, as the names table's Save is.</summary>

@@ -47,6 +47,11 @@ internal sealed class MemoryPeerLink : IPeerLink
 
     public event EventHandler<PeerMessage>? MessageReceived;
 
+    public event EventHandler<PeerLinkStep>? StepTaken;
+
+    /// <summary>A step as the engine would report it (plan 47 L4).</summary>
+    public void Take(PeerLinkStep step) => StepTaken?.Invoke(this, step);
+
     /// <summary>Both ends open.</summary>
     public void Open()
     {
@@ -88,7 +93,41 @@ internal sealed class MemoryPeerLink : IPeerLink
     {
         if (CloseThis())
         {
-            _other?.CloseThis();
+            _other?.ClosedByTheOther();
+        }
+    }
+
+    /// <summary>The network path is lost: each end says it failed, then closes (plan 47 L5).</summary>
+    public void Fail()
+    {
+        foreach (var end in new[] { this, _other })
+        {
+            if (end is not null && !end.IsClosedNow)
+            {
+                end.StepTaken?.Invoke(end, new PeerLinkStep(PeerLinkStepKind.Failed));
+                end.CloseThis();
+            }
+        }
+    }
+
+    private bool IsClosedNow
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _closed;
+            }
+        }
+    }
+
+    /// <summary>The other end closed: this one says so, then closes.</summary>
+    private void ClosedByTheOther()
+    {
+        if (!IsClosedNow)
+        {
+            StepTaken?.Invoke(this, new PeerLinkStep(PeerLinkStepKind.ClosedThere));
+            CloseThis();
         }
     }
 

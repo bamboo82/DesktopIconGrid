@@ -276,6 +276,17 @@ public sealed class DirectBackOff
     /// <summary>A try worked, or the PC's card changed: the next try is due at once.</summary>
     public void Reset(string peer) => _byPeer.Remove(peer);
 
+    /// <summary>
+    /// When <paramref name="peer"/> is tried next and after how many waits (plan 47 L6); none while nothing failed since
+    /// the last success.
+    /// </summary>
+    public (DateTime Due, int Waits)? Next(string peer) =>
+        _byPeer.TryGetValue(peer, out var backOff) && backOff.Failures > 0 ? (backOff.Due, backOff.Failures) : null;
+
+    /// <summary>When a ready from <paramref name="peer"/> will be honoured again (plan 47 W3.1); none when it would be now.</summary>
+    public DateTime? ReadyAgainAt(string peer, DateTime now) =>
+        _readyAt.TryGetValue(peer, out var at) && now - at < ReadyEvery && at <= now ? at + ReadyEvery : null;
+
     /// <summary>How often a ready from one PC is honoured; the rest are read and dropped.</summary>
     public static readonly TimeSpan ReadyEvery = TimeSpan.FromMinutes(1);
 

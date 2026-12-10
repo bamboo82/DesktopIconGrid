@@ -48,6 +48,13 @@ public interface IPeerLink : IDisposable
 
     /// <summary>A message arrived on the channel.</summary>
     event EventHandler<PeerMessage>? MessageReceived;
+
+    /// <summary>
+    /// A step of the connection, for the log (0.19.0 plan 47 L4): gathering, checking, connected, why it ended. A
+    /// <see cref="PeerLinkStepKind.Failed"/> or <see cref="PeerLinkStepKind.ClosedThere"/> comes before <see cref="Closed"/>;
+    /// a close asked for here has neither.
+    /// </summary>
+    event EventHandler<PeerLinkStep>? StepTaken;
 }
 
 /// <summary>A message on the channel: text (<see cref="Text"/>) or bytes (<see cref="Bytes"/>), never both.</summary>

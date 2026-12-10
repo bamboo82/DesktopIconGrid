@@ -3388,4 +3388,34 @@ SHA-256：{3}
   <data name="Bar_ReplacedNotSaved" xml:space="preserve">
     <value>視窗開啟期間已載入一份設定，所以它的變更沒有儲存。如仍需要，請在載入的列上再做一次。</value>
   </data>
+  <data name="Neighbors_ConnectionLog" xml:space="preserve">
+    <value>連線記錄…</value>
+  </data>
+  <data name="Neighbors_ConnectionLogToolTip" xml:space="preserve">
+    <value>顯示與其他電腦的直接連線如何連上與重試。</value>
+  </data>
+  <data name="Neighbors_NextTry" xml:space="preserve">
+    <value>下次嘗試 {0}</value>
+  </data>
+  <data name="Neighbors_WaitsForOffer" xml:space="preserve">
+    <value>等待該電腦連線</value>
+  </data>
+  <data name="Neighbors_DirectOffHint" xml:space="preserve">
+    <value>請先開啟直接連線。</value>
+  </data>
+  <data name="Neighbors_RetryNow" xml:space="preserve">
+    <value>立即重試</value>
+  </data>
+  <data name="Neighbors_Check" xml:space="preserve">
+    <value>檢查連線</value>
+  </data>
+  <data name="Neighbors_StateDetail" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="Neighbors_RetryNowToolTip" xml:space="preserve">
+    <value>立即嘗試所選的電腦（未選取時為列出的所有電腦），不等下次嘗試。</value>
+  </data>
+  <data name="Neighbors_CheckToolTip" xml:space="preserve">
+    <value>檢查同步位置、STUN 伺服器與所選電腦（未選取時為列出的所有電腦）的連線，每個步驟都顯示在連線記錄中。</value>
+  </data>
 </root>

@@ -12,11 +12,13 @@ namespace DesktopIconGrid.ViewModels;
 public sealed class NeighborRow
 {
     /// <param name="online">Whether the PC is online over the direct connection; <see langword="null"/> while that is off (0.19.0 WP6).</param>
-    public NeighborRow(NeighborCard card, DateTimeOffset now, TimeZoneInfo zone, bool? online = null)
+    /// <param name="stateDetail">The offline word's tooltip, asked each time it opens (0.19.0 plan 47 W2.3).</param>
+    public NeighborRow(NeighborCard card, DateTimeOffset now, TimeZoneInfo zone, bool? online = null, Func<string?>? stateDetail = null)
     {
         ArgumentNullException.ThrowIfNull(card);
         Card = card;
         Online = online;
+        _stateDetail = online == false ? stateDetail : null;
         var updated = card.Updated is { } when ? string.Format(CultureInfo.CurrentCulture, Strings.Neighbors_Updated, NeighborMapViewModel.UpdatedWords(when, now, zone)) : null;
         var address = card.Addresses.Count > 0 ? card.Addresses[0] : Strings.Neighbors_NoAddress;
         Line2 = updated is null ? address : address + " · " + updated;
@@ -29,9 +31,17 @@ public sealed class NeighborRow
         ToolTip = string.Join(Environment.NewLine, lines);
     }
 
+    private readonly Func<string?>? _stateDetail;
+
     public NeighborCard Card { get; }
 
     public string Id => Card.Id;
+
+    /// <summary>
+    /// The offline word's tooltip (plan 47 W2.3): <em>Offline: Next try at 19:12:03</em> or <em>Offline: Waiting for that PC
+    /// to connect</em>, then the log's last line of why; none while online or while the direct connection is off.
+    /// </summary>
+    public string? StateToolTip => _stateDetail?.Invoke();
 
     public string Name => Card.Name;
 
@@ -80,6 +90,7 @@ public sealed class NeighborMapViewModel : ObservableObject, IDisposable
     private bool _hasPlace;
     private bool _isBusy;
     private NeighborRow? _selectedRow;
+    private IDirectActions? _direct;
 
     public NeighborMapViewModel(INeighbors source, Func<DateTimeOffset>? now = null, TimeZoneInfo? zone = null)
     {
@@ -97,6 +108,109 @@ public sealed class NeighborMapViewModel : ObservableObject, IDisposable
     {
         get => _selectedRow;
         set => SetProperty(ref _selectedRow, value);
+    }
+
+    /// <summary>The direct connection's actions (0.19.0 plan 47 WP3); set by the dialog service, none in tests that do not give it.</summary>
+    public IDirectActions? Direct
+    {
+        get => _direct;
+        set
+        {
+            if (ReferenceEquals(_direct, value))
+            {
+                return;
+            }
+
+            if (_direct is not null)
+            {
+                _direct.CheckingChanged -= OnCheckingChanged;
+            }
+
+            _direct = value;
+            if (value is not null)
+            {
+                value.CheckingChanged += OnCheckingChanged;
+            }
+
+            Reload();
+        }
+    }
+
+    /// <summary>Opens the program's log on the <c>Direct</c> lines, and on one PC's when an id is given (plan 47 W2.1); set by the dialog service.</summary>
+    public Action<string?>? OpenLog
+    {
+        get => _openLog;
+        set
+        {
+            _openLog = value;
+            OnPropertyChanged(nameof(CanOpenLog));
+        }
+    }
+
+    private Action<string?>? _openLog;
+
+    /// <summary>The direct connection is on and works: 檢查連線 and 立即重試 can be used (W3); else their tooltip says to turn it on.</summary>
+    public bool DirectIsOn => _source.DirectIsOn;
+
+    /// <summary>檢查連線 can be used: on, a PC listed, no check running.</summary>
+    public bool CanCheck => Direct is { IsChecking: false } && DirectIsOn && Rows.Count > 0;
+
+    /// <summary>立即重試 can be used: on, and a PC listed.</summary>
+    public bool CanRetry => Direct is not null && DirectIsOn && Rows.Count > 0;
+
+    /// <summary>連線記錄… can be used whether the connection is on or off (W2.2).</summary>
+    public bool CanOpenLog => OpenLog is not null;
+
+    /// <summary>Why 檢查連線 and 立即重試 are greyed, or their own tooltip.</summary>
+    public string CheckToolTip => DirectIsOn ? Strings.Neighbors_CheckToolTip : Strings.Neighbors_DirectOffHint;
+
+    public string RetryToolTip => DirectIsOn ? Strings.Neighbors_RetryNowToolTip : Strings.Neighbors_DirectOffHint;
+
+    /// <summary>What 檢查連線 and 立即重試 act on: the selected row, or every PC listed.</summary>
+    public IReadOnlyList<string> Targets => SelectedRow is { } row ? [row.Id] : Rows.Select(row => row.Id).ToList();
+
+    /// <summary>立即重試 for <paramref name="row"/>, or for <see cref="Targets"/>.</summary>
+    public void RetryNow(NeighborRow? row = null)
+    {
+        if (CanRetry)
+        {
+            Direct!.RetryNow(row is null ? Targets : [row.Id]);
+        }
+    }
+
+    /// <summary>
+    /// 檢查連線 for <paramref name="row"/>, or for <see cref="Targets"/>; then the connection log opens on its lines (on one
+    /// PC's when one was checked), also when nothing was checked because each was checked in the last 10 s.
+    /// </summary>
+    public async Task CheckAsync(NeighborRow? row = null)
+    {
+        if (!CanCheck)
+        {
+            return;
+        }
+
+        var ids = row is null ? Targets : [row.Id];
+        await Direct!.CheckAsync(ids);
+        OpenLog?.Invoke(ids.Count == 1 ? ids[0] : null);
+    }
+
+    /// <summary>連線記錄…: the whole connection's lines from the tab, one PC's from its row (W2.1).</summary>
+    public void OpenConnectionLog(NeighborRow? row = null) => OpenLog?.Invoke(row?.Id);
+
+    /// <summary>The offline word's tooltip for <paramref name="id"/> as it is now (W2.3).</summary>
+    public string? StateDetailOf(string id)
+    {
+        if (Direct is null || !DirectIsOn || _source.IsOnline(id))
+        {
+            return null;
+        }
+
+        var status = Direct.StatusOf(id);
+        var next = status.WaitsForOffer
+            ? Strings.Neighbors_WaitsForOffer
+            : status.NextTry is { } due ? string.Format(CultureInfo.CurrentCulture, Strings.Neighbors_NextTry, Core.Sync.Direct.DirectStory.Clock(due)) : null;
+        var first = next is null ? Strings.Neighbors_Offline : string.Format(CultureInfo.CurrentCulture, Strings.Neighbors_StateDetail, Strings.Neighbors_Offline, next);
+        return status.LastLine is { } why ? first + Environment.NewLine + why : first; // the log's own line, in its language
     }
 
     public string ThisPcName
@@ -166,13 +280,15 @@ public sealed class NeighborMapViewModel : ObservableObject, IDisposable
         var now = _now();
         foreach (var card in _source.Cards.OrderBy(card => card.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(card => card.Id, StringComparer.Ordinal))
         {
-            Rows.Add(new NeighborRow(card, now, _zone, _source.DirectIsOn ? _source.IsOnline(card.Id) : null));
+            var id = card.Id;
+            Rows.Add(new NeighborRow(card, now, _zone, _source.DirectIsOn ? _source.IsOnline(id) : null, () => StateDetailOf(id)));
         }
 
         SelectedRow = Rows.FirstOrDefault(row => string.Equals(row.Id, selected, StringComparison.OrdinalIgnoreCase)); // kept across a change of the cards
         OnPropertyChanged(nameof(ShowsNone));
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(Scrolls));
+        RaiseDirect();
         _ = LoadThisPcAsync();
     }
 
@@ -221,9 +337,22 @@ public sealed class NeighborMapViewModel : ObservableObject, IDisposable
     {
         _source.CardsChanged -= OnCardsChanged;
         _source.OnlineChanged -= OnCardsChanged;
+        Direct = null;
     }
 
     private void OnCardsChanged(object? sender, EventArgs e) => Reload();
+
+    private void OnCheckingChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(CanCheck));
+
+    private void RaiseDirect()
+    {
+        OnPropertyChanged(nameof(DirectIsOn));
+        OnPropertyChanged(nameof(CanCheck));
+        OnPropertyChanged(nameof(CanRetry));
+        OnPropertyChanged(nameof(CanOpenLog));
+        OnPropertyChanged(nameof(CheckToolTip));
+        OnPropertyChanged(nameof(RetryToolTip));
+    }
 
     private async Task LoadThisPcAsync()
     {

@@ -34,6 +34,10 @@ internal sealed class FakeNeighbors : INeighbors
 
     public Task<NeighborCard> ThisPcAsync() => Task.FromResult(ThisPc);
 
+    public NeighborCard? InPlace { get; set; }
+
+    public Task<NeighborCard?> CardInPlaceAsync(string id) => Task.FromResult(InPlace);
+
     public async Task RefreshAsync()
     {
         Refreshes++;

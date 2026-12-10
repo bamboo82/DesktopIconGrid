@@ -19,7 +19,8 @@ public partial class ComputerWindow : Window
     private readonly ComputerSends? _sends;
     private readonly string? _peerId;
 
-    public ComputerWindow(string name, ComputerView view, DateTimeOffset now, TimeZoneInfo zone, ComputerSends? sends = null, string? peerId = null)
+    /// <param name="openLog">Opens the connection log on a PC's lines (0.19.0 plan 47 W2.1); none hides 連線記錄….</param>
+    public ComputerWindow(string name, ComputerView view, DateTimeOffset now, TimeZoneInfo zone, ComputerSends? sends = null, string? peerId = null, Action<string?>? openLog = null)
     {
         ArgumentNullException.ThrowIfNull(view);
         InitializeComponent();
@@ -53,6 +54,8 @@ public partial class ComputerWindow : Window
             Closed += (_, _) => sends.Changed -= OnSendingChanged;
         }
 
+        _openLog = openLog;
+        ConnectionLogButton.Visibility = openLog is null || peerId is null || view.IsThisPc ? Visibility.Collapsed : Visibility.Visible;
         SendFilesButton.Visibility = sends is null || peerId is null || view.IsThisPc ? Visibility.Collapsed : Visibility.Visible;
         SendFilesButton.ToolTip = Strings.Computer_NotReachable;
         if (SendFilesButton.Visibility == Visibility.Visible)
@@ -72,6 +75,16 @@ public partial class ComputerWindow : Window
     }
 
     private string _name = string.Empty;
+    private readonly Action<string?>? _openLog;
+
+    /// <summary>連線記錄…: the log on this PC's lines, beside this window (which stays open).</summary>
+    private void ConnectionLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (_peerId is not null)
+        {
+            _openLog?.Invoke(_peerId);
+        }
+    }
 
     /// <summary>Whether <em>Send files…</em> can be used: the PC is online, or takes files through the sync place.</summary>
     internal void ShowReachable(bool reachable)

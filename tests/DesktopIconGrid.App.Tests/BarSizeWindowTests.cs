@@ -137,6 +137,44 @@ public sealed class BarSizeWindowTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
+    public void A_bar_Windows_arranged_stores_nothing_waits_for_every_PCs_size_and_takes_it_when_dragged_out()
+    {
+        // Review 64 Y1: a snap may end inside the size loop, and a snapped bar is still Normal.
+        wpf.Invoke(() =>
+        {
+            using var bar = new TestBar(_directory, One());
+            var window = Placed(bar, new BarBounds(0, 0, 1920, 1040));
+            var changes = 0;
+            bar.ViewModel.LayoutChanged += (_, _) => changes++;
+
+            window.StartSizeMove();
+            window.ArrangedForTests = true; // snapped to the left half at the end of the drag
+            (window.Width, window.Height) = (960, 1040);
+            window.EndSizeMove();
+            Assert.Null(bar.ViewModel.BarSize);
+            Assert.Equal(0, changes);
+
+            var layout = bar.ViewModel.ExportLayout();
+            layout.Settings.BarSize = new BarSize(640, 220); // another PC's resize comes in while it is snapped
+            bar.ViewModel.ReplaceLayout(layout);
+            Assert.Equal((960.0, 1040.0), (window.Width, window.Height)); // Windows' size stands
+
+            window.StartSizeMove();
+            window.ArrangedForTests = false; // dragged out of the snap: Windows gives back the size from before it
+            (window.Width, window.Height) = (400, 150);
+            window.EndSizeMove();
+            Assert.Equal((640.0, 220.0), (window.Width, window.Height)); // every PC's, not the one given back
+            Assert.Equal(new BarSize(640, 220), bar.ViewModel.BarSize);
+            Assert.Equal(new BarSize(640, 220), Stored()?.BarSize);
+
+            window.StartSizeMove();
+            window.Width = 700; // and a resize by hand after that is stored again
+            window.EndSizeMove();
+            Assert.Equal(new BarSize(700, 220), bar.ViewModel.BarSize);
+        });
+    }
+
+    [Fact]
     public void The_first_save_takes_the_free_bars_size_when_there_is_none_and_never_while_it_is_not_free()
     {
         wpf.Invoke(() =>

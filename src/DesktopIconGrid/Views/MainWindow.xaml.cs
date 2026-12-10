@@ -70,7 +70,7 @@ public partial class MainWindow : Window
         viewModel.PictureChanged += (_, _) => ApplyAppearance(); // the picture's file came through sync (0.15.0 WP5b)
         // The free bar's size is every PC's (0.19.0 plan 46 WP2): taken from a loaded copy, and when the bar is free again.
         viewModel.LayoutReplaced += (_, _) => ApplyBarSize();
-        viewModel.PresentBarSize = () => _placed && IsFree ? BarSize.Of(CurrentSize().Width, CurrentSize().Height) : null;
+        viewModel.PresentBarSize = () => _placed && IsFree && !IsArranged ? BarSize.Of(CurrentSize().Width, CurrentSize().Height) : null;
         StateChanged += (_, _) =>
         {
             if (WindowState == WindowState.Normal)
@@ -628,6 +628,52 @@ public partial class MainWindow : Window
     /// <summary>The bar's size when a move or resize by hand began.</summary>
     private Size? _sizeAtMoveStart;
 
+    /// <summary>Windows had arranged the bar when a move or resize by hand began (review 64 Y1).</summary>
+    private bool _arrangedAtMoveStart;
+
+    /// <summary>Every PC's size came while Windows had the bar arranged: it is applied once the bar is not (Y1).</summary>
+    private bool _barSizeWaits;
+
+    /// <summary>Whether user32 has IsWindowArranged (Windows 10 1903 and later); null until it was tried.</summary>
+    private static bool? _hasIsWindowArranged;
+
+    /// <summary>Stands for Windows' answer in tests, which have no window handle.</summary>
+    internal bool? ArrangedForTests { get; set; }
+
+    /// <summary>
+    /// Windows arranged the bar: snapped to a half or a quarter, or into a snap layout (review 64 Y1). Such a bar is still
+    /// <see cref="WindowState.Normal"/>, but its size is Windows', not the owner's: it is not stored for every PC, and
+    /// every PC's is not applied to it. Without IsWindowArranged (before Windows 10 1903) a bar is never arranged.
+    /// </summary>
+    private bool IsArranged
+    {
+        get
+        {
+            if (ArrangedForTests is { } arranged)
+            {
+                return arranged;
+            }
+
+            var handle = new WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero || _hasIsWindowArranged == false)
+            {
+                return false;
+            }
+
+            try
+            {
+                var answer = NativeMethods.IsWindowArranged(handle);
+                _hasIsWindowArranged = true;
+                return answer;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                _hasIsWindowArranged = false;
+                return false;
+            }
+        }
+    }
+
     /// <summary>Not docked and neither maximised nor minimised: the bar has the size every PC has (plan 46 WP2).</summary>
     private bool IsFree => !IsDocked && WindowState == WindowState.Normal;
 
@@ -635,11 +681,17 @@ public partial class MainWindow : Window
     private Size CurrentSize() => new(ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
 
     /// <summary>A move or resize by hand begins (WM_ENTERSIZEMOVE: the frame, Alt+Space's Size or Move).</summary>
-    internal void StartSizeMove() => _sizeAtMoveStart = CurrentSize();
+    internal void StartSizeMove()
+    {
+        _sizeAtMoveStart = CurrentSize();
+        _arrangedAtMoveStart = IsArranged;
+    }
 
     /// <summary>
     /// A move or resize by hand ended (WM_EXITSIZEMOVE): a free bar whose size changed stores it for every PC, which
-    /// uploads once (0.19.0 plan 46 WP2); a move changes nothing, nor does a docked bar's new thickness.
+    /// uploads once (0.19.0 plan 46 WP2); a move changes nothing, nor does a docked bar's new thickness. A bar Windows
+    /// arranged (a snap, which may end in this loop) stores nothing; one that leaves the arrangement here (dragged out of
+    /// a snap, which gives back the size from before it) takes every PC's size instead (review 64 Y1).
     /// </summary>
     internal void EndSizeMove()
     {
@@ -650,12 +702,33 @@ public partial class MainWindow : Window
 
         _sizeAtMoveStart = null;
         var after = CurrentSize();
-        if (!IsFree || (Math.Abs(after.Width - before.Width) < 0.5 && Math.Abs(after.Height - before.Height) < 0.5))
+        var changed = Math.Abs(after.Width - before.Width) >= 0.5 || Math.Abs(after.Height - before.Height) >= 0.5;
+        if (!IsFree)
         {
-            return; // moved only
+            return;
         }
 
-        _viewModel.NoteBarSize(after.Width, after.Height);
+        if (IsArranged)
+        {
+            if (changed)
+            {
+                AppLog.Default.Debug("Layout", $"Bar size {after.Width:0} × {after.Height:0} not stored: Windows arranged the bar (a snap)");
+            }
+
+            return;
+        }
+
+        if (_arrangedAtMoveStart || _barSizeWaits)
+        {
+            _barSizeWaits = false;
+            ApplyBarSize(); // out of the arrangement: every PC's size, not the one Windows gave back
+            return;
+        }
+
+        if (changed)
+        {
+            _viewModel.NoteBarSize(after.Width, after.Height);
+        }
     }
 
     /// <summary>The work area the bar is fitted to while it has no window handle (tests); else the monitor's it is on.</summary>
@@ -670,6 +743,13 @@ public partial class MainWindow : Window
     {
         if (_viewModel.BarSize is not { } size || !IsFree)
         {
+            return;
+        }
+
+        if (IsArranged)
+        {
+            _barSizeWaits = true; // Windows' size stands while it is arranged (review 64 Y1)
+            AppLog.Default.Debug("Layout", $"Bar size {size.Width} × {size.Height} waits: Windows arranged the bar (a snap)");
             return;
         }
 
@@ -697,7 +777,7 @@ public partial class MainWindow : Window
         }
 
         ScreenGeometry.MoveToPixels(this, target);
-        AppLog.Default.Debug("App", $"Bar sized to {size.Width} × {size.Height} (every PC's), {target.Width}×{target.Height} px here");
+        AppLog.Default.Info("Layout", $"Bar sized to {size.Width} × {size.Height} (every PC's), {target.Width}×{target.Height} px here"); // review 64 Y2: why it changed after a load
     }
 
     private const int WmDeviceChange = 0x0219;

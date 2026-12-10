@@ -9,6 +9,109 @@ The owner relays replies.
 
 ---
 
+## 2026-12-10 (213) — Plan 47: the connection's story, Check connection, Retry now; review 64 Y1, Y2
+
+Into unreleased 0.19.0. Review 64's plan 45 decisions (Q1–Q4) are noted; plan 45 stays without code until you say.
+
+- **WP1, the story (Core `Sync/Direct/DirectStory.cs`):** one object per `DirectService`, all its lines category
+  `Direct`, under one lock (the engine's steps come on its threads). L1 `Settings(…)`, said once per value (switch off,
+  share off or no place: one *off* line with why; on: the place, the STUN server or none, this PC's id start, and per PC
+  *this PC offers (its id is lower)* / *waits for its offer (its id is higher)*). L2 `Begin` numbers tries from 1 since
+  the start and subscribes to the link's steps; `Offered`/`Answered` with the session's start and *asked for by hand*;
+  `TryFailed` for an offer or answer that could not be made. L3 `Arrived` for every message read, from its `created`:
+  over 30 s *the sync place is slow…*, negative or over 10 min *the clocks… differ by about N s*. L4 from the new
+  `IPeerLink.StepTaken` (`PeerLinkStep`, our own words: Gathering, Gathered with the three counts, StunNoAnswer,
+  Checking, Connected with the pair and `SameNetwork`, Failed, ClosedThere; Address and State at Debug), each with the
+  seconds since `Begin`; a step of an older try's link is dropped. L5 `Online`, `Offline(id, why)` with how long it was
+  online, `TryEnded(id, why)` for a try that never came online; the reasons are `DirectEnd` (`DirectPeer.End` keeps the
+  first: NotOpened and KeepAliveLost from `Tick`, BadHello, NetworkLost/ClosedThere from the link's step,
+  BrokeRules from `FileTransfers.Break`; the service gives CardGone, SwitchedOff, PlaceChanged, Closing, StartedOver,
+  AnswerRefused, NoAnswer, ByHand). L6 `NextTry` from the back-off's new `Next` (due time and number of waits),
+  `WaitsForOffer`, `TriedNow`, `ReadyDropped` with which of the three reasons. L7 `NoAnswer`: before an unanswered offer
+  is taken back, the new `ISignalPlace.IsThereAsync` asks whether it is still in the other PC's folder (folder: the
+  file; Drive: a listing); the try's end then needs no second line. L8 at Debug: each address, each engine state, a
+  keep-alive missed (30 s of silence, once per silence). L9: the next-try line is keyed on its due time and wait, not
+  its text (its *in 2 min* moves on), so a minute changes nothing; a Core test says so. `StatusOf` feeds W2.3.
+- **Names:** `DirectStory.PrintableName` drops control, format, separator, surrogate, private-use and unassigned
+  characters and cuts at 40, but keeps Chinese: `ComputerSends.Printable` (ASCII only) would have made 書房 an empty
+  name, and the owner's PCs have Chinese names. Say if you want ASCII only.
+- **What the engine gives (the plan asked which events could not be had):** gathering's state, the local candidate
+  list, the ICE connection's state, the nominated pair (`RtpIceChannel.NominatedEntry`) and the connection's state.
+  There is no event for a STUN server that does not answer: it is told by no server-reflexive address when gathering
+  ends or its 5 s run out. Relayed is always 0 (no TURN). Two things seen in a probe run here on loopback with the real
+  `PeerLink` (the engine runs on Linux): the nominated pair names this end by its socket's address, `0.0.0.0`, so
+  `PeerLink` maps it to the gathered host address on that port (the one on a common network with the other end when
+  there are several); and a close at one end reaches the other as the connection's `closed` within a few ms
+  (`ClosedThere` there, nothing at the end that closed, also for `Dispose`). ICE `failed` says Failed before the
+  channel's close so a lost path is not read as *the other PC closed it*. The engine starts gathering in its
+  constructor, before anyone listens: `PeerLink` keeps the steps until the first listener and gives them to it.
+- **Another sync place while on:** tries that wait in the old place end (*the sync place changed*) and are tried at
+  once in the new one; online connections stay. Before this nothing noticed the change and such an offer just expired.
+- **WP2:** *Connection log…* (`Neighbors_ConnectionLog`, tooltip `Neighbors_ConnectionLogToolTip`) under the map (with
+  WP3's two), in a row's menu, and in the Computer window left of *Copy* (not on this PC's own icon; the window is 440
+  wide now, was 380, so four buttons fit). It is `DialogService.ShowConnectionLog(id)`: the log window with the new
+  `AppLogViewModel.FilterTo("Direct", id start)` (the category added to its box if it has no line yet; level and time
+  range as chosen; follow on). From the tab: no text filter; from a row or the Computer window: that PC's id start.
+  *Reset* gives the whole log. A log window that stood before Settings or the Computer window opened is disabled by
+  Windows with the bar until the dialog closes: it is closed and opened anew (checked with `IsWindowEnabled`). Enabled
+  whether the switch is on or off (W2.2). W2.3: the row's *Offline* has its own tooltip, asked each time it opens
+  (`ToolTipOpening`): `Neighbors_StateDetail` *Offline: Next try at 19:12:03* (`Neighbors_NextTry`, `HH:mm:ss`) or
+  *Offline: Waiting for that PC to connect* (`Neighbors_WaitsForOffer`; every PC whose id is higher shows this when no
+  try is under way), then the log's last line of why (L5 or L7) as a second line, in the log's English.
+- **WP3:** `IDirectActions` (implemented by `DirectService`, given to the map by the dialog service): *Check connection*
+  (`Neighbors_Check`, tooltip `Neighbors_CheckToolTip`) and *Retry now* (`Neighbors_RetryNow`, `Neighbors_RetryNowToolTip`)
+  act on the selected row or every PC listed; greyed with `Neighbors_DirectOffHint` while the connection is not on (the
+  working state, not the unsaved box). **↻ stays in the group's heading** where 0.18.0 put it; the plan named it first in
+  the row ("exists"): say if you want it moved into the row as a text button. W3.1 `RetryNow`: online → a line and
+  nothing; a PC this one offers to → its back-off cleared, and a try waiting for its answer ended (`ByHand`) with its
+  offer taken back at the next step, so the other PC does not answer the old one; a PC that offers to this one → a
+  ready now, unless one was written less than a minute ago (the plan's line with the time the next can go); a try under
+  way there is left to end in its own way (logged). W3.2 `CheckAsync` and Core `DirectCheck`: **every line names the
+  PC** (`Check: PP1 (e48334aa): …`) so the log filtered by that PC shows the whole check; what is the same for every PC
+  (the place probe, this PC's card, the STUN answer) is found once and written for each PC. Step 1: `ProbeAsync` writes
+  and deletes `check-<guid>.tmp` in this PC's own signal folder (no look reads `.tmp`; Drive: upload then delete by id),
+  timed. Step 2: this PC's card read from the place itself (`INeighbors.CardInPlaceAsync`, `NeighborBook.ReadOneAsync`).
+  Step 3: the card's age, version (none or below 0.19.0 fails: *that PC's version has no direct connection*) and a
+  common IPv4 /24 (loopback and 169.254 left out). **Not *probably not running*:** a card's `updated` changes only when
+  its name or addresses do (no heartbeat, plan 42), so a two-day-old card says nothing about that PC running; the line
+  gives the age only. Step 4: Core `StunProbe`, one RFC 5389 binding request over UDP (no package), the answer matched
+  by its transaction id within 5 s, the address in it not read; empty box: skipped. A STUN server that does not answer
+  fails only for two PCs without a common network; on one it is a warning (Warning level, `Passed` true) so the closing
+  line does not blame it. Step 5 from the story. Step 6: online now wins (*everything needed is there*); else the
+  first failure's fix. One check at a time (`DirectCheckGate`; `CheckingChanged` greys the button), a PC at most once in
+  10 s (a second check of it logs that it was checked less than 10 s ago and the log opens all the same). Strings in the
+  three languages.
+- **Y1 (review 64):** `MainWindow.IsArranged` (user32 `IsWindowArranged`; absent → not arranged; `ArrangedForTests`
+  stands for it in tests). `PresentBarSize` and `EndSizeMove` treat an arranged bar as not free: a changed size is not
+  stored and a Debug line `Bar size W × H not stored: Windows arranged the bar (a snap)` says so. `ApplyBarSize` leaves
+  an arranged bar alone (Debug *waits*) and remembers it; the next `WM_EXITSIZEMOVE` that leaves the bar un-arranged (a
+  drag out of the snap, which gives back the size from before it) applies every PC's size instead of storing what
+  Windows gave back. **Y2:** *Bar sized to …* is Info, category `Layout`; it is written only when the bar's rectangle
+  changes, so once per change.
+- **Tests:** Core `DirectStoryTests` (the offering side's story line by line: settings, gathering, offer, a slow
+  answer, checking, connected on the same network, channel, online, offline after 2 min 28 s for keep-alive, next try;
+  the answering side's: its offer arrived, answered, failed, try ended, waits once; no answer with the offer still there,
+  taken, unknown; clocks that differ both ways; an idle minute writes nothing; settings said again only on a change; an
+  old link silent once a new try began; names printable and cut, id alone; spans, ordinals, every end's words distinct;
+  the memory link says ClosedThere before Closed) and `DirectCheckTests` (each step's lines, pass and fail; the common
+  network; STUN skipped, answered, warned and failed; the connection online and not; the closing line's choice and
+  online winning; the gate: one at a time, 10 s per PC, case, a clock set back; `host:port` forms; a request and only
+  its answer; a real UDP answer on loopback timed and a silent port not). App `ConnectionLogTests` (the map: targets,
+  greyed and tooltips while off, the log opened on all or one PC, greyed while checking; the offline tooltip with the next
+  try, the wait and the last reason, asked again, none online or off; `FilterTo`; the Computer window's button left of
+  Copy, not overlapping Close, not on this PC's or without a log; two real `PeerLink`s on loopback: their steps in order,
+  `SameNetwork`, ClosedThere only at the far end, no fingerprint text; a STUN server at 192.0.2.1 told as not answering),
+  `DirectServiceTests` (two PCs online: the story's lines on both sides with names and ids, no SDP; Retry now while
+  online; Check connection's six lines in order, the probe file gone, the second check refused; *the program is closing*
+  at the end), `BarSizeWindowTests` (Y1: a snap's size not stored, a size that comes while snapped waits, a drag out
+  takes it, and a resize after that is stored).
+- **Not tested here:** App tests run in CI only. A real STUN server answering (CI has no promise of UDP out), Drive's
+  probe and `IsThereAsync`, two PCs across the internet, a lost path (Failed) on a real network, the offline tooltip in
+  the window, the log window reopened beside a dialog, 150 %, English and zh-Hans in the window, and a real snap for Y1
+  are for you in the test copy.
+
+---
+
 ## 2026-12-10 (212) — Plan 46 WP2: the bar's size on every PC; review 63 X1
 
 Into unreleased 0.19.0.

@@ -352,6 +352,24 @@ public sealed class NeighborBook
     }
 
     private static bool Same(NeighborCard a, NeighborCard b) => a.SaysTheSameAs(b) && a.Updated == b.Updated;
+
+    /// <summary>
+    /// One PC's card as it is at <paramref name="place"/> now, read past any book (0.19.0 plan 47's check, which asks
+    /// whether this PC's own card is there); none when it is not there, too large or not a card.
+    /// </summary>
+    public static async Task<NeighborCard?> ReadOneAsync(INeighborPlace place, string id, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        var stamp = (await place.ListAsync(cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(stamp => string.Equals(stamp.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (stamp is null || stamp.Size > NeighborCards.MaxBytes)
+        {
+            return null;
+        }
+
+        var bytes = await place.ReadAsync(stamp, cancellationToken).ConfigureAwait(false);
+        return NeighborCards.Read(NeighborCards.FileName(stamp.Id), bytes, out _);
+    }
 }
 
 /// <summary>

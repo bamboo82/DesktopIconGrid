@@ -31,9 +31,17 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   PC is online has a green dot at its lower right and a line in its tooltip; the icon's window says which, and has
   *Send files…*.
 
+- The connection's story in the log (category `Direct`): the settings it runs with, each try by its number, how long
+  the sync place took to carry each message, the engine's steps with their seconds (gathering, the address pairs,
+  connected on the same network or across the internet), why it went offline and after how long online, and the next
+  try. Each line names the other PC by its name and the start of its id; an idle minute writes nothing.
+- Settings ▸ Send to PC ▸ Neighbors: *Check connection* (the sync place, the cards, the STUN server and the
+  connection, step by step in the log, with what to do about the first that failed), *Retry now*, and
+  *Connection log…*, under the map and in a row's menu; a row's *Offline* tells the next try in its tooltip. A Computer
+  icon's window has *Connection log…* for its PC.
 - The bar's size is the same on every PC (`barSize`, synced): a resize by hand of the free bar is saved for all of them
   and uploaded once; each PC keeps where its bar is. A loaded copy's size is taken at once, fitted to a smaller screen
-  without changing the setting; a docked or maximised bar takes it when it is free again.
+  without changing the setting; a docked or maximised bar takes it when it is free again. A bar Windows snapped keeps Windows' size, which is not saved.
 
 ### Changed
 

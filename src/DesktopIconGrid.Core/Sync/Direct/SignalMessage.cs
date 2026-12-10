@@ -80,6 +80,9 @@ public static class SignalMessages
     /// <summary>The message's file name in its addressee's folder.</summary>
     public static string FileName(string from, string session) => $"{from.ToLowerInvariant()}-{session.ToLowerInvariant()}.json";
 
+    /// <summary>The name of the check's probe file (plan 47 W3.2): not a message's (<see cref="NameOf"/> refuses it), so nothing reads it.</summary>
+    public static string ProbeName() => $"check-{Guid.NewGuid():N}.tmp";
+
     /// <summary>The sender and session a file name says, or <see langword="null"/> for any other name.</summary>
     public static (string From, string Session)? NameOf(string fileName)
     {

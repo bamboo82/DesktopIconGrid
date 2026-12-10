@@ -891,7 +891,8 @@
                               <!-- Online or offline at the row's right end, only while the direct connection is on (0.19.0 plan 44 WP6):
                                    a dot 8 units across, filled in the gauges' green, or a ring in the hint colour; then the word -->
                               <StackPanel x:Name="NeighborState" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0"
-                                          Visibility="{Binding ShowsState, Converter={StaticResource BoolToVisibility}}">
+                                          Visibility="{Binding ShowsState, Converter={StaticResource BoolToVisibility}}" Background="Transparent"
+                                          ToolTip="{Binding StateToolTip, Mode=OneTime}" ToolTipOpening="NeighborState_ToolTipOpening">
                                 <Ellipse x:Name="NeighborStateDot" Width="8" Height="8" VerticalAlignment="Center">
                                   <Ellipse.Style>
                                     <Style TargetType="Ellipse">
@@ -923,6 +924,10 @@
                                     ToolTipService.ShowOnDisabled="True" />
                           <MenuItem x:Name="CopyNeighborAddressItem" Header="{x:Static r:Strings.Neighbors_CopyAddress}" Click="CopyNeighborAddress_Click" />
                           <MenuItem x:Name="ForgetNeighborItem" Header="{x:Static r:Strings.Neighbors_Forget}" Click="ForgetNeighbor_Click" />
+                          <Separator />
+                          <MenuItem x:Name="CheckNeighborItem" Header="{x:Static r:Strings.Neighbors_Check}" Click="CheckNeighbor_Click" ToolTipService.ShowOnDisabled="True" />
+                          <MenuItem x:Name="RetryNeighborItem" Header="{x:Static r:Strings.Neighbors_RetryNow}" Click="RetryNeighbor_Click" ToolTipService.ShowOnDisabled="True" />
+                          <MenuItem x:Name="NeighborLogItem" Header="{x:Static r:Strings.Neighbors_ConnectionLog}" Click="NeighborLog_Click" />
                         </ContextMenu>
                       </ListView.ContextMenu>
                     </ListView>
@@ -933,6 +938,17 @@
                 </Grid>
               </Grid>
             </ScrollViewer>
+
+            <!-- The direct connection's buttons (0.19.0 plan 47 W2.1, W3): on the selected PC, or on every PC listed; check and
+                 retry only while the connection is on (else their tooltip says so), the log whatever the switch says -->
+            <WrapPanel x:Name="DirectButtons" Margin="0,0,0,8" Visibility="{Binding NeighborMap.HasPlace, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+              <Button x:Name="CheckConnectionButton" Content="{x:Static r:Strings.Neighbors_Check}" Padding="10,2" Margin="0,0,8,4" Click="CheckConnection_Click"
+                      IsEnabled="{Binding NeighborMap.CanCheck, FallbackValue=False}" ToolTip="{Binding NeighborMap.CheckToolTip}" ToolTipService.ShowOnDisabled="True" />
+              <Button x:Name="RetryNowButton" Content="{x:Static r:Strings.Neighbors_RetryNow}" Padding="10,2" Margin="0,0,8,4" Click="RetryNow_Click"
+                      IsEnabled="{Binding NeighborMap.CanRetry, FallbackValue=False}" ToolTip="{Binding NeighborMap.RetryToolTip}" ToolTipService.ShowOnDisabled="True" />
+              <Button x:Name="ConnectionLogButton" Content="{x:Static r:Strings.Neighbors_ConnectionLog}" Padding="10,2" Margin="0,0,8,4" Click="ConnectionLog_Click"
+                      IsEnabled="{Binding NeighborMap.CanOpenLog, FallbackValue=False}" ToolTip="{x:Static r:Strings.Neighbors_ConnectionLogToolTip}" />
+            </WrapPanel>
 
             <CheckBox x:Name="ShareNeighborsBox" ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Neighbors_Share}" IsChecked="{Binding ShareNeighbors}" />
             <!-- The direct connection (0.19.0 plan 44 WP5): under the share switch, which it needs -->

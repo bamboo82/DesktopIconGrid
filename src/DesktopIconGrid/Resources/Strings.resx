@@ -3388,4 +3388,34 @@ The place was not changed; what was copied stays there.</value>
   <data name="Bar_ReplacedNotSaved" xml:space="preserve">
     <value>A copy was loaded while the window was open, so its change was not saved. Make it again on the loaded bar if you still want it.</value>
   </data>
+  <data name="Neighbors_ConnectionLog" xml:space="preserve">
+    <value>Connection log…</value>
+  </data>
+  <data name="Neighbors_ConnectionLogToolTip" xml:space="preserve">
+    <value>Shows how the direct connection to the other PCs connects and retries.</value>
+  </data>
+  <data name="Neighbors_NextTry" xml:space="preserve">
+    <value>Next try at {0}</value>
+  </data>
+  <data name="Neighbors_WaitsForOffer" xml:space="preserve">
+    <value>Waiting for that PC to connect</value>
+  </data>
+  <data name="Neighbors_DirectOffHint" xml:space="preserve">
+    <value>Turn on the direct connection first.</value>
+  </data>
+  <data name="Neighbors_RetryNow" xml:space="preserve">
+    <value>Retry now</value>
+  </data>
+  <data name="Neighbors_Check" xml:space="preserve">
+    <value>Check connection</value>
+  </data>
+  <data name="Neighbors_StateDetail" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Neighbors_RetryNowToolTip" xml:space="preserve">
+    <value>Tries the selected PC, or every PC listed, now instead of at its next try.</value>
+  </data>
+  <data name="Neighbors_CheckToolTip" xml:space="preserve">
+    <value>Checks the sync place, the STUN server and the connection of the selected PC, or of every PC listed, and shows each step in the connection log.</value>
+  </data>
 </root>

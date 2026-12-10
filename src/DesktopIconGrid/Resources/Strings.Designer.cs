@@ -4452,6 +4452,42 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Check connection.
+        /// </summary>
+        public static string Neighbors_Check {
+            get {
+                return ResourceManager.GetString("Neighbors_Check", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Checks the sync place, the STUN server and the connection of the selected PC, or [rest of string was truncated]";.
+        /// </summary>
+        public static string Neighbors_CheckToolTip {
+            get {
+                return ResourceManager.GetString("Neighbors_CheckToolTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Connection log….
+        /// </summary>
+        public static string Neighbors_ConnectionLog {
+            get {
+                return ResourceManager.GetString("Neighbors_ConnectionLog", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Shows how the direct connection to the other PCs connects and retries..
+        /// </summary>
+        public static string Neighbors_ConnectionLogToolTip {
+            get {
+                return ResourceManager.GetString("Neighbors_ConnectionLogToolTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Copy address.
         /// </summary>
         public static string Neighbors_CopyAddress {
@@ -4479,6 +4515,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Turn on the direct connection first..
+        /// </summary>
+        public static string Neighbors_DirectOffHint {
+            get {
+                return ResourceManager.GetString("Neighbors_DirectOffHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Remove from Neighbors….
         /// </summary>
         public static string Neighbors_Forget {
@@ -4502,6 +4547,15 @@ namespace DesktopIconGrid.Resources {
         public static string Neighbors_NeedsSync {
             get {
                 return ResourceManager.GetString("Neighbors_NeedsSync", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next try at {0}.
+        /// </summary>
+        public static string Neighbors_NextTry {
+            get {
+                return ResourceManager.GetString("Neighbors_NextTry", resourceCulture);
             }
         }
 
@@ -4551,11 +4605,38 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Retry now.
+        /// </summary>
+        public static string Neighbors_RetryNow {
+            get {
+                return ResourceManager.GetString("Neighbors_RetryNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tries the selected PC, or every PC listed, now instead of at its next try..
+        /// </summary>
+        public static string Neighbors_RetryNowToolTip {
+            get {
+                return ResourceManager.GetString("Neighbors_RetryNowToolTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Show this PC and its network addresses to my other PCs.
         /// </summary>
         public static string Neighbors_Share {
             get {
                 return ResourceManager.GetString("Neighbors_Share", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: {1}.
+        /// </summary>
+        public static string Neighbors_StateDetail {
+            get {
+                return ResourceManager.GetString("Neighbors_StateDetail", resourceCulture);
             }
         }
 
@@ -4610,6 +4691,15 @@ namespace DesktopIconGrid.Resources {
         public static string Neighbors_Updated {
             get {
                 return ResourceManager.GetString("Neighbors_Updated", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Waiting for that PC to connect.
+        /// </summary>
+        public static string Neighbors_WaitsForOffer {
+            get {
+                return ResourceManager.GetString("Neighbors_WaitsForOffer", resourceCulture);
             }
         }
 

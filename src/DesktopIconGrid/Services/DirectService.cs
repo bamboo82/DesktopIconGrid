@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Windows.Threading;
@@ -19,9 +21,11 @@ namespace DesktopIconGrid.Services;
 /// and after a connection closed; a failed try waits 1, 2, 5, then 15 minutes for that PC. The own signal folder is
 /// looked at once a minute, 2 s after a sync folder says it changed, and every 5 s while an offer waits (two minutes).
 /// The PC that answers writes a ready (review 59) at the same moments, and when a connection it answered closed without
-/// having been online: the PC that offers then tries at once, at most once a minute for it.
+/// having been online: the PC that offers then tries at once, at most once a minute for it. What happens is told in the
+/// log as a story (0.19.0 plan 47, <see cref="DirectStory"/>); 立即重試 and 檢查連線 are <see cref="RetryNow"/> and
+/// <see cref="CheckAsync"/>.
 /// </remarks>
-public sealed class DirectService : IDisposable
+public sealed class DirectService : IDirectActions, IDisposable
 {
     /// <summary>How long the folder's change notices are gathered before one look.</summary>
     internal static TimeSpan FolderQuiet { get; set; } = TimeSpan.FromSeconds(2);
@@ -41,6 +45,12 @@ public sealed class DirectService : IDisposable
     /// <summary>How long an offer waits for its answer (<see cref="SignalDesk.AnswerWait"/>); shorter in tests.</summary>
     internal static TimeSpan AnswerWait { get; set; } = SignalDesk.AnswerWait;
 
+    /// <summary>What asks the STUN server in the check; a fake in tests.</summary>
+    internal static IStunProbe StunProbe { get; set; } = new StunProbe();
+
+    /// <summary>Silence on an online connection this long is a missed keep-alive (plan 47 L8, Debug); it closes at <see cref="DirectPeer.SilenceLimit"/>.</summary>
+    private static readonly TimeSpan KeepAliveMissedAfter = DirectPeer.KeepAliveEvery * 1.5;
+
     private readonly SyncService _sync;
     private readonly INeighbors _neighbors;
     private readonly Dispatcher _dispatcher;
@@ -54,6 +64,12 @@ public sealed class DirectService : IDisposable
     private readonly Dictionary<string, DateTimeOffset?> _cardsSeen = new(StringComparer.OrdinalIgnoreCase);
     private readonly DirectReadies _readies = new();
     private DateTime _readyDropLogged;
+    private readonly DirectStory _story;
+    private readonly DirectCheckGate _checks = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _readyWritten = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _byHand = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<SignalMessage> _toWithdraw = [];
+    private string? _placeKey;
     private readonly FolderWatch _watch;
     private SignalDesk? _desk;
     private DriveSignals? _drive;
@@ -72,6 +88,7 @@ public sealed class DirectService : IDisposable
         _neighbors = neighbors;
         _dispatcher = dispatcher;
         _makeLink = makeLink ?? (options => new PeerLink(options));
+        _story = new DirectStory(() => Clock(), NameOf);
         _minute = new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background, (_, _) => Step(), dispatcher);
         _minute.Stop();
         _tick = new DispatcherTimer(TickEvery, DispatcherPriority.Background, (_, _) => Tick(), dispatcher);
@@ -85,6 +102,26 @@ public sealed class DirectService : IDisposable
 
     /// <summary>A PC came online or went offline; raised on the dispatcher's thread.</summary>
     public event EventHandler? OnlineChanged;
+
+    /// <summary>A check began or ended (檢查連線 is greyed while one runs); raised on the dispatcher's thread.</summary>
+    public event EventHandler? CheckingChanged;
+
+    /// <summary>The log's story of the connection (plan 47 WP1).</summary>
+    public DirectStory Story => _story;
+
+    /// <summary>A check runs now.</summary>
+    public bool IsChecking => _checks.IsRunning;
+
+    /// <summary>
+    /// What the map's row says of <paramref name="id"/> while it is offline (W2.3): the next try, or that this PC waits for
+    /// its offer (the PC whose id is higher always does), and the last line of why.
+    /// </summary>
+    public DirectStatus StatusOf(string id)
+    {
+        var status = _story.StatusOf(id);
+        var answers = !SignalMessages.Offers(_sync.Settings.DeviceId.ToLowerInvariant(), id.ToLowerInvariant());
+        return answers && !_entries.ContainsKey(id) ? status with { NextTry = null, WaitsForOffer = true } : status;
+    }
 
     /// <summary>The owner's switch on this PC, in <c>sync.json</c> (WP5 shows it).</summary>
     public bool Setting
@@ -183,6 +220,11 @@ public sealed class DirectService : IDisposable
         _addressesSettle.Stop();
         foreach (var entry in _entries.Values.ToList())
         {
+            if (entry.Peer.IsOnline)
+            {
+                _story.Offline(entry.Id, DirectEnd.Closing);
+            }
+
             entry.Peer.Dispose();
         }
 
@@ -191,6 +233,20 @@ public sealed class DirectService : IDisposable
     }
 
     private static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0";
+
+    /// <summary>The other PC's name on its card, for the log's lines; read on the engine's threads too (the list is replaced whole).</summary>
+    private string? NameOf(string id) => _neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase))?.Name;
+
+    /// <summary>The sync place in the log's words: the folder, or Google Drive.</summary>
+    private string? PlaceText() => _sync.UsesFolder ? _sync.Settings.SyncFolder : _sync.IsGoogleConnected ? "Google Drive" : null;
+
+    /// <summary>Tells one sync place from another: a change ends the tries that wait in the old one.</summary>
+    private string PlaceKey() => _sync.UsesFolder ? "folder:" + _sync.Settings.SyncFolder : "drive:" + _sync.Settings.AccountEmail;
+
+    private static string OffBecause(SyncSettings settings, ISignalPlace? place) =>
+        !settings.DirectConnect ? "the switch is off"
+        : !settings.ShareNeighbors ? "this PC's card is not shared"
+        : place is null ? "no sync place is set up" : "it is not set up";
 
     /// <summary>The sync folder's signal place, or Drive's while signed in and not on a folder; else none.</summary>
     internal ISignalPlace? Place()
@@ -274,6 +330,19 @@ public sealed class DirectService : IDisposable
         foreach (var entry in _entries.Values.ToList())
         {
             entry.Peer.Tick();
+            if (entry.Peer.IsOnline)
+            {
+                var silent = entry.Peer.SilentFor;
+                if (silent >= KeepAliveMissedAfter && !entry.MissSaid)
+                {
+                    entry.MissSaid = true; // once in a silence (L8)
+                    _story.KeepAliveMissed(entry.Id, silent);
+                }
+                else if (silent < DirectPeer.KeepAliveEvery)
+                {
+                    entry.MissSaid = false;
+                }
+            }
         }
 
         if (_desk?.IsWaiting == true)
@@ -319,12 +388,27 @@ public sealed class DirectService : IDisposable
         }
 
         var peers = on ? DirectBackOff.Peers(_neighbors.Cards, ownId).Select(card => card.Id.ToLowerInvariant()).ToHashSet() : [];
+        var stun = settings.EffectiveStunServer;
+        _story.Settings(on ? null : OffBecause(settings, place), PlaceText(), stun, ownId, peers); // L1, once while it stays
 
         // A PC whose card went (removed, sharing off there, out of the eight), or everything when off: closed.
         foreach (var id in _entries.Keys.Where(id => !peers.Contains(id)).ToList())
         {
-            Drop(id, failed: false);
+            Drop(id, failed: false, on ? DirectEnd.CardGone : DirectEnd.SwitchedOff);
         }
+
+        // Another sync place: the tries waiting in the old one end and are made again at once; online connections stay.
+        var placeKey = on ? PlaceKey() : null;
+        if (placeKey is not null && _placeKey is not null && placeKey != _placeKey)
+        {
+            foreach (var id in _entries.Where(pair => !pair.Value.Peer.IsOnline).Select(pair => pair.Key).ToList())
+            {
+                Drop(id, failed: false, DirectEnd.PlaceChanged);
+                _backOff.Reset(id);
+            }
+        }
+
+        _placeKey = placeKey;
 
         if (!on)
         {
@@ -347,19 +431,16 @@ public sealed class DirectService : IDisposable
 
         var desk = _desk;
         var now = Clock();
-        var stun = settings.EffectiveStunServer;
         var expired = desk.Expired(now);
-        foreach (var offer in expired)
-        {
-            if (_entries.TryGetValue(offer.To, out var entry) && entry.Session == offer.Session)
-            {
-                AppLog.Default.Info("Direct", $"{Short(offer.To)} did not answer within {AnswerWait.TotalMinutes:0.#} minutes");
-                Drop(offer.To, failed: true);
-            }
-        }
 
+        // An offer not answered in time (L7): whether it is still in the other PC's folder is asked before it is taken back.
+        var unanswered = expired.Where(offer => _entries.TryGetValue(offer.To, out var entry) && entry.Session == offer.Session).ToList();
+        var stillThere = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var withdraw = expired.Concat(_toWithdraw).ToList();
+        _toWithdraw.Clear();
         var toOffer = peers.Where(id => SignalMessages.Offers(ownId, id) && !_entries.ContainsKey(id) && _backOff.IsDue(id, now.UtcDateTime)).ToList();
         var toReady = _readies.Take(id => peers.Contains(id) && SignalMessages.Offers(id, ownId) && !_entries.ContainsKey(id), now.UtcDateTime);
+        var byHand = toOffer.Concat(toReady).Where(_byHand.Remove).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _wasOn = true;
         _busy = true;
         try
@@ -369,8 +450,20 @@ public sealed class DirectService : IDisposable
             var (messages, offered, failedOffers) = await Task.Run(async () =>
             {
                 _watch.Watch((place as FolderSignals)?.MakeOwnFolder(ownId));
-                foreach (var offer in expired)
+                foreach (var offer in withdraw)
                 {
+                    if (unanswered.Contains(offer))
+                    {
+                        try
+                        {
+                            stillThere[offer.Session] = await place!.IsThereAsync(offer, CancellationToken.None).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (ex is not OutOfMemoryException)
+                        {
+                            AppLog.Default.Debug("Direct", $"Whether an offer was taken could not be told: {ex.Message}");
+                        }
+                    }
+
                     await TryAsync(() => place!.WithdrawAsync(offer, CancellationToken.None));
                 }
 
@@ -385,11 +478,12 @@ public sealed class DirectService : IDisposable
                     try
                     {
                         await place!.WriteAsync(ready, CancellationToken.None).ConfigureAwait(false);
-                        AppLog.Default.Info("Direct", $"Told {Short(id)} that this PC is here");
+                        _readyWritten[id] = Clock();
+                        _story.ToldHere(id, byHand.Contains(id));
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException)
                     {
-                        AppLog.Default.Info("Direct", $"{Short(id)} could not be told that this PC is here: {ex.Message}");
+                        AppLog.Default.Info("Direct", $"{_story.Who(id)}: could not be told that this PC is here: {ex.Message}");
                     }
                 }
 
@@ -399,11 +493,13 @@ public sealed class DirectService : IDisposable
                 foreach (var id in toOffer)
                 {
                     var link = _makeLink(new PeerLinkOptions(stun));
+                    var number = _story.Begin(id, link);
                     try
                     {
                         var sdp = await link.OfferAsync(CancellationToken.None).ConfigureAwait(false);
                         var offer = desk.Offer(id, sdp, Clock());
                         await place!.WriteAsync(offer, CancellationToken.None).ConfigureAwait(false);
+                        _story.Offered(id, number, offer.Session, byHand.Contains(id));
                         offered.Add((link, offer));
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -411,7 +507,7 @@ public sealed class DirectService : IDisposable
                         link.Dispose();
                         desk.Forget(id);
                         failed.Add(id);
-                        AppLog.Default.Info("Direct", $"No offer could be made to {Short(id)}: {ex.Message}");
+                        _story.TryFailed(id, number, $"no offer could be made: {ex.Message}");
                     }
                 }
 
@@ -422,6 +518,7 @@ public sealed class DirectService : IDisposable
             foreach (var id in failedOffers)
             {
                 _backOff.Failed(id, Clock().UtcDateTime);
+                SayNextTry(id);
             }
 
             foreach (var (link, offer) in offered)
@@ -434,12 +531,12 @@ public sealed class DirectService : IDisposable
 
                 Add(new Entry(offer.To, offer.Session, Offerer: true,
                     new DirectPeer(link, ownId, offer.To, offer.Session, now + AnswerWait + OpenWait, () => Clock(), Version)));
-                AppLog.Default.Info("Direct", $"Offered a connection to {Short(offer.To)}");
             }
 
             var toAnswer = new List<SignalMessage>();
             foreach (var message in messages)
             {
+                _story.Arrived(message.From, message.Kind, message.Created); // L3: how long the sync place took
                 if (message.Kind == SignalKind.Answer)
                 {
                     TakeAnswer(message);
@@ -452,7 +549,7 @@ public sealed class DirectService : IDisposable
                 {
                     if (_entries.ContainsKey(message.From))
                     {
-                        Drop(message.From, failed: false); // that PC started over (it restarted, or lost the connection first)
+                        Drop(message.From, failed: false, DirectEnd.StartedOver); // it restarted, or lost the connection first
                     }
 
                     toAnswer.Add(message);
@@ -467,16 +564,18 @@ public sealed class DirectService : IDisposable
                     foreach (var offer in toAnswer)
                     {
                         var link = _makeLink(new PeerLinkOptions(stun));
+                        var number = _story.Begin(offer.From, link);
                         try
                         {
                             var sdp = await link.AnswerAsync(offer.Sdp, CancellationToken.None).ConfigureAwait(false);
                             await place!.WriteAsync(desk.Answer(offer, sdp, Clock()), CancellationToken.None).ConfigureAwait(false);
+                            _story.Answered(offer.From, number, offer.Session);
                             made.Add((link, offer));
                         }
                         catch (Exception ex) when (ex is not OutOfMemoryException)
                         {
                             link.Dispose();
-                            AppLog.Default.Info("Direct", $"The offer of {Short(offer.From)} could not be answered: {ex.Message}");
+                            _story.TryFailed(offer.From, number, $"its offer could not be answered: {ex.Message}");
                         }
                     }
 
@@ -492,7 +591,6 @@ public sealed class DirectService : IDisposable
 
                     Add(new Entry(offer.From, offer.Session, Offerer: false,
                         new DirectPeer(link, ownId, offer.From, offer.Session, Clock() + OpenWait, () => Clock(), Version)));
-                    AppLog.Default.Info("Direct", $"Answered the offer of {Short(offer.From)}");
                 }
             }
         }
@@ -507,6 +605,15 @@ public sealed class DirectService : IDisposable
         }
         finally
         {
+            foreach (var offer in unanswered)
+            {
+                if (_entries.TryGetValue(offer.To, out var entry) && entry.Session == offer.Session)
+                {
+                    _story.NoAnswer(offer.To, AnswerWait, stillThere.TryGetValue(offer.Session, out var there) ? there : null);
+                    Drop(offer.To, failed: true, DirectEnd.NoAnswer);
+                }
+            }
+
             _busy = false;
             if (_again && !_disposed)
             {
@@ -576,26 +683,27 @@ public sealed class DirectService : IDisposable
         try
         {
             entry.Peer.Link.TakeAnswer(answer.Sdp);
-            AppLog.Default.Info("Direct", $"{Short(answer.From)} answered; connecting");
         }
         catch (PeerLinkException ex)
         {
-            AppLog.Default.Info("Direct", $"The answer of {Short(answer.From)} was refused: {ex.Message}");
-            Drop(answer.From, failed: true);
+            AppLog.Default.Debug("Direct", $"{_story.Who(answer.From)}: the engine refused its answer: {ex.Message}");
+            Drop(answer.From, failed: true, DirectEnd.AnswerRefused);
         }
     }
 
     /// <summary>
     /// A ready from a PC that answers this one: when there is no connection and no waiting offer to it, its back-off
     /// starts over and a step follows (an offer), at most once a minute for it; else it is dropped, logged at most once a
-    /// minute (review 59).
+    /// minute with which of the three reasons it was (review 59, plan 47 L6).
     /// </summary>
     private void TakeReady(SignalMessage ready, SignalDesk desk)
     {
         var now = Clock().UtcDateTime;
-        if (!_entries.ContainsKey(ready.From) && desk.Waiting(ready.From) is null && _backOff.Ready(ready.From, now))
+        var connection = _entries.TryGetValue(ready.From, out var entry) ? entry : null;
+        var waiting = desk.Waiting(ready.From) is not null;
+        if (connection is null && !waiting && _backOff.Ready(ready.From, now))
         {
-            AppLog.Default.Info("Direct", $"{Short(ready.From)} says it is here: it is tried now");
+            _story.TriedNow(ready.From);
             _again = true;
             return;
         }
@@ -603,7 +711,9 @@ public sealed class DirectService : IDisposable
         if (now - _readyDropLogged >= DirectBackOff.ReadyEvery)
         {
             _readyDropLogged = now;
-            AppLog.Default.Info("Direct", $"A ready from {Short(ready.From)} is dropped: a connection or an offer is there, or one was honoured within a minute");
+            _story.ReadyDropped(ready.From, connection is not null
+                ? connection.Peer.IsOnline ? "it is online" : "a try with it is under way"
+                : waiting ? "an offer to it waits for its answer" : "one was honoured less than a minute ago");
         }
     }
 
@@ -612,6 +722,7 @@ public sealed class DirectService : IDisposable
         _entries[entry.Id] = entry;
         var peer = entry.Peer;
         entry.Files = new FileTransfers(peer, Inbox); // before the channel opens: no file message comes before it
+        peer.Link.Opened += (_, _) => _story.ChannelOpen(entry.Id); // L4: before the hello
         peer.OnlineChanged += (_, _) => _dispatcher.InvokeAsync(() => OnPeerOnlineChanged(entry), DispatcherPriority.Normal);
         peer.Closed += (_, _) => _dispatcher.InvokeAsync(() => OnPeerClosed(entry), DispatcherPriority.Normal);
         PeerMade?.Invoke(this, peer);
@@ -633,7 +744,7 @@ public sealed class DirectService : IDisposable
             entry.WasOnline = true;
             _backOff.Reset(entry.Id);
             _readies.Online(entry.Id);
-            AppLog.Default.Info("Direct", $"{Short(entry.Id)} is online");
+            _story.Online(entry.Id);
         }
 
         OnlineChanged?.Invoke(this, EventArgs.Empty);
@@ -648,28 +759,33 @@ public sealed class DirectService : IDisposable
         }
 
         _entries.Remove(entry.Id);
+        var why = entry.Peer.End;
         entry.Peer.Dispose();
         if (entry.WasOnline)
         {
-            AppLog.Default.Info("Direct", $"{Short(entry.Id)} is offline");
+            _story.Offline(entry.Id, why);
             _backOff.Reset(entry.Id);
+            SayNext(entry);
             OnlineChanged?.Invoke(this, EventArgs.Empty);
         }
         else if (entry.Offerer)
         {
-            AppLog.Default.Info("Direct", $"The connection to {Short(entry.Id)} did not open");
+            _story.TryEnded(entry.Id, why);
             _backOff.Failed(entry.Id, Clock().UtcDateTime); // the wait counts from now (review 60 T2)
+            SayNextTry(entry.Id);
         }
         else
         {
+            _story.TryEnded(entry.Id, why);
             _readies.Failed(entry.Id, Clock().UtcDateTime); // it says it is here again when that PC's wait is over (T1)
+            _story.WaitsForOffer(entry.Id);
         }
 
         Step();
     }
 
-    /// <summary>Closes the connection to <paramref name="id"/> now; a failed try holds that PC back.</summary>
-    private void Drop(string id, bool failed)
+    /// <summary>Closes the connection to <paramref name="id"/> now for <paramref name="why"/>; a failed try holds that PC back.</summary>
+    private void Drop(string id, bool failed, DirectEnd why)
     {
         if (!_entries.Remove(id, out var entry))
         {
@@ -680,14 +796,198 @@ public sealed class DirectService : IDisposable
         var wasOnline = entry.Peer.IsOnline;
         entry.Peer.Dispose();
         entry.Files?.Dispose(); // what was arriving is deleted, what was going ends as closed
+        if (wasOnline)
+        {
+            _story.Offline(id, why);
+        }
+        else if (why != DirectEnd.NoAnswer)
+        {
+            _story.TryEnded(id, why); // an unanswered offer's line (L7) said it already
+        }
+
         if (failed)
         {
             _backOff.Failed(id, Clock().UtcDateTime); // the wait counts from now (review 60 T2)
+            SayNextTry(id);
         }
 
         if (wasOnline)
         {
             OnlineChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>L6 after a failed try of a PC this one offers to: when, and after how many waits.</summary>
+    private void SayNextTry(string id)
+    {
+        if (_backOff.Next(id) is { } next)
+        {
+            _story.NextTry(id, new DateTimeOffset(DateTime.SpecifyKind(next.Due, DateTimeKind.Utc)), next.Waits);
+        }
+    }
+
+    /// <summary>L6 after an online connection ended: tried again at once, or this PC waits for its offer.</summary>
+    private void SayNext(Entry entry)
+    {
+        if (entry.Offerer)
+        {
+            _story.NextTry(entry.Id, Clock(), 0);
+        }
+        else
+        {
+            _story.WaitsForOffer(entry.Id);
+        }
+    }
+
+    /// <summary>
+    /// 立即重試 (plan 47 W3.1) for <paramref name="ids"/>: a PC this one offers to is tried now, its back-off cleared (a
+    /// try that waits for its answer is ended and its offer taken back first); one that offers to this PC is told that
+    /// this PC is here, at most one such word a minute; one online already is left as it is. Each is logged.
+    /// </summary>
+    public void RetryNow(IEnumerable<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (!IsOn || _disposed)
+        {
+            return;
+        }
+
+        var ownId = _sync.Settings.DeviceId.ToLowerInvariant();
+        foreach (var id in ids.Select(id => id.ToLowerInvariant()).Distinct().Where(id => id != ownId && FolderInbox.IsDeviceId(id)))
+        {
+            if (IsOnline(id))
+            {
+                AppLog.Default.Info("Direct", $"{_story.Who(id)}: a retry was asked for by hand: it is online already, nothing is done");
+            }
+            else if (SignalMessages.Offers(ownId, id))
+            {
+                if (_entries.ContainsKey(id))
+                {
+                    if (_desk?.WaitingOffer(id) is { } waiting)
+                    {
+                        _toWithdraw.Add(waiting); // taken back at the next step, so the other PC answers only the new one
+                    }
+
+                    Drop(id, failed: false, DirectEnd.ByHand);
+                }
+
+                _backOff.Reset(id);
+                _byHand.Add(id);
+            }
+            else if (_entries.ContainsKey(id))
+            {
+                AppLog.Default.Info("Direct", $"{_story.Who(id)}: a retry was asked for by hand: a try with it is under way and ends in its own way");
+            }
+            else if (_readyWritten.TryGetValue(id, out var at) && Clock() - at < DirectBackOff.ReadyEvery && at <= Clock())
+            {
+                AppLog.Default.Info("Direct", $"{_story.Who(id)}: a ready was sent less than a minute ago; the next can go at {DirectStory.Clock(at + DirectBackOff.ReadyEvery)}");
+            }
+            else
+            {
+                _readies.Now(id);
+                _byHand.Add(id);
+            }
+        }
+
+        Step();
+    }
+
+    /// <summary>
+    /// 檢查連線 (plan 47 W3.2) for <paramref name="ids"/>: the sync place written and cleaned, this PC's card there, each
+    /// PC's card, the STUN server, the connection now, and a closing line, each a <c>Direct</c> line beginning
+    /// <c>Check:</c> (Info when it passed, Warning when not). One check at a time, and a PC at most once every 10 s; false
+    /// when nothing was checked.
+    /// </summary>
+    public async Task<bool> CheckAsync(IEnumerable<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var allowed = _checks.TryStart(ids.Select(id => id.ToLowerInvariant()), Clock());
+        if (allowed is null)
+        {
+            return false; // one runs: the button is greyed
+        }
+
+        if (allowed.Count == 0)
+        {
+            AppLog.Default.Info("Direct", $"Check: the PCs asked for were checked less than {(int)DirectCheckGate.PerPc.TotalSeconds} s ago");
+            return false;
+        }
+
+        CheckingChanged?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            var settings = _sync.Settings;
+            var ownId = settings.DeviceId.ToLowerInvariant();
+            var place = Place();
+            var placeText = PlaceText();
+            var stun = settings.EffectiveStunServer;
+
+            // What is the same for every PC is found once, on a worker: the place may be a share that does not answer.
+            var (took, placeError, own) = await Task.Run(async () =>
+            {
+                if (place is null)
+                {
+                    return (TimeSpan.Zero, (string?)null, (NeighborCard?)null);
+                }
+
+                var watch = Stopwatch.StartNew();
+                string? error = null;
+                try
+                {
+                    await place.ProbeAsync(ownId, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    error = ex.Message;
+                }
+
+                var elapsed = watch.Elapsed;
+                NeighborCard? card = null;
+                try
+                {
+                    card = await _neighbors.CardInPlaceAsync(ownId).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    AppLog.Default.Debug("Direct", $"Check: this PC's card could not be read: {ex.Message}");
+                }
+
+                return (elapsed, error, card);
+            });
+            var stunAnswered = string.IsNullOrEmpty(stun) ? null : await StunProbe.AskAsync(stun, DirectCheck.StunWait, CancellationToken.None);
+            var here = await _neighbors.ThisPcAsync();
+            foreach (var id in allowed)
+            {
+                var who = _story.Who(id);
+                var card = _neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase));
+                var steps = new List<CheckStep>
+                {
+                    DirectCheck.Place(who, place is null ? null : placeText ?? "the sync place", took, placeError),
+                    DirectCheck.ThisCard(who, own, Clock()),
+                    DirectCheck.OtherCard(who, card, here, Clock()),
+                    DirectCheck.Stun(who, stun, stunAnswered, card is not null && DirectCheck.CommonNetwork(here.Addresses, card.Addresses) is not null),
+                    DirectCheck.Connection(who, _story.OnlineFor(id), _story.ConnectedWay(id), StatusOf(id)),
+                };
+                steps.Add(DirectCheck.Closing(who, steps, IsOnline(id)));
+                foreach (var step in steps)
+                {
+                    if (step.IsWarning)
+                    {
+                        AppLog.Default.Warning("Direct", step.Line);
+                    }
+                    else
+                    {
+                        AppLog.Default.Info("Direct", step.Line);
+                    }
+                }
+            }
+
+            return true;
+        }
+        finally
+        {
+            _checks.Done();
+            CheckingChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -703,11 +1003,12 @@ public sealed class DirectService : IDisposable
         }
     }
 
-    private static string Short(string id) => id[..Math.Min(8, id.Length)];
-
     private sealed record Entry(string Id, string Session, bool Offerer, DirectPeer Peer)
     {
         public bool WasOnline { get; set; }
+
+        /// <summary>A missed keep-alive was written for this silence (L8).</summary>
+        public bool MissSaid { get; set; }
 
         /// <summary>The files both ways on this connection (WP4), made with it.</summary>
         public FileTransfers? Files { get; set; }

@@ -3388,4 +3388,34 @@ SHA-256：{3}
   <data name="Bar_ReplacedNotSaved" xml:space="preserve">
     <value>窗口打开期间已载入一份设置，所以它的更改没有保存。如仍需要，请在载入的栏上再做一次。</value>
   </data>
+  <data name="Neighbors_ConnectionLog" xml:space="preserve">
+    <value>连接记录…</value>
+  </data>
+  <data name="Neighbors_ConnectionLogToolTip" xml:space="preserve">
+    <value>显示与其他电脑的直接连接如何连上与重试。</value>
+  </data>
+  <data name="Neighbors_NextTry" xml:space="preserve">
+    <value>下次尝试 {0}</value>
+  </data>
+  <data name="Neighbors_WaitsForOffer" xml:space="preserve">
+    <value>等待该电脑连接</value>
+  </data>
+  <data name="Neighbors_DirectOffHint" xml:space="preserve">
+    <value>请先开启直接连接。</value>
+  </data>
+  <data name="Neighbors_RetryNow" xml:space="preserve">
+    <value>立即重试</value>
+  </data>
+  <data name="Neighbors_Check" xml:space="preserve">
+    <value>检查连接</value>
+  </data>
+  <data name="Neighbors_StateDetail" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="Neighbors_RetryNowToolTip" xml:space="preserve">
+    <value>立即尝试所选的电脑（未选取时为列出的所有电脑），不等下次尝试。</value>
+  </data>
+  <data name="Neighbors_CheckToolTip" xml:space="preserve">
+    <value>检查同步位置、STUN 服务器与所选电脑（未选取时为列出的所有电脑）的连接，每个步骤都显示在连接记录中。</value>
+  </data>
 </root>

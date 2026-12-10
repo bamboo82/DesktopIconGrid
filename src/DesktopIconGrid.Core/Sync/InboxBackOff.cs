@@ -19,6 +19,9 @@ public sealed class InboxBackOff
     /// <summary>Failed looks since the last one that worked.</summary>
     public int Failures => _failures;
 
+    /// <summary>When the next look or try is due (plan 47 L6); <see cref="DateTime.MinValue"/> before a failure.</summary>
+    public DateTime Due => _due;
+
     /// <summary>Whether a look may be made at <paramref name="now"/>.</summary>
     public bool IsDue(DateTime now) => now + Slack >= _due;
 

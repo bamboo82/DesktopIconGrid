@@ -442,6 +442,91 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Two_PCs_coming_online_tell_their_story_and_Retry_now_and_Check_connection_add_theirs()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.19.0 plan 47: the lines are AppLog.Default's, told apart from other tests' by these two PCs' names and ids.
+        var quiet = (DirectService.FolderQuiet, DirectService.TickEvery);
+        DirectService.FolderQuiet = TimeSpan.FromMilliseconds(200);
+        DirectService.TickEvery = TimeSpan.FromMilliseconds(500);
+        var a = NewPc("Story A");
+        var b = NewPc("Story B");
+        var (lower, higher) = SignalMessages.Offers(a.Id, b.Id) ? (a, b) : (b, a);
+        lower.Neighbors.List.Add(new NeighborCard(higher.Id, "Higher", ["192.168.7.2"], DateTimeOffset.UtcNow, "0.19.0"));
+        higher.Neighbors.List.Add(new NeighborCard(lower.Id, "Lower", ["192.168.7.1"], DateTimeOffset.UtcNow, "0.19.0"));
+        lower.Neighbors.ThisPc = new NeighborCard(lower.Id, "Lower", ["192.168.7.1"], DateTimeOffset.UtcNow, "0.19.0");
+        lower.Neighbors.InPlace = lower.Neighbors.ThisPc;
+        var aboutHigher = $"Higher ({DirectStory.Short(higher.Id.ToLowerInvariant())})";
+        var aboutLower = $"Lower ({DirectStory.Short(lower.Id.ToLowerInvariant())})";
+        List<string> Lines(string about) => DesktopIconGrid.Core.Diagnostics.AppLog.Default.Snapshot()
+            .Where(entry => entry.Category == "Direct" && entry.Message.Contains(about, StringComparison.Ordinal)).Select(entry => entry.Message).ToList();
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                foreach (var pc in new[] { a, b })
+                {
+                    pc.Service = new DirectService(Sync(pc.Settings), pc.Neighbors, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                    pc.Service.Start();
+                }
+            });
+            Assert.True(Until(() => Holds(() => lower.Service!.IsOnline(higher.Id) && higher.Service!.IsOnline(lower.Id))), "the two PCs did not come online");
+
+            var offered = Lines(aboutHigher);
+            Assert.Contains($"{aboutHigher}: this PC offers (its id is lower)", offered);
+            Assert.Contains(offered, line => line.StartsWith($"{aboutHigher}: try 1: offer written to the sync place (session ", StringComparison.Ordinal));
+            Assert.Contains(offered, line => line.StartsWith($"{aboutHigher}: its answer arrived ", StringComparison.Ordinal));
+            Assert.Contains(offered, line => line.StartsWith($"{aboutHigher}: try 1: connected after ", StringComparison.Ordinal) && line.Contains(", on the same network (", StringComparison.Ordinal));
+            Assert.Contains(offered, line => line.StartsWith($"{aboutHigher} is online: try 1, its hello came after ", StringComparison.Ordinal));
+            var answered = Lines(aboutLower);
+            Assert.Contains($"{aboutLower}: this PC waits for its offer (its id is higher)", answered);
+            Assert.Contains(answered, line => line.StartsWith($"{aboutLower}: its offer arrived ", StringComparison.Ordinal));
+            Assert.Contains(answered, line => line.StartsWith($"{aboutLower}: try 1: its offer answered through the sync place (session ", StringComparison.Ordinal));
+            Assert.DoesNotContain(offered.Concat(answered), line => line.Contains("a=", StringComparison.Ordinal) || line.Contains("fingerprint", StringComparison.OrdinalIgnoreCase));
+
+            // 立即重試 on a PC online already: said, and nothing else is done.
+            wpf.Invoke(() => lower.Service!.RetryNow([higher.Id]));
+            Assert.Contains($"{aboutHigher}: a retry was asked for by hand: it is online already, nothing is done", Lines(aboutHigher));
+            Assert.True(Holds(() => lower.Service!.IsOnline(higher.Id)));
+
+            // 檢查連線: each step a line, the closing line last; a second check of that PC within 10 s checks nothing.
+            Task<bool>? check = null;
+            wpf.Invoke(() => check = lower.Service!.CheckAsync([higher.Id]));
+            Assert.True(Until(() => check!.IsCompleted), "the check did not end");
+            Assert.True(await check!);
+            var checkLines = Lines(aboutHigher).Where(line => line.StartsWith("Check: ", StringComparison.Ordinal)).ToList();
+            Assert.Equal(6, checkLines.Count);
+            Assert.StartsWith($"Check: {aboutHigher}: the sync place ({_folder}) can be written and cleaned up in ", checkLines[0], StringComparison.Ordinal);
+            Assert.StartsWith($"Check: {aboutHigher}: this PC's card is there, updated ", checkLines[1], StringComparison.Ordinal);
+            Assert.EndsWith("version 0.19.0; both are on 192.168.7.x", checkLines[2], StringComparison.Ordinal);
+            Assert.Equal($"Check: {aboutHigher}: the STUN server is skipped: none is set, so only PCs on the same network connect", checkLines[3]);
+            Assert.StartsWith($"Check: {aboutHigher}: online for ", checkLines[4], StringComparison.Ordinal);
+            Assert.Equal($"Check: {aboutHigher}: everything needed is there", checkLines[5]);
+            Assert.Empty(Directory.GetFiles(Path.Combine(_folder, SignalMessages.FolderName), "check-*", SearchOption.AllDirectories)); // the probe is cleaned up
+            Assert.False(Holds(() => lower.Service!.IsChecking));
+
+            wpf.Invoke(() => check = lower.Service!.CheckAsync([higher.Id]));
+            Assert.True(Until(() => check!.IsCompleted));
+            Assert.False(await check!);
+        }
+        finally
+        {
+            (DirectService.FolderQuiet, DirectService.TickEvery) = quiet;
+            wpf.Invoke(() =>
+            {
+                a.Service?.Dispose();
+                b.Service?.Dispose();
+            });
+        }
+
+        Assert.Contains(Lines(aboutHigher).Concat(Lines(aboutLower)), line => line.EndsWith(": the program is closing", StringComparison.Ordinal));
+    }
+
     private Pc NewPc(string name) => new()
     {
         Settings = new SyncSettings { SyncFolder = _folder, DeviceName = name, DirectConnect = true, StunServer = string.Empty },

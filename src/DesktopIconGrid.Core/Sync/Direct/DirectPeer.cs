@@ -30,6 +30,7 @@ public sealed class DirectPeer : IDisposable
     private bool _helloSent;
     private bool _helloPassed;
     private bool _closed;
+    private DirectEnd _end;
 
     /// <param name="openBy">When the connection must be online by, else it is closed (a try that never opened).</param>
     public DirectPeer(IPeerLink link, string ownId, string peerId, string session, DateTimeOffset openBy, Func<DateTimeOffset> clock, string version)
@@ -45,6 +46,17 @@ public sealed class DirectPeer : IDisposable
         link.Opened += (_, _) => OnOpened();
         link.Closed += (_, _) => OnClosed();
         link.MessageReceived += (_, message) => OnMessage(message);
+        link.StepTaken += (_, step) =>
+        {
+            if (step.Kind == PeerLinkStepKind.Failed)
+            {
+                Ends(DirectEnd.NetworkLost);
+            }
+            else if (step.Kind == PeerLinkStepKind.ClosedThere)
+            {
+                Ends(DirectEnd.ClosedThere);
+            }
+        };
         if (link.IsOpen)
         {
             OnOpened();
@@ -84,6 +96,30 @@ public sealed class DirectPeer : IDisposable
         }
     }
 
+    /// <summary>Why the connection ended (0.19.0 plan 47 L5): the first reason told; <see cref="DirectEnd.None"/> while it has not.</summary>
+    public DirectEnd End
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _end;
+            }
+        }
+    }
+
+    /// <summary>How long nothing has come from the other PC (plan 47 L8).</summary>
+    public TimeSpan SilentFor
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _clock() - _lastHeard;
+            }
+        }
+    }
+
     /// <summary>Became online (the hello passed) or went offline (closed after it was online).</summary>
     public event EventHandler? OnlineChanged;
 
@@ -109,10 +145,18 @@ public sealed class DirectPeer : IDisposable
             if (!_helloPassed)
             {
                 close = now >= _openBy;
+                if (close && _end == DirectEnd.None)
+                {
+                    _end = DirectEnd.NotOpened;
+                }
             }
             else if (now - _lastHeard >= SilenceLimit)
             {
                 close = true;
+                if (_end == DirectEnd.None)
+                {
+                    _end = DirectEnd.KeepAliveLost;
+                }
             }
             else if (now - _lastSent >= KeepAliveEvery)
             {
@@ -166,6 +210,24 @@ public sealed class DirectPeer : IDisposable
     }
 
     public void Close() => Link.Close(); // the link's Closed follows, once
+
+    /// <summary>Closes the connection for <paramref name="why"/>, unless it already ended for another reason (plan 47 L5).</summary>
+    public void Close(DirectEnd why)
+    {
+        Ends(why);
+        Close();
+    }
+
+    private void Ends(DirectEnd why)
+    {
+        lock (_lock)
+        {
+            if (_end == DirectEnd.None && !_closed)
+            {
+                _end = why;
+            }
+        }
+    }
 
     public void Dispose() => Link.Dispose();
 
@@ -235,7 +297,7 @@ public sealed class DirectPeer : IDisposable
 
         if (message.Text is not { Length: > 0 and <= MaxHelloBytes } hello || ReadHello(hello) is not { } version)
         {
-            Close(); // bytes, a long text, or anything else before the hello
+            Close(DirectEnd.BadHello); // bytes, a long text, or anything else before the hello
             return;
         }
 

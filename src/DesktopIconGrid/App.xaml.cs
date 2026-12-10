@@ -223,6 +223,7 @@ public partial class App : Application
         _direct = new DirectService(syncService, _neighbors, Dispatcher); // 0.19.0 plan 44: the direct connection, off unless turned on
         _neighbors.UseDirect(_direct);
         _direct.Inbox = _inbox; // files that come directly are taken by the inbox's own rules (WP4)
+        dialogs.Direct = _direct; // the Neighbors map's 檢查連線 and 立即重試 (0.19.0 plan 47)
         _inbox.NameOfPc = id => _neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase))?.Name;
         var computerSends = new ComputerSends(_direct.Files, _inbox, dialogs, Dispatcher); // a Computer icon's files (WP4)
         dialogs.SyncClosed = () =>
@@ -245,7 +246,7 @@ public partial class App : Application
             new ClockTileHandler(dialogs.Show, owner, Dispatcher), // a timer's phases are notices that show the bar
             new CommandTileHandler(trust, owner, Dispatcher),
             new VoiceHandler(() => (MainWindow as MainWindow)?.ListenForVoice(), () => (MainWindow as MainWindow)?.VoiceLanguageInUse),
-            new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner, computerSends), // added from the Neighbors map only (0.18.0 plan 42 WP3)
+            new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner, computerSends, dialogs.ShowConnectionLog), // added from the Neighbors map only (0.18.0 plan 42 WP3)
         ]);
         var launcher = new LaunchService(_tracker, dialogs);
         _windows = new WindowSwitcher();

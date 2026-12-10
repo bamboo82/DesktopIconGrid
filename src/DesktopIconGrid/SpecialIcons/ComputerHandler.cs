@@ -25,7 +25,7 @@ public sealed record ComputerView(NeighborCard? Card, bool IsThisPc, bool IsAway
 /// the tooltip). Nothing is sent to an address and nothing probes the network. Files dropped on it go to that PC
 /// (0.19.0 plan 44 WP4, <see cref="ComputerSends"/>): directly while it is online, else through the sync place.
 /// </summary>
-public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId, Func<Window?> ownerProvider, ComputerSends? sends = null) : ISpecialIconHandler
+public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId, Func<Window?> ownerProvider, ComputerSends? sends = null, Action<string?>? openLog = null) : ISpecialIconHandler
 {
     public string Kind => SpecialIconKinds.Computer;
 
@@ -106,7 +106,7 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
     /// <summary>A click (or what the voice starts): a small window with the name, the addresses to copy, and when the card was updated.</summary>
     public LaunchResult Activate(SpecialIconItem item, ActivationModifiers modifiers)
     {
-        var window = new ComputerWindow(item.Name, View(item), DateTimeOffset.Now, TimeZoneInfo.Local, sends, ComputerIcons.IdOf(item));
+        var window = new ComputerWindow(item.Name, View(item), DateTimeOffset.Now, TimeZoneInfo.Local, sends, ComputerIcons.IdOf(item), openLog);
         if (ownerProvider() is { IsLoaded: true } owner)
         {
             window.Owner = owner;
