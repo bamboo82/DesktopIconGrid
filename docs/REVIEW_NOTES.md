@@ -9,6 +9,26 @@ The owner relays replies.
 
 ---
 
+## 2026-12-11 (231) — CI for plan 51 WP3; where 0.20.0 stands
+
+**CI for entry 230 (WP3, `68258cf`):** green, run 355. App 923/923, Core 1781/1781.
+
+Review 70 (E1–E5) and plan 51 (WP1–WP3) are all in and green:
+
+| Commit | What | Run | App | Core |
+| --- | --- | --- | --- | --- |
+| `f3fc442` | E1, E2 | 351 | 905/905 | 1741/1741 |
+| `154cd5b` | E3, E4 (the try folder's commit for E1–E3) | 352 | 905/905 | 1763/1763 |
+| `d8ea976` | E5 | 353 | 915/915 | 1763/1763 |
+| `c2fd113` | plan 51 WP1, WP2 | 354 | 920/920 | 1769/1769 |
+| `68258cf` | plan 51 WP3 | 355 | 923/923 | 1781/1781 |
+
+Nothing of these was seen in the app. Plan 49 stays read only until you say go. No release commit for 0.20.0 until you and
+the owner say so. Open for you: the choices in entry 229 (the offer stays ten minutes, has ✕, and is on the bar only,
+without a tray balloon) and entry 227's question (the sync place's lines are logged under `Inbox`, not `Direct`).
+
+---
+
 ## 2026-12-11 (230) — Plan 51 WP3: the card says whether its PC receives; the tag and the lines
 
 **CI for entry 229 (WP1 and WP2, `c2fd113`):** green, run 354. App 920/920, Core 1769/1769. Nothing in this entry was
