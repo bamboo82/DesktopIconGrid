@@ -413,8 +413,10 @@ public partial class App : Application
         _inbox.HasSendIcon = () => viewModel.Model.SpecialIconsOf(SpecialIconKinds.SendToDevice).Any(icon => trust.IsApproved(FolderInbox.IconMark(icon.Id)));
 
         // 0.20.0 plan 51 WP1: a file refused because this PC does not receive is offered on the bar, and a click turns
-        // receiving on; receiving turned on some other way takes the offer away.
+        // receiving on; receiving turned on some other way takes the offer away. WP3: the card says whether this PC
+        // receives, as the direct inbox's rule says (any thread may ask it), and is written again when that changes.
         var inbox = _inbox;
+        _neighbors.Receives = () => ((Core.Sync.Direct.IDirectInbox)inbox).Receives;
         inbox.ReceiveOffered += sender => viewModel.OfferReceiving(sender, inbox.TurnReceivingOn);
         inbox.ReceivingChanged += (_, _) =>
         {
@@ -422,6 +424,8 @@ public partial class App : Application
             {
                 viewModel.WithdrawReceiveOffer();
             }
+
+            _neighbors.Nudge();
         };
 
         // 0.14.0 WP5, A3: Settings' Send to PC tab (this PC's name, receiving, the receive folder), and icons that follow a renamed PC.

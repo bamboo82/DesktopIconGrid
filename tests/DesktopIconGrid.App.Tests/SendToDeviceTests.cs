@@ -273,6 +273,39 @@ public sealed class SendToDeviceTests : IDisposable
     }
 
     [Fact]
+    public void A_card_that_says_its_PC_does_not_receive_adds_a_line_whichever_way_the_icon_sends()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.20.0 plan 51 WP3: the line under the state (or alone while the direct connection is off), only when the card
+        // says false; never for this PC's own icon.
+        var neighbors = new FakeNeighbors();
+        var dialogs = new RecordingDialogs();
+        var sends = new PcSends(_ => null, new NoReceiving(), dialogs, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        var handler = new SendToDeviceHandler(new NoReceiving(), dialogs, () => null, _folder, new CommandTrust(null), neighbors, () => Desktop, sends);
+        var item = LaptopIcon();
+        var plain = string.Format(Strings.SendTo_ToolTip, "Laptop");
+
+        neighbors.List.Add(new NeighborCard(Laptop, "Laptop", [], DateTimeOffset.UtcNow));
+        Assert.Equal(plain, handler.GetToolTip(item)); // a card that does not say
+        neighbors.List[0] = neighbors.List[0] with { Receives = false };
+        Assert.Equal(Strings.Neighbors_NotReceiving + Environment.NewLine + plain, handler.GetToolTip(item)); // through the sync place
+        neighbors.DirectIsOn = true;
+        Assert.Equal(string.Join(Environment.NewLine, Strings.Neighbors_Offline, Strings.Neighbors_NotReceiving, plain), handler.GetToolTip(item));
+        neighbors.List[0] = neighbors.List[0] with { Receives = true };
+        Assert.Equal(Strings.Neighbors_Offline + Environment.NewLine + plain, handler.GetToolTip(item));
+
+        var own = new SpecialIconItem { Name = "To the desktop", Kind = SpecialIconKinds.SendToDevice };
+        own.SetSetting(SendToDeviceHandler.DeviceIdKey, Desktop);
+        own.SetSetting(SendToDeviceHandler.DeviceNameKey, "Desktop");
+        neighbors.List.Add(new NeighborCard(Desktop, "Desktop", [], DateTimeOffset.UtcNow, Receives: false));
+        Assert.Equal(string.Format(Strings.SendTo_ToolTip, "Desktop"), handler.GetToolTip(own));
+    }
+
+    [Fact]
     public void The_Computer_icons_dot_and_line_only_while_the_direct_connection_is_on_and_that_PC_has_a_card()
     {
         if (!OperatingSystem.IsWindows())

@@ -1184,7 +1184,8 @@ public sealed class DialogFitTests(WpfThread wpf)
             var neighbors = new FakeNeighbors { ThisPc = new(FakeNeighbors.Id('0'), "THE-LONGEST-WORKSTATION-NAME-ON-THIS-DESK", ["2001:db8:85a3:1234:5678:8a2e:370:7334"], DateTimeOffset.UtcNow) };
             var now = DateTimeOffset.UtcNow;
             neighbors.List.Add(FakeNeighbors.Card('a', "Study", now.AddHours(-1), "192.168.100.200"));
-            neighbors.List.Add(FakeNeighbors.Card('b', new string('W', 60), now.AddDays(-3), "2001:db8:85a3:1234:5678:8a2e:370:7334", "10.0.0.2"));
+            // The longest name's PC does not take files (0.20.0 plan 51 WP3): its row has the tag between the name and the state.
+            neighbors.List.Add(FakeNeighbors.Card('b', new string('W', 60), now.AddDays(-3), "2001:db8:85a3:1234:5678:8a2e:370:7334", "10.0.0.2") with { Receives = false });
             neighbors.List.Add(FakeNeighbors.Card('c', "書房的電腦", now.AddDays(-40)));
             neighbors.DirectIsOn = true; // each row says online or offline at its right end (0.19.0 WP6)
             neighbors.Online.Add(FakeNeighbors.Id('a'));
@@ -1210,6 +1211,7 @@ public sealed class DialogFitTests(WpfThread wpf)
                 FitsAcross(window.SendToPage, what);
                 RowsFit(window, 3, what);
                 StatesFit(window, what);
+                TagsFit(window, 1, what);
                 Assert.True(window.NeighborMapView.ExtentHeight <= window.NeighborMapView.ViewportHeight + 0.5, $"{what}: three rows scroll");
                 var cardMiddle = window.ThisPcCard.TranslatePoint(new Point(0, window.ThisPcCard.ActualHeight / 2), window.NeighborMapGrid).Y;
                 var listMiddle = window.NeighborList.TranslatePoint(new Point(0, (3 * 54 - 6) / 2.0), window.NeighborMapGrid).Y;
@@ -1293,6 +1295,49 @@ public sealed class DialogFitTests(WpfThread wpf)
                 Assert.True(right <= stateLeft + 0.5, $"{what}: \"{text.Text}\" runs into the state");
             }
         }
+    }
+
+    /// <summary>
+    /// The tag 不接收檔案 (0.20.0 plan 51 WP3) on the rows whose card says so and on no other: whole (never cut), centred on its
+    /// row, left of the state, and the name and the second line cut before it.
+    /// </summary>
+    private static void TagsFit(SettingsWindow window, int count, string what)
+    {
+        var page = window.SendToPage;
+        var shown = 0;
+        foreach (var item in Visuals(window.NeighborList).OfType<ListBoxItem>())
+        {
+            var row = (NeighborRow)item.DataContext;
+            var tag = Visuals(item).OfType<Border>().Single(border => border.Name == "NotReceivingTag");
+            Assert.Equal(row.NotReceiving, tag.IsVisible);
+            if (!tag.IsVisible)
+            {
+                continue;
+            }
+
+            shown++;
+            var text = Visuals(tag).OfType<TextBlock>().Single();
+            Assert.Equal(Strings.Neighbors_NotReceivingTag, text.Text);
+            text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(text.DesiredSize.Width <= text.ActualWidth + 0.5, $"{what}: the tag is cut ({text.ActualWidth} of {text.DesiredSize.Width})");
+            Assert.Equal(Strings.Neighbors_NotReceiving, tag.ToolTip);
+            var middle = item.TranslatePoint(default, page).Y + item.ActualHeight / 2;
+            var tagMiddle = tag.TranslatePoint(new Point(0, tag.ActualHeight / 2), page).Y;
+            Assert.True(Math.Abs(middle - tagMiddle) <= 1, $"{what}: the tag's middle {tagMiddle} against the row's {middle}");
+            var tagLeft = tag.TranslatePoint(default, page).X;
+            var tagRight = tag.TranslatePoint(new Point(tag.ActualWidth, 0), page).X;
+            var state = Visuals(item).OfType<StackPanel>().Single(panel => panel.Name == "NeighborState");
+            Assert.True(tagRight <= state.TranslatePoint(default, page).X + 0.5, $"{what}: the tag runs into the state");
+            foreach (var other in Visuals(item).OfType<TextBlock>().Where(other => other.Text == row.Name || other.Text == row.Line2))
+            {
+                var right = other.TranslatePoint(new Point(other.ActualWidth, 0), page).X;
+                Assert.True(right <= tagLeft + 0.5, $"{what}: \"{other.Text}\" runs into the tag");
+            }
+
+            Assert.Contains(Strings.Neighbors_NotReceivingTag, row.SpokenName, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(count, shown);
     }
 
     private static void Settle(Window window)

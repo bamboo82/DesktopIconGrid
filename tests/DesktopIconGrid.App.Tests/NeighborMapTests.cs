@@ -132,6 +132,26 @@ public sealed class NeighborMapTests
     }
 
     [Fact]
+    public void A_row_whose_card_says_its_PC_does_not_receive_has_the_tag_and_says_it()
+    {
+        // 0.20.0 plan 51 WP3: only a card that says false; one from before 0.20.0 (no field) or one that says true has none.
+        var neighbors = new FakeNeighbors { DirectIsOn = true };
+        neighbors.List.Add(FakeNeighbors.Card('a', "Attic", null, "10.0.0.9") with { Receives = false });
+        neighbors.List.Add(FakeNeighbors.Card('b', "Desk", null, "10.0.0.8"));
+        neighbors.List.Add(FakeNeighbors.Card('c', "Laptop", null, "10.0.0.7") with { Receives = true });
+
+        using var map = Map(neighbors);
+
+        Assert.Equal([true, false, false], map.Rows.Select(row => row.NotReceiving));
+        Assert.Equal($"Attic, 10.0.0.9, {Strings.Neighbors_NotReceivingTag}, {Strings.Neighbors_Offline}", map.Rows[0].SpokenName);
+        Assert.Equal($"Desk, 10.0.0.8, {Strings.Neighbors_Offline}", map.Rows[1].SpokenName);
+
+        neighbors.List[1] = neighbors.List[1] with { Receives = false }; // the book saw that PC's card change
+        neighbors.Raise();
+        Assert.Equal([true, true, false], map.Rows.Select(row => row.NotReceiving));
+    }
+
+    [Fact]
     public void Updated_words_are_today_with_the_time_yesterday_days_ago_up_to_30_then_the_date()
     {
         string Words(DateTimeOffset when) => NeighborMapViewModel.UpdatedWords(when, Now, Zone);

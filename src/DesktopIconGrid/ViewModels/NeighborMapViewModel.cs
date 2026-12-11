@@ -69,8 +69,15 @@ public sealed class NeighborRow
         null => string.Empty,
     };
 
-    /// <summary>What a screen reader says for the row: its name, its second line, and the state when it is shown.</summary>
-    public string SpokenName => Online is null ? Name + ", " + Line2 : Name + ", " + Line2 + ", " + State;
+    /// <summary>
+    /// The PC's card says it does not take files now (0.20.0 plan 51 WP3): the tag 不接收檔案 in the row, whose tooltip says
+    /// what to do on that PC. Not for a card that does not say (one before 0.20.0) nor one that says it receives.
+    /// </summary>
+    public bool NotReceiving => Card.Receives == false;
+
+    /// <summary>What a screen reader says for the row: its name, its second line, the tag, and the state when it is shown.</summary>
+    public string SpokenName =>
+        string.Join(", ", new[] { Name, Line2, NotReceiving ? Strings.Neighbors_NotReceivingTag : null, Online is null ? null : State }.OfType<string>());
 
     public override string ToString() => Name;
 }

@@ -169,6 +169,126 @@ public sealed class NeighborTests : IDisposable
         Assert.Equal("書房的電腦", NeighborCards.NameFitToShow("書房的電腦", Laptop));
     }
 
+    // ----- whether the PC receives (0.20.0 plan 51 WP3) -----
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_cards_receives_reads_back_as_it_was_written(bool receives)
+    {
+        var card = NeighborCards.Make(Me, "Study", ["192.168.1.10"], Noon, "0.20.0", receives);
+
+        var bytes = NeighborCards.Serialize(card);
+        var read = NeighborCards.Read(NeighborCards.FileName(Me), bytes, out var problem);
+
+        Assert.Equal(NeighborCardProblem.None, problem);
+        Assert.Equal(receives, read!.Receives);
+        Assert.Contains($"\"receives\": {(receives ? "true" : "false")}", Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+        Assert.Equal(card, read with { Addresses = card.Addresses }); // the list is another instance; all else is equal
+    }
+
+    [Fact]
+    public void A_card_that_does_not_say_has_no_receives_and_writes_none()
+    {
+        var old = NeighborCards.Read(NeighborCards.FileName(Laptop), Encoding.UTF8.GetBytes(Json(Laptop, "Laptop", "192.168.1.20")), out var problem);
+        Assert.Equal(NeighborCardProblem.None, problem);
+        Assert.Null(old!.Receives); // a card from 0.18.0 or 0.19.0
+
+        var bytes = NeighborCards.Serialize(NeighborCards.Make(Me, "Study", [], Noon, "0.20.0"));
+        Assert.DoesNotContain("receives", Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("\"yes\"")]
+    [InlineData("1")]
+    [InlineData("null")]
+    [InlineData("{\"on\":true}")]
+    [InlineData("[true]")]
+    public void A_receives_that_is_not_true_or_false_is_not_known_and_the_card_is_still_taken(string value)
+    {
+        var json = Json(Laptop, "Laptop", "192.168.1.20").TrimEnd('}') + ",\"receives\":" + value + ",\"later\":1}";
+
+        var card = NeighborCards.Read(NeighborCards.FileName(Laptop), Encoding.UTF8.GetBytes(json), out var problem);
+
+        Assert.Equal(NeighborCardProblem.None, problem);
+        Assert.Equal(("Laptop", (bool?)null), (card!.Name, card.Receives));
+        Assert.Equal(["192.168.1.20"], card.Addresses); // what comes after the field is read too
+    }
+
+    /// <summary>The card as 0.18.0 and 0.19.0 read it: these five members, System.Text.Json's web defaults (unknown ones skipped).</summary>
+    private sealed class StoredBefore020
+    {
+        public string? Id { get; set; }
+
+        public string? Name { get; set; }
+
+        public List<string?>? Addresses { get; set; }
+
+        public DateTimeOffset? Updated { get; set; }
+
+        public string? Version { get; set; }
+    }
+
+    [Fact]
+    public void A_reader_before_0_20_0_reads_a_card_with_receives_as_before()
+    {
+        // NeighborCards.Read is unchanged since 0.18.0 (cd91b83) but for the field: Deserialize<Stored> with these options.
+        var bytes = NeighborCards.Serialize(NeighborCards.Make(Me, "Study", ["192.168.1.10", "fd00::5"], Noon, "0.20.0", receives: false));
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true };
+
+        var old = System.Text.Json.JsonSerializer.Deserialize<StoredBefore020>(bytes, options);
+
+        Assert.Equal((Me, "Study", "0.20.0", Noon), (old!.Id, old.Name, old.Version, old.Updated!.Value));
+        Assert.Equal(["192.168.1.10", "fd00::5"], old.Addresses!);
+        Assert.True(bytes.Length < NeighborCards.MaxBytes);
+    }
+
+    [Fact]
+    public async Task A_change_of_receiving_alone_writes_the_card_again_keeping_its_time()
+    {
+        var place = new FolderNeighbors(_sync);
+        var sharing = new NeighborSharing();
+        Assert.True(await sharing.ShareAsync(place, NeighborCards.Make(Me, "Study", ["192.168.1.10"], Noon, "0.20.0", receives: false), default));
+
+        Assert.False(await sharing.ShareAsync(place, NeighborCards.Make(Me, "Study", ["192.168.1.10"], Noon.AddHours(1), "0.20.0", receives: false), default));
+        Assert.True(await sharing.ShareAsync(place, NeighborCards.Make(Me, "Study", ["192.168.1.10"], Noon.AddHours(2), "0.20.0", receives: true), default));
+        var card = NeighborCards.Read(NeighborCards.FileName(Me), File.ReadAllBytes(CardPath(Me)), out _);
+        Assert.Equal((true, Noon), (card!.Receives, card.Updated!.Value)); // the time says when the name or the addresses changed
+
+        Assert.False(await sharing.ShareAsync(place, NeighborCards.Make(Me, "Study", ["192.168.1.10"], Noon.AddHours(3), "0.20.0"), default)); // not known: kept
+        Assert.True(await sharing.ShareAsync(place, NeighborCards.Make(Me, "Den", ["192.168.1.10"], Noon.AddHours(4), "0.20.0", receives: true), default));
+        Assert.Equal(Noon.AddHours(4), NeighborCards.Read(NeighborCards.FileName(Me), File.ReadAllBytes(CardPath(Me)), out _)!.Updated!.Value);
+    }
+
+    [Fact]
+    public async Task A_card_from_before_0_20_0_is_written_once_with_receives_at_the_first_start()
+    {
+        Plant(NeighborCards.FileName(Me), Json(Me, "Study", "192.168.1.10")); // written by 0.19.0, with its time and version
+        var place = new FolderNeighbors(_sync);
+        var sharing = new NeighborSharing();
+
+        Assert.True(await sharing.ShareAsync(place, NeighborCards.Make(Me, "Study", ["192.168.1.10"], Noon, "0.20.0", receives: true), default));
+        var card = NeighborCards.Read(NeighborCards.FileName(Me), File.ReadAllBytes(CardPath(Me)), out _);
+        Assert.Equal((true, "0.20.0", new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero)), (card!.Receives, card.Version, card.Updated!.Value));
+        Assert.False(await sharing.ShareAsync(place, NeighborCards.Make(Me, "Study", ["192.168.1.10"], Noon.AddHours(1), "0.20.0", receives: true), default));
+    }
+
+    [Fact]
+    public async Task The_book_sees_another_PCs_change_of_receiving()
+    {
+        var place = new FolderNeighbors(_sync);
+        Plant(NeighborCards.FileName(Laptop), Json(Laptop, "Laptop", "192.168.1.20"));
+        var book = new NeighborBook();
+        Assert.True(await book.RefreshAsync(place, Me, default));
+        Assert.Null(book.Find(Laptop)!.Receives);
+
+        Plant(NeighborCards.FileName(Laptop), Json(Laptop, "Laptop", "192.168.1.20").TrimEnd('}') + ",\"receives\":false}");
+        File.SetLastWriteTimeUtc(CardPath(Laptop), DateTime.UtcNow.AddMinutes(1));
+
+        Assert.True(await book.RefreshAsync(place, Me, default)); // only the field changed, the time did not
+        Assert.False(book.Find(Laptop)!.Receives);
+    }
+
     // ----- a sync folder -----
 
     [Fact]

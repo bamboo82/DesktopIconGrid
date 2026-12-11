@@ -71,6 +71,11 @@ public sealed class SendToDeviceHandler(
             lines.Add(neighbors!.IsOnline(id) ? Strings.Neighbors_Online : Strings.Neighbors_Offline);
         }
 
+        if (NotReceiving(id))
+        {
+            lines.Add(Strings.Neighbors_NotReceiving);
+        }
+
         if (sends?.Sending(id) is { } sending)
         {
             lines.Add(ComputerHandler.SendingLine(sending));
@@ -79,6 +84,15 @@ public sealed class SendToDeviceHandler(
         lines.Add(string.Format(Strings.SendTo_ToolTip, StoredName(item, id)));
         return string.Join(Environment.NewLine, lines);
     }
+
+    /// <summary>
+    /// The icon's PC's card says it does not take files now (0.20.0 plan 51 WP3), whichever way the icon would send: a line in
+    /// the tooltip. Not for this PC, nor a PC without a card or with one that does not say.
+    /// </summary>
+    private bool NotReceiving(string id) =>
+        neighbors is not null
+        && !string.Equals(id, thisPcId?.Invoke(), StringComparison.OrdinalIgnoreCase)
+        && neighbors.Cards.FirstOrDefault(card => string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase))?.Receives == false;
 
     /// <summary>The green dot at the tile's lower right while its PC is online, as on a Computer icon (plan 45 WP2).</summary>
     public bool IsOnline(SpecialIconItem item) =>

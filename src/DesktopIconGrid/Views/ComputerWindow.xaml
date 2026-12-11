@@ -19,6 +19,8 @@
         <TextBlock x:Name="NameLine" FontWeight="SemiBold" TextWrapping="Wrap" />
         <!-- Online or offline, while the direct connection is on (0.19.0 plan 44 WP6) -->
         <TextBlock x:Name="StateLine" TextWrapping="Wrap" Margin="0,2,0,0" />
+        <!-- The card says the PC does not take files now (0.20.0 plan 51 WP3) -->
+        <TextBlock x:Name="NotReceivingLine" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed" Text="{x:Static r:Strings.Neighbors_NotReceiving}" />
       </StackPanel>
     </DockPanel>
     <TextBox x:Name="AddressBox" IsReadOnly="True" TextWrapping="NoWrap" AcceptsReturn="True" Padding="4,3"

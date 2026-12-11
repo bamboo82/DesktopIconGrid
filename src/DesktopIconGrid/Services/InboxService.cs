@@ -242,7 +242,8 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
 
     /// <summary>
     /// Raised on the dispatcher's thread when whether this PC takes files (<see cref="IsReceiving"/>) changed, as a look sees
-    /// it: the menu item, Settings, the offer's click, a Send to PC icon added or removed, a sync folder gone (plan 51).
+    /// it: the menu item, Settings, the offer's click, a Send to PC icon added or removed, a sync folder gone (plan 51); and
+    /// once at the first look.
     /// </summary>
     public event EventHandler? ReceivingChanged;
 
@@ -289,7 +290,10 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
         return true;
     }
 
-    /// <summary>Raises <see cref="ReceivingChanged"/> when a look finds <see cref="IsReceiving"/> other than the last one did.</summary>
+    /// <summary>
+    /// Raises <see cref="ReceivingChanged"/> when a look finds <see cref="IsReceiving"/> other than the last one did, and at
+    /// the first look: the card may have been written before this run's first look knew the bar's Send to PC icons.
+    /// </summary>
     private void NoteReceiving()
     {
         var receiving = IsReceiving;
@@ -298,12 +302,8 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
             return;
         }
 
-        var first = _receivingWas is null;
         _receivingWas = receiving;
-        if (!first)
-        {
-            ReceivingChanged?.Invoke(this, EventArgs.Empty);
-        }
+        ReceivingChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>How long files that came directly are gathered into one notice per sender, as a look's are (WP1 F1).</summary>

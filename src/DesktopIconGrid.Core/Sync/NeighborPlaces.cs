@@ -351,7 +351,7 @@ public sealed class NeighborBook
         return before.Count != after.Count || before.Zip(after).Any(pair => !Same(pair.First, pair.Second));
     }
 
-    private static bool Same(NeighborCard a, NeighborCard b) => a.SaysTheSameAs(b) && a.Updated == b.Updated;
+    private static bool Same(NeighborCard a, NeighborCard b) => a.SaysTheSameAs(b) && a.Updated == b.Updated && a.Receives == b.Receives;
 
     /// <summary>
     /// One PC's card as it is at <paramref name="place"/> now, read past any book (0.19.0 plan 47's check, which asks
@@ -374,8 +374,10 @@ public sealed class NeighborBook
 
 /// <summary>
 /// Writes this PC's card only when it says something new (0.18.0 plan 42 WP1): the name or the addresses differ from the
-/// card as last written to this place. The first time in a run, or at a new place, the card there is read first, so a
-/// start does not rewrite it. No heartbeat: <c>updated</c> is the time of the last real change.
+/// card as last written to this place, or since 0.20.0 whether this PC receives (plan 51 WP3, with the card's time kept).
+/// The first time in a run, or at a new place, the card there is read first, so a start does not rewrite it unless it
+/// does not say whether this PC receives yet. No heartbeat: <c>updated</c> is the time of the last change of the name
+/// or the addresses.
 /// </summary>
 public sealed class NeighborSharing
 {
@@ -397,7 +399,14 @@ public sealed class NeighborSharing
 
         if (wanted.SaysTheSameAs(_written))
         {
-            return false;
+            if (wanted.Receives is null || wanted.Receives == _written!.Receives)
+            {
+                return false;
+            }
+
+            // Only whether this PC receives changed (plan 51 WP3), or the card there does not say yet: written again,
+            // keeping its time, which says when the name or the addresses last changed (a Computer icon follows that).
+            wanted = wanted with { Updated = _written.Updated };
         }
 
         await place.WriteAsync(wanted, cancellationToken).ConfigureAwait(false);

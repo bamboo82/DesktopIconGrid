@@ -913,6 +913,15 @@
                                 </Ellipse>
                                 <TextBlock Text="{Binding State}" Margin="6,0,0,0" VerticalAlignment="Center" />
                               </StackPanel>
+                              <!-- The card says its PC does not take files now (0.20.0 plan 51 WP3): 不接收檔案 in a thin frame, as the
+                                   Sync window's 已連結 tag, frame and text in the row's text colour, left of the state; its tooltip
+                                   says what to do on that PC. Information only: a drop is still tried. -->
+                              <Border x:Name="NotReceivingTag" DockPanel.Dock="Right" Margin="10,0,0,0" Padding="5,0,5,1" BorderThickness="1"
+                                      CornerRadius="3" VerticalAlignment="Center" BorderBrush="{Binding Foreground, ElementName=NotReceivingText}"
+                                      Background="Transparent" ToolTip="{x:Static r:Strings.Neighbors_NotReceiving}"
+                                      Visibility="{Binding NotReceiving, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock x:Name="NotReceivingText" Text="{x:Static r:Strings.Neighbors_NotReceivingTag}" />
+                              </Border>
                               <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Line2}" TextTrimming="CharacterEllipsis" />

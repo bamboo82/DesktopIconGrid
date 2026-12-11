@@ -44,6 +44,11 @@ folders over the direct connection; a small window of what goes and comes.
   from the other PC; ✕ takes it away. At most once for each PC in ten minutes; nothing is turned on without the click,
   and nothing is offered without a sync place.
 
+- A PC's card in Neighbors says whether it receives files now. One that does not has a *Not receiving* tag on the
+  Neighbors map, and a line saying what to do on that PC in its Computer icon's tooltip and window and in a Send to PC
+  icon's tooltip. Cards from 0.18.0 and 0.19.0 say nothing and show nothing; those versions read the new cards as
+  before.
+
 ### Changed
 
 - When a file sent directly is refused because that PC does not receive files, the notice says to click the notice on

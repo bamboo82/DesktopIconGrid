@@ -294,6 +294,64 @@ public sealed class ComputerIconTests(WpfThread wpf) : IDisposable
     }
 
     [Fact]
+    public void A_card_that_says_its_PC_does_not_receive_adds_a_line_to_the_tooltip_and_the_window()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.20.0 plan 51 WP3: under the state, only when the card as read now says false; not for a card that does not say,
+        // one that says true, a card the icon kept (the PC is gone from Neighbors), or this PC.
+        var neighbors = new FakeNeighbors { DirectIsOn = true };
+        var handler = Handler(neighbors);
+        var card = FakeNeighbors.Card('a', "Desk", Seen, "10.0.0.2");
+        var icon = ComputerIcons.Make(card);
+        neighbors.HasRead = true;
+
+        IReadOnlyList<string> Lines() => ComputerHandler.Lines(handler.View(icon), DateTimeOffset.Now, TimeZoneInfo.Local);
+        neighbors.List.Add(card);
+        Assert.DoesNotContain(Strings.Neighbors_NotReceiving, Lines());
+        neighbors.List[0] = card with { Receives = true };
+        Assert.DoesNotContain(Strings.Neighbors_NotReceiving, Lines());
+        neighbors.List[0] = card with { Receives = false };
+        Assert.Equal([Strings.Neighbors_Offline, Strings.Neighbors_NotReceiving], Lines().Take(2));
+        Assert.Contains(Strings.Neighbors_NotReceiving, handler.GetToolTip(icon), StringComparison.Ordinal);
+
+        neighbors.List.Clear(); // gone from Neighbors: the kept card does not say
+        Assert.True(handler.View(icon).IsAway);
+        Assert.DoesNotContain(Strings.Neighbors_NotReceiving, Lines());
+        Assert.False(ComputerHandler.NotReceiving(new ComputerView(new NeighborCard(ThisPcId, "STUDY", [], null, Receives: false), true, false)));
+
+        wpf.Invoke(() =>
+        {
+            var window = new ComputerWindow("Desk", new ComputerView(card with { Receives = false }, false, false, Online: true), DateTimeOffset.Now, TimeZoneInfo.Local);
+            try
+            {
+                window.Show();
+                Assert.True(window.NotReceivingLine.IsVisible);
+                Assert.Equal(Strings.Neighbors_NotReceiving, window.NotReceivingLine.Text);
+                Assert.True(window.NotReceivingLine.TranslatePoint(default, window.StateLine).Y > 0); // under the state line
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            window = new ComputerWindow("Desk", new ComputerView(card, false, false, Online: true), DateTimeOffset.Now, TimeZoneInfo.Local);
+            try
+            {
+                window.Show();
+                Assert.False(window.NotReceivingLine.IsVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void Its_window_says_online_or_offline_and_Send_files_is_greyed_with_the_reason_while_the_PC_is_reachable_neither_way()
     {
         if (!OperatingSystem.IsWindows())

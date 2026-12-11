@@ -9,6 +9,97 @@ The owner relays replies.
 
 ---
 
+## 2026-12-11 (230) — Plan 51 WP3: the card says whether its PC receives; the tag and the lines
+
+**CI for entry 229 (WP1 and WP2, `c2fd113`):** green, run 354. App 920/920, Core 1769/1769. Nothing in this entry was
+seen in the app. With this commit plan 51 is complete. No release commit: the owner's word is still needed.
+
+### The first check: older readers and the new field
+
+0.18.0 and 0.19.0 read a card with `receives` as before. `NeighborCards.Read` is the same file at `cd91b83` (0.18.0)
+and `448dca1` (0.19.0). It calls `JsonSerializer.Deserialize<Stored>(content, Json)`, where `Json` is
+`new(JsonSerializerDefaults.Web) { WriteIndented = true }`. There is no `UnmappedMemberHandling` and no
+`JsonExtensionData`, so System.Text.Json skips a member it does not know. The card stays far under 16 KB. So I went on
+with WP3.
+
+`A_reader_before_0_20_0_reads_a_card_with_receives_as_before` runs this rule here. It copies the five-member shape and
+those options, and reads a 0.20.0 card that says `"receives": false`. That is as far as the old reader can be run here;
+no real 0.19.0 PC read one.
+
+### The field
+
+- **`NeighborCard.Receives`** (`bool?`, last and optional). `NeighborCards.Make(…, receives)` sets it.
+- **Written:** only when known (`WhenWritingNull`).
+- **Read leniently:** through a small converter. `true` and `false` are taken. Anything else is "not known" and the
+  card is still taken: a string, a number, `null`, an object or an array (skipped whole). A later version's other form
+  of the field can never cost the card. Without the converter, `"receives": "yes"` would have made the whole card
+  `NotJson`.
+- **This PC's value:** `IDirectInbox.Receives`, the snapshot any thread may ask. `NeighborService.Receives` is set to it
+  in App.xaml.cs. `ThisPc()` and `ThisPcAsync()` put it in the card.
+
+### When the card is written
+
+- **Not in `SaysTheSameAs`:** a Computer icon uses it (`ComputerIcons.Follow`) to decide whether to keep a card's name,
+  addresses and time on the bar. Its kept card has no `Receives`, so adding the field there would have made every look
+  a bar save, and a synced one.
+- **`NeighborSharing.ShareAsync`:** when only `Receives` differs (or the card there does not say), the card is written
+  again with the time of the card there. `updated` keeps saying when the name or the addresses changed, so a Computer
+  icon does not change, and the bar does not save, at a toggle. A `Receives` of none never writes.
+- **After an upgrade:** at the first start of 0.20.0 over a 0.19.0 card, the card is written once with the field. Its
+  `updated` is kept, and `version` becomes 0.20.0 then.
+- **The book:** `NeighborBook`'s change check compares `Receives` too, so the map follows another PC's toggle when the
+  file's time changes.
+- **When it is nudged:** `InboxService.ReceivingChanged` now also fires at the first look, not only on a change (entry
+  229 said a change only). The neighbors' first look can run before the inbox's first look has seen the bar's Send to
+  PC icons; this nudge writes the card right then. App.xaml.cs nudges `NeighborService` on every `ReceivingChanged`.
+  The inbox looks each minute, so a change no click started (a Drive sign-in lost) reaches the card within one.
+
+### Where it shows (only when the card says `false`)
+
+- **The map row:** the tag *Not receiving* / 不接收檔案 / 不接收文件, between the name and the state, docked right before
+  the state. It is drawn as the Sync window's 已連結 tag: a 1-unit frame of corner 3, padding 5,0,5,1, and frame and
+  text in the row's text colour. Its tooltip is `Neighbors_NotReceiving`. The row's spoken name has the tag's words
+  before the state.
+- **A Computer icon:** a line under *Online* / *Offline* in its tooltip, and `NotReceivingLine` under the state line in
+  its window. It is not shown for a kept card (the PC gone from Neighbors) nor on this PC's own icon.
+- **A Send to PC icon:** the same line in its tooltip, after the state when there is one, whichever way the icon would
+  send (also while the direct connection is off). Not shown on an icon for this PC.
+
+### Tests
+
+**Core (`NeighborTests`, 12):**
+- `true` and `false` round trip;
+- a card without the field has none and none is written;
+- five values that are not true or false still give the card, and the fields after them are read;
+- the old reader's view;
+- a change of receiving alone writes, keeps `updated`, and a later name change sets it;
+- a 0.19.0 card is written once with the field and keeps its time;
+- the book sees another PC's change of `receives` alone.
+
+**App:**
+- `NeighborMapTests.A_row_whose_card_says_its_PC_does_not_receive_has_the_tag_and_says_it`: false, none and true; the
+  spoken names; the rows follow a change.
+- `ComputerIconTests.A_card_that_says_its_PC_does_not_receive_adds_a_line_to_the_tooltip_and_the_window`: the line's
+  place; none for none, true, a kept card or this PC; the window's line under the state.
+- `SendToDeviceTests.A_card_that_says_its_PC_does_not_receive_adds_a_line_whichever_way_the_icon_sends`.
+- `DialogFitTests.The_Neighbors_map_fits_…` (three languages at 100 % and 150 %): the 60-character name's card now says
+  `false`. The new `TagsFit` checks that:
+  - the tag is on that row only;
+  - its text is never cut;
+  - it is centred on its row and left of the state;
+  - the name and the second line end before it.
+  The existing checks run with it (every text inside the row and the tab, clear of the state).
+
+**Not tested:**
+- two real PCs, or a real 0.18.0 or 0.19.0 reading a new card;
+- the card on Drive (the same writer and reader);
+- the tag in the dark look or High Contrast;
+- the Computer window's line at 150 %;
+- the time between a toggle and the other PC's map (the next look of each: at once here, within a minute or on the
+  folder watcher there).
+
+---
+
 ## 2026-12-11 (229) — Plan 51 WP1 and WP2: a refused file is offered on the receiving bar; the sender's words
 
 **CI for entry 228 (E5, `d8ea976`):** green, run 353. App 915/915, Core 1763/1763. Review 70 is done (E1–E5); E1–E3

@@ -29,6 +29,7 @@ public partial class ComputerWindow : Window
         NameLine.Text = view.IsThisPc ? name + " " + Strings.Computer_ThisPc : name;
         StateLine.Text = view.Online switch { true => Strings.Neighbors_Online, false => Strings.Neighbors_Offline, null => string.Empty };
         StateLine.Visibility = view.Online is null ? Visibility.Collapsed : Visibility.Visible;
+        NotReceivingLine.Visibility = ComputerHandler.NotReceiving(view) ? Visibility.Visible : Visibility.Collapsed;
         _name = name;
         var addresses = view.Card?.Addresses ?? [];
         AddressBox.Text = addresses.Count > 0 ? string.Join(Environment.NewLine, addresses) : Strings.Neighbors_NoAddress;

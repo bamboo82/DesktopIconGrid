@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using DesktopIconGrid.Core.SpecialIcons;
 
 namespace DesktopIconGrid.Core.Sync;
@@ -9,9 +10,18 @@ namespace DesktopIconGrid.Core.Sync;
 /// card was written, when that was (UTC) and the program's version. Addresses are only shown: nothing connects to them.
 /// </summary>
 /// <param name="Updated">When the name or the addresses last changed on that PC; not a heartbeat.</param>
-public sealed record NeighborCard(string Id, string Name, IReadOnlyList<string> Addresses, DateTimeOffset? Updated, string? Version = null)
+/// <param name="Receives">
+/// Whether that PC takes files now, as it said when it wrote the card (0.20.0 plan 51 WP3: what its direct inbox's rule
+/// says); <see langword="null"/> when the card does not say (one written before 0.20.0, or a value that is not true or
+/// false). Another PC's claim: it decides nothing here but a line of text, and a drop is still tried.
+/// </param>
+public sealed record NeighborCard(string Id, string Name, IReadOnlyList<string> Addresses, DateTimeOffset? Updated, string? Version = null, bool? Receives = null)
 {
-    /// <summary>The same PC with the same name and addresses, in the same order: nothing to write or to show again.</summary>
+    /// <summary>
+    /// The same PC with the same name and addresses, in the same order: nothing to write or to show again. Whether it
+    /// receives is not compared here (a Computer icon keeps what this compares, and receiving is not kept on the bar):
+    /// the card's writer and the book compare it beside this.
+    /// </summary>
     public bool SaysTheSameAs(NeighborCard? other) =>
         other is not null
         && string.Equals(Id, other.Id, StringComparison.OrdinalIgnoreCase)
@@ -66,14 +76,15 @@ public static class NeighborCards
             : null;
 
     /// <summary>This PC's card as it is written: its id, its name fit to show, its addresses (already chosen), the time and version given.</summary>
-    public static NeighborCard Make(string id, string name, IEnumerable<string> addresses, DateTimeOffset updated, string? version) =>
-        new(id.ToLowerInvariant(), NameFitToShow(name, id), Clean(addresses), updated.ToUniversalTime(), Short(version));
+    /// <param name="receives">Whether this PC takes files now (plan 51 WP3); <see langword="null"/> leaves it out of the card.</param>
+    public static NeighborCard Make(string id, string name, IEnumerable<string> addresses, DateTimeOffset updated, string? version, bool? receives = null) =>
+        new(id.ToLowerInvariant(), NameFitToShow(name, id), Clean(addresses), updated.ToUniversalTime(), Short(version), receives);
 
     public static byte[] Serialize(NeighborCard card)
     {
         ArgumentNullException.ThrowIfNull(card);
         return JsonSerializer.SerializeToUtf8Bytes(
-            new Stored { Id = card.Id, Name = card.Name, Addresses = [.. card.Addresses], Updated = card.Updated?.ToUniversalTime(), Version = card.Version },
+            new Stored { Id = card.Id, Name = card.Name, Addresses = [.. card.Addresses], Updated = card.Updated?.ToUniversalTime(), Version = card.Version, Receives = card.Receives },
             Json);
     }
 
@@ -114,7 +125,7 @@ public static class NeighborCards
         }
 
         problem = NeighborCardProblem.None;
-        return new NeighborCard(fileId, NameFitToShow(stored.Name, fileId), Clean(stored.Addresses ?? []), stored.Updated?.ToUniversalTime(), Short(stored.Version));
+        return new NeighborCard(fileId, NameFitToShow(stored.Name, fileId), Clean(stored.Addresses ?? []), stored.Updated?.ToUniversalTime(), Short(stored.Version), stored.Receives);
     }
 
     /// <summary>
@@ -182,5 +193,50 @@ public static class NeighborCards
         public DateTimeOffset? Updated { get; set; }
 
         public string? Version { get; set; }
+
+        /// <summary>
+        /// Written only when known (plan 51 WP3). A reader before 0.20.0 passes the field over (System.Text.Json's default
+        /// for a member it does not have), so its card is read as before.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        [JsonConverter(typeof(TrueOrFalse))]
+        public bool? Receives { get; set; }
+    }
+
+    /// <summary>
+    /// <c>true</c> or <c>false</c>; anything else (a string, a number, an object) is "not known" rather than a card that is
+    /// not JSON, so a later version's other form of the field never costs the card (plan 51 WP3).
+    /// </summary>
+    private sealed class TrueOrFalse : JsonConverter<bool?>
+    {
+        public override bool HandleNull => true;
+
+        public override bool? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.True:
+                    return true;
+                case JsonTokenType.False:
+                    return false;
+                case JsonTokenType.StartObject or JsonTokenType.StartArray:
+                    reader.Skip();
+                    return null;
+                default:
+                    return null;
+            }
+        }
+
+        public override void Write(Utf8JsonWriter writer, bool? value, JsonSerializerOptions options)
+        {
+            if (value is { } known)
+            {
+                writer.WriteBooleanValue(known);
+            }
+            else
+            {
+                writer.WriteNullValue();
+            }
+        }
     }
 }

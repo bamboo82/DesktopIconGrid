@@ -93,9 +93,15 @@ public sealed class NeighborService : IDisposable, INeighbors
     /// <summary>A look has ended since the start: until then no PC is said to be missing from Neighbors (WP3).</summary>
     public bool HasRead => _hasRead;
 
-    /// <summary>This PC's card as it would be written now: its id, its name and its addresses at this moment.</summary>
+    /// <summary>This PC's card as it would be written now: its id, its name, its addresses and whether it receives at this moment.</summary>
     public NeighborCard ThisPc() =>
-        NeighborCards.Make(_sync.Settings.DeviceId, _sync.Settings.DeviceName, NeighborAddresses.OfThisPc(), DateTimeOffset.UtcNow, Version);
+        NeighborCards.Make(_sync.Settings.DeviceId, _sync.Settings.DeviceName, NeighborAddresses.OfThisPc(), DateTimeOffset.UtcNow, Version, Receives());
+
+    /// <summary>
+    /// Whether this PC takes files now, for its card (0.20.0 plan 51 WP3): what the direct inbox's rule says, which any
+    /// thread may ask; set once the inbox exists, and the inbox's <c>ReceivingChanged</c> nudges a look. None leaves it out.
+    /// </summary>
+    public Func<bool?> Receives { get; set; } = () => null;
 
     /// <summary>The owner's switch: this PC's card is in the sync place. This PC's setting, in <c>sync.json</c>.</summary>
     public bool ShareSetting
@@ -150,7 +156,8 @@ public sealed class NeighborService : IDisposable, INeighbors
     {
         var id = _sync.Settings.DeviceId;
         var name = _sync.Settings.DeviceName;
-        return Task.Run(() => NeighborCards.Make(id, name, NeighborAddresses.OfThisPc(), DateTimeOffset.UtcNow, Version));
+        var receives = Receives;
+        return Task.Run(() => NeighborCards.Make(id, name, NeighborAddresses.OfThisPc(), DateTimeOffset.UtcNow, Version, receives()));
     }
 
     /// <summary>The card of <paramref name="id"/> as it is in the sync place now, read on a worker; none without a place.</summary>

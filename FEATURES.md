@@ -538,6 +538,14 @@ first line, is cut with `…` at its own size (0.11.0).
   addresses are shown, never used: nothing is sent to them, no socket is opened, nothing is fetched from the web.
   - The card is `neighbors\<device id>.json` in the sync folder, or in a `neighbors` folder in the app's folder on Google
     Drive (the oldest when two were made at once), with `id`, `name`, `addresses`, `updated` (UTC) and `version`.
+    Since 0.20.0 also `receives` (plan 51 WP3): `true` or `false`, whether this PC takes files now, as its direct inbox's
+    rule says (receiving on, or a Send to PC icon of this PC with its box ticked, and a sync place). A card that has no
+    such field (0.18.0 and 0.19.0 write none), or one that is not `true` or `false`, does not say; the card is taken all
+    the same. 0.18.0 and 0.19.0 read a card with the field as before: their reader skips a field it does not know. The
+    card is written again when that changes (the menu item, Settings, the offer's click, a Send to PC icon added or
+    removed; seen by the inbox's next look), keeping its `updated`, and once at the first start of
+    0.20.0 over a card that does not say yet. It is another PC's claim: it decides nothing here but the text below, and
+    a drop is still tried (the card can be a minute old).
   - Its addresses come from the interfaces that are up, not loopback and not tunnels: IPv4 without 169.254, IPv6 global
     and unique-local (fc00::/7) without link-local and temporary ones; IPv4 first, and within each, interfaces with a
     default gateway before those without (virtual adapters such as Hyper-V, WSL or Docker have none), Windows' order
@@ -581,6 +589,13 @@ first line, is cut with `…` at its own size (0.11.0).
   - While the direct connection is on (0.19.0 WP6), each row ends with a dot 8 units across and a word, centred on the
     row: online, the dot filled in the gauges' green and *Online*; not online, a ring in the hint colour and *Offline*.
     The row's spoken name ends with the word. The rows follow a PC coming online or going.
+  - A PC whose card says it does not take files (0.20.0 plan 51 WP3) has a tag *Not receiving* in its row, left of the
+    state, as the Sync window's *Linked* tag is drawn (a thin frame and the text in the row's text colour); the name and
+    the second line are cut before it, and it is never cut. Its tooltip: *That PC is not receiving files now. On that
+    PC click the notice on its bar, or tick “Receive files from my other PCs” in the menu.* The row's spoken name has
+    the tag's words before the state. The same sentence is a line under the state in that PC's Computer icon's tooltip
+    and window, and in the tooltip of a Send to PC icon for it (whichever way the icon would send). None for a card that
+    does not say or says it receives, a Computer icon's kept card (the PC gone from Neighbors), or this PC.
 
   **Direct connection** (0.19.0 "Direct", plan 44) — two of the owner's PCs that both have it turned on
   keep one WebRTC data connection between them while both run; *Online* means that connection is open now. It is set up

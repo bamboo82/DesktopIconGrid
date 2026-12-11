@@ -79,6 +79,11 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
             lines.Add(online ? Strings.Neighbors_Online : Strings.Neighbors_Offline);
         }
 
+        if (NotReceiving(view))
+        {
+            lines.Add(Strings.Neighbors_NotReceiving);
+        }
+
         if (sending is not null)
         {
             lines.Add(SendingLine(sending));
@@ -102,6 +107,12 @@ public sealed class ComputerHandler(INeighbors neighbors, Func<string?> thisPcId
 
         return lines;
     }
+
+    /// <summary>
+    /// Another PC whose card, as read now, says it does not take files (0.20.0 plan 51 WP3): a line under its state. Not for a
+    /// card the icon kept (that one does not say), nor this PC's own icon.
+    /// </summary>
+    internal static bool NotReceiving(ComputerView view) => !view.IsThisPc && !view.IsAway && view.Card?.Receives == false;
 
     /// <summary>A click (or what the voice starts): a small window with the name, the addresses to copy, and when the card was updated.</summary>
     public LaunchResult Activate(SpecialIconItem item, ActivationModifiers modifiers)
