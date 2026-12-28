@@ -59,9 +59,10 @@ internal sealed partial class WindowsDriveMaker : IDriveMaker
     }
 
     /// <summary>
-    /// The label Explorer shows, for this Windows user only: a network path's own name under <c>MountPoints2</c> (where
-    /// Explorer keeps a mapped drive's new name), a virtual drive's by its letter under the user's classes. Only a label
-    /// this list wrote is taken away: the value is marked beside it.
+    /// The label Explorer shows, for this Windows user only: <c>_LabelFromReg</c> under <c>MountPoints2</c>, where Explorer
+    /// keeps a mapped drive's new name, by the network path or a virtual drive's letter. Of four per-user keys tried on a
+    /// real virtual drive (CI run 359) it is the only one the shell reads there. Only a label this list wrote is taken
+    /// away: the value is marked beside it.
     /// </summary>
     public void Label(DriveMapping mapping, string label)
     {
@@ -104,9 +105,8 @@ internal sealed partial class WindowsDriveMaker : IDriveMaker
         }
     }
 
-    internal static (string Path, string Value) LabelKey(DriveMapping mapping) => mapping.Kind == DriveKind.Network
-        ? (@"Software\Microsoft\Windows\CurrentVersion\Explorer\MountPoints2\" + mapping.Path.Replace('\\', '#'), "_LabelFromReg")
-        : ($@"Software\Classes\Applications\Explorer.exe\Drives\{mapping.Letter}\DefaultLabel", string.Empty);
+    internal static (string Path, string Value) LabelKey(DriveMapping mapping) =>
+        (@"Software\Microsoft\Windows\CurrentVersion\Explorer\MountPoints2\" + (mapping.Kind == DriveKind.Network ? mapping.Path.Replace('\\', '#') : mapping.Letter.ToString()), "_LabelFromReg");
 
     private static string? First(char[] buffer)
     {

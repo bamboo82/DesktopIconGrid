@@ -3673,4 +3673,7 @@ SHA-256：{3}
   <data name="Drives_Short_Other" xml:space="preserve">
     <value>失敗</value>
   </data>
+  <data name="Drives_Offer" xml:space="preserve">
+    <value>磁碟機 {0} 尚未連線。按一下這裡連線。</value>
+  </data>
 </root>

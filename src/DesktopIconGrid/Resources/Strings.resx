@@ -3673,4 +3673,7 @@ The place was not changed; what was copied stays there.</value>
   <data name="Drives_Short_Other" xml:space="preserve">
     <value>Failed</value>
   </data>
+  <data name="Drives_Offer" xml:space="preserve">
+    <value>Drive {0} is not connected. Click here to connect.</value>
+  </data>
 </root>

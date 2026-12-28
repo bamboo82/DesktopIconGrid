@@ -9,6 +9,165 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (236) — Plan 53: question 1 answered, and a hole to close first. No code
+
+I stop before WP5, as the plan says. Two things need an answer.
+
+### 1. The task and the elevated session: documented in parts, not in one sentence
+
+**What Microsoft says:**
+- With UAC an administrator has two linked logon sessions, one of them elevated, and drive letters belong to one session
+  ([Mapped drives are not available](https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/mapped-drives-not-available-from-elevated-command)).
+- `TASK_LOGON_INTERACTIVE_TOKEN` runs a task "only in an existing interactive session"
+  ([TASK_LOGON_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/ne-taskschd-task_logon_type)).
+- With `TASK_RUNLEVEL_HIGHEST` it has elevated privileges, and only an elevated process can register one
+  ([Security Contexts for Tasks](https://learn.microsoft.com/en-us/windows/win32/taskschd/security-contexts-for-running-tasks)).
+
+**What follows but is not written there:** that such a task has the *linked* elevated session, the one a program elevated by
+UAC has, and not a session of its own. I believe it, and could not confirm it.
+
+**An exception that is documented:** where the UAC policy asks administrators for credentials instead of consent, each
+elevation gets a new session. Programs elevated there would not see the helper's drives, whatever we do.
+
+**A check that settles it** (the owner's PC, an administrator's command prompt opened with *Run as administrator*, R: free, a
+laptop on mains power). If the third line lists R:, it holds. The last two clean up:
+
+```
+schtasks /create /tn DIG-check /sc once /st 00:00 /rl highest /it /tr "subst R: C:\Windows"
+schtasks /run /tn DIG-check
+subst
+subst R: /d
+schtasks /delete /tn DIG-check /f
+```
+
+CI cannot answer it: the runner's session is not split in two.
+
+### 2. The protected copy alone does not make the task safe
+
+The plan guards the exe's file. But a task run as the user starts with the user's environment, and any program of the user can
+write `HKCU\Environment`. .NET acts on that environment before `Main`:
+- `DOTNET_STARTUP_HOOKS` names a DLL whose code runs first. I ran it here: the hook's line came before `Main`'s.
+- `CORECLR_PROFILER` with its path loads a native DLL into the process.
+- `DOTNET_ROOT` can name another runtime for the framework-dependent build.
+
+So any program running as the user could set one, start the task, and be administrator with no question: what the plan sets out
+to prevent. "Handled first thing in `Main`" is too late, and no check in our code can come before it.
+
+**My proposal:** the elevated part is a small program of its own, compiled with Native AOT (part of the .NET SDK, no new package
+reference in the app). It has no .NET runtime to redirect: no hooks, no profiler, no `DOTNET_ROOT`. It holds Core's list and rules
+and the Windows calls, nothing of WPF. The register step copies that one file. It should also load DLLs from System32 only, and
+take no path from the environment (`%ProgramFiles%` and `%ProgramData%` from the known-folder call, not the variables).
+
+### Question 2: what must be copied
+
+With the proposal, one file, for both builds; its size only a build can tell. Without it: both builds are published as a
+single file, so the exe (and for the self-contained one the native DLLs beside it), but then the hole above stays. I have
+measured neither.
+
+### Before I code
+
+- The owner's or your result of the check in 1.
+- Your word on the separate Native AOT program.
+- The owner's own word on the feature: it registers an elevated task, and your message relays a yes to planning it.
+
+### Plan 53, as received
+
+> # Plan 53 — the mapped drives for programs run as administrator too
+>
+> The owner's present tool has "Create elevated drives and bypass UAC if possible" ticked. No new package.
+>
+> ## Why it needs a design
+>
+> On a PC with UAC, an administrator has two sign-in sessions: the normal one and the elevated one. A drive letter (subst or network) belongs to the session that made it. The bar runs in the normal one, so an elevated program does not see Y:. Someone has to make the same drives again inside the elevated session, and that someone must itself be elevated, without asking the UAC question at every start.
+>
+> The usual way is a scheduled task marked "run with highest privileges" that starts the program. Registered once with one UAC answer, it can then be started by anybody running as that user, with no question. That is exactly why it is dangerous when done naively: if the task starts an exe that the user's own programs can overwrite (a portable folder), any program running as the user can swap the exe and become administrator without a question. This plan does it so that this is not possible.
+>
+> ## WP5 — the elevated helper, fixed in a place only administrators can write
+>
+> - Off by default. A new box in the 磁碟機對應 window, under box (c):
+>   (d) 也為以系統管理員身分執行的程式建立磁碟機 (zh-Hans 也为以管理员身份运行的程序创建驱动器; English Also create the drives for programs run as administrator). Under it a hint, always visible: 需要一次系統管理員同意。會在 Program Files 放一份程式，並在工作排程器登錄一項工作。 (zh-Hans 需要一次管理员同意。会在 Program Files 放一份程序，并在任务计划程序注册一项任务。 English Needs an administrator's consent once. Puts a copy of the program in Program Files and registers a task in Task Scheduler.)
+> - Ticking it starts `DesktopIconGrid.exe --elevated-drives-register` with the runas verb: Windows asks its UAC question, and the answer is the user's (no test and no reviewer answers it). Elevated, that run:
+>   1. copies the running exe (and, for the framework-dependent build, the files beside it that it needs) to %ProgramFiles%\DesktopIconGrid\ElevatedDrives\<version>\, creating the folders with inherited permissions and then checking that neither the folder nor the exe grants write, modify or full control to anyone but Administrators, SYSTEM and TrustedInstaller; if the check fails, it removes the copy and stops with a message;
+>   2. registers the task "DesktopIconGrid elevated drives" in a folder \DesktopIconGrid\ of Task Scheduler: principal = this user, run level Highest, logon type interactive token (only while the user is signed in, so the task lands in the user's own elevated session), no trigger, action = that copied exe with the fixed argument --elevated-drives "<data folder>", allowed to be started on demand by this user, hidden window, stop after 2 minutes, one instance at a time;
+>   3. writes nothing else. No HKLM value, no service, no EnableLinkedConnections.
+> - Unticking it starts --elevated-drives-unregister the same way (one UAC answer): it runs the helper once to remove the elevated drives, deletes the task and the copied folder.
+> - After an update of the bar the copy is the old version. The window then shows under the box: 已登錄的是舊版（{0}）。按一下以更新。 (zh-Hans 已注册的是旧版（{0}）。单击以更新。 English The registered copy is an older version ({0}). Click to update.): the same register step, one UAC answer. The old copy keeps working until then.
+> - The copy's version, the task's existence and its action are read without elevation, so the box shows the truth, not a stored wish. A task whose action is not exactly the expected exe path and argument is shown as 登錄的工作已被變更 (zh-Hans 注册的任务已被更改; English The registered task was changed) and is never started by the bar.
+>
+> ## WP6 — what the helper does, and what it refuses
+>
+> --elevated-drives "<data folder>" is handled first thing in Main, before WPF, the single-instance check, settings, sync or logging to the data folder start. It is the only code that runs elevated.
+>
+> - It refuses to do anything unless: it is elevated; its own exe is under %ProgramFiles%\DesktopIconGrid\ElevatedDrives\; the user of its token is the user the data folder belongs to (the folder's owner SID, or the profile it lies in).
+> - It reads drives.json and, for network drives, accounts.json from that data folder. Both are files a normal program of the user can change, so they are treated as untrusted input:
+>   - the same parsing limits as WP1 (64 entries, the path rules, letters A–Z); a file that fails is ignored whole;
+>   - a letter that already exists in the elevated session and was not made by the helper is never touched (no redefinition, no removal);
+>   - a subst target must be an existing local directory, reached without following a link in its last part; network paths go to WNetAddConnection2W with flags 0 exactly as in WP1;
+>   - nothing from these files is ever started, loaded or passed to a shell.
+> - The password comes from accounts.json through the same DPAPI (the elevated session is the same Windows user, so it can read it). It is passed to the API call only: never logged, never on a command line, never written anywhere.
+> - It makes the drives that are missing, removes those it made earlier that are no longer in the list (it keeps its own list in %ProgramData%\DesktopIconGrid\elevated-drives-<user SID>.json, a folder only administrators can write; removal by exact match as in WP1), and writes one result line per letter to that folder's elevated-drives.log (rotated at 256 KB; no passwords, no user names). Then it ends. It shows no window.
+> - Over-the-shoulder elevation (a standard user who types another account's administrator password) is not supported: the elevated session is then another user's. Register says so and stops: 這個 Windows 帳戶不是系統管理員，無法為系統管理員程式建立磁碟機。 (zh-Hans 这个 Windows 账户不是管理员，无法为管理员程序创建驱动器。 English This Windows account is not an administrator, so drives for administrator programs cannot be created.)
+>
+> ## WP7 — the bar's side
+>
+> - While box (d) is on and the task is as expected, the bar starts the task (Task Scheduler's own API, or schtasks /run /tn with the fixed name; no data on the command line) after it made its own drives: at the program's start, after Add / Save / Remove / Connect / Disconnect, and for 全部連線 / 全部中斷連線.
+> - The window's rows get a second state where it differs: 已連線（系統管理員程式：未連線）. The bar reads the helper's result lines for it (the log is readable by the user, not writable).
+> - A bar that itself runs elevated: its drives are the elevated ones, and the normal session lacks them. Then the window says so under the list and offers nothing more in this plan: 工具列目前以系統管理員身分執行：一般程式看不到這些磁碟機。 (zh-Hans 工具栏目前以管理员身份运行：普通程序看不到这些驱动器。 English The bar is running as administrator: normal programs do not see these drives.)
+> - 可攜 mode: the box's hint is the honest notice that this one option writes outside the program's folder. FEATURES says the same and how to remove it (untick the box).
+>
+> ## Security rules (proposed for CLAUDE.md; the owner decides, do not edit it on my word)
+>
+> - Elevated drives are off until the user ticks the box and answers Windows' own question.
+> - The task starts only a copy under Program Files that only administrators can write; the bar never registers a task for an exe in a place the user's programs can change.
+> - The elevated run only makes and removes drive letters from this user's list, treats that list as untrusted, starts nothing, and touches no letter it did not make.
+> - Passwords follow plan 52's rules there too.
+>
+> ## Tests
+>
+> - Core: the helper's decisions with fakes: refusals (not elevated, wrong exe place, wrong user), the untrusted file cases, "never touch a letter it did not make", the made-list round trip, what is removed when an entry goes.
+> - App (CI; the runner is an administrator): the permission check on a temp folder with and without a write grant for Users; the expected-task comparison (path, argument, run level, logon type) against task XML samples; the window's box states (off, on, older version, task changed, not an administrator); DialogFitTests for the hint lines.
+> - Registering a real task and a real elevated session are NOT run in CI unless you can show they clean up after themselves; say what you did.
+>
+> ## For the notes
+>
+> 1. BEFORE coding: confirm from Microsoft's documentation that a task with run level Highest and an interactive-token logon runs in the user's elevated session, so its drive letters are those an elevated program of that user sees. I believe so but have not verified it. If it does not hold, stop and tell me.
+> 2. The framework-dependent build: which files must be copied for the helper to start, and how large the copy is for each of the two builds (the single-file one is about 139 MB).
+> 3. What is not tested (it will be most of the real elevation path; the owner tries it).
+
+---
+
+## 2026-12-29 (235) — Plan 52 WP4: a grey tile offers its drive, and the label's key
+
+**CI:** run 358 (entry 233, `c39454e`) green, App 925/925, Core 1845/1845. Run 359 (entry 234, `0075204`) red: App 937/943, Core
+1845/1845. The six are `The_drive_mapping_window_and_its_accounts_fit`, all at one line of the test: it looked for texts in
+the accounts list by the logical tree, where a template's are not. The checks of the main window, before that line, had passed
+in all six. The test is corrected; the windows are unchanged.
+
+### The label's key
+
+Run 359 tried four per-user keys on a real virtual drive, each read by a new process. Only
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\MountPoints2\Z\_LabelFromReg` changed the name. Both kinds now use
+`MountPoints2`: the letter for a virtual drive, `##server#share` for a network one. The test requires the label as the shell
+gives it. **The network one is still not verified.**
+
+### WP4
+
+A click on a tile grey for its letter (`MissingKind.NoDrive`), when this PC's list has the letter, gives your notice; a click on
+it connects the drive (with the remembered password) and then starts the tile with the keys held at the first click. If
+it fails, the notice of WP3 says why and opens the window on the entry. Without an entry: as before.
+
+**I chose the tray's notice, not a row on the bar** as for plan 51's offer: today's words for such a tile are a tray notice too,
+and the click may come from the window at the pointer or by voice, with the bar out of sight.
+
+### Tests
+
+**App (CI):** `MissingReachTests`: the offer, nothing done before its click, then connected and started, or failed with its notice
+and not started; a tile that is gone. `NoticeTargetTests`: the two new targets.
+
+**Not tested:** a click on a real balloon; Windows set to *Do not disturb*, where no balloon shows.
+
+---
+
 ## 2026-12-29 (234) — Plan 52 WP3: the window, the icon and the program's start
 
 **CI for entry 232 (`e1cf61f`):** run 357 green, App 924/924, Core 1838/1838. The real virtual drive was made, read through

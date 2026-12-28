@@ -947,7 +947,7 @@ network shares. The icon syncs like any other and holds no settings, so on anoth
   same place counts as the list's.
 - Each call runs on a thread of its own with 15 s to answer; one that hangs keeps only its letter busy.
 - A failure is told in words; Windows' code goes to the log.
-- The label is written for this Windows user only and taken away with the drive, only while it is still the list's (its key for a virtual drive is not settled yet: REVIEW_NOTES 234).
+- The label is written for this Windows user only and taken away with the drive, only while it is still the list's.
 - **The account memory** (WP2, `IAccountMemory`): the bar's own, by server (`\\server`), since Windows takes one user for
   each. `accounts.json` in the data folder holds the server, the user name and the password protected by Windows' DPAPI
   for this Windows user on this PC, under a purpose of its own. Never synced, imported or logged; Windows' credential
@@ -970,6 +970,9 @@ network shares. The icon syncs like any other and holds no settings, so on anoth
   *Connect all*, *Disconnect all* (never by force) and the window.
 - The bar's grey tiles of a letter are looked at again as soon as its drive is made or removed. The drives stay when the
   program ends; Windows drops them at sign-out.
+- **A grey tile offers its drive** (WP4): a click on a tile grey because its letter has no drive gives, when the list has that
+  letter, the notice *Drive Y: is not connected. Click here to connect.* A click on it connects the drive and then starts the
+  tile; when it fails, a notice says why and leads to the window. For a letter not in the list the click says what it said before.
 - **Not in this version:** drives for programs run as administrator (a drive is seen by programs of the bar's own elevation
   only; plan 53), remembering through Windows' store, a mapping without a letter.
 

@@ -12,6 +12,9 @@ public sealed class NoticeActions(Action openLog, Action openSync, Action openSe
     /// <summary>Opens the drive mapping window on a letter (0.20.0 plan 52 WP3).</summary>
     internal Action<string?> OpenDrives { get; init; } = _ => { };
 
+    /// <summary>Connects a grey tile's drive and starts the tile, by its id (0.20.0 plan 52 WP4).</summary>
+    internal Action<string?> ConnectDrive { get; init; } = _ => { };
+
     internal Func<string, bool> FileExists { get; init; } = File.Exists;
 
     internal Func<string, bool> DirectoryExists { get; init; } = Directory.Exists;
@@ -47,6 +50,9 @@ public sealed class NoticeActions(Action openLog, Action openSync, Action openSe
                 break;
             case NoticeTarget.Drives:
                 OpenDrives(notice.Path);
+                break;
+            case NoticeTarget.ConnectDrive:
+                ConnectDrive(notice.Path);
                 break;
         }
     }

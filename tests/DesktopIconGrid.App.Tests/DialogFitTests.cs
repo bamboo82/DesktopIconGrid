@@ -806,7 +806,7 @@ public sealed class DialogFitTests(WpfThread wpf)
                 accounts = new RememberedAccountsWindow(scene.Accounts);
                 accounts.Show();
                 Settle(accounts);
-                FitsAcross(accounts.Body, what);
+                FitsAcross((FrameworkElement)accounts.Content, ((FrameworkElement)accounts.Content).ActualWidth, what); // the rows come from a template: below
                 Assert.Equal(2, Visuals(accounts.AccountRows).OfType<Button>().Count(button => button.IsVisible));
                 foreach (var button in Visuals(accounts.AccountRows).OfType<Button>())
                 {

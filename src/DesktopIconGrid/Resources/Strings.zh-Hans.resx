@@ -3673,4 +3673,7 @@ SHA-256：{3}
   <data name="Drives_Short_Other" xml:space="preserve">
     <value>失败</value>
   </data>
+  <data name="Drives_Offer" xml:space="preserve">
+    <value>驱动器 {0} 尚未连接。单击这里连接。</value>
+  </data>
 </root>

@@ -30,6 +30,9 @@ public enum NoticeTarget
 
     /// <summary>The drive mapping window with the entry of the letter in <see cref="Notice.Path"/> chosen (0.20.0 plan 52).</summary>
     Drives,
+
+    /// <summary>Connects the drive of the grey tile whose id is in <see cref="Notice.Path"/> and starts it (0.20.0 plan 52 WP4).</summary>
+    ConnectDrive,
 }
 
 /// <summary>

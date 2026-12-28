@@ -6,6 +6,7 @@ using System.Windows.Input;
 using DesktopIconGrid.Core;
 using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Imports;
+using DesktopIconGrid.Core.Drives;
 using DesktopIconGrid.Core.Launching;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Core.SpecialItems;
@@ -775,7 +776,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
                     item.Missing = _roots.StateOf(root, path);
                     if (item.IsMissing)
                     {
-                        MissingClicked(item, shortcut);
+                        MissingClicked(item, shortcut, modifiers);
                         return;
                     }
 
@@ -791,10 +792,14 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// What a click on a tile that is still grey does: a drive or a root that is not there says so (no Repair…: the path
     /// is not wrong, plan 45 WP4); a folder stack says its folder is not here; any other shortcut opens Repair….
     /// </summary>
-    private void MissingClicked(ItemViewModel item, ShortcutItem shortcut)
+    private void MissingClicked(ItemViewModel item, ShortcutItem shortcut, ActivationModifiers modifiers)
     {
         switch (item.Missing.Kind)
         {
+            case MissingKind.NoDrive when DriveOf(shortcut) is { } mapping:
+                _offeredDrive = (item.Id, modifiers);
+                _dialogs.Show(new Notice(item.Name, string.Format(Strings.Drives_Offer, mapping.Drive), NoticeKind.Information, NoticeTarget.ConnectDrive, item.Id.ToString()));
+                break;
             case MissingKind.NoDrive:
                 _dialogs.Notify(item.Name, string.Format(Strings.Missing_NoDrive, item.Missing.Shown));
                 break;
@@ -814,6 +819,49 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
                 break;
         }
+    }
+
+    /// <summary>This PC's drive list's entry for a letter, and how its drive is made (0.20.0 plan 52 WP4); the app gives them.</summary>
+    internal Func<char, DriveMapping?>? MappedDrive { get; set; }
+
+    internal Func<DriveMapping, Task<DriveResult>>? ConnectDrive { get; set; }
+
+    private (Guid Id, ActivationModifiers Modifiers) _offeredDrive;
+
+    /// <summary>The list's entry for the letter the shortcut is on, while that letter has no drive.</summary>
+    private DriveMapping? DriveOf(ShortcutItem shortcut) =>
+        LocationProbe.Classify(shortcut, _storageOf) is { Kind: StorageKind.NoDrive, Root: { Length: > 0 } root } ? MappedDrive?.Invoke(root[0]) : null;
+
+    /// <summary>
+    /// The click on the notice a grey tile gave for its unconnected drive (plan 52 WP4): the drive is made, then the tile
+    /// starts as its own click would have, with the keys held then. When the drive fails, a notice says why and leads to
+    /// the drive window. A tile removed or edited meanwhile does nothing it would not do now.
+    /// </summary>
+    internal async Task ConnectDriveThenStartAsync(string? id)
+    {
+        if (!Guid.TryParse(id, out var key) || !_viewModels.TryGetValue(key, out var item) || item.Model is not ShortcutItem shortcut)
+        {
+            return;
+        }
+
+        if (DriveOf(shortcut) is { } mapping && ConnectDrive is { } connect)
+        {
+            var result = await connect(mapping);
+            if (!result.Ok)
+            {
+                _dialogs.Show(DriveService.FailedNotice(mapping, result));
+                return;
+            }
+
+            _roots.Forget(mapping.Drive + "\\");
+            if (!IsStillShown(item, shortcut))
+            {
+                return;
+            }
+        }
+
+        _lastLaunchedId = Guid.Empty; // the same click going on, not a second one
+        ActivateAndReport(item, null, _offeredDrive.Id == key ? _offeredDrive.Modifiers : ActivationModifiers.None);
     }
 
     /// <summary>
@@ -1076,7 +1124,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
             item.Missing = MissingNow(shortcutToLaunch);
             if (item.IsMissing)
             {
-                MissingClicked(item, shortcutToLaunch);
+                MissingClicked(item, shortcutToLaunch, modifiers);
                 return LaunchOutcome.Cancelled;
             }
         }

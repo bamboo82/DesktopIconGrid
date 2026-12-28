@@ -2238,6 +2238,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Drive {0} is not connected. Click here to connect..
+        /// </summary>
+        public static string Drives_Offer {
+            get {
+                return ResourceManager.GetString("Drives_Offer", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Drive mapping….
         /// </summary>
         public static string Drives_Open {

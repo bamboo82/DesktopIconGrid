@@ -21,6 +21,7 @@ public sealed class MissingReachTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("dig-reach-").FullName;
     private readonly RecordingLauncher _launcher = new();
+    private StorageKind _zIs = StorageKind.NoDrive;
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
@@ -44,7 +45,7 @@ public sealed class MissingReachTests : IDisposable
             new SpecialIconRegistry([]),
             action => action(),
             isMissing: _ => false,
-            storageOf: path => path[0] switch { 'Z' => StorageKind.NoDrive, 'Y' => StorageKind.Slow, _ => StorageKind.Local },
+            storageOf: path => path[0] switch { 'Z' => _zIs, 'Y' => StorageKind.Slow, _ => StorageKind.Local },
             roots: roots);
         return (viewModel, dialogs);
     }
@@ -80,6 +81,52 @@ public sealed class MissingReachTests : IDisposable
         Assert.Empty(dialogs.RepairRequests);
         Assert.Empty(_launcher.Launches);
         Assert.Contains(dialogs.Shown, notice => notice.Title == "Z" && notice.Message == noDrive);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_letter_of_the_drive_list_is_offered_and_the_notices_click_connects_it_and_starts_the_tile(bool connects)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // 0.20.0 plan 52 WP4.
+        var (viewModel, dialogs) = Create(new RootLooks(_ => true, _ => true));
+        var mapping = Core.Drives.DriveMapping.Make('Z', @"\\nas\tools")!;
+        var asked = 0;
+        viewModel.MappedDrive = letter => letter == 'Z' ? mapping : null;
+        viewModel.ConnectDrive = wanted =>
+        {
+            asked++;
+            Assert.Equal(mapping, wanted);
+            _zIs = connects ? StorageKind.Slow : StorageKind.NoDrive;
+            return Task.FromResult(new Core.Drives.DriveResult(connects ? Core.Drives.DriveFailure.None : Core.Drives.DriveFailure.NoAnswer));
+        };
+        viewModel.RecheckMissing();
+        await viewModel.MissingRechecked.WaitAsync(TimeSpan.FromSeconds(10));
+        var z = Tile(viewModel, "Z");
+        viewModel.Activate(z, null, ActivationModifiers.None);
+
+        var offer = dialogs.Shown[^1];
+        Assert.Equal(("Z", string.Format(Strings.Drives_Offer, "Z:"), NoticeTarget.ConnectDrive, z.Id.ToString()), (offer.Title, offer.Message, offer.Target, offer.Path));
+        Assert.Equal(0, asked); // nothing before the click
+
+        await viewModel.ConnectDriveThenStartAsync(offer.Path).WaitAsync(TimeSpan.FromSeconds(10));
+        await viewModel.ClickLooked.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(1, asked);
+        Assert.Equal(connects ? 1 : 0, _launcher.Launches.Count);
+        Assert.Equal(!connects, z.IsMissing);
+        if (!connects)
+        {
+            Assert.Equal((NoticeTarget.Drives, "Z"), (dialogs.Shown[^1].Target, dialogs.Shown[^1].Path));
+        }
+
+        await viewModel.ConnectDriveThenStartAsync(Guid.NewGuid().ToString()); // a tile that is gone
+        Assert.Equal(1, asked);
     }
 
     [Fact]

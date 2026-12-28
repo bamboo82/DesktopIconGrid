@@ -187,6 +187,7 @@ public partial class MainWindow : Window
             folder => ShellHelper.OpenFolder(folder))
         {
             OpenDrives = letter => OpenDrives?.Invoke(letter),
+            ConnectDrive = id => _ = _viewModel.ConnectDriveThenStartAsync(id),
         };
         _tray.BalloonClicked += (_, notice) => notices.Act(notice); // where the notice leads (0.12.0 WP1)
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
