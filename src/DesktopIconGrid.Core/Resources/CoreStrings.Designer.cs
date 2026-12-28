@@ -159,6 +159,105 @@ namespace DesktopIconGrid.Core.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Access was denied..
+        /// </summary>
+        public static string Drives_Denied {
+            get {
+                return ResourceManager.GetString("Drives_Denied", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Files on the drive are open..
+        /// </summary>
+        public static string Drives_FilesOpen {
+            get {
+                return ResourceManager.GetString("Drives_FilesOpen", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The drive letter is in use by something else..
+        /// </summary>
+        public static string Drives_LetterTaken {
+            get {
+                return ResourceManager.GetString("Drives_LetterTaken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There was no answer in time..
+        /// </summary>
+        public static string Drives_NoAnswer {
+            get {
+                return ResourceManager.GetString("Drives_NoAnswer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The folder is not there..
+        /// </summary>
+        public static string Drives_NoFolder {
+            get {
+                return ResourceManager.GetString("Drives_NoFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The network is not there..
+        /// </summary>
+        public static string Drives_NoNetwork {
+            get {
+                return ResourceManager.GetString("Drives_NoNetwork", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The server or the share was not found..
+        /// </summary>
+        public static string Drives_NotFound {
+            get {
+                return ResourceManager.GetString("Drives_NotFound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Windows could not do it; the log has the details..
+        /// </summary>
+        public static string Drives_Other {
+            get {
+                return ResourceManager.GetString("Drives_Other", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Windows is already connected to that server as another user. Disconnect the othe [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_OtherAccount {
+            get {
+                return ResourceManager.GetString("Drives_OtherAccount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The password is needed..
+        /// </summary>
+        public static string Drives_PasswordNeeded {
+            get {
+                return ResourceManager.GetString("Drives_PasswordNeeded", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The user name or the password is wrong..
+        /// </summary>
+        public static string Drives_WrongAccount {
+            get {
+                return ResourceManager.GetString("Drives_WrongAccount", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Calculator.
         /// </summary>
         public static string Item_Calculator {

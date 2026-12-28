@@ -879,6 +879,25 @@ first line, is cut with `…` at its own size (0.11.0).
   visits, so approvals then last only until the program ends); changing any of these on any PC needs a new approval everywhere. Runs under way are stopped
   when the app ends.
 
+- **Drive mapping** (0.20.0, plan 52) — drive letters for folders and shares. In work: WP1, the list and the calls
+  (Core's `Drives/`, `WindowsDriveMaker` in the app); the icon and its window follow.
+  - **Two kinds, told by the path alone:** a local folder (`D:\Work\CG`) becomes a virtual drive (what `subst` makes), a
+    network path (`\\server\share` or deeper) a network drive. Refused: a relative path, `\\?\` and `\\.\`, `.` and `..`,
+    a device's name (`NUL`, `COM1`…), a quote, a wildcard or a control character, and a folder on the letter itself.
+  - **The list** is this PC's: `drives.json` in the data folder, a block for each PC (so a portable copy does not make one
+    PC's drives on another), at most 64 entries: letter, path, label (at most 32 characters), user name (network only;
+    empty is the Windows sign-in), *connect at start*. Never synced, never imported. What a newer version wrote goes
+    back as it was; a file that is not this app's JSON is kept as `drives.json.corrupt-<date>`; one that cannot be read
+    just now is never written over. It holds no password.
+  - **Made by Windows' own calls**, never by a program with a command line: `DefineDosDevice` for a virtual drive,
+    `WNetAddConnection2` without flags for a network one, so Windows neither keeps the drive for the next sign-in nor asks
+    for or saves a password itself. A drive is made only on a letter with nothing behind it, and removed only when it is
+    the entry's kind to the entry's path. Windows keeps no mark of who made a drive, so another program's drive to the very
+    same place counts as the list's.
+  - Each call runs on a thread of its own with 15 s to answer; one that hangs keeps only its letter busy.
+  - A failure is told in words; Windows' code goes to the log.
+  - The label is written for this Windows user only and taken away with the drive, only while it is still the list's.
+
 The item model, handler interface, registry and the bucket are specified in
 [docs/SPECIAL_ICONS.md](docs/SPECIAL_ICONS.md).
 

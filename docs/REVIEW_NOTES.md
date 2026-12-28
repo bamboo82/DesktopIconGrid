@@ -9,6 +9,152 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (232) — Plan 52 WP1: the drive list and the two ways to make a drive
+
+**CI for entry 231 (`5cc0f9a`, notes only):** run 356 failed one test at first,
+`PeerLinkTests.Two_links_open_and_carry_text_and_a_5_MB_file_whole_and_a_close_reaches_the_other_end`: the link was not
+open within 20 s. I re-ran the job once, and attempt 2 was green (App 923/923, Core 1781/1781). It is the second time
+(run 341, entry 220): again the first real link of the process, at the start of the run. My proposal is test-only: put
+`PeerLinkTests` in the non-parallel collection of the other real-link tests. Not done; say if you want it.
+
+Plan 53 has arrived. It comes after WP4, and its question 1 is answered here before any code of it.
+
+### What is in this commit
+
+**Core, `Drives/`:** `DrivePaths` (the kind, the server), `DriveMapping`, `DriveList`, `DriveMappings` (the file),
+`DriveLook` and `DriveState`, `DriveResult` (codes to words, in `CoreStrings`), `IDriveMaker`, `DriveDesk` (the 15 s
+limit). **App:** `WindowsDriveMaker`. Nothing uses them yet: the icon and the window are WP3.
+
+**Where I went beyond the plan or chose:**
+- **`drives.json` has a block per PC** (`ThisDevice.Id`), as `usage.json` has. The plan says the list is this PC's; one
+  flat list on a stick would make the first PC's drives, and try its servers, on every PC the stick visits.
+- **Also refused:** `.` and `..` parts, wildcards, `<>|`, a colon after the drive's, and a folder on its own letter.
+- **"Only what the list made":** Windows records no maker. A drive counts as the list's when kind and path match, so
+  another program's drive to the very same path does too.
+- **A drive Windows only remembers** (another tool's persistent one, not connected) counts as taken, or as not connected
+  when it is the entry's own path.
+- **A call that hangs** keeps its letter busy until it returns. If it then succeeds, `DriveDesk.Changed` says so.
+- **`RootLooks.Forget`:** `DriveDesk.Changed` gives the root (`Y:\`). The app joins the two in WP3, where the desk is made.
+- **An exception** from a call is logged by its type only: its message could quote what was passed.
+
+### Your question 1: the label
+
+- **A network drive:** `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\MountPoints2\##server#share\_LabelFromReg`,
+  where Explorer itself keeps a mapped drive's new name.
+- **A virtual drive:** `HKCU\Software\Classes\Applications\Explorer.exe\Drives\<L>\DefaultLabel`.
+- Both are per user; no HKLM. A `DesktopIconGrid` value beside the label marks it as the list's, and only then is it
+  taken away: when the drive is removed, or at a disconnect of one that is gone already.
+- **Not verified:** that Explorer shows them. I chose them from what I know of these keys, not from a test. The CI test
+  prints what the shell calls the virtual drive; I give that in the next entry. The network one needs a real share.
+
+### The account without a user name
+
+With an empty user name Windows signs in by itself, and for that it may look in its own credential store. The bar neither
+reads nor writes that store, but cannot stop Windows from using it there. With a user name and a password given, those
+are used.
+
+### Tests
+
+**Core (`DriveMappingTests`):** the kind of 25 paths; what a mapping keeps; the list per PC and back; what cannot be read
+goes back, also when a letter changes; four broken files kept aside; two of one letter not written; the state table; the
+words of 11 codes, and each failure's own words in three languages; the desk makes and removes only its own; a dead
+server and its late answer; an exception's message not logged.
+
+**App (`WindowsDriveMakerTests`, CI):** one real virtual drive to a temporary folder: made, read through, labelled, not
+removable by another path, removed with its label. It passes without a check when no letter is free.
+
+**Not tested:** any real network drive (a server, a wrong password, 1219, open files, a sleeping NAS), Explorer's look of
+the labels, a bar run as administrator.
+
+### Plan 52, as received
+
+> # Plan 52 — 磁碟機對應: a special icon that maps drive letters (into 0.20.0)
+>
+> The owner's request, with three screenshots of the tool they use today (a small window: a list of drives, Drive / Label / Path, Add / Save / Remove, a few check boxes). Their words: "create a mapping virtual drive 特殊圖示 feature. it can do subst or smb mount. one button to launch window as shown. However it doesn't use password stored in windows credential store. It uses a custom username/password remember service".
+>
+> No new package (ProtectedData is already used by DpapiSecretProtector). Nothing here is synced.
+>
+> ## What it is
+>
+> - A special icon, kind `drives`, offered in the special icons list: zh-Hant 磁碟機對應, zh-Hans 驱动器映射, English Drive mapping. Glyph: Segoe Fluent Icons E8CE (MapDrive), the stand-in rule as for other glyph icons.
+> - A click opens the window 磁碟機對應 (WP3). That is the "one button".
+> - Two kinds of mapping, told apart by the path alone:
+>   - a local folder (D:\Work\CG) → a virtual drive (subst);
+>   - a network path (\\server\share or deeper, \\10.66.1.168\d$\CG) → a network drive (SMB).
+> - The mappings are this PC's: drives.json in the data folder, never synced, never in a sync profile. The icon itself syncs like any item and holds no settings; on another PC it opens that PC's own list.
+>
+> ## WP1 — Core: the mappings and the two ways to make a drive
+>
+> - DriveMapping: letter (A–Z), path, label (≤ 32, printable-name rule), user name (network only, may be empty = the Windows sign-in), connectAtStart (default true). DriveMappings reads and writes drives.json (the JSON-tree way of usage.json: unknown members kept, a broken file set aside as drives.json.corrupt-<date>, at most 64).
+> - DriveKind.Of(path): network when it is a UNC path with a server and a share; subst when it is a rooted local path; anything else is refused (relative, \\?\, \\.\, a device name, a path with " or a control character).
+> - IDriveMaker (Core interface, the app implements it; tests use a fake):
+>   - subst: DefineDosDevice(0, "X:", path); removed with DDD_REMOVE_DEFINITION | DDD_EXACT_MATCH_ON_REMOVE and the same path, so only a definition this PC's list made is removed. Never subst.exe, never a command line.
+>   - network: WNetAddConnection2W with the letter, the path, the user name and the password as arguments. Flags 0: NOT CONNECT_UPDATE_PROFILE (Windows must not reconnect it itself) and NEVER CONNECT_CMD_SAVECRED or CONNECT_INTERACTIVE / CONNECT_PROMPT (Windows' credential store and its own password window are not used: the owner's word). Removed with WNetCancelConnection2W(letter, 0, force); without force first, and when Windows says files are open, the window asks before forcing.
+>   - State(letter): free, ours and connected, ours but not connected, taken by something else (and what: a real disk, another program's subst via QueryDosDevice, another network drive via WNetGetConnection).
+>   - Never `net use`, never a process with a password on its command line.
+> - Failures become words, not codes (the code goes to the log): 53/67 the server or share was not found; 86/1326 the user name or password is wrong; 5 access denied; 85 the letter is taken; 1219 Windows is already connected to that server as another user (say: disconnect the other drive to that server first); 1222/1231 the network is not there; a missing local folder. Three languages.
+> - Every call runs off the UI thread with a 15 s limit (a dead server must not hang the bar): the way of RootLooks.
+> - After a drive is made or removed: RootLooks.Forget for that letter, so plan 45's grey tiles follow at once.
+> - Tests (Core, with the fake maker): kinds from 20 paths; the round trip and the corrupt file; the state table; the failure words; the time limit; "remove only what the list made".
+>
+> ## WP2 — the account memory (記住的帳號)
+>
+> The owner's "custom username/password remember service". One small service, meant to be used by later features too.
+>
+> - Core: IAccountMemory — Remember(target, user, password), Find(target) → user + password, Forget(target), List() → targets and users only (never passwords). The target for a network drive is the server (\\server, lower case): Windows takes one user per server anyway.
+> - App: DpapiAccountMemory over DpapiSecretProtector (CurrentUser), file accounts.json in the data folder: { target, user, password: <protected> }.
+> - Rules (proposed for CLAUDE.md's security section; the owner decides, do not edit CLAUDE.md on my word):
+>   - a password is kept only when 記住密碼 is ticked for it; unticking and saving forgets it;
+>   - it is stored only DPAPI-protected for this Windows user on this PC; never in drives.json, the layout, a sync profile, a card, a log line, an exception message, a tooltip or a command line;
+>   - never synced, never copied by the data import, never sent over the direct connection;
+>   - a copy of the data folder on another PC or under another Windows user cannot read it: the entry then reads as "enter the password again", and nothing fails loudly;
+>   - the password box is never filled back: a remembered one shows as an empty box with the hint 已記住 (zh-Hans 已记住, English Remembered); typing replaces it;
+>   - Windows' own credential store is neither read nor written.
+> - Tests: the round trip with a fake protector; List holds no password; an entry that cannot be unprotected reads as absent; forget; the file never holds the plain password (search the bytes).
+>
+> ## WP3 — the window 磁碟機對應 and the icon
+>
+> Dialog look (Fluent, the dialogs' font and scale), about 440 wide, not resizable; one instance (a second click brings it forward). From top to bottom:
+>
+> 1. The list (5 rows in sight, then it scrolls). Each row: a glyph (subst E8B7; network E8CE), first line `Y: (CG@10.66.1.168)` in bold = letter and label, second line the path; at the right the state as text: 已連線 / 未連線 / the failure's short words (zh-Hans 已连接 / 未连接; English Connected / Not connected). Drives made by something else (another program's subst, another network drive) are listed too, read only, with the tag 其他軟體 (zh-Hans 其他软件, English Other software), unless box (c) below is ticked.
+> 2. The fields for the selected row, or for a new one:
+>    - 磁碟機 (Drive): a box of the free letters, plus the row's own;
+>    - 標籤 (Label);
+>    - 路徑 (Path) with a … button (the folder picker; a network path is typed or pasted);
+>    - only when the path is a network one: 使用者名稱 (User name), 密碼 (Password, a password box), and the box 記住密碼 (Remember the password; WP2). A hint under them when the user name is empty: 以目前的 Windows 帳戶連線。 (Connects as the current Windows account.)
+> 3. Buttons: 新增 (Add: enabled when the fields describe a drive not in the list), 儲存 (Save: changes to the selected one), 移除 (Remove: asks, removes the drive and the entry; a remembered password of a server no other entry uses is forgotten with it), and at the right 連線 / 中斷連線 (Connect / Disconnect) for the selected row. Add and Save connect at once and show the failure in the row and under the fields, keeping the entry.
+> 4. Boxes:
+>    (a) 程式啟動時建立這些磁碟機 (Create these drives when the program starts) — default on; stored once in drives.json;
+>    (b) 連線失敗時在工具列顯示通知 (Show a notice on the bar when a drive fails) — default on;
+>    (c) 隱藏其他軟體建立的磁碟機 (Hide drives created with other software) — default off.
+> 5. A link 已記住的帳號… (Remembered accounts…): a small list of server + user with 移除 for each. No password is ever shown.
+>
+> The icon:
+> - tooltip: one line per mapping, `Y: 已連線` / `Y: 未連線`, at most 6 lines then …;
+> - a dot at the lower right (the IsOnline dot) when every mapping is connected and there is at least one;
+> - menu actions: 全部連線 (Connect all), 全部中斷連線 (Disconnect all), 磁碟機對應… (the window);
+> - no file drops, no text look.
+>
+> At the program's start (box a): the mappings are made one after another off the UI thread, after the bar shows; one that fails gives one notice naming the letter and the reason (box b); a click on the notice opens the window with that row selected. A network one that needs a password not remembered is not tried: the notice says the password is needed.
+>
+> Not in this plan (say so in FEATURES): drives for elevated programs (the other tool's "create elevated drives": a drive made by the bar is seen by programs of the same elevation only); remembering through Windows' store; mapping without a letter.
+>
+> Tests (App, CI): the window with a fake maker and memory — add a subst and a network entry, the fields that show for each, save, remove with its question, the read-only rows and box (c), the password box never filled, the failure shown; the start with one good and one failing mapping; the tooltip and the dot; DialogFitTests in three languages at 100 % and 150 %; one real subst of a temp folder to a free letter made and removed (skip when no letter is free).
+>
+> ## WP4 — a grey tile offers its drive
+>
+> A click on a tile that is grey because its drive letter is not there (MissingState.NoDrive), when drives.json has a mapping for that letter: the notice says 磁碟機 Y: 尚未連線。按一下這裡連線。 (zh-Hans 驱动器 Y: 尚未连接。单击这里连接。 English Drive Y: is not connected. Click here to connect.) and a click connects it and then starts the item. Without a mapping: as today.
+>
+> ## For the notes
+>
+> 1. Where does Windows 11 keep a drive's label for a subst and for a network letter without admin rights (HKCU\…\Explorer\MountPoints2\##server#share\_LabelFromReg, HKCU\Software\Classes\Applications\Explorer.exe\Drives\<L>\DefaultLabel)? I am not sure of these: check, use what works per user, remove it at Remove, say what you chose. No HKLM.
+> 2. Anything a tool of this kind normally has that this plan lacks.
+> 3. What is not tested (a real server, a wrong password against a real share, error 1219, a sleeping NAS).
+>
+> One entry per WP, order WP1, WP2, WP3, WP4. CHANGELOG and FEATURES (a new section) with each. No release commit.
+
+---
+
 ## 2026-12-11 (231) — CI for plan 51 WP3; where 0.20.0 stands
 
 **CI for entry 230 (WP3, `68258cf`):** green, run 355. App 923/923, Core 1781/1781.

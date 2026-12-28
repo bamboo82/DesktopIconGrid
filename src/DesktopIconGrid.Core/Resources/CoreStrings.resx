@@ -142,4 +142,37 @@
   <data name="Commands_TakesNothing" xml:space="preserve">
     <value>--show, --hide, --toggle and --voice take nothing.</value>
   </data>
+  <data name="Drives_NotFound" xml:space="preserve">
+    <value>The server or the share was not found.</value>
+  </data>
+  <data name="Drives_WrongAccount" xml:space="preserve">
+    <value>The user name or the password is wrong.</value>
+  </data>
+  <data name="Drives_Denied" xml:space="preserve">
+    <value>Access was denied.</value>
+  </data>
+  <data name="Drives_LetterTaken" xml:space="preserve">
+    <value>The drive letter is in use by something else.</value>
+  </data>
+  <data name="Drives_OtherAccount" xml:space="preserve">
+    <value>Windows is already connected to that server as another user. Disconnect the other drive to that server first.</value>
+  </data>
+  <data name="Drives_NoNetwork" xml:space="preserve">
+    <value>The network is not there.</value>
+  </data>
+  <data name="Drives_NoFolder" xml:space="preserve">
+    <value>The folder is not there.</value>
+  </data>
+  <data name="Drives_FilesOpen" xml:space="preserve">
+    <value>Files on the drive are open.</value>
+  </data>
+  <data name="Drives_NoAnswer" xml:space="preserve">
+    <value>There was no answer in time.</value>
+  </data>
+  <data name="Drives_PasswordNeeded" xml:space="preserve">
+    <value>The password is needed.</value>
+  </data>
+  <data name="Drives_Other" xml:space="preserve">
+    <value>Windows could not do it; the log has the details.</value>
+  </data>
 </root>

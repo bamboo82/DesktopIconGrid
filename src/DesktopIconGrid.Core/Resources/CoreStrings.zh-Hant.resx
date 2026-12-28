@@ -142,4 +142,37 @@
   <data name="Commands_TakesNothing" xml:space="preserve">
     <value>--show、--hide、--toggle 和 --voice 不接受任何參數。</value>
   </data>
+  <data name="Drives_NotFound" xml:space="preserve">
+    <value>找不到伺服器或共用資料夾。</value>
+  </data>
+  <data name="Drives_WrongAccount" xml:space="preserve">
+    <value>使用者名稱或密碼錯誤。</value>
+  </data>
+  <data name="Drives_Denied" xml:space="preserve">
+    <value>存取被拒。</value>
+  </data>
+  <data name="Drives_LetterTaken" xml:space="preserve">
+    <value>這個磁碟機代號已被其他項目使用。</value>
+  </data>
+  <data name="Drives_OtherAccount" xml:space="preserve">
+    <value>Windows 已用另一個使用者連線到那部伺服器。請先中斷連到該伺服器的其他磁碟機。</value>
+  </data>
+  <data name="Drives_NoNetwork" xml:space="preserve">
+    <value>目前沒有網路。</value>
+  </data>
+  <data name="Drives_NoFolder" xml:space="preserve">
+    <value>找不到這個資料夾。</value>
+  </data>
+  <data name="Drives_FilesOpen" xml:space="preserve">
+    <value>磁碟機上有開啟中的檔案。</value>
+  </data>
+  <data name="Drives_NoAnswer" xml:space="preserve">
+    <value>沒有及時回應。</value>
+  </data>
+  <data name="Drives_PasswordNeeded" xml:space="preserve">
+    <value>需要輸入密碼。</value>
+  </data>
+  <data name="Drives_Other" xml:space="preserve">
+    <value>Windows 無法完成；詳細資料在記錄中。</value>
+  </data>
 </root>

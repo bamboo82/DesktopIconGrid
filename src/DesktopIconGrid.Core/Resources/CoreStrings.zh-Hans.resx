@@ -142,4 +142,37 @@
   <data name="Commands_TakesNothing" xml:space="preserve">
     <value>--show、--hide、--toggle 和 --voice 不接受任何参数。</value>
   </data>
+  <data name="Drives_NotFound" xml:space="preserve">
+    <value>找不到服务器或共享文件夹。</value>
+  </data>
+  <data name="Drives_WrongAccount" xml:space="preserve">
+    <value>用户名或密码错误。</value>
+  </data>
+  <data name="Drives_Denied" xml:space="preserve">
+    <value>访问被拒绝。</value>
+  </data>
+  <data name="Drives_LetterTaken" xml:space="preserve">
+    <value>此驱动器号已被其他项目使用。</value>
+  </data>
+  <data name="Drives_OtherAccount" xml:space="preserve">
+    <value>Windows 已用另一个用户连接到该服务器。请先断开连到该服务器的其他驱动器。</value>
+  </data>
+  <data name="Drives_NoNetwork" xml:space="preserve">
+    <value>目前没有网络。</value>
+  </data>
+  <data name="Drives_NoFolder" xml:space="preserve">
+    <value>找不到此文件夹。</value>
+  </data>
+  <data name="Drives_FilesOpen" xml:space="preserve">
+    <value>驱动器上有打开的文件。</value>
+  </data>
+  <data name="Drives_NoAnswer" xml:space="preserve">
+    <value>没有及时响应。</value>
+  </data>
+  <data name="Drives_PasswordNeeded" xml:space="preserve">
+    <value>需要输入密码。</value>
+  </data>
+  <data name="Drives_Other" xml:space="preserve">
+    <value>Windows 无法完成；详细信息在日志中。</value>
+  </data>
 </root>

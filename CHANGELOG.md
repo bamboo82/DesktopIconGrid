@@ -49,6 +49,9 @@ folders over the direct connection; a small window of what goes and comes.
   icon's tooltip. Cards from 0.18.0 and 0.19.0 say nothing and show nothing; those versions read the new cards as
   before.
 
+- Drive mapping (in work, plan 52): this PC's own list of drive letters for local folders (virtual drives) and network
+  paths, kept in `drives.json`, never synced, made by Windows' own calls. Its icon and window follow.
+
 ### Changed
 
 - When a file sent directly is refused because that PC does not receive files, the notice says to click the notice on
