@@ -3584,7 +3584,7 @@ SHA-256：{3}
     <value>已記住</value>
   </data>
   <data name="Drives_AsWindowsUser" xml:space="preserve">
-    <value>以目前的 Windows 帳戶連線。</value>
+    <value>以目前的 Windows 帳戶連線（Windows 可能會使用它自己儲存的認證）。</value>
   </data>
   <data name="Drives_Add" xml:space="preserve">
     <value>新增</value>
@@ -3675,5 +3675,14 @@ SHA-256：{3}
   </data>
   <data name="Drives_Offer" xml:space="preserve">
     <value>磁碟機 {0} 尚未連線。按一下這裡連線。</value>
+  </data>
+  <data name="Drives_New" xml:space="preserve">
+    <value>新增磁碟機…</value>
+  </data>
+  <data name="Drives_OpenHint" xml:space="preserve">
+    <value>按兩下或按 Enter 鍵，在檔案總管中開啟。</value>
+  </data>
+  <data name="Drives_ConnectedNotice" xml:space="preserve">
+    <value>磁碟機 {0} 已連線。</value>
   </data>
 </root>

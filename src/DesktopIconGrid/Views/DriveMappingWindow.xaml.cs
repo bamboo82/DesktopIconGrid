@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using DesktopIconGrid.Core.Drives;
 using DesktopIconGrid.Resources;
 using DesktopIconGrid.Services;
@@ -13,10 +15,14 @@ public partial class DriveMappingWindow : Window
 {
     private readonly DriveService _drives;
 
+    private readonly Action<char> _open;
+
     /// <param name="confirm">Asks a question; by default a message box whose default is No.</param>
-    public DriveMappingWindow(DriveService drives, Func<string, string, bool>? confirm = null)
+    /// <param name="open">Opens a drive in File Explorer.</param>
+    public DriveMappingWindow(DriveService drives, Func<string, string, bool>? confirm = null, Action<char>? open = null)
     {
         _drives = drives ?? throw new ArgumentNullException(nameof(drives));
+        _open = open ?? (letter => ShellHelper.OpenDrive(letter));
         InitializeComponent();
         DialogTheme.Apply(this);
         DialogTheme.BaseListBoxRows(DriveRows, (Style)Resources["DriveRowStyle"]); // the look's own row, selection and all
@@ -32,7 +38,7 @@ public partial class DriveMappingWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == System.Windows.Input.Key.Escape && !LetterBox.IsDropDownOpen)
+            if (e.Key == Key.Escape && !LetterBox.IsDropDownOpen)
             {
                 e.Handled = true;
                 Close();
@@ -45,10 +51,54 @@ public partial class DriveMappingWindow : Window
     public void Select(char letter)
     {
         ViewModel.Select(letter);
-        if (ViewModel.Selected is { } row)
+        DriveRows.ScrollIntoView(ViewModel.Selected);
+    }
+
+    private static DriveRow? RowAt(object source) =>
+        source is DependencyObject element && ItemsControl.ContainerFromElement(null, element) is ListBoxItem { DataContext: DriveRow row } ? row : null;
+
+    /// <summary>
+    /// A click on 新增磁碟機… goes on to the path. After the release, so the row's own press does not take the focus back;
+    /// the arrow keys only pass over the row, and Enter goes on from it.
+    /// </summary>
+    private void DriveRows_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (RowAt(e.OriginalSource) is { IsNew: true })
         {
-            DriveRows.ScrollIntoView(row);
+            PathBox.Focus();
         }
+    }
+
+    private void DriveRows_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left && RowAt(e.OriginalSource) is { CanOpen: true } row)
+        {
+            e.Handled = true;
+            _open(row.Letter);
+        }
+    }
+
+    private void DriveRows_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = Entered(ViewModel.Selected);
+        }
+    }
+
+    /// <summary>Enter on a row: the last one's goes on to the path, a connected one's opens its drive (review 72 F3).</summary>
+    internal bool Entered(DriveRow row)
+    {
+        if (row.IsNew)
+        {
+            PathBox.Focus();
+        }
+        else if (row.CanOpen)
+        {
+            _open(row.Letter);
+        }
+
+        return row.IsNew || row.CanOpen;
     }
 
     private bool Ask(string title, string message) =>

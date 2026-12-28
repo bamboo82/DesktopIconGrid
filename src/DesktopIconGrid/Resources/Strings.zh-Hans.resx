@@ -3584,7 +3584,7 @@ SHA-256：{3}
     <value>已记住</value>
   </data>
   <data name="Drives_AsWindowsUser" xml:space="preserve">
-    <value>以当前的 Windows 账户连接。</value>
+    <value>以当前的 Windows 账户连接（Windows 可能会使用它自己保存的凭据）。</value>
   </data>
   <data name="Drives_Add" xml:space="preserve">
     <value>添加</value>
@@ -3675,5 +3675,14 @@ SHA-256：{3}
   </data>
   <data name="Drives_Offer" xml:space="preserve">
     <value>驱动器 {0} 尚未连接。单击这里连接。</value>
+  </data>
+  <data name="Drives_New" xml:space="preserve">
+    <value>新增驱动器…</value>
+  </data>
+  <data name="Drives_OpenHint" xml:space="preserve">
+    <value>双击或按 Enter 键，在文件资源管理器中打开。</value>
+  </data>
+  <data name="Drives_ConnectedNotice" xml:space="preserve">
+    <value>驱动器 {0} 已连接。</value>
   </data>
 </root>

@@ -19,7 +19,7 @@ internal sealed class DriveScene : IDisposable
     public DriveScene()
     {
         Accounts = new ProtectedAccountMemory(Path.Combine(_folder, ProtectedAccountMemory.FileName), new Reversed());
-        Drives = new DriveService(new DriveMappings(Path.Combine(_folder, DriveMappings.FileName), () => "pc"), new DriveDesk(Maker), Accounts, Notices.Add, Dispatcher.CurrentDispatcher);
+        Drives = new DriveService(new DriveMappings(Path.Combine(_folder, DriveMappings.FileName), () => "pc"), new DriveDesk(Maker), Accounts, Notices.Add, Dispatcher.CurrentDispatcher, new DriveRetries(afterChange: TimeSpan.FromMilliseconds(20)));
         Drives.Load();
     }
 
@@ -121,6 +121,7 @@ internal sealed class DriveScene : IDisposable
 public sealed class DriveMappingWindowTests(WpfThread wpf)
 {
     private const string Share = @"\\10.66.1.168\d$\CG";
+    private readonly List<char> _opened = [];
 
     private void Shown(Action<DriveScene, DriveMappingWindow, List<string>> test, bool answer = true, Action<DriveScene>? first = null)
     {
@@ -134,11 +135,12 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             using var scene = new DriveScene();
             first?.Invoke(scene);
             var asked = new List<string>();
+            var opened = _opened;
             var window = new DriveMappingWindow(scene.Drives, (_, question) =>
             {
                 asked.Add(question);
                 return answer;
-            });
+            }, opened.Add);
             try
             {
                 window.Show();
@@ -158,6 +160,8 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
         Shown((scene, window, _) =>
         {
             var model = window.ViewModel;
+            var last = Assert.Single(model.Rows); // 新增磁碟機… (review 72 F1), chosen in an empty list
+            Assert.Equal((true, last, true), (last.IsNew, model.Selected, window.AddButton.IsDefault));
             Assert.Equal('Z', model.Letter); // the first free one from the end
             Assert.DoesNotContain('C', model.Letters);
             Assert.False(model.CanAdd || model.CanSave || model.CanRemove || model.CanConnect);
@@ -170,9 +174,13 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             DriveScene.Settle(model.AddAsync());
             Assert.Equal(("X: (Work)", @"D:\Work", "\uE8B7", Strings.Drives_Connected), (model.Rows[0].Title, model.Rows[0].Path, model.Rows[0].Glyph, model.Rows[0].State));
             Assert.Equal((model.Rows[0], (char?)'X', false, true), (model.Selected, model.Letter, model.CanAdd, model.CanSave));
-            Assert.Equal(Strings.Drives_Disconnect, model.ConnectText);
+            Assert.Equal((Strings.Drives_Disconnect, false), (model.ConnectText, window.AddButton.IsDefault));
 
-            model.Selected = null; // a new one
+            Assert.Same(last, model.Rows[^1]);
+            window.DriveRows.SelectedItem = last; // a new one
+            Assert.Equal(('Z', string.Empty, string.Empty), (model.Letter, model.Label, model.Path));
+            Assert.True(window.Entered(last) && window.PathBox.IsFocused);
+            Assert.False(model.CanSave || model.CanRemove || model.CanConnect);
             model.Letter = 'Y';
             model.Path = Share;
             window.UpdateLayout();
@@ -256,14 +264,14 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
                 Assert.Equal([string.Format(Strings.Drives_RemoveQuestion, "Y:")], asked);
                 if (!answer)
                 {
-                    Assert.Equal(2, model.Rows.Count);
+                    Assert.Equal(3, model.Rows.Count); // and 新增磁碟機…
                     Assert.Empty(scene.Maker.Removed);
                     return;
                 }
 
-                Assert.Equal('W', Assert.Single(model.Rows).Letter);
+                Assert.Equal('W', Assert.Single(model.Rows, row => !row.IsNew).Letter);
                 Assert.Equal([('Y', false)], scene.Maker.Removed);
-                Assert.Equal((null, string.Empty, string.Empty), (model.Selected, model.Path, model.User));
+                Assert.Equal((true, string.Empty, string.Empty), (model.Selected.IsNew, model.Path, model.User));
                 Assert.Single(scene.Accounts.List()); // W: uses it
 
                 model.Select('W');
@@ -312,15 +320,15 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             (scene, window, _) =>
             {
                 var model = window.ViewModel;
-                Assert.Equal([(false, 'X'), (true, 'M'), (true, 'N')], model.Rows.Select(row => (row.IsOther, row.Letter)));
+                Assert.Equal([(false, 'X'), (true, 'M'), (true, 'N')], model.Rows.SkipLast(1).Select(row => (row.IsOther, row.Letter)));
                 Assert.Equal((@"\\nas\music", Strings.Drives_OtherSoftware), (model.Rows[2].Path, model.Rows[2].State));
                 Assert.DoesNotContain('M', model.Letters);
                 window.DriveRows.SelectedItem = model.Rows[1];
-                Assert.Null(model.Selected);
+                Assert.True(model.Selected.IsNew && model.Rows[^1].IsNew);
 
                 Assert.Equal((true, true, false), (window.CreateAtStartBox.IsChecked!.Value, window.NotifyFailuresBox.IsChecked!.Value, window.HideOthersBox.IsChecked!.Value));
                 window.HideOthersBox.IsChecked = true;
-                Assert.Single(model.Rows);
+                Assert.Equal(['X', '\0'], model.Rows.Select(row => row.Letter)); // the last row is never hidden
                 window.CreateAtStartBox.IsChecked = false;
                 window.NotifyFailuresBox.IsChecked = false;
                 Assert.Equal((false, false, true), (scene.Drives.List.CreateAtStart, scene.Drives.List.NotifyFailures, scene.Drives.List.HideOthers));
@@ -359,6 +367,67 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
                 Assert.Equal(new[] { "W", "Y" }, scene.Notices.Select(notice => notice.Path));
                 Assert.All(scene.Notices, notice => Assert.Equal((NoticeKind.Warning, NoticeTarget.Drives), (notice.Kind, notice.Target)));
                 Assert.Contains(new DriveResult(DriveFailure.PasswordNeeded).Words, scene.Notices[1].Message, StringComparison.Ordinal);
+            }
+        });
+    }
+
+    [Fact]
+    public void A_connected_row_of_this_PC_opens_its_drive_and_says_so()
+    {
+        Shown(
+            (scene, window, _) =>
+            {
+                var rows = window.ViewModel.Rows;
+                Assert.False(window.Entered(rows[0])); // not connected
+                Assert.Equal(rows[0].Path, rows[0].Tip);
+                DriveScene.Settle(scene.Drives.ConnectAllAsync());
+                Assert.True(window.Entered(rows[0]));
+                Assert.False(window.Entered(rows[1])); // other software's
+                Assert.Equal(['X'], _opened);
+                Assert.EndsWith(Strings.Drives_OpenHint, rows[0].Tip, StringComparison.Ordinal);
+                Assert.Equal((@"D:\Mine", (string?)null), (rows[1].Tip, rows[2].Tip));
+            },
+            first: scene =>
+            {
+                scene.Maker.Letters['M'] = new(DriveOwner.Subst, @"D:\Mine");
+                Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Folder('X')] }));
+            });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_share_the_start_did_not_reach_is_tried_again_when_the_network_changes(bool notify)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Review 72 F2; the rule's times are in Core's DriveRetriesTests.
+        wpf.Invoke(() =>
+        {
+            using var scene = new DriveScene();
+            scene.Maker.Codes['Y'] = 53;
+            scene.Maker.Codes['W'] = 1326;
+            var share = DriveMapping.Make('Y', @"\\nas\share")!;
+            Assert.True(scene.Drives.Update(_ => new DriveList([share, share with { Letter = 'W' }], NotifyFailures: notify)));
+            DriveScene.Settle(scene.Drives.StartAsync());
+            var told = scene.Notices.Count;
+            Assert.Equal(notify ? 2 : 0, told);
+            Assert.Equal(2, scene.Maker.Made.Count);
+
+            scene.Maker.Codes.Clear();
+            scene.Drives.NetworkChanged();
+            DriveScene.Settle(Task.Delay(300));
+            DriveScene.Settle(scene.Drives.Retrying);
+
+            Assert.Equal(['Y', 'W', 'Y'], scene.Maker.Made.Select(made => made.Letter)); // a refused account is not tried by itself
+            Assert.True(scene.Drives.IsConnected(share));
+            Assert.Equal(told + (notify ? 1 : 0), scene.Notices.Count);
+            if (notify)
+            {
+                Assert.Equal((string.Format(Strings.Drives_ConnectedNotice, "Y:"), NoticeKind.Information), (scene.Notices[^1].Message, scene.Notices[^1].Kind));
             }
         });
     }

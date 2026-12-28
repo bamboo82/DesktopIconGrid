@@ -51,7 +51,7 @@ folders over the direct connection; a small window of what goes and comes.
 
 - Drive mapping, a special icon (plan 52): a window with this PC's own list of drive letters for local folders (virtual
   drives) and network paths, made by Windows' own calls and never synced. Drives are made when the program starts, with a
-  notice when one fails. Passwords for network drives are remembered by the bar itself when asked to, protected for this
+  notice when one fails; a server that was not reached then is tried again when the network changes. Passwords for network drives are remembered by the bar itself when asked to, protected for this
   Windows user on this PC, not in Windows' credential store. A click on a tile that is grey because its drive is not
   connected offers to connect it and then starts the tile.
 

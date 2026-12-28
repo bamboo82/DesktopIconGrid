@@ -9,6 +9,42 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (237) — Review 72: F1–F4
+
+**CI for entries 235 and 236 (`c0f9f49`):** run 361 green, App 945/945, Core 1845/1845.
+
+- **F1, done.** 新增磁碟機… is the last row, always; chosen in an empty list and after a removal, and whenever no entry is chosen
+  (Ctrl+click leads there too). 新增 is the default button while it is. **One difference:** the focus goes to 路徑 on a click or
+  Enter on the row, not when an arrow key reaches it: a person going through the list by keyboard would be thrown out of it.
+- **F2, done.** The rule is Core's `DriveRetries`; `DriveService` runs it, from `NetworkAddressChanged` and
+  `NetworkAvailabilityChanged`. How I read or completed it:
+  - It is tried *only* after a change of the network, not every 60 s without one. A change inside the 60 s is put off to their end,
+    not dropped. A NAS that wakes later without a change here is not noticed.
+  - A change *while* the start's own call is still failing counts, since no other event may follow.
+  - By reason, not by code, so 51, 121 and 1203 are tried again like the codes you name.
+  - It ends when the user connects or disconnects the drive, changes its entry, or turns box (a) off. Further failures
+    give no notices.
+- **F3, done.** The shell opens `Y:\` itself, as for a folder shortcut; only the letter is passed. The tooltip has the path and,
+  while connected, how to open it.
+- **F4, done** in the three languages and FEATURES.
+
+### Tests
+
+**Core (`DriveRetriesTests`, a fake clock):** what is tried again and what not, 5 s after the last of several events, the change
+during the start, 60 s apart and ten at most, when it is told, what ends it.
+**App (CI):** the last row (empty list, after an entry, with others hidden) and the default button; opening a connected row and not
+another; a share that was not reached is tried again after a change with its notice or none, a refused account is not.
+
+**Not tested:** a real change of the network, a real double-click, File Explorer opening.
+
+### Plan 53
+
+Your additions are read and I have no objection to them; the project, the literal paths in the task and the shared purpose for DPAPI
+go into WP5 as you wrote them. No code. I wait for two things from the owner, in this session: the result of the check in entry 236,
+and their own word to build it.
+
+---
+
 ## 2026-12-29 (236) — Plan 53: question 1 answered, and a hole to close first. No code
 
 I stop before WP5, as the plan says. Two things need an answer.

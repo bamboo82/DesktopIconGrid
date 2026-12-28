@@ -964,8 +964,17 @@ network shares. The icon syncs like any other and holds no settings, so on anoth
 - **The password box is never filled back:** a remembered one is an empty box with the hint *Remembered*. Unticking the box
   and saving forgets it. One the server refused is not kept. *Remembered accounts…* lists servers and user names, each
   removable, never a password.
+- **A new entry:** the list's last row, *New drive…*, is always there and chosen in an empty list. It empties the fields, takes the
+  first free letter from Z down, and a click or Enter on it goes on to the path; *Add* is the default button then.
+- **Opening a drive:** a double-click or Enter on a connected row of this PC opens it in File Explorer; the row's tooltip says so.
+- **Without a user name** Windows signs in by itself and may use credentials it has stored itself; the bar neither reads nor
+  writes those. The hint under the empty field says so.
 - **The program's start** makes the list's drives one after another after the bar shows (a box, on). One that fails gives a
   notice with its letter and why (a box, on); a click opens the window on it. A user without a remembered password is not tried.
+- **Tried again by itself:** a network drive that failed at the start because its server was not reached (not found, no network, no
+  answer in time) is tried again when the network changes: 5 s after the last event, at most once in 60 s and ten times, only while
+  drives are made at the start. A refused account, denied access or a taken letter never is. When it connects, a notice says so
+  if one had told of the failure.
 - **The icon:** its tooltip has a line for each of the first six drives; its dot shows while every drive is there; its menu has
   *Connect all*, *Disconnect all* (never by force) and the window.
 - The bar's grey tiles of a letter are looked at again as soon as its drive is made or removed. The drives stay when the

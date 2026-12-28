@@ -40,6 +40,13 @@ public static class ShellHelper
     public static LaunchResult OpenInNotepad(string path) =>
         ProcessLauncher.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\"") { UseShellExecute = true });
 
+    /// <summary>
+    /// Opens a drive's root (<c>Y:\</c>) as a folder shortcut to it does: the shell opens the path itself, no command line
+    /// (0.20.0 review 72 F3). Only a letter is taken, never text.
+    /// </summary>
+    public static LaunchResult OpenDrive(char letter) =>
+        ProcessLauncher.Start(new ProcessStartInfo(letter + @":\") { UseShellExecute = true });
+
     public static LaunchResult OpenFolder(string directory) =>
         ProcessLauncher.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"") { UseShellExecute = true });
 }

@@ -20,10 +20,12 @@ public sealed class DriveService
     private readonly Action<Notice> _notify;
     private readonly Dictionary<char, DriveResult> _failures = [];
     private readonly HashSet<char> _working = [];
+    private readonly DriveRetries _retries;
+    private readonly DispatcherTimer _retryTimer;
     private Task _looking = Task.CompletedTask;
     private bool _lookAgain;
 
-    public DriveService(DriveMappings mappings, DriveDesk desk, IAccountMemory accounts, Action<Notice> notify, Dispatcher dispatcher)
+    public DriveService(DriveMappings mappings, DriveDesk desk, IAccountMemory accounts, Action<Notice> notify, Dispatcher dispatcher, DriveRetries? retries = null)
     {
         ArgumentNullException.ThrowIfNull(desk);
         ArgumentNullException.ThrowIfNull(dispatcher);
@@ -31,6 +33,9 @@ public sealed class DriveService
         _desk = desk;
         Accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
         _notify = notify ?? throw new ArgumentNullException(nameof(notify));
+        _retries = retries ?? new DriveRetries();
+        _retryTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher);
+        _retryTimer.Tick += (_, _) => Retrying = RetryAsync();
         desk.Changed += (_, root) => dispatcher.InvokeAsync(() =>
         {
             RootChanged?.Invoke(this, root);
@@ -51,12 +56,16 @@ public sealed class DriveService
     /// <summary>A drive was made or removed: its root (<c>Y:\</c>), for the tiles under it.</summary>
     public event EventHandler<string>? RootChanged;
 
+    /// <summary>The last round of drives tried again by themselves (tests).</summary>
+    internal Task Retrying { get; private set; } = Task.CompletedTask;
+
     public void Load() => _mappings.Load();
 
     /// <summary>Changes this PC's list and writes it; false when it could not be written.</summary>
     public bool Update(Func<DriveList, DriveList> change)
     {
         var written = _mappings.Update(change);
+        _retries.Keep(List);
         Changed?.Invoke(this, EventArgs.Empty);
         return written;
     }
@@ -104,6 +113,11 @@ public sealed class DriveService
         }
 
         var result = await WorkAsync(mapping, () => _desk.ConnectAsync(mapping, password));
+        if (result.Ok && !_isRetrying)
+        {
+            _retries.Forget(mapping.Letter); // the user's own doing: nothing to tell later
+        }
+
         return Ended(mapping, result);
     }
 
@@ -112,6 +126,7 @@ public sealed class DriveService
     {
         ArgumentNullException.ThrowIfNull(mapping);
         _failures.Remove(mapping.Letter);
+        _retries.Forget(mapping.Letter);
         return await WorkAsync(mapping, () => _desk.DisconnectAsync(mapping, force));
     }
 
@@ -126,11 +141,78 @@ public sealed class DriveService
 
         foreach (var mapping in List.Mappings.Where(mapping => mapping.ConnectAtStart).ToList())
         {
+            var began = _retries.Now;
             var result = await ConnectAsync(mapping);
+            if (!result.Ok)
+            {
+                _retries.Failed(mapping, result, List.NotifyFailures, began);
+                _retries.Keep(List); // it may have been changed while the call ran
+            }
+
             if (!result.Ok && List.NotifyFailures)
             {
                 _notify(FailedNotice(mapping, result));
             }
+        }
+
+        SetRetryTimer();
+    }
+
+    /// <summary>The network changed: drives that failed at start for want of it are tried again in a moment (review 72 F2).</summary>
+    public void NetworkChanged()
+    {
+        _retries.NetworkChanged();
+        SetRetryTimer();
+    }
+
+    private bool _isRetrying;
+
+    private void SetRetryTimer()
+    {
+        _retryTimer.Stop();
+        if (!_isRetrying && _retries.Next is { } next)
+        {
+            var wait = next - _retries.Now;
+            _retryTimer.Interval = wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
+            _retryTimer.Start();
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        _retryTimer.Stop();
+        if (_isRetrying)
+        {
+            return;
+        }
+
+        _isRetrying = true;
+        try
+        {
+            foreach (var mapping in _retries.TakeDue())
+            {
+                if (IsConnected(mapping))
+                {
+                    _retries.Forget(mapping.Letter); // there already, by a late answer or other software
+                    continue;
+                }
+
+                if (_working.Contains(mapping.Letter) || !_retries.Letters.Contains(mapping.Letter))
+                {
+                    continue; // the user is at it, or ended it while the one before was tried
+                }
+
+                var result = await ConnectAsync(mapping);
+                if (_retries.Ended(mapping, result))
+                {
+                    _notify(new Notice(Strings.Special_Drives_Name, string.Format(Strings.Drives_ConnectedNotice, mapping.Drive), NoticeKind.Information, NoticeTarget.Drives, mapping.Letter.ToString()));
+                }
+            }
+        }
+        finally
+        {
+            _isRetrying = false;
+            SetRetryTimer();
         }
     }
 

@@ -501,6 +501,9 @@ public partial class App : Application
             window.Show();
         }
 
+        _networkChanged = () => Dispatcher.BeginInvoke(drives.NetworkChanged); // a drive that failed at start for want of it (review 72 F2)
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _ = drives.StartAsync()); // after the bar shows
         ListenForShowRequests(window);
         _inbox.Start();
@@ -550,8 +553,16 @@ public partial class App : Application
     /// </summary>
     private static void OnTimeChanged(object? sender, EventArgs e) => TimeZoneInfo.ClearCachedData();
 
+    private Action? _networkChanged;
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs e) => _networkChanged?.Invoke();
+
+    private void OnNetworkAvailabilityChanged(object? sender, System.Net.NetworkInformation.NetworkAvailabilityEventArgs e) => _networkChanged?.Invoke();
+
     protected override void OnExit(ExitEventArgs e)
     {
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
         AppLog.Default.Info("App", "Exiting");
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.TimeChanged -= OnTimeChanged;

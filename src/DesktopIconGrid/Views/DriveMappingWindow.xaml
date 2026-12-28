@@ -19,6 +19,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+      <Setter Property="ToolTip" Value="{Binding Tip}" />
       <Style.Triggers>
         <DataTrigger Binding="{Binding IsOther}" Value="True">
           <Setter Property="Focusable" Value="False" />
@@ -31,7 +32,8 @@
   <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel Margin="14">
       <ListBox x:Name="DriveRows" Height="224" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" SelectionMode="Single"
-               IsEnabled="{Binding IsIdle}"
+               IsEnabled="{Binding IsIdle}" MouseDoubleClick="DriveRows_MouseDoubleClick" PreviewKeyDown="DriveRows_PreviewKeyDown"
+               PreviewMouseLeftButtonUp="DriveRows_PreviewMouseLeftButtonUp"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{x:Static r:Strings.Drives_List}">
         <ListBox.ItemTemplate>
           <DataTemplate>
@@ -45,7 +47,7 @@
                                     VerticalAlignment="Center" Margin="0,0,10,0" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock x:Name="RowTitle" Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="RowPath" Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
+                <TextBlock x:Name="RowPath" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <TextBlock x:Name="RowState" Grid.Column="2" Text="{Binding State}" VerticalAlignment="Center" Margin="10,0,0,0">
                 <TextBlock.Style>
@@ -59,6 +61,13 @@
                 </TextBlock.Style>
               </TextBlock>
             </Grid>
+            <DataTemplate.Triggers>
+              <!-- 新增磁碟機… (review 72 F1): one line, not an entry's bold -->
+              <DataTrigger Binding="{Binding IsNew}" Value="True">
+                <Setter TargetName="RowTitle" Property="FontWeight" Value="Normal" />
+                <Setter TargetName="RowPath" Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+            </DataTemplate.Triggers>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
@@ -132,7 +141,7 @@
                  AutomationProperties.LiveSetting="Polite" Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}" />
 
       <DockPanel LastChildFill="False" Margin="0,0,0,12">
-        <Button x:Name="AddButton" Content="{x:Static r:Strings.Drives_Add}" Style="{StaticResource DialogButton}" Margin="0" IsEnabled="{Binding CanAdd}" Click="Add_Click" />
+        <Button x:Name="AddButton" Content="{x:Static r:Strings.Drives_Add}" Style="{StaticResource DialogButton}" Margin="0" IsDefault="{Binding IsNewChosen}" IsEnabled="{Binding CanAdd}" Click="Add_Click" />
         <Button x:Name="SaveButton" Content="{x:Static r:Strings.Common_Save}" Style="{StaticResource DialogButton}" IsEnabled="{Binding CanSave}" Click="Save_Click" />
         <Button x:Name="RemoveButton" Content="{x:Static r:Strings.Common_Remove}" Style="{StaticResource DialogButton}" IsEnabled="{Binding CanRemove}" Click="Remove_Click" />
         <Button x:Name="ConnectButton" DockPanel.Dock="Right" Content="{Binding ConnectText}" Style="{StaticResource DialogButton}" IsEnabled="{Binding CanConnect}" Click="Connect_Click" />

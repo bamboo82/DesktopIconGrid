@@ -6,7 +6,10 @@ using DesktopIconGrid.Services;
 
 namespace DesktopIconGrid.ViewModels;
 
-/// <summary>A drive in the window's list: one of this PC's mappings, or one other software made (read only).</summary>
+/// <summary>
+/// A row of the window's list: one of this PC's mappings, one other software made (read only), or the last, 新增磁碟機…
+/// (review 72 F1).
+/// </summary>
 public sealed class DriveRow(char letter, bool isOther) : ObservableObject
 {
     private string _title = string.Empty;
@@ -17,6 +20,11 @@ public sealed class DriveRow(char letter, bool isOther) : ObservableObject
     public char Letter { get; } = letter;
 
     public bool IsOther { get; } = isOther;
+
+    /// <summary>The last row, which empties the fields for a new entry.</summary>
+    public bool IsNew { get; private init; }
+
+    public static DriveRow New() => new('\0', isOther: false) { IsNew = true, _title = Strings.Drives_New, _glyph = "\uE710" };
 
     /// <summary><c>Y: (CG)</c>.</summary>
     public string Title
@@ -37,12 +45,18 @@ public sealed class DriveRow(char letter, bool isOther) : ObservableObject
         private set => SetProperty(ref _glyph, value);
     }
 
-    public string State => _standing.Text;
+    public string State => _standing.Text ?? string.Empty;
+
+    /// <summary>This PC's own drive, there now: a double-click or Enter opens it (review 72 F3).</summary>
+    public bool CanOpen => !IsOther && !IsNew && _standing.IsConnected;
+
+    /// <summary>The whole path, and how to open the drive while it is there; none for the last row.</summary>
+    public string? Tip => IsNew ? null : CanOpen ? Path + Environment.NewLine + Strings.Drives_OpenHint : Path;
 
     public bool HasFailed => _standing.HasFailed;
 
     /// <summary>For a screen reader: everything the row shows.</summary>
-    public string Spoken => $"{Title}, {Path}, {State}";
+    public string Spoken => IsNew ? Title : $"{Title}, {Path}, {State}";
 
     public void Show(string label, string? path, bool isNetwork, DriveStanding standing)
     {
@@ -53,6 +67,8 @@ public sealed class DriveRow(char letter, bool isOther) : ObservableObject
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(HasFailed));
         OnPropertyChanged(nameof(Spoken));
+        OnPropertyChanged(nameof(CanOpen));
+        OnPropertyChanged(nameof(Tip));
     }
 }
 
@@ -65,7 +81,8 @@ public sealed class DriveMappingViewModel : ObservableObject
 {
     private readonly DriveService _drives;
     private readonly Func<string, string, bool> _confirm;
-    private DriveRow? _selected;
+    private readonly DriveRow _new = DriveRow.New();
+    private DriveRow _selected;
     private IReadOnlyList<char> _letters = [];
     private char? _letter;
     private string _label = string.Empty;
@@ -83,6 +100,7 @@ public sealed class DriveMappingViewModel : ObservableObject
     {
         _drives = drives ?? throw new ArgumentNullException(nameof(drives));
         _confirm = confirm ?? throw new ArgumentNullException(nameof(confirm));
+        _selected = _new;
         _drives.Changed += OnDrivesChanged;
         Reload();
         LoadFields();
@@ -90,24 +108,29 @@ public sealed class DriveMappingViewModel : ObservableObject
 
     public ObservableCollection<DriveRow> Rows { get; } = [];
 
-    /// <summary>The chosen entry, or none: the fields are a new one's.</summary>
-    public DriveRow? Selected
+    /// <summary>The chosen entry, or the last row: the fields are a new one's. Choosing none (Ctrl+click) chooses that row.</summary>
+    public DriveRow Selected
     {
         get => _selected;
         set
         {
-            if (_reloading || ReferenceEquals(_selected, value) || value is { IsOther: true })
+            var chosen = value ?? _new;
+            if (_reloading || ReferenceEquals(_selected, chosen) || chosen.IsOther)
             {
                 return;
             }
 
-            _selected = value;
+            _selected = chosen;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsNewChosen));
             Status = string.Empty;
             ReloadLetters();
             LoadFields();
         }
     }
+
+    /// <summary>The fields are a new entry's: 新增 is the default button.</summary>
+    public bool IsNewChosen => _selected.IsNew;
 
     /// <summary>The letters with nothing behind them and no entry, from Z down, and the chosen entry's own.</summary>
     public IReadOnlyList<char> Letters
@@ -259,12 +282,14 @@ public sealed class DriveMappingViewModel : ObservableObject
     }
 
     /// <summary>The chosen entry as the list has it.</summary>
-    private DriveMapping? Entry => _selected is { } row ? _drives.List.Find(row.Letter) : null;
+    private DriveMapping? Entry => _selected.IsNew ? null : _drives.List.Find(_selected.Letter);
 
     public void Close() => _drives.Changed -= OnDrivesChanged;
 
     /// <summary>Chooses the entry of <paramref name="letter"/> (a notice's click).</summary>
-    public void Select(char letter) => Selected = Rows.FirstOrDefault(row => !row.IsOther && row.Letter == char.ToUpperInvariant(letter)) ?? Selected;
+    public void Select(char letter) => Selected = RowOf(char.ToUpperInvariant(letter)) ?? Selected;
+
+    private DriveRow? RowOf(char letter) => Rows.FirstOrDefault(row => !row.IsOther && !row.IsNew && row.Letter == letter);
 
     public Task AddAsync() => CanAdd ? StoreAsync(null) : Task.CompletedTask;
 
@@ -298,8 +323,9 @@ public sealed class DriveMappingViewModel : ObservableObject
                 _drives.Accounts.Forget(server);
             }
 
-            _selected = null; // the list's change took its row away already
+            _selected = _new; // the list's change took its row away already
             OnPropertyChanged(nameof(Selected));
+            OnPropertyChanged(nameof(IsNewChosen));
             ReloadLetters();
             LoadFields();
             Status = string.Empty;
@@ -395,8 +421,9 @@ public sealed class DriveMappingViewModel : ObservableObject
                 return;
             }
 
-            _selected = Rows.FirstOrDefault(row => !row.IsOther && row.Letter == mapping.Letter);
+            _selected = RowOf(mapping.Letter) ?? _new;
             OnPropertyChanged(nameof(Selected));
+            OnPropertyChanged(nameof(IsNewChosen));
             _letter = null; // the entry's own again: the list's change had offered another free one
             ReloadLetters();
             await MakeAsync(mapping, saving: true);
@@ -475,9 +502,9 @@ public sealed class DriveMappingViewModel : ObservableObject
             ? []
             : _drives.Looks.Where(pair => pair.Value.Owner is DriveOwner.Subst or DriveOwner.Network && list.Find(pair.Key) is null).OrderBy(pair => pair.Key).ToList();
         var wanted = list.Mappings.Select(mapping => (mapping.Letter, IsOther: false)).Concat(others.Select(pair => (Letter: pair.Key, IsOther: true))).ToList();
-        if (!Rows.Select(row => (row.Letter, row.IsOther)).SequenceEqual(wanted))
+        if (Rows.Count == 0 || !Rows.Where(row => !row.IsNew).Select(row => (row.Letter, row.IsOther)).SequenceEqual(wanted))
         {
-            var chosen = _selected?.Letter;
+            var chosen = _selected.Letter;
             _reloading = true;
             Rows.Clear();
             foreach (var (letter, isOther) in wanted)
@@ -485,11 +512,13 @@ public sealed class DriveMappingViewModel : ObservableObject
                 Rows.Add(new DriveRow(letter, isOther));
             }
 
+            Rows.Add(_new); // always last, whatever the boxes hide
             _reloading = false;
-            _selected = Rows.FirstOrDefault(row => !row.IsOther && row.Letter == chosen);
+            _selected = RowOf(chosen) ?? _new;
+            OnPropertyChanged(nameof(IsNewChosen));
         }
 
-        foreach (var row in Rows)
+        foreach (var row in Rows.Where(row => !row.IsNew))
         {
             if (row.IsOther)
             {
@@ -508,7 +537,7 @@ public sealed class DriveMappingViewModel : ObservableObject
 
     private void ReloadLetters()
     {
-        var own = _selected?.Letter;
+        char? own = _selected.IsNew ? null : _selected.Letter;
         var letters = Enumerable.Range('A', 26).Select(code => (char)code).Reverse()
             .Where(letter => letter == own || (_drives.Looks.GetValueOrDefault(letter).Owner == DriveOwner.None && _drives.List.Find(letter) is null))
             .ToList();

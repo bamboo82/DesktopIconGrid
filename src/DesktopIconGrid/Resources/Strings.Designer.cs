@@ -2076,7 +2076,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Connects as the current Windows account..
+        ///   Looks up a localized string similar to Connects as the current Windows account (Windows may use credentials it has stor [rest of string was truncated]";.
         /// </summary>
         public static string Drives_AsWindowsUser {
             get {
@@ -2117,6 +2117,15 @@ namespace DesktopIconGrid.Resources {
         public static string Drives_Connected {
             get {
                 return ResourceManager.GetString("Drives_Connected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Drive {0} is connected..
+        /// </summary>
+        public static string Drives_ConnectedNotice {
+            get {
+                return ResourceManager.GetString("Drives_ConnectedNotice", resourceCulture);
             }
         }
 
@@ -2202,6 +2211,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to New drive….
+        /// </summary>
+        public static string Drives_New {
+            get {
+                return ResourceManager.GetString("Drives_New", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No account is remembered..
         /// </summary>
         public static string Drives_NoAccounts {
@@ -2252,6 +2270,15 @@ namespace DesktopIconGrid.Resources {
         public static string Drives_Open {
             get {
                 return ResourceManager.GetString("Drives_Open", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Double-click or press Enter to open it in File Explorer..
+        /// </summary>
+        public static string Drives_OpenHint {
+            get {
+                return ResourceManager.GetString("Drives_OpenHint", resourceCulture);
             }
         }
 
