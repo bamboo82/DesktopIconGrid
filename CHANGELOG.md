@@ -50,7 +50,9 @@ folders over the direct connection; a small window of what goes and comes.
   before.
 
 - Drive mapping (in work, plan 52): this PC's own list of drive letters for local folders (virtual drives) and network
-  paths, kept in `drives.json`, never synced, made by Windows' own calls. Its icon and window follow.
+  paths, kept in `drives.json`, never synced, made by Windows' own calls. Passwords for network drives are remembered by
+  the bar itself, protected for this Windows user on this PC, not in Windows' credential store. Its icon and window
+  follow.
 
 ### Changed
 

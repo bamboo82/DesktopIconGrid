@@ -897,6 +897,12 @@ first line, is cut with `…` at its own size (0.11.0).
   - Each call runs on a thread of its own with 15 s to answer; one that hangs keeps only its letter busy.
   - A failure is told in words; Windows' code goes to the log.
   - The label is written for this Windows user only and taken away with the drive, only while it is still the list's.
+  - **The account memory** (WP2, `IAccountMemory`): the bar's own, by server (`\\server`), since Windows takes one user for
+    each. `accounts.json` in the data folder holds the server, the user name and the password protected by Windows' DPAPI
+    for this Windows user on this PC, under a purpose of its own. Never synced, imported or logged; Windows' credential
+    store is neither read nor written. On another PC or for another Windows user the entry reads as no password, and can
+    still be listed and removed. A listing never has passwords, and none stays in memory between uses. A file that is not
+    this app's JSON is kept as `accounts.json.corrupt-<date>`.
 
 The item model, handler interface, registry and the bucket are specified in
 [docs/SPECIAL_ICONS.md](docs/SPECIAL_ICONS.md).

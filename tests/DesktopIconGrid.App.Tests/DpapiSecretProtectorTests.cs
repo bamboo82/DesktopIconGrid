@@ -16,6 +16,16 @@ public class DpapiSecretProtectorTests
     }
 
     [Fact]
+    public void A_password_of_the_account_memory_does_not_open_as_another_secret()
+    {
+        // 0.20.0 plan 52 WP2.
+        var kept = new DpapiSecretProtector(DpapiSecretProtector.Accounts).Protect("example-password");
+
+        Assert.Equal("example-password", new DpapiSecretProtector(DpapiSecretProtector.Accounts).Unprotect(kept));
+        Assert.Null(new DpapiSecretProtector().Unprotect(kept));
+    }
+
+    [Fact]
     public void Garbage_cannot_be_unprotected()
     {
         var protector = new DpapiSecretProtector();

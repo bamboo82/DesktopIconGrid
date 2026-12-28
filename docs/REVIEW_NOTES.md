@@ -9,6 +9,43 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (233) — Plan 52 WP2: the account memory
+
+### What is in this commit
+
+**Core:** `IAccountMemory` (`Remember`, `Find`, `Forget`, `List`) and `ProtectedAccountMemory`, which keeps
+`accounts.json` in the data folder: `{ target, user, password }`, the password as `ISecretProtector` gives it.
+**App:** `DpapiSecretProtector` takes a purpose. Nothing uses the memory yet: the window is WP3.
+
+**Where I chose differently, or beyond the plan:**
+- **The class is in Core, not a `DpapiAccountMemory` in the app.** The app only gives it the DPAPI protector, so all its
+  rules run in the Core tests.
+- **A purpose of its own** (`DesktopIconGrid.Accounts.v1`) for DPAPI: a value from `accounts.json` does not open as the
+  Google client secret, nor the other way. The secret's own purpose is unchanged, so stored secrets still open.
+- **An entry that cannot be read here** (another PC or Windows user) counts as no password but is still listed, so it can be
+  removed in 已記住的帳號. Remembering again on that PC replaces it: on a stick, the last PC to remember has it.
+- **No password is held between uses:** the file is read at each `Find`. The .NET string itself lives until it is
+  collected; I did not pretend otherwise with `SecureString`.
+- **`RememberedAccount`'s text is its type's name**, so it cannot reach a log line by being printed. Exceptions are logged
+  by type only.
+
+### The rules, for the owner
+
+Your six rules of WP2 are kept as written. I have not put them into CLAUDE.md; the owner decides that.
+
+### Tests
+
+**Core (`AccountMemoryTests`):** remember, replace, forget, case of the server; the listing has no password (its type has no
+place for one); the file's bytes have no plain password in UTF-8 or UTF-16; another user's entry reads as absent, is
+listed, replaced and removed; three broken files kept aside; a password that cannot be protected is neither kept nor
+logged.
+
+**App (CI):** a password protected for the accounts opens with their purpose and not with the secret's.
+
+**Not tested:** a copied data folder on a second real PC or Windows account.
+
+---
+
 ## 2026-12-29 (232) — Plan 52 WP1: the drive list and the two ways to make a drive
 
 **CI for entry 231 (`5cc0f9a`, notes only):** run 356 failed one test at first,
