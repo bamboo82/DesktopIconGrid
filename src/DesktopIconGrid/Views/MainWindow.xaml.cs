@@ -184,12 +184,21 @@ public partial class MainWindow : Window
             () => _viewModel.OpenSettingsCommand.Execute(null),
             ShowBar,
             path => ShellHelper.SelectInExplorer(path),
-            folder => ShellHelper.OpenFolder(folder));
+            folder => ShellHelper.OpenFolder(folder))
+        {
+            OpenDrives = letter => OpenDrives?.Invoke(letter),
+        };
         _tray.BalloonClicked += (_, notice) => notices.Act(notice); // where the notice leads (0.12.0 WP1)
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         AppLog.Default.Debug("App", "Tray icon created");
         TrayReady?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Opens the drive mapping window, on a letter's entry when one is given (0.20.0 plan 52 WP3); the app gives it.</summary>
+    public Action<string?>? OpenDrives { get; set; }
+
+    /// <summary>A second after Windows last reported a drive that came or went.</summary>
+    public event EventHandler? DrivesSettled;
 
     /// <summary>Raised once the tray icon exists, so notices can go there instead of message boxes.</summary>
     public event EventHandler? TrayReady;
@@ -810,6 +819,7 @@ public partial class MainWindow : Window
                 _drivesChangedTimer.Stop();
                 AppLog.Default.Debug("Icons", "Drives changed: shortcuts checked again");
                 _viewModel.RecheckMissing();
+                DrivesSettled?.Invoke(this, EventArgs.Empty);
             };
         }
 

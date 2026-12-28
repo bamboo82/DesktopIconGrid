@@ -879,30 +879,7 @@ first line, is cut with `…` at its own size (0.11.0).
   visits, so approvals then last only until the program ends); changing any of these on any PC needs a new approval everywhere. Runs under way are stopped
   when the app ends.
 
-- **Drive mapping** (0.20.0, plan 52) — drive letters for folders and shares. In work: WP1, the list and the calls
-  (Core's `Drives/`, `WindowsDriveMaker` in the app); the icon and its window follow.
-  - **Two kinds, told by the path alone:** a local folder (`D:\Work\CG`) becomes a virtual drive (what `subst` makes), a
-    network path (`\\server\share` or deeper) a network drive. Refused: a relative path, `\\?\` and `\\.\`, `.` and `..`,
-    a device's name (`NUL`, `COM1`…), a quote, a wildcard or a control character, and a folder on the letter itself.
-  - **The list** is this PC's: `drives.json` in the data folder, a block for each PC (so a portable copy does not make one
-    PC's drives on another), at most 64 entries: letter, path, label (at most 32 characters), user name (network only;
-    empty is the Windows sign-in), *connect at start*. Never synced, never imported. What a newer version wrote goes
-    back as it was; a file that is not this app's JSON is kept as `drives.json.corrupt-<date>`; one that cannot be read
-    just now is never written over. It holds no password.
-  - **Made by Windows' own calls**, never by a program with a command line: `DefineDosDevice` for a virtual drive,
-    `WNetAddConnection2` without flags for a network one, so Windows neither keeps the drive for the next sign-in nor asks
-    for or saves a password itself. A drive is made only on a letter with nothing behind it, and removed only when it is
-    the entry's kind to the entry's path. Windows keeps no mark of who made a drive, so another program's drive to the very
-    same place counts as the list's.
-  - Each call runs on a thread of its own with 15 s to answer; one that hangs keeps only its letter busy.
-  - A failure is told in words; Windows' code goes to the log.
-  - The label is written for this Windows user only and taken away with the drive, only while it is still the list's.
-  - **The account memory** (WP2, `IAccountMemory`): the bar's own, by server (`\\server`), since Windows takes one user for
-    each. `accounts.json` in the data folder holds the server, the user name and the password protected by Windows' DPAPI
-    for this Windows user on this PC, under a purpose of its own. Never synced, imported or logged; Windows' credential
-    store is neither read nor written. On another PC or for another Windows user the entry reads as no password, and can
-    still be listed and removed. A listing never has passwords, and none stays in memory between uses. A file that is not
-    this app's JSON is kept as `accounts.json.corrupt-<date>`.
+- **Drive mapping** (0.20.0, plan 52) — drive letters for folders and shares: §2.7.
 
 The item model, handler interface, registry and the bucket are specified in
 [docs/SPECIAL_ICONS.md](docs/SPECIAL_ICONS.md).
@@ -949,6 +926,52 @@ Right-click → *Colour tag ▸* gives any item one of seven colours (red, orang
 grey) or none. It is drawn as a small corner at the top left of the icon, stored as `"colorTag": "red"`,
 and the names table can show only the items with one colour, or those without (§6.1). A tag name this
 version does not know is kept but not drawn.
+
+### 2.7 Drive mapping (0.20.0, plan 52)
+
+A special icon (`drives`, the MapDrive glyph) whose click opens the window 磁碟機對應: this PC's drive letters for folders and
+network shares. The icon syncs like any other and holds no settings, so on another PC it opens that PC's own list.
+
+- **Two kinds, told by the path alone:** a local folder (`D:\Work\CG`) becomes a virtual drive (what `subst` makes), a
+  network path (`\\server\share` or deeper) a network drive. Refused: a relative path, `\\?\` and `\\.\`, `.` and `..`,
+  a device's name (`NUL`, `COM1`…), a quote, a wildcard or a control character, and a folder on the letter itself.
+- **The list** is this PC's: `drives.json` in the data folder, a block for each PC (so a portable copy does not make one
+  PC's drives on another), at most 64 entries: letter, path, label (at most 32 characters), user name (network only;
+  empty is the Windows sign-in), *connect at start*. Never synced, never imported. What a newer version wrote goes
+  back as it was; a file that is not this app's JSON is kept as `drives.json.corrupt-<date>`; one that cannot be read
+  just now is never written over. It holds no password.
+- **Made by Windows' own calls**, never by a program with a command line: `DefineDosDevice` for a virtual drive,
+  `WNetAddConnection2` without flags for a network one, so Windows neither keeps the drive for the next sign-in nor asks
+  for or saves a password itself. A drive is made only on a letter with nothing behind it, and removed only when it is
+  the entry's kind to the entry's path. Windows keeps no mark of who made a drive, so another program's drive to the very
+  same place counts as the list's.
+- Each call runs on a thread of its own with 15 s to answer; one that hangs keeps only its letter busy.
+- A failure is told in words; Windows' code goes to the log.
+- The label is written for this Windows user only and taken away with the drive, only while it is still the list's (its key for a virtual drive is not settled yet: REVIEW_NOTES 234).
+- **The account memory** (WP2, `IAccountMemory`): the bar's own, by server (`\\server`), since Windows takes one user for
+  each. `accounts.json` in the data folder holds the server, the user name and the password protected by Windows' DPAPI
+  for this Windows user on this PC, under a purpose of its own. Never synced, imported or logged; Windows' credential
+  store is neither read nor written. On another PC or for another Windows user the entry reads as no password, and can
+  still be listed and removed. A listing never has passwords, and none stays in memory between uses. A file that is not
+  this app's JSON is kept as `accounts.json.corrupt-<date>`.
+- **The window** (WP3): 440 wide, beside the bar, one at a time. The list (five rows in sight): the letter and label, the
+  path, and *Connected*, *Not connected* or in a few words why not. Virtual and network drives made by other software are listed
+  read only (*Other software*) unless the box hides them. Under it the fields of the chosen entry or a new one: the drive (free
+  letters from Z down), the label, the path with `…`, and for a network path the user name, the password and *Remember the
+  password*. *Add* and *Save* connect at once; a failure is said in the row and under the fields, and the entry stays. A
+  save that changes the letter, path or user takes the old drive away first. *Remove* asks, and forgets a remembered password
+  when no other entry uses its server. Open files are asked about before a drive is forced.
+- **The password box is never filled back:** a remembered one is an empty box with the hint *Remembered*. Unticking the box
+  and saving forgets it. One the server refused is not kept. *Remembered accounts…* lists servers and user names, each
+  removable, never a password.
+- **The program's start** makes the list's drives one after another after the bar shows (a box, on). One that fails gives a
+  notice with its letter and why (a box, on); a click opens the window on it. A user without a remembered password is not tried.
+- **The icon:** its tooltip has a line for each of the first six drives; its dot shows while every drive is there; its menu has
+  *Connect all*, *Disconnect all* (never by force) and the window.
+- The bar's grey tiles of a letter are looked at again as soon as its drive is made or removed. The drives stay when the
+  program ends; Windows drops them at sign-out.
+- **Not in this version:** drives for programs run as administrator (a drive is seen by programs of the bar's own elevation
+  only; plan 53), remembering through Windows' store, a mapping without a letter.
 
 ## 3. Grid interactions
 

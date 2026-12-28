@@ -766,6 +766,70 @@ public sealed class DialogFitTests(WpfThread wpf)
     [InlineData("zh-Hant", 1.5)]
     [InlineData("zh-Hans", 1.0)]
     [InlineData("zh-Hans", 1.5)]
+    public void The_drive_mapping_window_and_its_accounts_fit(string language, double scale)
+    {
+        // 0.20.0 plan 52 WP3: 440 wide; five rows in sight; every text and button whole with the account's fields shown.
+        wpf.Invoke(() =>
+        {
+            var before = System.Threading.Thread.CurrentThread.CurrentUICulture;
+            System.Threading.Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            Services.UiFonts.Configure(null, null, scale);
+            using var scene = new DriveScene();
+            DriveMappingWindow? window = null;
+            RememberedAccountsWindow? accounts = null;
+            try
+            {
+                Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Share('Y', "CG@10.66.1.168"), DriveScene.Folder('X'), DriveScene.Folder('W'), DriveScene.Folder('V'), DriveScene.Folder('U'), DriveScene.Folder('T')] }));
+                scene.Accounts.Remember(@"\\10.66.1.168", "admin", "p");
+                scene.Accounts.Remember(@"\\a-server-with-a-rather-long-name.example.internal", @"EXAMPLE\a-user-with-a-long-name-too", "p");
+                window = new DriveMappingWindow(scene.Drives);
+                window.Show();
+                window.Select('Y');
+                window.ViewModel.User = "";
+                DriveScene.Settle(scene.Drives.RefreshAsync());
+                Settle(window);
+
+                var what = $"{language} at {scale:P0}";
+                Assert.InRange(window.ActualWidth, (440 * scale) - 0.5, (440 * scale) + 0.5);
+                Assert.True(window.WindowsUserHint.IsVisible && window.RememberBox.IsVisible && window.StatusText.Visibility == Visibility.Collapsed);
+                FitsAcross(window.Body, what);
+                var rows = Visuals(window.DriveRows).OfType<ListBoxItem>().ToList();
+                var bottom = window.DriveRows.ActualHeight;
+                Assert.Equal(5, rows.Count(row => row.TranslatePoint(new Point(0, row.ActualHeight), window.DriveRows).Y <= bottom + 0.5));
+                foreach (var state in Visuals(window.DriveRows).OfType<TextBlock>().Where(text => text.Name == "RowState"))
+                {
+                    Assert.True(state.ActualWidth >= WholeWidth(state) - 1, $"{what}: \"{state.Text}\" is cut");
+                }
+
+                Assert.True(window.RemoveButton.TranslatePoint(new Point(window.RemoveButton.ActualWidth, 0), window.ConnectButton).X <= 0.5, $"{what}: the buttons overlap");
+
+                accounts = new RememberedAccountsWindow(scene.Accounts);
+                accounts.Show();
+                Settle(accounts);
+                FitsAcross(accounts.Body, what);
+                Assert.Equal(2, Visuals(accounts.AccountRows).OfType<Button>().Count(button => button.IsVisible));
+                foreach (var button in Visuals(accounts.AccountRows).OfType<Button>())
+                {
+                    Assert.True(button.TranslatePoint(new Point(button.ActualWidth, 0), accounts.Body).X <= accounts.Body.ViewportWidth + 0.5, $"{what}: 移除 is cut");
+                }
+            }
+            finally
+            {
+                accounts?.Close();
+                window?.Close();
+                Services.UiFonts.Configure(null);
+                System.Threading.Thread.CurrentThread.CurrentUICulture = before;
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData("en-US", 1.0)]
+    [InlineData("en-US", 1.5)]
+    [InlineData("zh-Hant", 1.0)]
+    [InlineData("zh-Hant", 1.5)]
+    [InlineData("zh-Hans", 1.0)]
+    [InlineData("zh-Hans", 1.5)]
     public void The_Transfers_window_fits_its_rows_and_each_cross_is_in_sight(string language, double scale)
     {
         // 0.20.0 plan 45 WP3: 360 wide at 100 %; a long name and a long line cut with "…", never past the window or under ✕.

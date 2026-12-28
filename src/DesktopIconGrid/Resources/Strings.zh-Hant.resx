@@ -3538,4 +3538,139 @@ SHA-256：{3}
   <data name="Neighbors_NotReceiving" xml:space="preserve">
     <value>那部電腦目前不接收檔案。請在那部電腦按一下工具列上出現的通知，或勾選功能表的「接收來自我其他電腦的檔案」。</value>
   </data>
+  <data name="Special_Drives_Name" xml:space="preserve">
+    <value>磁碟機對應</value>
+  </data>
+  <data name="Special_Drives_Desc" xml:space="preserve">
+    <value>在這台電腦上為資料夾和網路共用指定磁碟機代號</value>
+  </data>
+  <data name="Drives_Connected" xml:space="preserve">
+    <value>已連線</value>
+  </data>
+  <data name="Drives_NotConnected" xml:space="preserve">
+    <value>未連線</value>
+  </data>
+  <data name="Drives_Working" xml:space="preserve">
+    <value>處理中…</value>
+  </data>
+  <data name="Drives_OtherSoftware" xml:space="preserve">
+    <value>其他軟體</value>
+  </data>
+  <data name="Drives_List" xml:space="preserve">
+    <value>磁碟機</value>
+  </data>
+  <data name="Drives_Drive" xml:space="preserve">
+    <value>磁碟機</value>
+  </data>
+  <data name="Drives_Label" xml:space="preserve">
+    <value>標籤</value>
+  </data>
+  <data name="Drives_Path" xml:space="preserve">
+    <value>路徑</value>
+  </data>
+  <data name="Drives_Browse" xml:space="preserve">
+    <value>選擇資料夾</value>
+  </data>
+  <data name="Drives_User" xml:space="preserve">
+    <value>使用者名稱</value>
+  </data>
+  <data name="Drives_Password" xml:space="preserve">
+    <value>密碼</value>
+  </data>
+  <data name="Drives_Remember" xml:space="preserve">
+    <value>記住密碼</value>
+  </data>
+  <data name="Drives_Remembered" xml:space="preserve">
+    <value>已記住</value>
+  </data>
+  <data name="Drives_AsWindowsUser" xml:space="preserve">
+    <value>以目前的 Windows 帳戶連線。</value>
+  </data>
+  <data name="Drives_Add" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="Drives_Connect" xml:space="preserve">
+    <value>連線</value>
+  </data>
+  <data name="Drives_Disconnect" xml:space="preserve">
+    <value>中斷連線</value>
+  </data>
+  <data name="Drives_CreateAtStart" xml:space="preserve">
+    <value>程式啟動時建立這些磁碟機</value>
+  </data>
+  <data name="Drives_NotifyFailures" xml:space="preserve">
+    <value>連線失敗時在工具列顯示通知</value>
+  </data>
+  <data name="Drives_HideOthers" xml:space="preserve">
+    <value>隱藏其他軟體建立的磁碟機</value>
+  </data>
+  <data name="Drives_Accounts" xml:space="preserve">
+    <value>已記住的帳號…</value>
+  </data>
+  <data name="Drives_AccountsTitle" xml:space="preserve">
+    <value>已記住的帳號</value>
+  </data>
+  <data name="Drives_NoAccounts" xml:space="preserve">
+    <value>沒有記住的帳號。</value>
+  </data>
+  <data name="Drives_RemoveAccountOf" xml:space="preserve">
+    <value>忘記 {0} 的帳號</value>
+  </data>
+  <data name="Drives_ConnectAll" xml:space="preserve">
+    <value>全部連線</value>
+  </data>
+  <data name="Drives_DisconnectAll" xml:space="preserve">
+    <value>全部中斷連線</value>
+  </data>
+  <data name="Drives_Open" xml:space="preserve">
+    <value>磁碟機對應…</value>
+  </data>
+  <data name="Drives_RemoveQuestion" xml:space="preserve">
+    <value>要從清單移除 {0} 並中斷連線嗎？</value>
+  </data>
+  <data name="Drives_ForceQuestion" xml:space="preserve">
+    <value>{0} 上有開啟中的檔案。仍要中斷連線嗎？尚未儲存的內容可能會遺失。</value>
+  </data>
+  <data name="Drives_NotSaved" xml:space="preserve">
+    <value>無法儲存清單；詳細資料在記錄中。</value>
+  </data>
+  <data name="Drives_PasswordNotKept" xml:space="preserve">
+    <value>無法記住密碼；詳細資料在記錄中。</value>
+  </data>
+  <data name="Drives_FailedNotice" xml:space="preserve">
+    <value>{0} 未連線。{1}</value>
+  </data>
+  <data name="Drives_StillConnected" xml:space="preserve">
+    <value>{0} 仍在連線中。{1}</value>
+  </data>
+  <data name="Drives_Short_NotFound" xml:space="preserve">
+    <value>找不到</value>
+  </data>
+  <data name="Drives_Short_WrongAccount" xml:space="preserve">
+    <value>帳號或密碼錯誤</value>
+  </data>
+  <data name="Drives_Short_Denied" xml:space="preserve">
+    <value>存取被拒</value>
+  </data>
+  <data name="Drives_Short_LetterTaken" xml:space="preserve">
+    <value>代號使用中</value>
+  </data>
+  <data name="Drives_Short_OtherAccount" xml:space="preserve">
+    <value>已用其他帳號</value>
+  </data>
+  <data name="Drives_Short_NoNetwork" xml:space="preserve">
+    <value>沒有網路</value>
+  </data>
+  <data name="Drives_Short_NoFolder" xml:space="preserve">
+    <value>找不到資料夾</value>
+  </data>
+  <data name="Drives_Short_NoAnswer" xml:space="preserve">
+    <value>沒有回應</value>
+  </data>
+  <data name="Drives_Short_PasswordNeeded" xml:space="preserve">
+    <value>需要密碼</value>
+  </data>
+  <data name="Drives_Short_Other" xml:space="preserve">
+    <value>失敗</value>
+  </data>
 </root>

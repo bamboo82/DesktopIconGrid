@@ -27,6 +27,9 @@ public enum NoticeTarget
 
     /// <summary>The bar, shown as a click on the tray icon shows it.</summary>
     Bar,
+
+    /// <summary>The drive mapping window with the entry of the letter in <see cref="Notice.Path"/> chosen (0.20.0 plan 52).</summary>
+    Drives,
 }
 
 /// <summary>

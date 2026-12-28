@@ -204,6 +204,8 @@ public class TextIconTests
         Assert.Null(BuiltInTextIcons.SendToDevice.Background);
         Assert.Equal(BuiltInTextIcons.SendToDevice, BuiltInTextIcons.For(SpecialIconKinds.SendToDevice));
         Assert.Equal(BuiltInTextIcons.Voice, BuiltInTextIcons.For(SpecialIconKinds.Voice));
+        Assert.Equal(BuiltInTextIcons.Drives, BuiltInTextIcons.For(SpecialIconKinds.Drives)); // 0.20.0 plan 52
+        Assert.Equal(("drives", 0xE8CE, true), (SpecialIconKinds.Drives, BuiltInTextIcons.Drives.Text[0], BuiltInTextIcons.Drives.Fit));
         Assert.Null(BuiltInTextIcons.For(SpecialIconKinds.Clock));
 
         var outbox = new TextIcon("\U0001F4E4", "Segoe UI Emoji", 22); // a new Send to PC icon of 0.11.0

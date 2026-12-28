@@ -2499,6 +2499,28 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         }
     }
 
+    /// <summary>The Drive mapping icons' dot and tooltip follow the drives (0.20.0 plan 52 WP3).</summary>
+    public void RefreshDriveIcons()
+    {
+        foreach (var icon in Model.SpecialIconsOf(SpecialIconKinds.Drives))
+        {
+            if (_viewModels.TryGetValue(icon.Id, out var viewModel))
+            {
+                viewModel.RefreshFromModel();
+            }
+        }
+    }
+
+    /// <summary>
+    /// A drive of the list was made or removed (its root, <c>Y:\</c>): what was found of it is forgotten, and the shown tiles
+    /// are checked again at once, so those on it are grey, or not, without waiting (0.20.0 plan 52 WP1).
+    /// </summary>
+    public void DriveChanged(string root)
+    {
+        _roots.Forget(root);
+        RecheckMissing();
+    }
+
     public void FollowNeighbors(IReadOnlyList<NeighborCard> cards)
     {
         ArgumentNullException.ThrowIfNull(cards);

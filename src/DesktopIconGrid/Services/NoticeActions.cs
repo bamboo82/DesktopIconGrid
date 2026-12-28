@@ -9,6 +9,9 @@ namespace DesktopIconGrid.Services;
 /// </summary>
 public sealed class NoticeActions(Action openLog, Action openSync, Action openSettings, Action showBar, Action<string> selectFile, Action<string> openFolder)
 {
+    /// <summary>Opens the drive mapping window on a letter (0.20.0 plan 52 WP3).</summary>
+    internal Action<string?> OpenDrives { get; init; } = _ => { };
+
     internal Func<string, bool> FileExists { get; init; } = File.Exists;
 
     internal Func<string, bool> DirectoryExists { get; init; } = Directory.Exists;
@@ -41,6 +44,9 @@ public sealed class NoticeActions(Action openLog, Action openSync, Action openSe
                 break;
             case NoticeTarget.Bar:
                 showBar();
+                break;
+            case NoticeTarget.Drives:
+                OpenDrives(notice.Path);
                 break;
         }
     }

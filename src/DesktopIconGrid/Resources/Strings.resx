@@ -3538,4 +3538,139 @@ The place was not changed; what was copied stays there.</value>
   <data name="Neighbors_NotReceiving" xml:space="preserve">
     <value>That PC is not receiving files now. On that PC click the notice on its bar, or tick “Receive files from my other PCs” in the menu.</value>
   </data>
+  <data name="Special_Drives_Name" xml:space="preserve">
+    <value>Drive mapping</value>
+  </data>
+  <data name="Special_Drives_Desc" xml:space="preserve">
+    <value>Gives folders and network shares a drive letter on this PC</value>
+  </data>
+  <data name="Drives_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Drives_NotConnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="Drives_Working" xml:space="preserve">
+    <value>Working…</value>
+  </data>
+  <data name="Drives_OtherSoftware" xml:space="preserve">
+    <value>Other software</value>
+  </data>
+  <data name="Drives_List" xml:space="preserve">
+    <value>Drives</value>
+  </data>
+  <data name="Drives_Drive" xml:space="preserve">
+    <value>Drive</value>
+  </data>
+  <data name="Drives_Label" xml:space="preserve">
+    <value>Label</value>
+  </data>
+  <data name="Drives_Path" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="Drives_Browse" xml:space="preserve">
+    <value>Choose a folder</value>
+  </data>
+  <data name="Drives_User" xml:space="preserve">
+    <value>User name</value>
+  </data>
+  <data name="Drives_Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Drives_Remember" xml:space="preserve">
+    <value>Remember the password</value>
+  </data>
+  <data name="Drives_Remembered" xml:space="preserve">
+    <value>Remembered</value>
+  </data>
+  <data name="Drives_AsWindowsUser" xml:space="preserve">
+    <value>Connects as the current Windows account.</value>
+  </data>
+  <data name="Drives_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Drives_Connect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Drives_Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Drives_CreateAtStart" xml:space="preserve">
+    <value>Create these drives when the program starts</value>
+  </data>
+  <data name="Drives_NotifyFailures" xml:space="preserve">
+    <value>Show a notice on the bar when a drive fails</value>
+  </data>
+  <data name="Drives_HideOthers" xml:space="preserve">
+    <value>Hide drives created with other software</value>
+  </data>
+  <data name="Drives_Accounts" xml:space="preserve">
+    <value>Remembered accounts…</value>
+  </data>
+  <data name="Drives_AccountsTitle" xml:space="preserve">
+    <value>Remembered accounts</value>
+  </data>
+  <data name="Drives_NoAccounts" xml:space="preserve">
+    <value>No account is remembered.</value>
+  </data>
+  <data name="Drives_RemoveAccountOf" xml:space="preserve">
+    <value>Forget the account for {0}</value>
+  </data>
+  <data name="Drives_ConnectAll" xml:space="preserve">
+    <value>Connect all</value>
+  </data>
+  <data name="Drives_DisconnectAll" xml:space="preserve">
+    <value>Disconnect all</value>
+  </data>
+  <data name="Drives_Open" xml:space="preserve">
+    <value>Drive mapping…</value>
+  </data>
+  <data name="Drives_RemoveQuestion" xml:space="preserve">
+    <value>Remove {0} from the list and disconnect it?</value>
+  </data>
+  <data name="Drives_ForceQuestion" xml:space="preserve">
+    <value>Files on {0} are open. Disconnect it anyway? What is not saved may be lost.</value>
+  </data>
+  <data name="Drives_NotSaved" xml:space="preserve">
+    <value>The list could not be saved; the log has the details.</value>
+  </data>
+  <data name="Drives_PasswordNotKept" xml:space="preserve">
+    <value>The password could not be remembered; the log has the details.</value>
+  </data>
+  <data name="Drives_FailedNotice" xml:space="preserve">
+    <value>{0} is not connected. {1}</value>
+  </data>
+  <data name="Drives_StillConnected" xml:space="preserve">
+    <value>{0} is still connected. {1}</value>
+  </data>
+  <data name="Drives_Short_NotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="Drives_Short_WrongAccount" xml:space="preserve">
+    <value>Wrong account</value>
+  </data>
+  <data name="Drives_Short_Denied" xml:space="preserve">
+    <value>Access denied</value>
+  </data>
+  <data name="Drives_Short_LetterTaken" xml:space="preserve">
+    <value>Letter in use</value>
+  </data>
+  <data name="Drives_Short_OtherAccount" xml:space="preserve">
+    <value>Another user</value>
+  </data>
+  <data name="Drives_Short_NoNetwork" xml:space="preserve">
+    <value>No network</value>
+  </data>
+  <data name="Drives_Short_NoFolder" xml:space="preserve">
+    <value>No folder</value>
+  </data>
+  <data name="Drives_Short_NoAnswer" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="Drives_Short_PasswordNeeded" xml:space="preserve">
+    <value>Password needed</value>
+  </data>
+  <data name="Drives_Short_Other" xml:space="preserve">
+    <value>Failed</value>
+  </data>
 </root>

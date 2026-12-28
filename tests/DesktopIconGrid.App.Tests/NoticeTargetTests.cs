@@ -25,6 +25,7 @@ public class NoticeTargetTests
         {
             FileExists = fileExists ?? (_ => false),
             DirectoryExists = directoryExists ?? (_ => false),
+            OpenDrives = letter => done.Add($"drives {letter}"),
         };
         return (actions, done);
     }
@@ -59,6 +60,10 @@ public class NoticeTargetTests
         var (gone, nothing) = Actions();
         gone.Act(received);
         Assert.Empty(nothing);
+
+        var (drives, shown) = Actions();
+        drives.Act(new Notice("Drives", "Y: is not connected", NoticeKind.Warning, NoticeTarget.Drives, "Y")); // 0.20.0 plan 52 WP3
+        Assert.Equal(["drives Y"], shown);
 
         var (none, quiet) = Actions();
         none.Act(Notice.Information("Sent", "3 files on the way"));

@@ -26,6 +26,9 @@ public static class BuiltInTextIcons
     /// </summary>
     public static TextIcon PcName { get; } = SymbolCatalog.Icon(SymbolCatalog.Find("\uE977")!);
 
+    /// <summary>Drive mapping: MapDrive (E8CE, 0.20.0 plan 52), drawn as a symbol though the picker's table does not have it.</summary>
+    public static TextIcon Drives { get; } = new("\uE8CE", SymbolCatalog.FontFamily, SymbolCatalog.FontSize, Fit: true);
+
     /// <summary>What 0.10.0 and 0.11.0 stored for a new Send to PC icon: the outbox emoji at 22.</summary>
     private static readonly TextIcon OlderSendToDevice = new("\U0001F4E4", "Segoe UI Emoji", 22);
 
@@ -38,6 +41,7 @@ public static class BuiltInTextIcons
         SpecialIconKinds.SendToDevice => SendToDevice,
         SpecialIconKinds.Voice => Voice,
         SpecialIconKinds.Computer => Computer,
+        SpecialIconKinds.Drives => Drives,
         _ => null,
     };
 

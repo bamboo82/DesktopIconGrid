@@ -45,6 +45,34 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         }
     }
 
+    private DriveMappingWindow? _drivesWindow;
+
+    /// <summary>
+    /// The drive mapping window (0.20.0 plan 52 WP3), one at a time: asked for again it comes forward, with the entry of
+    /// <paramref name="letter"/> chosen when one is given.
+    /// </summary>
+    public void ShowDrives(DriveService drives, string? letter = null)
+    {
+        if (_drivesWindow is not { IsLoaded: true })
+        {
+            _drivesWindow = new DriveMappingWindow(drives) { Owner = Application.Current?.MainWindow is { IsLoaded: true } main ? main : null };
+            if (_drivesWindow.Owner is null)
+            {
+                _drivesWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen; // the bar waits in the tray
+            }
+
+            _drivesWindow.Closed += (_, _) => _drivesWindow = null;
+            _drivesWindow.Show();
+        }
+
+        if (letter is { Length: 1 })
+        {
+            _drivesWindow.Select(letter[0]);
+        }
+
+        _drivesWindow.Activate();
+    }
+
     public void ShowAppLog()
     {
         if (_logWindow is { IsLoaded: true })

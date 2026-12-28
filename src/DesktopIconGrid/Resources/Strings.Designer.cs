@@ -2049,6 +2049,393 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remembered accounts….
+        /// </summary>
+        public static string Drives_Accounts {
+            get {
+                return ResourceManager.GetString("Drives_Accounts", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remembered accounts.
+        /// </summary>
+        public static string Drives_AccountsTitle {
+            get {
+                return ResourceManager.GetString("Drives_AccountsTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add.
+        /// </summary>
+        public static string Drives_Add {
+            get {
+                return ResourceManager.GetString("Drives_Add", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Connects as the current Windows account..
+        /// </summary>
+        public static string Drives_AsWindowsUser {
+            get {
+                return ResourceManager.GetString("Drives_AsWindowsUser", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose a folder.
+        /// </summary>
+        public static string Drives_Browse {
+            get {
+                return ResourceManager.GetString("Drives_Browse", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Connect.
+        /// </summary>
+        public static string Drives_Connect {
+            get {
+                return ResourceManager.GetString("Drives_Connect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Connect all.
+        /// </summary>
+        public static string Drives_ConnectAll {
+            get {
+                return ResourceManager.GetString("Drives_ConnectAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Connected.
+        /// </summary>
+        public static string Drives_Connected {
+            get {
+                return ResourceManager.GetString("Drives_Connected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Create these drives when the program starts.
+        /// </summary>
+        public static string Drives_CreateAtStart {
+            get {
+                return ResourceManager.GetString("Drives_CreateAtStart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Disconnect.
+        /// </summary>
+        public static string Drives_Disconnect {
+            get {
+                return ResourceManager.GetString("Drives_Disconnect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Disconnect all.
+        /// </summary>
+        public static string Drives_DisconnectAll {
+            get {
+                return ResourceManager.GetString("Drives_DisconnectAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Drive.
+        /// </summary>
+        public static string Drives_Drive {
+            get {
+                return ResourceManager.GetString("Drives_Drive", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is not connected. {1}.
+        /// </summary>
+        public static string Drives_FailedNotice {
+            get {
+                return ResourceManager.GetString("Drives_FailedNotice", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Files on {0} are open. Disconnect it anyway? What is not saved may be lost..
+        /// </summary>
+        public static string Drives_ForceQuestion {
+            get {
+                return ResourceManager.GetString("Drives_ForceQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hide drives created with other software.
+        /// </summary>
+        public static string Drives_HideOthers {
+            get {
+                return ResourceManager.GetString("Drives_HideOthers", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Label.
+        /// </summary>
+        public static string Drives_Label {
+            get {
+                return ResourceManager.GetString("Drives_Label", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Drives.
+        /// </summary>
+        public static string Drives_List {
+            get {
+                return ResourceManager.GetString("Drives_List", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No account is remembered..
+        /// </summary>
+        public static string Drives_NoAccounts {
+            get {
+                return ResourceManager.GetString("Drives_NoAccounts", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not connected.
+        /// </summary>
+        public static string Drives_NotConnected {
+            get {
+                return ResourceManager.GetString("Drives_NotConnected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The list could not be saved; the log has the details..
+        /// </summary>
+        public static string Drives_NotSaved {
+            get {
+                return ResourceManager.GetString("Drives_NotSaved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show a notice on the bar when a drive fails.
+        /// </summary>
+        public static string Drives_NotifyFailures {
+            get {
+                return ResourceManager.GetString("Drives_NotifyFailures", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Drive mapping….
+        /// </summary>
+        public static string Drives_Open {
+            get {
+                return ResourceManager.GetString("Drives_Open", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Other software.
+        /// </summary>
+        public static string Drives_OtherSoftware {
+            get {
+                return ResourceManager.GetString("Drives_OtherSoftware", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Password.
+        /// </summary>
+        public static string Drives_Password {
+            get {
+                return ResourceManager.GetString("Drives_Password", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The password could not be remembered; the log has the details..
+        /// </summary>
+        public static string Drives_PasswordNotKept {
+            get {
+                return ResourceManager.GetString("Drives_PasswordNotKept", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Path.
+        /// </summary>
+        public static string Drives_Path {
+            get {
+                return ResourceManager.GetString("Drives_Path", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remember the password.
+        /// </summary>
+        public static string Drives_Remember {
+            get {
+                return ResourceManager.GetString("Drives_Remember", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remembered.
+        /// </summary>
+        public static string Drives_Remembered {
+            get {
+                return ResourceManager.GetString("Drives_Remembered", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Forget the account for {0}.
+        /// </summary>
+        public static string Drives_RemoveAccountOf {
+            get {
+                return ResourceManager.GetString("Drives_RemoveAccountOf", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove {0} from the list and disconnect it?.
+        /// </summary>
+        public static string Drives_RemoveQuestion {
+            get {
+                return ResourceManager.GetString("Drives_RemoveQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Access denied.
+        /// </summary>
+        public static string Drives_Short_Denied {
+            get {
+                return ResourceManager.GetString("Drives_Short_Denied", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Letter in use.
+        /// </summary>
+        public static string Drives_Short_LetterTaken {
+            get {
+                return ResourceManager.GetString("Drives_Short_LetterTaken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No answer.
+        /// </summary>
+        public static string Drives_Short_NoAnswer {
+            get {
+                return ResourceManager.GetString("Drives_Short_NoAnswer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No folder.
+        /// </summary>
+        public static string Drives_Short_NoFolder {
+            get {
+                return ResourceManager.GetString("Drives_Short_NoFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No network.
+        /// </summary>
+        public static string Drives_Short_NoNetwork {
+            get {
+                return ResourceManager.GetString("Drives_Short_NoNetwork", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not found.
+        /// </summary>
+        public static string Drives_Short_NotFound {
+            get {
+                return ResourceManager.GetString("Drives_Short_NotFound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Failed.
+        /// </summary>
+        public static string Drives_Short_Other {
+            get {
+                return ResourceManager.GetString("Drives_Short_Other", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Another user.
+        /// </summary>
+        public static string Drives_Short_OtherAccount {
+            get {
+                return ResourceManager.GetString("Drives_Short_OtherAccount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Password needed.
+        /// </summary>
+        public static string Drives_Short_PasswordNeeded {
+            get {
+                return ResourceManager.GetString("Drives_Short_PasswordNeeded", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Wrong account.
+        /// </summary>
+        public static string Drives_Short_WrongAccount {
+            get {
+                return ResourceManager.GetString("Drives_Short_WrongAccount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is still connected. {1}.
+        /// </summary>
+        public static string Drives_StillConnected {
+            get {
+                return ResourceManager.GetString("Drives_StillConnected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to User name.
+        /// </summary>
+        public static string Drives_User {
+            get {
+                return ResourceManager.GetString("Drives_User", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Working….
+        /// </summary>
+        public static string Drives_Working {
+            get {
+                return ResourceManager.GetString("Drives_Working", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to From: {0} [rest of string was truncated]";.
         /// </summary>
         public static string FontInstall_Details {
@@ -8147,6 +8534,24 @@ namespace DesktopIconGrid.Resources {
         public static string Special_Computer_Name {
             get {
                 return ResourceManager.GetString("Special_Computer_Name", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Gives folders and network shares a drive letter on this PC.
+        /// </summary>
+        public static string Special_Drives_Desc {
+            get {
+                return ResourceManager.GetString("Special_Drives_Desc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Drive mapping.
+        /// </summary>
+        public static string Special_Drives_Name {
+            get {
+                return ResourceManager.GetString("Special_Drives_Name", resourceCulture);
             }
         }
 

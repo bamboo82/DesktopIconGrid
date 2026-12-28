@@ -44,6 +44,9 @@ public static class SpecialIconKinds
     /// This PC's name as a tile (0.19.0 plan 48): every PC draws its own name, so one synced bar tells which PC it is on.
     /// </summary>
     public const string PcName = "pc-name";
+
+    /// <summary>This PC's drive letters for folders and shares (0.20.0 plan 52); the icon holds no settings.</summary>
+    public const string Drives = "drives";
 }
 
 /// <summary>How a gauge icon draws its percentage.</summary>

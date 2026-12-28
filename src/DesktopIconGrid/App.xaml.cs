@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using DesktopIconGrid.Core.Commands;
+using DesktopIconGrid.Core.Drives;
 using DesktopIconGrid.Core.Launching;
 using DesktopIconGrid.Core.SpecialIcons;
 using DesktopIconGrid.Core;
@@ -279,6 +280,15 @@ public partial class App : Application
             }
         }
 
+        // 0.20.0 plan 52: this PC's drive letters for folders and shares, its own list and its own memory of accounts.
+        var drives = new DriveService(
+            new DriveMappings(Path.Combine(AppPaths.DataDirectory, DriveMappings.FileName)),
+            new DriveDesk(new WindowsDriveMaker()),
+            new ProtectedAccountMemory(Path.Combine(AppPaths.DataDirectory, ProtectedAccountMemory.FileName), new DpapiSecretProtector(DpapiSecretProtector.Accounts)),
+            dialogs.Show,
+            Dispatcher);
+        drives.Load();
+
         var specialIcons = new SpecialIconRegistry([
             new CpuUsageHandler(_monitor, owner),
             new DiskUsageHandler(_monitor, owner),
@@ -293,6 +303,7 @@ public partial class App : Application
             new ClockTileHandler(dialogs.Show, owner, Dispatcher), // a timer's phases are notices that show the bar
             pcNames, // after the clock in the menu (0.19.0 plan 48)
             new CommandTileHandler(trust, owner, Dispatcher),
+            new DriveMappingHandler(drives, () => dialogs.ShowDrives(drives)), // 0.20.0 plan 52
             new VoiceHandler(() => (MainWindow as MainWindow)?.ListenForVoice(), () => (MainWindow as MainWindow)?.VoiceLanguageInUse),
             new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner, pcSends, dialogs.ShowConnectionLog), // added from the Neighbors map only (0.18.0 plan 42 WP3)
         ]);
@@ -368,6 +379,8 @@ public partial class App : Application
         _neighbors.CardsChanged += (_, _) => viewModel.RefreshPcIcons(); // a Send to PC icon's line needs its PC's card (0.20.0 plan 45 WP2)
         pcSends.Changed += (_, _) => viewModel.RefreshPcIcons(); // "sending … 42 %" in the tooltip (0.19.0 plan 44 WP4)
         _neighbors.OnlineChanged += (_, _) => viewModel.RefreshPcIcons(); // the dot and the tooltip's line (WP6)
+        drives.Changed += (_, _) => viewModel.RefreshDriveIcons();
+        drives.RootChanged += (_, root) => viewModel.DriveChanged(root); // the grey tiles of the letter follow at once
         _ = Task.Run(() => DriveCache.Purge(cacheDirectory, TimeSpan.FromDays(1)));
 
         // A portable copy never adds a Run entry by itself on the PCs it visits: only when the option is turned on there.
@@ -458,7 +471,8 @@ public partial class App : Application
             syncService.Settings.DirectConnect,
             syncService.Settings.StunServer,
             syncService.Settings.ShowTransfers);
-        var window = new MainWindow(viewModel) { Inbox = _inbox };
+        var window = new MainWindow(viewModel) { Inbox = _inbox, OpenDrives = letter => dialogs.ShowDrives(drives, letter) };
+        window.DrivesSettled += (_, _) => _ = drives.RefreshAsync(); // one made or removed by other software
         MainWindow = window;
         SessionEnding += (_, _) => window.EndSession(); // sign-out or shutdown: what waits is written first (review 28 U1)
         window.TrayReady += (_, _) =>
@@ -485,6 +499,7 @@ public partial class App : Application
             window.Show();
         }
 
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _ = drives.StartAsync()); // after the bar shows
         ListenForShowRequests(window);
         _inbox.Start();
         _neighbors.Start();

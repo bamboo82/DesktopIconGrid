@@ -1,0 +1,440 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using DesktopIconGrid.Core.Drives;
+using DesktopIconGrid.Core.Models;
+using DesktopIconGrid.Core.Sync;
+using DesktopIconGrid.Resources;
+using DesktopIconGrid.Services;
+using DesktopIconGrid.SpecialIcons;
+using DesktopIconGrid.Views;
+
+namespace DesktopIconGrid.App.Tests;
+
+/// <summary>A drive list in a temporary folder over a pretended Windows, for the drive mapping window's tests (made on the WPF thread).</summary>
+internal sealed class DriveScene : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("dig-drives-").FullName;
+
+    public DriveScene()
+    {
+        Accounts = new ProtectedAccountMemory(Path.Combine(_folder, ProtectedAccountMemory.FileName), new Reversed());
+        Drives = new DriveService(new DriveMappings(Path.Combine(_folder, DriveMappings.FileName), () => "pc"), new DriveDesk(Maker), Accounts, Notices.Add, Dispatcher.CurrentDispatcher);
+        Drives.Load();
+    }
+
+    public PretendWindows Maker { get; } = new();
+
+    public ProtectedAccountMemory Accounts { get; }
+
+    public List<Notice> Notices { get; } = [];
+
+    public DriveService Drives { get; }
+
+    public string ListText => File.ReadAllText(Path.Combine(_folder, DriveMappings.FileName));
+
+    public static DriveMapping Share(char letter, string label = "") => DriveMapping.Make(letter, @"\\10.66.1.168\d$\CG", label, "admin")!;
+
+    public static DriveMapping Folder(char letter) => DriveMapping.Make(letter, @"D:\Work\" + letter)!;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    /// <summary>Runs the WPF thread until <paramref name="task"/> ended, at most 10 s, and lets its last changes through.</summary>
+    public static void Settle(Task task)
+    {
+        var frame = new DispatcherFrame();
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(10))).ContinueWith(_ => dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () => frame.Continue = false), TaskScheduler.Default);
+        Dispatcher.PushFrame(frame);
+        Assert.True(task.IsCompleted, "not done in 10 s");
+        task.GetAwaiter().GetResult();
+    }
+
+    internal sealed class PretendWindows : IDriveMaker
+    {
+        private readonly object _lock = new();
+
+        public Dictionary<char, DriveLook> Letters { get; } = new() { ['C'] = new(DriveOwner.Disk) };
+
+        /// <summary>Windows' code for a letter's next making; 0 when not said.</summary>
+        public Dictionary<char, int> Codes { get; } = [];
+
+        public List<(char Letter, string? User, string? Password)> Made { get; } = [];
+
+        public List<(char Letter, bool Force)> Removed { get; } = [];
+
+        public bool FilesOpen { get; set; }
+
+        public DriveLook Look(char letter)
+        {
+            lock (_lock)
+            {
+                return Letters.GetValueOrDefault(letter);
+            }
+        }
+
+        public int Make(DriveMapping mapping, string? user, string? password)
+        {
+            lock (_lock)
+            {
+                Made.Add((mapping.Letter, user, password));
+                if (Codes.GetValueOrDefault(mapping.Letter) is not 0 and var code)
+                {
+                    return code;
+                }
+
+                Letters[mapping.Letter] = new(mapping.Kind == DriveKind.Network ? DriveOwner.Network : DriveOwner.Subst, mapping.Path);
+                return 0;
+            }
+        }
+
+        public int Remove(DriveMapping mapping, bool force)
+        {
+            lock (_lock)
+            {
+                Removed.Add((mapping.Letter, force));
+                if (FilesOpen && !force)
+                {
+                    return 2401;
+                }
+
+                Letters.Remove(mapping.Letter);
+                return 0;
+            }
+        }
+
+        public void Label(DriveMapping mapping, string label)
+        {
+        }
+    }
+
+    private sealed class Reversed : ISecretProtector
+    {
+        public string Protect(string secret) => new(secret.Reverse().ToArray());
+
+        public string? Unprotect(string protectedValue) => new(protectedValue.Reverse().ToArray());
+    }
+}
+
+/// <summary>0.20.0 plan 52 WP3: the drive mapping window, the icon and the program's start.</summary>
+[Collection(WpfWindowsCollection.Name)]
+public sealed class DriveMappingWindowTests(WpfThread wpf)
+{
+    private const string Share = @"\\10.66.1.168\d$\CG";
+
+    private void Shown(Action<DriveScene, DriveMappingWindow, List<string>> test, bool answer = true, Action<DriveScene>? first = null)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            using var scene = new DriveScene();
+            first?.Invoke(scene);
+            var asked = new List<string>();
+            var window = new DriveMappingWindow(scene.Drives, (_, question) =>
+            {
+                asked.Add(question);
+                return answer;
+            });
+            try
+            {
+                window.Show();
+                DriveScene.Settle(scene.Drives.RefreshAsync());
+                test(scene, window, asked);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void A_folder_and_a_share_are_added_each_with_its_own_fields_and_the_password_is_kept_only_when_ticked()
+    {
+        Shown((scene, window, _) =>
+        {
+            var model = window.ViewModel;
+            Assert.Equal('Z', model.Letter); // the first free one from the end
+            Assert.DoesNotContain('C', model.Letters);
+            Assert.False(model.CanAdd || model.CanSave || model.CanRemove || model.CanConnect);
+
+            model.Letter = 'X';
+            model.Label = "Work";
+            model.Path = @"D:\Work";
+            Assert.False(window.UserBox.IsVisible || window.PasswordBox.IsVisible || window.RememberBox.IsVisible || window.WindowsUserHint.IsVisible);
+            Assert.True(model.CanAdd);
+            DriveScene.Settle(model.AddAsync());
+            Assert.Equal(("X: (Work)", @"D:\Work", "\uE8B7", Strings.Drives_Connected), (model.Rows[0].Title, model.Rows[0].Path, model.Rows[0].Glyph, model.Rows[0].State));
+            Assert.Equal((model.Rows[0], (char?)'X', false, true), (model.Selected, model.Letter, model.CanAdd, model.CanSave));
+            Assert.Equal(Strings.Drives_Disconnect, model.ConnectText);
+
+            model.Selected = null; // a new one
+            model.Letter = 'Y';
+            model.Path = Share;
+            window.UpdateLayout();
+            Assert.True(window.UserBox.IsVisible && window.PasswordBox.IsVisible && window.RememberBox.IsVisible && window.WindowsUserHint.IsVisible);
+            Assert.False(window.PasswordBox.IsEnabled); // the Windows sign-in takes none
+            model.User = "admin";
+            window.UpdateLayout();
+            Assert.False(window.WindowsUserHint.IsVisible);
+            window.PasswordBox.Password = "not kept";
+            DriveScene.Settle(model.AddAsync());
+            Assert.Equal(('Y', "admin", "not kept"), scene.Maker.Made[^1]);
+            Assert.Equal("\uE8CE", model.Rows[1].Glyph);
+            Assert.Empty(scene.Accounts.List());
+            Assert.Equal(string.Empty, window.PasswordBox.Password);
+
+            window.PasswordBox.Password = "kept";
+            model.Remember = true;
+            DriveScene.Settle(model.SaveAsync());
+            Assert.Equal("kept", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
+            Assert.DoesNotContain("kept", scene.ListText, StringComparison.Ordinal);
+
+            // Chosen again: the box is empty with its hint; typing takes the hint away.
+            model.Selected = model.Rows[0];
+            Assert.Equal(string.Empty, model.RememberedHint);
+            model.Selected = model.Rows[1];
+            Assert.Equal((string.Empty, Strings.Drives_Remembered, true), (window.PasswordBox.Password, window.RememberedHint.Text, model.Remember));
+            window.PasswordBox.Password = "x";
+            Assert.Equal(string.Empty, window.RememberedHint.Text);
+            window.PasswordBox.Password = string.Empty;
+
+            model.Remember = false;
+            DriveScene.Settle(model.SaveAsync());
+            Assert.Empty(scene.Accounts.List());
+        });
+    }
+
+    [Fact]
+    public void A_failure_stays_in_the_list_with_its_words_in_the_row_and_under_the_fields()
+    {
+        Shown((scene, window, _) =>
+        {
+            var model = window.ViewModel;
+            scene.Maker.Codes['Y'] = 1326;
+            model.Letter = 'Y';
+            model.Path = Share;
+            model.User = "admin";
+            DriveScene.Settle(model.AddAsync()); // no password: not tried
+            Assert.Empty(scene.Maker.Made);
+            Assert.Equal((Strings.Drives_Short_PasswordNeeded, true), (model.Rows[0].State, model.Rows[0].HasFailed));
+            Assert.True(window.StatusText.IsVisible);
+
+            window.PasswordBox.Password = "wrong";
+            model.Remember = true;
+            DriveScene.Settle(model.ConnectOrDisconnectAsync());
+            Assert.Equal(new DriveResult(DriveFailure.WrongAccount).Words, model.Status);
+            Assert.Equal(Strings.Drives_Short_WrongAccount, model.Rows[0].State);
+            Assert.Equal("wrong", window.PasswordBox.Password); // to be corrected
+            Assert.Empty(scene.Accounts.List()); // a password the server refused is not kept
+            Assert.Single(scene.Drives.List.Mappings);
+
+            scene.Maker.Codes.Clear();
+            window.PasswordBox.Password = "right";
+            DriveScene.Settle(model.ConnectOrDisconnectAsync());
+            Assert.Equal((Strings.Drives_Connected, string.Empty), (model.Rows[0].State, model.Status));
+            Assert.Equal("right", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Removing_asks_and_forgets_the_password_of_a_server_no_other_entry_uses(bool answer)
+    {
+        Shown(
+            (scene, window, asked) =>
+            {
+                var model = window.ViewModel;
+                DriveScene.Settle(scene.Drives.ConnectAllAsync());
+                model.Select('Y');
+                DriveScene.Settle(model.RemoveAsync());
+                Assert.Equal([string.Format(Strings.Drives_RemoveQuestion, "Y:")], asked);
+                if (!answer)
+                {
+                    Assert.Equal(2, model.Rows.Count);
+                    Assert.Empty(scene.Maker.Removed);
+                    return;
+                }
+
+                Assert.Equal('W', Assert.Single(model.Rows).Letter);
+                Assert.Equal([('Y', false)], scene.Maker.Removed);
+                Assert.Equal((null, string.Empty, string.Empty), (model.Selected, model.Path, model.User));
+                Assert.Single(scene.Accounts.List()); // W: uses it
+
+                model.Select('W');
+                DriveScene.Settle(model.RemoveAsync());
+                Assert.Empty(scene.Accounts.List());
+            },
+            answer,
+            scene =>
+            {
+                Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Share('Y'), DriveScene.Share('W')] }));
+                Assert.True(scene.Accounts.Remember(@"\\10.66.1.168", "admin", "p"));
+            });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_changed_letter_takes_the_old_drive_away_and_open_files_are_asked_about(bool answer)
+    {
+        Shown(
+            (scene, window, asked) =>
+            {
+                var model = window.ViewModel;
+                DriveScene.Settle(scene.Drives.ConnectAllAsync());
+                scene.Maker.FilesOpen = true;
+                model.Select('X');
+                model.Letter = 'P';
+                Assert.True(model.CanAdd && model.CanSave);
+                DriveScene.Settle(model.SaveAsync());
+
+                Assert.Equal([string.Format(Strings.Drives_ForceQuestion, "X:")], asked);
+                Assert.Equal(answer ? 'P' : 'X', Assert.Single(scene.Drives.List.Mappings).Letter);
+                Assert.Equal(answer ? [('X', false), ('X', true)] : new[] { ('X', false) }, scene.Maker.Removed);
+                Assert.Equal(answer, scene.Maker.Letters.ContainsKey('P'));
+                Assert.Equal(answer ? string.Empty : new DriveResult(DriveFailure.FilesOpen).Words, model.Status);
+                Assert.Equal('P', model.Letter); // what was typed stays
+            },
+            answer,
+            scene => Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Folder('X')] })));
+    }
+
+    [Fact]
+    public void Drives_of_other_software_are_listed_read_only_unless_hidden_and_the_boxes_are_kept()
+    {
+        Shown(
+            (scene, window, _) =>
+            {
+                var model = window.ViewModel;
+                Assert.Equal([(false, 'X'), (true, 'M'), (true, 'N')], model.Rows.Select(row => (row.IsOther, row.Letter)));
+                Assert.Equal((@"\\nas\music", Strings.Drives_OtherSoftware), (model.Rows[2].Path, model.Rows[2].State));
+                Assert.DoesNotContain('M', model.Letters);
+                window.DriveRows.SelectedItem = model.Rows[1];
+                Assert.Null(model.Selected);
+
+                Assert.Equal((true, true, false), (window.CreateAtStartBox.IsChecked!.Value, window.NotifyFailuresBox.IsChecked!.Value, window.HideOthersBox.IsChecked!.Value));
+                window.HideOthersBox.IsChecked = true;
+                Assert.Single(model.Rows);
+                window.CreateAtStartBox.IsChecked = false;
+                window.NotifyFailuresBox.IsChecked = false;
+                Assert.Equal((false, false, true), (scene.Drives.List.CreateAtStart, scene.Drives.List.NotifyFailures, scene.Drives.List.HideOthers));
+            },
+            first: scene =>
+            {
+                scene.Maker.Letters['M'] = new(DriveOwner.Subst, @"D:\Mine");
+                scene.Maker.Letters['N'] = new(DriveOwner.Network, @"\\nas\music");
+                Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Folder('X')] }));
+            });
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void The_programs_start_makes_the_drives_and_each_failure_gives_one_notice(bool create, bool notify)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            using var scene = new DriveScene();
+            scene.Maker.Codes['W'] = 3;
+            Assert.True(scene.Drives.Update(_ => new DriveList([DriveScene.Folder('X'), DriveScene.Folder('W'), DriveScene.Share('Y')], create, notify)));
+            DriveScene.Settle(scene.Drives.StartAsync());
+
+            Assert.Equal(create ? ['X', 'W'] : Array.Empty<char>(), scene.Maker.Made.Select(made => made.Letter)); // Y: needs a password: not tried
+            Assert.Equal(create, scene.Maker.Letters.ContainsKey('X'));
+            Assert.Equal(create && notify ? 2 : 0, scene.Notices.Count);
+            if (create && notify)
+            {
+                Assert.Equal(new[] { "W", "Y" }, scene.Notices.Select(notice => notice.Path));
+                Assert.All(scene.Notices, notice => Assert.Equal((NoticeKind.Warning, NoticeTarget.Drives), (notice.Kind, notice.Target)));
+                Assert.Contains(new DriveResult(DriveFailure.PasswordNeeded).Words, scene.Notices[1].Message, StringComparison.Ordinal);
+            }
+        });
+    }
+
+    [Fact]
+    public void The_icon_tells_six_drives_and_has_its_dot_only_while_all_are_there()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            using var scene = new DriveScene();
+            var opened = 0;
+            ISpecialIconHandler handler = new DriveMappingHandler(scene.Drives, () => opened++);
+            var item = handler.CreateItem();
+            Assert.Null(handler.GetToolTip(item));
+            Assert.False(handler.IsOnline(item) || handler.AcceptsFileDrops(item) || handler.HasTextLook);
+            Assert.True(handler.ShowProperties(item, isNew: true));
+
+            Assert.True(scene.Drives.Update(list => list with { Mappings = "TUVWXYZ".Select(DriveScene.Folder).ToList() }));
+            scene.Maker.Codes['U'] = 3;
+            DriveScene.Settle(scene.Drives.ConnectAllAsync());
+            var lines = handler.GetToolTip(item)!.Split(Environment.NewLine);
+            Assert.Equal(7, lines.Length);
+            Assert.Equal(($"T: {Strings.Drives_Connected}", $"U: {Strings.Drives_NotConnected}", "…"), (lines[0], lines[1], lines[6]));
+            Assert.False(handler.IsOnline(item));
+            Assert.Single(scene.Notices);
+
+            scene.Maker.Codes.Clear();
+            DriveScene.Settle(scene.Drives.ConnectAllAsync());
+            Assert.True(handler.IsOnline(item));
+            Assert.Equal([false, true, true], handler.GetActions(item).Select(action => action.IsEnabled));
+
+            scene.Maker.FilesOpen = true;
+            DriveScene.Settle(scene.Drives.DisconnectAllAsync());
+            Assert.All(scene.Maker.Removed, removed => Assert.False(removed.Force)); // never by force
+            Assert.Equal(8, scene.Notices.Count);
+            Assert.True(handler.IsOnline(item));
+
+            handler.Activate(item, ActivationModifiers.None);
+            Assert.Equal(1, opened);
+        });
+    }
+
+    [Fact]
+    public void The_accounts_window_lists_no_password_and_forgets_one()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            using var scene = new DriveScene();
+            scene.Accounts.Remember(@"\\nas", "admin", "hidden");
+            var window = new RememberedAccountsWindow(scene.Accounts);
+            try
+            {
+                window.Show();
+                Assert.Equal(new RememberedAccountRow(@"\\nas", "admin"), Assert.Single(window.AccountRows.Items.Cast<object>()));
+                Assert.False(window.NoneText.IsVisible);
+                scene.Accounts.Forget(@"\\nas");
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            var empty = new RememberedAccountsWindow(scene.Accounts);
+            empty.Show();
+            Assert.True(empty.NoneText.IsVisible);
+            empty.Close();
+        });
+    }
+}

@@ -9,6 +9,57 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (234) — Plan 52 WP3: the window, the icon and the program's start
+
+**CI for entry 232 (`e1cf61f`):** run 357 green, App 924/924, Core 1838/1838. The real virtual drive was made, read through
+and removed there.
+
+### Entry 232's label key for a virtual drive does not work
+
+The CI test printed what the shell calls that drive: `Windows (Z:)`, the name of the disk under it, not the label I had
+written to `Applications\Explorer.exe\Drives\Z\DefaultLabel`. So my answer to your question 1 was wrong for virtual drives.
+This commit's test tries four per-user keys on a real drive, each alone and read by a new process, and prints the names. I
+take the one that works in the next entry, or say that none does. In this window the label shows in any case.
+
+### What is in this commit
+
+`DriveService` (the list at work: states, the start, connect all), `DriveMappingHandler` (the icon),
+`DriveMappingWindow` with its view model, `RememberedAccountsWindow`, a notice target `Drives`, and the wiring in `App`:
+`DriveDesk.Changed` leads to `RootLooks.Forget` and a check of the shown tiles.
+
+**Where I chose, or differ from the plan:**
+- **Short words in the row.** The sentences do not fit beside a path at 440, so the row has 2 to 4 words (需要密碼) and the
+  sentence is under the fields.
+- **A refused password is not remembered** although the box is ticked, and it stays in the box to be corrected. With no
+  answer from the server it is remembered as typed.
+- **連線 with a typed password** remembers it too when the box is ticked. Only a save forgets.
+- **An account is one per server**, so unticking the box on one entry forgets it for the server's other entries.
+- **全部連線 and 全部中斷連線** give their notices whatever box (b) says, since the user asked just then. The second never
+  forces; the notice opens the window, which asks.
+- **A new entry:** Ctrl+click the chosen row to empty the fields, or change the chosen one's letter and press 新增. There is
+  no "new" button; say if you want one.
+- **`connectAtStart` per entry** is kept in the file as WP1 has it, but the window has only the box for all, as planned.
+- **The glyph** (E8CE) is not in the symbol table, which I left as it is.
+- **Drives stay when the program ends.** The plan does not say.
+
+### Your question 2: what such a tool usually has
+
+A *new* button, "open in Explorer" on a row, a drive's own *connect at start*, and trying again when the network comes back
+(a laptop that wakes before its Wi-Fi: at start such a drive fails once and stays so until the user connects it). The last
+seems worth having. None is built.
+
+### Tests
+
+**App (`DriveMappingWindowTests`, CI, over a pretended Windows):** a folder and a share added with their own fields; the password
+kept only when ticked, never in `drives.json`, never back in the box; a failure in the row and under the fields; removing with
+its question and what is forgotten; a changed letter with open files, both answers; other software's rows and the boxes; the
+start with a good and a failing drive and its notices; the tooltip, dot and menu; the accounts window. `DialogFitTests`: both
+windows in three languages at 100 % and 150 %.
+
+**Not tested:** what entry 232 lists, the window seen by anyone, the folder picker, a screen reader, a click on a real balloon.
+
+---
+
 ## 2026-12-29 (233) — Plan 52 WP2: the account memory
 
 ### What is in this commit

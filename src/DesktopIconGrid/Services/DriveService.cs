@@ -1,0 +1,239 @@
+using System.Windows.Threading;
+using DesktopIconGrid.Core.Drives;
+using DesktopIconGrid.Core.Models;
+using DesktopIconGrid.Resources;
+
+namespace DesktopIconGrid.Services;
+
+/// <summary>How a mapping stands, for its row, its line in the icon's tooltip and the icon's dot.</summary>
+public readonly record struct DriveStanding(string Text, bool IsConnected, bool HasFailed);
+
+/// <summary>
+/// The drive list at work (0.20.0 plan 52 WP3): what the window, the icon and the program's start share. Used on the
+/// bar's thread; the calls themselves run on <see cref="DriveDesk"/>'s. It keeps how each letter's last try ended and
+/// what is behind every letter, and says when either changed.
+/// </summary>
+public sealed class DriveService
+{
+    private readonly DriveMappings _mappings;
+    private readonly DriveDesk _desk;
+    private readonly Action<Notice> _notify;
+    private readonly Dictionary<char, DriveResult> _failures = [];
+    private readonly HashSet<char> _working = [];
+    private Task _looking = Task.CompletedTask;
+    private bool _lookAgain;
+
+    public DriveService(DriveMappings mappings, DriveDesk desk, IAccountMemory accounts, Action<Notice> notify, Dispatcher dispatcher)
+    {
+        ArgumentNullException.ThrowIfNull(desk);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
+        _desk = desk;
+        Accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
+        _notify = notify ?? throw new ArgumentNullException(nameof(notify));
+        desk.Changed += (_, root) => dispatcher.InvokeAsync(() =>
+        {
+            RootChanged?.Invoke(this, root);
+            _ = RefreshAsync(); // also a call that ended after its time
+        });
+    }
+
+    public IAccountMemory Accounts { get; }
+
+    public DriveList List => _mappings.Current;
+
+    /// <summary>What is behind each letter as last seen; none before the first look.</summary>
+    public IReadOnlyDictionary<char, DriveLook> Looks { get; private set; } = new Dictionary<char, DriveLook>();
+
+    /// <summary>The list, a state or what is behind a letter changed.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>A drive was made or removed: its root (<c>Y:\</c>), for the tiles under it.</summary>
+    public event EventHandler<string>? RootChanged;
+
+    public void Load() => _mappings.Load();
+
+    /// <summary>Changes this PC's list and writes it; false when it could not be written.</summary>
+    public bool Update(Func<DriveList, DriveList> change)
+    {
+        var written = _mappings.Update(change);
+        Changed?.Invoke(this, EventArgs.Empty);
+        return written;
+    }
+
+    public bool IsConnected(DriveMapping mapping) => StateOf(mapping) == DriveStateKind.Connected;
+
+    /// <summary>Every mapping's drive is there, and there is at least one.</summary>
+    public bool AllConnected => List.Mappings.Count > 0 && List.Mappings.All(IsConnected);
+
+    public DriveStanding Standing(DriveMapping mapping)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        if (_working.Contains(mapping.Letter))
+        {
+            return new(Strings.Drives_Working, false, false);
+        }
+
+        return StateOf(mapping) switch
+        {
+            DriveStateKind.Connected => new(Strings.Drives_Connected, true, false),
+            DriveStateKind.Taken => new(Strings.Drives_Short_LetterTaken, false, true),
+            _ when _failures.TryGetValue(mapping.Letter, out var failure) => new(ShortWords(failure.Failure), false, true),
+            _ => new(Strings.Drives_NotConnected, false, false),
+        };
+    }
+
+    /// <summary>The remembered password for the mapping's server, when it is remembered for the mapping's user.</summary>
+    public string? RememberedPassword(string? path, string? user) =>
+        !string.IsNullOrWhiteSpace(user) && DrivePaths.ServerOf(path) is { } server && Accounts.Find(server) is { } account
+        && string.Equals(account.User, user.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? account.Password
+            : null;
+
+    /// <summary>Makes the mapping's drive, with <paramref name="password"/> or the remembered one. Without either, a named user is not tried.</summary>
+    public async Task<DriveResult> ConnectAsync(DriveMapping mapping, string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        if (mapping.Kind == DriveKind.Network && mapping.User.Length > 0 && !IsConnected(mapping))
+        {
+            password ??= RememberedPassword(mapping.Path, mapping.User);
+            if (password is null)
+            {
+                return Ended(mapping, new DriveResult(DriveFailure.PasswordNeeded));
+            }
+        }
+
+        var result = await WorkAsync(mapping, () => _desk.ConnectAsync(mapping, password));
+        return Ended(mapping, result);
+    }
+
+    /// <summary>Removes the mapping's drive. How it ended is the caller's to say: the drive is still there when it failed.</summary>
+    public async Task<DriveResult> DisconnectAsync(DriveMapping mapping, bool force = false)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        _failures.Remove(mapping.Letter);
+        return await WorkAsync(mapping, () => _desk.DisconnectAsync(mapping, force));
+    }
+
+    /// <summary>At the program's start (the window's first box), one after another; what fails gives a notice (its second).</summary>
+    public async Task StartAsync()
+    {
+        await RefreshAsync();
+        if (!List.CreateAtStart)
+        {
+            return;
+        }
+
+        foreach (var mapping in List.Mappings.Where(mapping => mapping.ConnectAtStart).ToList())
+        {
+            var result = await ConnectAsync(mapping);
+            if (!result.Ok && List.NotifyFailures)
+            {
+                _notify(FailedNotice(mapping, result));
+            }
+        }
+    }
+
+    /// <summary>The icon's 全部連線: what fails says so whatever the boxes, since the user asked just now.</summary>
+    public async Task ConnectAllAsync()
+    {
+        foreach (var mapping in List.Mappings.ToList())
+        {
+            var result = await ConnectAsync(mapping);
+            if (!result.Ok)
+            {
+                _notify(FailedNotice(mapping, result));
+            }
+        }
+    }
+
+    /// <summary>The icon's 全部中斷連線: never by force; a drive with open files stays, and its notice leads to the window, which asks.</summary>
+    public async Task DisconnectAllAsync()
+    {
+        foreach (var mapping in List.Mappings.Where(IsConnected).ToList())
+        {
+            var result = await DisconnectAsync(mapping);
+            if (!result.Ok)
+            {
+                _notify(FailedNotice(mapping, result, Strings.Drives_StillConnected));
+            }
+        }
+    }
+
+    /// <summary>Looks at every letter again; asked for while a look runs, once more after it.</summary>
+    public Task RefreshAsync()
+    {
+        if (!_looking.IsCompleted)
+        {
+            _lookAgain = true;
+            return _looking;
+        }
+
+        return _looking = LookAsync();
+    }
+
+    private async Task LookAsync()
+    {
+        do
+        {
+            _lookAgain = false;
+            if (await _desk.LookAsync() is { } looks)
+            {
+                Looks = looks;
+            }
+        }
+        while (_lookAgain);
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal static Notice FailedNotice(DriveMapping mapping, DriveResult result, string? words = null) =>
+        new(Strings.Special_Drives_Name, string.Format(words ?? Strings.Drives_FailedNotice, mapping.Drive, result.Words), NoticeKind.Warning, NoticeTarget.Drives, mapping.Letter.ToString());
+
+    private static string ShortWords(DriveFailure failure) => failure switch
+    {
+        DriveFailure.NotFound => Strings.Drives_Short_NotFound,
+        DriveFailure.WrongAccount => Strings.Drives_Short_WrongAccount,
+        DriveFailure.Denied => Strings.Drives_Short_Denied,
+        DriveFailure.LetterTaken => Strings.Drives_Short_LetterTaken,
+        DriveFailure.OtherAccount => Strings.Drives_Short_OtherAccount,
+        DriveFailure.NoNetwork => Strings.Drives_Short_NoNetwork,
+        DriveFailure.NoFolder => Strings.Drives_Short_NoFolder,
+        DriveFailure.NoAnswer => Strings.Drives_Short_NoAnswer,
+        DriveFailure.PasswordNeeded => Strings.Drives_Short_PasswordNeeded,
+        _ => Strings.Drives_Short_Other,
+    };
+
+    private DriveStateKind StateOf(DriveMapping mapping) => DriveState.Of(mapping, Looks.GetValueOrDefault(mapping.Letter)).Kind;
+
+    private DriveResult Ended(DriveMapping mapping, DriveResult result)
+    {
+        if (result.Ok)
+        {
+            _failures.Remove(mapping.Letter);
+        }
+        else
+        {
+            _failures[mapping.Letter] = result;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return result;
+    }
+
+    private async Task<DriveResult> WorkAsync(DriveMapping mapping, Func<Task<DriveResult>> call)
+    {
+        _working.Add(mapping.Letter);
+        Changed?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            return await call();
+        }
+        finally
+        {
+            await RefreshAsync(); // what is there now, before the word "working" goes
+            _working.Remove(mapping.Letter);
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+}
