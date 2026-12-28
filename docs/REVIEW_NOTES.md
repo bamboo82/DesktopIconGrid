@@ -164,6 +164,11 @@ and the click may come from the window at the pointer or by voice, with the bar 
 **App (CI):** `MissingReachTests`: the offer, nothing done before its click, then connected and started, or failed with its notice
 and not started; a tile that is gone. `NoticeTargetTests`: the two new targets.
 
+**Run 360 (`7bc36d7`)** passed all of this (App 944/945, Core 1845/1845) but was red for `PeerLinkTests.Two_links_open…`: the
+timeout of runs 341 and 356 for the third time, again as the run's first real link, with 279 other tests during its 20 s. So I
+made the test-only change entry 232 proposed: `PeerLinkTests` is in the non-parallel collection of the other real-link tests. Its
+waits and checks are unchanged. That the crowd is the cause is likely, not proven; if it comes again, the cause is another.
+
 **Not tested:** a click on a real balloon; Windows set to *Do not disturb*, where no balloon shows.
 
 ---

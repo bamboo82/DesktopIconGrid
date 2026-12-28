@@ -8,8 +8,10 @@ namespace DesktopIconGrid.App.Tests;
 /// <summary>
 /// 0.19.0 plan 44 WP1: two links in one process over this machine's own address, the offer and answer handed across as
 /// the sync place would hand them. Who the other PC is rests on the engine refusing a certificate that does not match the
-/// fingerprint in the SDP, so that is shown both ways here.
+/// fingerprint in the SDP, so that is shown both ways here. After the parallel tests, as the other tests with real links:
+/// beside them, in the run's first seconds, the first link sometimes did not open within its 20 s (runs 341, 356, 360).
 /// </summary>
+[Collection(WpfWindowsCollection.Name)]
 public sealed partial class PeerLinkTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(20);
