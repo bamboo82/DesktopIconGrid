@@ -55,6 +55,10 @@ folders over the direct connection; a small window of what goes and comes.
   Windows user on this PC, not in Windows' credential store. A click on a tile that is grey because its drive is not
   connected offers to connect it and then starts the tile.
 
+- The mapped drives can also be made for programs run as administrator, which Windows gives drive letters of their own (plan 53). A box
+  in the drive mapping window, off by default. Turning it on asks for an administrator's consent once, puts a small program in
+  Program Files and registers a task in Task Scheduler; clearing it removes all of it. It needs an administrator's account.
+
 ### Changed
 
 - When a file sent directly is refused because that PC does not receive files, the notice says to click the notice on

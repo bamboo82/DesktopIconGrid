@@ -49,17 +49,22 @@
                 <TextBlock x:Name="RowTitle" Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="RowPath" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <TextBlock x:Name="RowState" Grid.Column="2" Text="{Binding State}" VerticalAlignment="Center" Margin="10,0,0,0">
-                <TextBlock.Style>
-                  <Style TargetType="TextBlock">
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding HasFailed}" Value="True">
-                        <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </TextBlock.Style>
-              </TextBlock>
+              <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0,0,0">
+                <TextBlock x:Name="RowState" Text="{Binding State}" HorizontalAlignment="Right">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasFailed}" Value="True">
+                          <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <!-- Plan 53: only where programs run as administrator have it otherwise -->
+                <TextBlock x:Name="RowElevated" Text="{Binding ElevatedState}" HorizontalAlignment="Right"
+                           Visibility="{Binding HasElevatedState, Converter={StaticResource BoolToVisibility}}" />
+              </StackPanel>
             </Grid>
             <DataTemplate.Triggers>
               <!-- 新增磁碟機… (review 72 F1): one line, not an entry's bold -->
@@ -150,6 +155,19 @@
       <CheckBox x:Name="CreateAtStartBox" Margin="0,0,0,6" IsChecked="{Binding CreateAtStart}" Content="{x:Static r:Strings.Drives_CreateAtStart}" ContentTemplate="{StaticResource WrappingLabel}" />
       <CheckBox x:Name="NotifyFailuresBox" Margin="0,0,0,6" IsChecked="{Binding NotifyFailures}" Content="{x:Static r:Strings.Drives_NotifyFailures}" ContentTemplate="{StaticResource WrappingLabel}" />
       <CheckBox x:Name="HideOthersBox" Margin="0,0,0,10" IsChecked="{Binding HideOthers}" Content="{x:Static r:Strings.Drives_HideOthers}" ContentTemplate="{StaticResource WrappingLabel}" />
+
+      <!-- 0.20.0 plan 53: the box shows the registered task; a click changes it only after Windows' own question -->
+      <StackPanel x:Name="ElevatedPart" Margin="0,-4,0,10" Visibility="{Binding HasElevated, Converter={StaticResource BoolToVisibility}}">
+        <CheckBox x:Name="ElevatedBox" Margin="0,0,0,6" IsChecked="{Binding Elevated}" IsEnabled="{Binding CanChangeElevated}"
+                  Content="{x:Static r:Strings.Drives_Elevated}" ContentTemplate="{StaticResource WrappingLabel}"
+                  AutomationProperties.HelpText="{x:Static r:Strings.Drives_Elevated_Hint}" />
+        <TextBlock x:Name="ElevatedHint" Style="{StaticResource DialogHint}" Margin="20,-2,0,0" Text="{x:Static r:Strings.Drives_Elevated_Hint}" />
+        <TextBlock x:Name="ElevatedNote" Style="{StaticResource DialogHint}" Margin="20,4,0,0" Text="{Binding ElevatedNote}" AutomationProperties.LiveSetting="Polite"
+                   Visibility="{Binding HasElevatedNote, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock x:Name="ElevatedOld" TextWrapping="Wrap" Margin="20,4,0,0" Visibility="{Binding CanUpdateElevated, Converter={StaticResource BoolToVisibility}}">
+          <Hyperlink x:Name="ElevatedUpdate" Click="ElevatedUpdate_Click"><Run Text="{Binding ElevatedNote, Mode=OneWay}" /></Hyperlink>
+        </TextBlock>
+      </StackPanel>
 
       <TextBlock>
         <Hyperlink x:Name="AccountsLink" Click="Accounts_Click"><Run Text="{x:Static r:Strings.Drives_Accounts}" /></Hyperlink>

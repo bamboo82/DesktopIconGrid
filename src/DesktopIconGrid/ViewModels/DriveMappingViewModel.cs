@@ -47,6 +47,11 @@ public sealed class DriveRow(char letter, bool isOther) : ObservableObject
 
     public string State => _standing.Text ?? string.Empty;
 
+    /// <summary>How the drive stands for programs run as administrator, where it differs (plan 53 WP7).</summary>
+    public string ElevatedState { get; private set; } = string.Empty;
+
+    public bool HasElevatedState => ElevatedState.Length > 0;
+
     /// <summary>This PC's own drive, there now: a double-click or Enter opens it (review 72 F3).</summary>
     public bool CanOpen => !IsOther && !IsNew && _standing.IsConnected;
 
@@ -56,15 +61,18 @@ public sealed class DriveRow(char letter, bool isOther) : ObservableObject
     public bool HasFailed => _standing.HasFailed;
 
     /// <summary>For a screen reader: everything the row shows.</summary>
-    public string Spoken => IsNew ? Title : $"{Title}, {Path}, {State}";
+    public string Spoken => IsNew ? Title : $"{Title}, {Path}, {State}" + (HasElevatedState ? $", {ElevatedState}" : string.Empty);
 
-    public void Show(string label, string? path, bool isNetwork, DriveStanding standing)
+    public void Show(string label, string? path, bool isNetwork, DriveStanding standing, string elevated = "")
     {
         Title = label.Length > 0 ? $"{Letter}: ({label})" : $"{Letter}:";
         Path = path ?? string.Empty;
         Glyph = isNetwork ? "\uE8CE" : "\uE8B7";
         _standing = standing;
+        ElevatedState = elevated;
         OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(ElevatedState));
+        OnPropertyChanged(nameof(HasElevatedState));
         OnPropertyChanged(nameof(HasFailed));
         OnPropertyChanged(nameof(Spoken));
         OnPropertyChanged(nameof(CanOpen));
@@ -102,6 +110,11 @@ public sealed class DriveMappingViewModel : ObservableObject
         _confirm = confirm ?? throw new ArgumentNullException(nameof(confirm));
         _selected = _new;
         _drives.Changed += OnDrivesChanged;
+        if (_drives.ForAdministrators is { } administrators)
+        {
+            administrators.Changed += OnAdministratorsChanged;
+        }
+
         Reload();
         LoadFields();
     }
@@ -284,7 +297,35 @@ public sealed class DriveMappingViewModel : ObservableObject
     /// <summary>The chosen entry as the list has it.</summary>
     private DriveMapping? Entry => _selected.IsNew ? null : _drives.List.Find(_selected.Letter);
 
-    public void Close() => _drives.Changed -= OnDrivesChanged;
+    /// <summary>The fourth box is offered at all (plan 53).</summary>
+    public bool HasElevated => _drives.ForAdministrators is not null;
+
+    /// <summary>The fourth box: what the registered task says, not what was last wished. Windows asks before it changes.</summary>
+    public bool Elevated
+    {
+        get => _drives.ForAdministrators?.IsOn == true;
+        set => _ = SetElevatedAsync(value);
+    }
+
+    public bool CanChangeElevated => _drives.ForAdministrators?.CanChange == true;
+
+    public string ElevatedNote => _drives.ForAdministrators?.Note ?? string.Empty;
+
+    /// <summary>The note is a link that registers this version, or plain text, or nothing.</summary>
+    public bool CanUpdateElevated => _drives.ForAdministrators?.CanUpdate == true;
+
+    public bool HasElevatedNote => ElevatedNote.Length > 0 && !CanUpdateElevated;
+
+    public Task SetElevatedAsync(bool on) => _drives.ForAdministrators?.SetAsync(on) ?? Task.CompletedTask;
+
+    public void Close()
+    {
+        _drives.Changed -= OnDrivesChanged;
+        if (_drives.ForAdministrators is { } administrators)
+        {
+            administrators.Changed -= OnAdministratorsChanged;
+        }
+    }
 
     /// <summary>Chooses the entry of <paramref name="letter"/> (a notice's click).</summary>
     public void Select(char letter) => Selected = RowOf(char.ToUpperInvariant(letter)) ?? Selected;
@@ -488,6 +529,16 @@ public sealed class DriveMappingViewModel : ObservableObject
         OnPropertyChanged(nameof(HideOthers));
     }
 
+    private void OnAdministratorsChanged(object? sender, EventArgs e)
+    {
+        Reload();
+        OnPropertyChanged(nameof(Elevated));
+        OnPropertyChanged(nameof(CanChangeElevated));
+        OnPropertyChanged(nameof(ElevatedNote));
+        OnPropertyChanged(nameof(CanUpdateElevated));
+        OnPropertyChanged(nameof(HasElevatedNote));
+    }
+
     private void OnDrivesChanged(object? sender, EventArgs e)
     {
         Reload();
@@ -527,7 +578,7 @@ public sealed class DriveMappingViewModel : ObservableObject
             }
             else if (list.Find(row.Letter) is { } mapping)
             {
-                row.Show(mapping.Label, mapping.Path, mapping.Kind == DriveKind.Network, _drives.Standing(mapping));
+                row.Show(mapping.Label, mapping.Path, mapping.Kind == DriveKind.Network, _drives.Standing(mapping), _drives.ForAdministrators?.Words(mapping) ?? string.Empty);
             }
         }
 

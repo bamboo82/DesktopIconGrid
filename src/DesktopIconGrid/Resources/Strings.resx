@@ -3685,4 +3685,49 @@ The place was not changed; what was copied stays there.</value>
   <data name="Drives_ConnectedNotice" xml:space="preserve">
     <value>Drive {0} is connected.</value>
   </data>
+  <data name="Drives_Elevated" xml:space="preserve">
+    <value>Also create the drives for programs run as administrator</value>
+  </data>
+  <data name="Drives_Elevated_Hint" xml:space="preserve">
+    <value>Needs an administrator's consent once. Puts a copy of the program in Program Files and registers a task in Task Scheduler.</value>
+  </data>
+  <data name="Drives_Elevated_Old" xml:space="preserve">
+    <value>The registered copy is an older version ({0}). Click to update.</value>
+  </data>
+  <data name="Drives_Elevated_Changed" xml:space="preserve">
+    <value>The registered task was changed</value>
+  </data>
+  <data name="Drives_Elevated_NotAdministrator" xml:space="preserve">
+    <value>This Windows account is not an administrator, so drives for administrator programs cannot be created.</value>
+  </data>
+  <data name="Drives_Elevated_BarIs" xml:space="preserve">
+    <value>The bar is running as administrator: normal programs do not see these drives.</value>
+  </data>
+  <data name="Drives_Elevated_NotNeeded" xml:space="preserve">
+    <value>User Account Control is off: programs run as administrator see these drives already.</value>
+  </data>
+  <data name="Drives_Elevated_OwnSignIn" xml:space="preserve">
+    <value>This PC's User Account Control settings give administrator programs a sign-in of their own, so this does not work here.</value>
+  </data>
+  <data name="Drives_Elevated_OtherSession" xml:space="preserve">
+    <value>Windows ran the task in another sign-in, so programs run as administrator do not see these drives. Clear the box to remove it.</value>
+  </data>
+  <data name="Drives_Elevated_NoProgram" xml:space="preserve">
+    <value>{0} is missing beside the program, so this cannot be turned on or off.</value>
+  </data>
+  <data name="Drives_Elevated_NoAnswer" xml:space="preserve">
+    <value>The task did not answer. Programs run as administrator may not have these drives.</value>
+  </data>
+  <data name="Drives_Elevated_NotProtected" xml:space="preserve">
+    <value>Others than administrators could change the copy in Program Files, so nothing was registered.</value>
+  </data>
+  <data name="Drives_Elevated_WrongFolder" xml:space="preserve">
+    <value>The bar's data folder must be yours or in your Windows profile, and its path must not contain %.</value>
+  </data>
+  <data name="Drives_Elevated_Failed" xml:space="preserve">
+    <value>This did not work ({0}).</value>
+  </data>
+  <data name="Drives_Elevated_State" xml:space="preserve">
+    <value>Administrator programs: {0}</value>
+  </data>
 </root>

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using DesktopIconGrid.Core.Drives;
+using DesktopIconGrid.Core.Drives.Elevated;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Core.Sync;
 using DesktopIconGrid.Resources;
@@ -21,6 +22,14 @@ internal sealed class DriveScene : IDisposable
         Accounts = new ProtectedAccountMemory(Path.Combine(_folder, ProtectedAccountMemory.FileName), new Reversed());
         Drives = new DriveService(new DriveMappings(Path.Combine(_folder, DriveMappings.FileName), () => "pc"), new DriveDesk(Maker), Accounts, Notices.Add, Dispatcher.CurrentDispatcher, new DriveRetries(afterChange: TimeSpan.FromMilliseconds(20)));
         Drives.Load();
+    }
+
+    /// <summary>Gives the list the option for programs run as administrator (plan 53), over a pretended helper.</summary>
+    public PretendHelper WithHelper(AdminAccount account = AdminAccount.Administrator, ElevatedTaskKind task = ElevatedTaskKind.None)
+    {
+        var helper = new PretendHelper(this) { Account = account, Task = task };
+        Drives.ForAdministrators = new AdminDrives(Drives, helper, Dispatcher.CurrentDispatcher, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(20));
+        return helper;
     }
 
     public PretendWindows Maker { get; } = new();
@@ -48,6 +57,57 @@ internal sealed class DriveScene : IDisposable
         Dispatcher.PushFrame(frame);
         Assert.True(task.IsCompleted, "not done in 10 s");
         task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>A task that does what the real helper's rules do, over letters of its own.</summary>
+    internal sealed class PretendHelper(DriveScene scene) : IAdminHelper
+    {
+        private ElevatedState _state = ElevatedState.Empty;
+
+        public AdminAccount Account { get; init; }
+
+        public ElevatedTaskKind Task { get; set; }
+
+        public PretendWindows Maker { get; } = new();
+
+        public bool HasProgram { get; init; } = true;
+
+        public bool HasOwnSignIn { get; init; }
+
+        public string? ElevatedSession { get; set; } = "0:2";
+
+        public bool Answers { get; set; } = true;
+
+        public ElevatedExit? Exit { get; set; } = ElevatedExit.Done;
+
+        public int Starts { get; private set; }
+
+        public ElevatedTaskCheck Check() => new(Task, Task == ElevatedTaskKind.None ? null : "0.19.0");
+
+        public bool Start()
+        {
+            Assert.True(Task is ElevatedTaskKind.Current or ElevatedTaskKind.OtherVersion, "a changed task is never started");
+            Starts++;
+            if (Answers)
+            {
+                var list = new DriveMappings(Path.Combine(scene._folder, DriveMappings.FileName), () => "pc").Load();
+                _state = new ElevatedRun(Maker, _ => null, _ => true, _ => { }).Run(list, _state) with { Session = "0:2", Finished = _state.Finished + 1 };
+            }
+
+            return true;
+        }
+
+        public ElevatedState ReadState() => _state;
+
+        public Task<ElevatedExit?> RegisterAsync() => Ended(ElevatedTaskKind.Current);
+
+        public Task<ElevatedExit?> UnregisterAsync() => Ended(ElevatedTaskKind.None);
+
+        private Task<ElevatedExit?> Ended(ElevatedTaskKind then)
+        {
+            Task = Exit == ElevatedExit.Done ? then : Task;
+            return System.Threading.Tasks.Task.FromResult(Exit);
+        }
     }
 
     internal sealed class PretendWindows : IDriveMaker
@@ -392,6 +452,143 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
                 scene.Maker.Letters['M'] = new(DriveOwner.Subst, @"D:\Mine");
                 Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Folder('X')] }));
             });
+    }
+
+    [Fact]
+    public void The_box_for_administrator_programs_shows_the_task_and_the_drives_follow_the_bars()
+    {
+        DriveScene.PretendHelper helper = null!;
+        Shown(
+            (scene, window, _) =>
+            {
+                var administrators = scene.Drives.ForAdministrators!;
+                Wait(() => window.ElevatedBox.IsEnabled);
+                Assert.Equal((false, true, false, false), (window.ElevatedBox.IsChecked!.Value, window.ElevatedHint.IsVisible, window.ElevatedNote.IsVisible, window.ElevatedOld.IsVisible));
+
+                DriveScene.Settle(scene.Drives.ConnectAllAsync()); // off: nothing is started or written down
+                Assert.Equal((0, string.Empty), (helper.Starts, scene.Drives.List.Elevated));
+
+                helper.Exit = null; // no to Windows' question
+                window.ElevatedBox.IsChecked = true;
+                Wait(() => window.ElevatedBox.IsEnabled);
+                Assert.Equal((false, false), (window.ElevatedBox.IsChecked!.Value, window.ElevatedNote.IsVisible));
+
+                helper.Exit = ElevatedExit.WrongUser;
+                window.ElevatedBox.IsChecked = true;
+                Wait(() => window.ElevatedBox.IsEnabled);
+                Assert.Equal((false, Strings.Drives_Elevated_NotAdministrator), (window.ElevatedBox.IsChecked!.Value, window.ElevatedNote.Text));
+
+                helper.Exit = ElevatedExit.Done;
+                window.ElevatedBox.IsChecked = true;
+                Wait(() => helper.Maker.Letters.ContainsKey('X') && window.ViewModel.Rows[1].HasElevatedState);
+                Assert.Equal((true, "XY"), (window.ElevatedBox.IsChecked!.Value, scene.Drives.List.Elevated));
+                Assert.Equal((Strings.Drives_Connected, false), (window.ViewModel.Rows[0].State, window.ViewModel.Rows[0].HasElevatedState)); // the same in both
+                var needed = string.Format(Strings.Drives_Elevated_State, Strings.Drives_Short_PasswordNeeded); // typed in the window, not remembered
+                Assert.Equal((Strings.Drives_Connected, needed), (window.ViewModel.Rows[1].State, window.ViewModel.Rows[1].ElevatedState));
+                Assert.EndsWith(needed, window.ViewModel.Rows[1].Spoken, StringComparison.Ordinal);
+
+                DriveScene.Settle(scene.Drives.DisconnectAsync(scene.Drives.List.Find('X')!)); // it goes there too
+                Wait(() => !helper.Maker.Letters.ContainsKey('X'));
+                Wait(() => scene.Drives.List.Elevated == "Y");
+
+                window.ElevatedBox.IsChecked = false;
+                Wait(() => window.ElevatedBox.IsEnabled && !administrators.IsOn);
+                Assert.Equal((false, string.Empty), (window.ElevatedBox.IsChecked!.Value, scene.Drives.List.Elevated));
+                Assert.All(window.ViewModel.Rows, row => Assert.False(row.HasElevatedState));
+            },
+            first: scene =>
+            {
+                helper = scene.WithHelper();
+                Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Folder('X'), DriveScene.Share('Y')] }));
+                scene.Accounts.Remember(@"\\10.66.1.168", "admin", "p");
+            });
+    }
+
+    [Theory]
+    [InlineData(ElevatedTaskKind.OtherVersion)]
+    [InlineData(ElevatedTaskKind.Changed)]
+    public void An_older_copy_goes_on_working_and_a_changed_task_is_never_started(ElevatedTaskKind task)
+    {
+        DriveScene.PretendHelper helper = null!;
+        Shown(
+            (scene, window, _) =>
+            {
+                var administrators = scene.Drives.ForAdministrators!;
+                DriveScene.Settle(administrators.BeginAsync());
+                DriveScene.Settle(scene.Drives.ConnectAllAsync());
+                Assert.True(window.ElevatedBox.IsChecked!.Value);
+                if (task == ElevatedTaskKind.Changed)
+                {
+                    DriveScene.Settle(Task.Delay(200));
+                    Assert.Equal((0, Strings.Drives_Elevated_Changed, false), (helper.Starts, window.ElevatedNote.Text, window.ElevatedOld.IsVisible));
+                    return;
+                }
+
+                Wait(() => helper.Maker.Letters.ContainsKey('X'));
+                Assert.Equal((string.Format(Strings.Drives_Elevated_Old, "0.19.0"), true, false), (administrators.Note, window.ElevatedOld.IsVisible, window.ElevatedNote.IsVisible));
+                window.ElevatedUpdate.DoClick();
+                Wait(() => !window.ElevatedOld.IsVisible);
+                Assert.Equal((ElevatedTaskKind.Current, string.Empty), (helper.Task, administrators.Note));
+            },
+            first: scene =>
+            {
+                helper = scene.WithHelper(task: task);
+                Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Folder('X')] }));
+            });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_task_in_another_sign_in_or_without_an_answer_is_told(bool answers)
+    {
+        Shown(
+            (scene, window, _) =>
+            {
+                var administrators = scene.Drives.ForAdministrators!;
+                DriveScene.Settle(administrators.BeginAsync());
+                var expected = answers ? Strings.Drives_Elevated_OtherSession : Strings.Drives_Elevated_NoAnswer;
+                Wait(() => administrators.Note == expected && window.ElevatedNote.IsVisible);
+                Assert.True(window.ElevatedBox.IsEnabled); // to turn it off
+            },
+            first: scene =>
+            {
+                var helper = scene.WithHelper(task: ElevatedTaskKind.Current);
+                helper.ElevatedSession = "0:3";
+                helper.Answers = answers;
+            });
+    }
+
+    [Fact]
+    public void Without_an_elevated_half_the_box_is_off_and_says_why()
+    {
+        foreach (var account in new[] { AdminAccount.Standard, AdminAccount.BarIsElevated, AdminAccount.OneSession })
+        {
+            Shown(
+                (scene, window, _) =>
+                {
+                    DriveScene.Settle(scene.Drives.ForAdministrators!.RefreshAsync());
+                    var words = account switch
+                    {
+                        AdminAccount.Standard => Strings.Drives_Elevated_NotAdministrator,
+                        AdminAccount.BarIsElevated => Strings.Drives_Elevated_BarIs,
+                        _ => Strings.Drives_Elevated_NotNeeded,
+                    };
+                    Assert.Equal((false, words), (window.ElevatedBox.IsEnabled, window.ElevatedNote.Text));
+                },
+                first: scene => scene.WithHelper(account));
+        }
+    }
+
+    /// <summary>Lets the WPF thread run until <paramref name="so"/>, at most 10 s.</summary>
+    private static void Wait(Func<bool> so)
+    {
+        for (var tries = 0; tries < 500 && !so(); tries++)
+        {
+            DriveScene.Settle(Task.Delay(20));
+        }
+
+        Assert.True(so(), "not so in 10 s");
     }
 
     [Theory]

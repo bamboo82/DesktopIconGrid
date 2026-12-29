@@ -56,6 +56,15 @@ public sealed class DriveService
     /// <summary>A drive was made or removed: its root (<c>Y:\</c>), for the tiles under it.</summary>
     public event EventHandler<string>? RootChanged;
 
+    /// <summary>A drive was made or removed, or tried to be, or the entries changed: what the elevated helper is told of (plan 53).</summary>
+    public event EventHandler? Acted;
+
+    /// <summary>The drives for programs run as administrator, when the program has them to offer (plan 53).</summary>
+    public AdminDrives? ForAdministrators { get; set; }
+
+    /// <summary>A drive is being made or removed.</summary>
+    public bool IsWorking => _working.Count > 0;
+
     /// <summary>The last round of drives tried again by themselves (tests).</summary>
     internal Task Retrying { get; private set; } = Task.CompletedTask;
 
@@ -64,9 +73,15 @@ public sealed class DriveService
     /// <summary>Changes this PC's list and writes it; false when it could not be written.</summary>
     public bool Update(Func<DriveList, DriveList> change)
     {
+        var before = List.Mappings;
         var written = _mappings.Update(change);
         _retries.Keep(List);
         Changed?.Invoke(this, EventArgs.Empty);
+        if (!before.SequenceEqual(List.Mappings))
+        {
+            Acted?.Invoke(this, EventArgs.Empty);
+        }
+
         return written;
     }
 
@@ -272,7 +287,7 @@ public sealed class DriveService
     internal static Notice FailedNotice(DriveMapping mapping, DriveResult result, string? words = null) =>
         new(Strings.Special_Drives_Name, string.Format(words ?? Strings.Drives_FailedNotice, mapping.Drive, result.Words), NoticeKind.Warning, NoticeTarget.Drives, mapping.Letter.ToString());
 
-    private static string ShortWords(DriveFailure failure) => failure switch
+    internal static string ShortWords(DriveFailure failure) => failure switch
     {
         DriveFailure.NotFound => Strings.Drives_Short_NotFound,
         DriveFailure.WrongAccount => Strings.Drives_Short_WrongAccount,
@@ -316,6 +331,7 @@ public sealed class DriveService
             await RefreshAsync(); // what is there now, before the word "working" goes
             _working.Remove(mapping.Letter);
             Changed?.Invoke(this, EventArgs.Empty);
+            Acted?.Invoke(this, EventArgs.Empty);
         }
     }
 }

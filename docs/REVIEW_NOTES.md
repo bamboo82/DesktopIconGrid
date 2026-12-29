@@ -9,6 +9,49 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (239) — Plan 53 WP5 and WP7: the box and the bar's side
+
+**CI for entry 238 (`16fce95`):** run 363 **red**, App 950/951, Core 1889/1889. One failure, in the new test itself: its entry for C: named a
+folder on C:, which the rules refuse earlier, so there was no result to look at. It now names one on D:. Everything before that line
+had passed on the real machine: registering, the copy's rights, the task's XML and rights as Windows has them, and the drive; and the
+clean-up. **The helper is 2,724,864 bytes**, without a trimming or AOT warning.
+
+- **The box (d)** with its hint, the older copy's line, the changed task and the other texts, as in the plan. It is read from the
+  task, through the Task Scheduler's objects, off the bar's thread. "No" to Windows' question leaves it as it was, without a message.
+- **When the task is started:** 1 s after the last of the bar's own changes and when none is under way, one run at a time.
+  At the program's start, after the bar's drives. An older version's task is started too; a changed one never.
+- **Question 1, answered on each PC:** after a run the bar compares the helper's session with the one Windows links to its own token. Where they
+  differ the window says that Windows ran the task in another sign-in and that the box can be cleared.
+
+### Where I differ from the plan
+
+- **The row's second state is a line of its own** under the first, 系統管理員程式：需要密碼, not in brackets after it: in English the
+  one line would leave the path no room at 440. It gives the reason where there is one. It also shows a drive that is there for
+  administrator programs only.
+- **Three texts more:** UAC off (not needed), the helper missing beside the program, no answer from the task.
+- **The credentials policy** (`ConsentPromptBehaviorAdmin` 1 or 3) and Windows 11's administrator protection (`TypeOfAdminApprovalMode` 2) get
+  one line in the window saying that it does not work there. The box stays usable: the comparison above decides.
+- A changed task shows the box ticked, so that clearing it removes the task.
+
+### Please look at
+
+- A password typed but not remembered makes the bar's drive only; the row then says so for administrator programs.
+- `AdminHelper.Check` looks for the option's folder first, so a bar without the option never loads the Task Scheduler's objects.
+
+### Tests
+
+**App (CI), over a pretended helper that runs Core's real rules:** off starts nothing and writes nothing; no, a refusal and a yes; the drives
+follow the bar's, both ways; the second line; off again; an older copy and its link; a changed task never started; another session and no answer
+told; the three accounts without an elevated half; the window's fit with all of it in the three languages at 100 and 150 %. **The real task:** the bar's own reader on
+it, and another data folder's bar, which takes it for changed. Its start is only recorded in the test's output, since it depends on the runner's sign-in.
+
+**Not tested, and only the owner's PC can show it:** Windows' real question; the task under a real two-session administrator, which is question 1;
+a network drive there; Explorer and an elevated program seeing the drives.
+
+**For the owner to decide:** whether plan 52's password rules and plan 53's four rules go into `CLAUDE.md`. I have not touched it.
+
+---
+
 ## 2026-12-29 (238) — Plan 53 WP6, and the elevated half of WP5: the helper
 
 **CI for entry 237 (`3ae8910`):** run 362 green, App 948/948, Core 1862/1862.

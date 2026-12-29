@@ -782,9 +782,21 @@ public sealed class DialogFitTests(WpfThread wpf)
                 Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Share('Y', "CG@10.66.1.168"), DriveScene.Folder('X'), DriveScene.Folder('W'), DriveScene.Folder('V'), DriveScene.Folder('U'), DriveScene.Folder('T')] }));
                 scene.Accounts.Remember(@"\\10.66.1.168", "admin", "p");
                 scene.Accounts.Remember(@"\\a-server-with-a-rather-long-name.example.internal", @"EXAMPLE\a-user-with-a-long-name-too", "p");
+                scene.WithHelper(); // plan 53: its box, hint and a row's second line
+                scene.Maker.Letters['Y'] = new(Core.Drives.DriveOwner.Network, scene.Drives.List.Find('Y')!.Path);
+
                 window = new DriveMappingWindow(scene.Drives);
                 window.Show();
                 window.Select('Y');
+                DriveScene.Settle(scene.Drives.RefreshAsync());
+                DriveScene.Settle(scene.Drives.ForAdministrators!.RefreshAsync());
+                DriveScene.Settle(scene.Drives.ForAdministrators.SetAsync(true));
+                for (var tries = 0; tries < 200 && !window.ViewModel.Rows[0].HasElevatedState; tries++)
+                {
+                    DriveScene.Settle(Task.Delay(20));
+                }
+
+                Assert.True(window.ViewModel.Rows[0].HasElevatedState && window.ElevatedHint.IsVisible);
                 window.ViewModel.User = "";
                 DriveScene.Settle(scene.Drives.RefreshAsync());
                 Settle(window);
@@ -796,7 +808,7 @@ public sealed class DialogFitTests(WpfThread wpf)
                 var rows = Visuals(window.DriveRows).OfType<ListBoxItem>().ToList();
                 var bottom = window.DriveRows.ActualHeight;
                 Assert.Equal(5, rows.Count(row => row.TranslatePoint(new Point(0, row.ActualHeight), window.DriveRows).Y <= bottom + 0.5));
-                foreach (var state in Visuals(window.DriveRows).OfType<TextBlock>().Where(text => text.Name == "RowState"))
+                foreach (var state in Visuals(window.DriveRows).OfType<TextBlock>().Where(text => text.Name is "RowState" or "RowElevated" && text.IsVisible))
                 {
                     Assert.True(state.ActualWidth >= WholeWidth(state) - 1, $"{what}: \"{state.Text}\" is cut");
                 }

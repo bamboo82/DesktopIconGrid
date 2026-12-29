@@ -11,7 +11,7 @@ using DesktopIconGrid.Services;
 namespace DesktopIconGrid.App.Tests;
 
 /// <summary>0.20.0 plan 53: the elevated drive helper's rules that need Windows, and the helper itself, run for real in CI.</summary>
-public sealed class ElevatedHelperTests
+public sealed class ElevatedHelperTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Fact]
     public void The_helper_opens_what_the_app_protected_and_only_under_its_purpose()
@@ -103,7 +103,7 @@ public sealed class ElevatedHelperTests
                     ["elevated"] = elevated,
                     ["drives"] = new JsonArray(
                         new JsonObject { ["letter"] = letter.ToString(), ["path"] = target },
-                        new JsonObject { ["letter"] = "C", ["path"] = target }),
+                        new JsonObject { ["letter"] = "C", ["path"] = @"D:\Work" }),
                 },
             },
         }.ToJsonString());
@@ -135,6 +135,19 @@ public sealed class ElevatedHelperTests
             Assert.All(told.DiscretionaryAcl!.Cast<CommonAce>(), ace => Assert.True(
                 ace.SecurityIdentifier.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || ace.SecurityIdentifier.IsWellKnown(WellKnownSidType.LocalSystemSid)
                 || (ace.AccessMask & ~0x1200A9) == 0, rights)); // everybody else: read and start
+
+            // The bar's own reading of it, and its start: whether the task runs depends on the machine's sign-in, so it is only told.
+            var bar = new AdminHelper(data);
+            Assert.Equal(check, bar.Check());
+            Assert.Equal(ElevatedTaskKind.Changed, new AdminHelper(target).Check().Kind); // another data folder's bar
+            var started = bar.Start();
+            var end = DateTime.UtcNow.AddSeconds(started ? 20 : 0);
+            while (bar.ReadState().Finished == 0 && DateTime.UtcNow < end)
+            {
+                Thread.Sleep(250);
+            }
+
+            output.WriteLine($"the task: started {started}, ran {bar.ReadState().Finished > 0}, in session {bar.ReadState().Session}, here {TokenFacts.Session()}, account {bar.Account}, xml {xml}");
 
             // The copy as the task starts it, in this session.
             Assert.Equal(ElevatedExit.Done, Start(copy, ElevatedNames.Run, data));

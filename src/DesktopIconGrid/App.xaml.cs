@@ -288,6 +288,7 @@ public partial class App : Application
             dialogs.Show,
             Dispatcher);
         drives.Load();
+        drives.ForAdministrators = new AdminDrives(drives, new AdminHelper(AppPaths.DataDirectory), Dispatcher); // plan 53: off until the user's word and Windows' question
 
         var specialIcons = new SpecialIconRegistry([
             new CpuUsageHandler(_monitor, owner),
@@ -504,7 +505,11 @@ public partial class App : Application
         _networkChanged = () => Dispatcher.BeginInvoke(drives.NetworkChanged); // a drive that failed at start for want of it (review 72 F2)
         System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
         System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
-        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _ = drives.StartAsync()); // after the bar shows
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
+        {
+            await drives.StartAsync(); // after the bar shows
+            await drives.ForAdministrators.BeginAsync(); // the same ones for programs run as administrator, when that is on
+        });
         ListenForShowRequests(window);
         _inbox.Start();
         _neighbors.Start();

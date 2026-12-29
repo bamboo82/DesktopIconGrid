@@ -2166,6 +2166,141 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Also create the drives for programs run as administrator.
+        /// </summary>
+        public static string Drives_Elevated {
+            get {
+                return ResourceManager.GetString("Drives_Elevated", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The bar is running as administrator: normal programs do not see these drives..
+        /// </summary>
+        public static string Drives_Elevated_BarIs {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_BarIs", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The registered task was changed.
+        /// </summary>
+        public static string Drives_Elevated_Changed {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_Changed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This did not work ({0})..
+        /// </summary>
+        public static string Drives_Elevated_Failed {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_Failed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Needs an administrator's consent once. Puts a copy of the program in Program Fil [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_Hint {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_Hint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The task did not answer. Programs run as administrator may not have these drives [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_NoAnswer {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_NoAnswer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is missing beside the program, so this cannot be turned on or off..
+        /// </summary>
+        public static string Drives_Elevated_NoProgram {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_NoProgram", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This Windows account is not an administrator, so drives for administrator progra [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_NotAdministrator {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_NotAdministrator", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to User Account Control is off: programs run as administrator see these drives alre [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_NotNeeded {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_NotNeeded", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Others than administrators could change the copy in Program Files, so nothing wa [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_NotProtected {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_NotProtected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The registered copy is an older version ({0}). Click to update..
+        /// </summary>
+        public static string Drives_Elevated_Old {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_Old", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Windows ran the task in another sign-in, so programs run as administrator do not [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_OtherSession {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_OtherSession", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This PC's User Account Control settings give administrator programs a sign-in of [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_OwnSignIn {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_OwnSignIn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Administrator programs: {0}.
+        /// </summary>
+        public static string Drives_Elevated_State {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_State", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The bar's data folder must be yours or in your Windows profile, and its path mus [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_WrongFolder {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_WrongFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} is not connected. {1}.
         /// </summary>
         public static string Drives_FailedNotice {

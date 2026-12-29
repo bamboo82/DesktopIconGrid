@@ -3685,4 +3685,49 @@ SHA-256：{3}
   <data name="Drives_ConnectedNotice" xml:space="preserve">
     <value>磁碟機 {0} 已連線。</value>
   </data>
+  <data name="Drives_Elevated" xml:space="preserve">
+    <value>也為以系統管理員身分執行的程式建立磁碟機</value>
+  </data>
+  <data name="Drives_Elevated_Hint" xml:space="preserve">
+    <value>需要一次系統管理員同意。會在 Program Files 放一份程式，並在工作排程器登錄一項工作。</value>
+  </data>
+  <data name="Drives_Elevated_Old" xml:space="preserve">
+    <value>已登錄的是舊版（{0}）。按一下以更新。</value>
+  </data>
+  <data name="Drives_Elevated_Changed" xml:space="preserve">
+    <value>登錄的工作已被變更</value>
+  </data>
+  <data name="Drives_Elevated_NotAdministrator" xml:space="preserve">
+    <value>這個 Windows 帳戶不是系統管理員，無法為系統管理員程式建立磁碟機。</value>
+  </data>
+  <data name="Drives_Elevated_BarIs" xml:space="preserve">
+    <value>工具列目前以系統管理員身分執行：一般程式看不到這些磁碟機。</value>
+  </data>
+  <data name="Drives_Elevated_NotNeeded" xml:space="preserve">
+    <value>使用者帳戶控制已關閉：以系統管理員身分執行的程式已看得到這些磁碟機。</value>
+  </data>
+  <data name="Drives_Elevated_OwnSignIn" xml:space="preserve">
+    <value>這部電腦的使用者帳戶控制設定會讓系統管理員程式使用另一個登入，所以這個選項在這裡沒有作用。</value>
+  </data>
+  <data name="Drives_Elevated_OtherSession" xml:space="preserve">
+    <value>Windows 在另一個登入中執行了這項工作，所以以系統管理員身分執行的程式看不到這些磁碟機。取消勾選即可移除。</value>
+  </data>
+  <data name="Drives_Elevated_NoProgram" xml:space="preserve">
+    <value>程式旁邊找不到 {0}，所以無法開啟或關閉這個選項。</value>
+  </data>
+  <data name="Drives_Elevated_NoAnswer" xml:space="preserve">
+    <value>這項工作沒有回應。以系統管理員身分執行的程式可能沒有這些磁碟機。</value>
+  </data>
+  <data name="Drives_Elevated_NotProtected" xml:space="preserve">
+    <value>系統管理員以外的人可以變更 Program Files 中的程式，所以沒有登錄。</value>
+  </data>
+  <data name="Drives_Elevated_WrongFolder" xml:space="preserve">
+    <value>工具列的資料資料夾必須是您的，或在您的 Windows 使用者設定檔中，而且路徑不能有 %。</value>
+  </data>
+  <data name="Drives_Elevated_Failed" xml:space="preserve">
+    <value>無法完成（{0}）。</value>
+  </data>
+  <data name="Drives_Elevated_State" xml:space="preserve">
+    <value>系統管理員程式：{0}</value>
+  </data>
 </root>

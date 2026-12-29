@@ -927,7 +927,7 @@ grey) or none. It is drawn as a small corner at the top left of the icon, stored
 and the names table can show only the items with one colour, or those without (§6.1). A tag name this
 version does not know is kept but not drawn.
 
-### 2.7 Drive mapping (0.20.0, plan 52)
+### 2.7 Drive mapping (0.20.0, plans 52 and 53)
 
 A special icon (`drives`, the MapDrive glyph) whose click opens the window 磁碟機對應: this PC's drive letters for folders and
 network shares. The icon syncs like any other and holds no settings, so on another PC it opens that PC's own list.
@@ -982,8 +982,33 @@ network shares. The icon syncs like any other and holds no settings, so on anoth
 - **A grey tile offers its drive** (WP4): a click on a tile grey because its letter has no drive gives, when the list has that
   letter, the notice *Drive Y: is not connected. Click here to connect.* A click on it connects the drive and then starts the
   tile; when it fails, a notice says why and leads to the window. For a letter not in the list the click says what it said before.
-- **Not in this version:** drives for programs run as administrator (a drive is seen by programs of the bar's own elevation
-  only; plan 53), remembering through Windows' store, a mapping without a letter.
+- **Not in this version:** remembering through Windows' store, a mapping without a letter.
+
+**For programs run as administrator** (plan 53). Windows gives an administrator two sign-ins, a normal and an elevated one, and
+a drive is seen in one of them only. The window's fourth box, *Also create the drives for programs run as administrator*, off by
+default, makes the same drives in the elevated one:
+
+- **Turning it on** asks Windows' own question once. It copies `DesktopIconGrid.ElevatedDrives.exe`, which is beside the program, to
+  `%ProgramFiles%\DesktopIconGrid\ElevatedDrives\<version>\` and registers one task for this user in the Task Scheduler's folder
+  `\DesktopIconGrid`: highest privileges, only while the user is signed in, no trigger, hidden, two minutes at most. No service, nothing
+  in the registry. When others than administrators could change the copy it is removed and nothing is registered. **A portable copy
+  writes outside its folder for this one option.** Clearing the box, after the same question, removes the drives, the task and the
+  copy (an empty Task Scheduler folder may stay). While another user of the PC has the option on, the copy stays.
+- **The box shows the task itself**, not a stored wish. An older version's copy goes on working, and a click on its line updates it.
+  A task that is not what the bar registers is never started.
+- **While it is on** the bar notes in `drives.json` which of its drives are connected (`elevated`) and starts the task after
+  its start and after each change. The helper makes those, and removes the ones it made that are no longer there. A network drive with
+  a user needs its password remembered. A row says *Administrator programs: …* where it stands otherwise there.
+- **The helper** is a small native program and the only thing that runs elevated; the bar never does. It reads `drives.json` and
+  `accounts.json` alone, as files anybody could have written: only on a free letter does it make a drive, only one it made itself, still to
+  the same path, does it remove, and never by force. A folder that is a link is refused. It starts nothing from them, shows no window, and refuses to run
+  from anywhere but its copy, or for a data folder that is not the user's. What it did is in `users\<SID>.json` and `.log` beside its
+  copies, which only administrators write and only that user reads; no passwords and no user names.
+- **Where it does not work:** for an account that is not an administrator (another account's password at Windows' question is refused),
+  and where User Account Control asks administrators for credentials or gives them an account of its own, since each elevation is then a
+  sign-in of its own. The window says so. After each run the bar compares the helper's sign-in with the one Windows links to its own, and
+  says when they differ. A bar that itself runs as administrator offers nothing here and says that normal programs do not
+  see its drives.
 
 ## 3. Grid interactions
 

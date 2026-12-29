@@ -3685,4 +3685,49 @@ SHA-256：{3}
   <data name="Drives_ConnectedNotice" xml:space="preserve">
     <value>驱动器 {0} 已连接。</value>
   </data>
+  <data name="Drives_Elevated" xml:space="preserve">
+    <value>也为以管理员身份运行的程序创建驱动器</value>
+  </data>
+  <data name="Drives_Elevated_Hint" xml:space="preserve">
+    <value>需要一次管理员同意。会在 Program Files 放一份程序，并在任务计划程序注册一项任务。</value>
+  </data>
+  <data name="Drives_Elevated_Old" xml:space="preserve">
+    <value>已注册的是旧版（{0}）。单击以更新。</value>
+  </data>
+  <data name="Drives_Elevated_Changed" xml:space="preserve">
+    <value>注册的任务已被更改</value>
+  </data>
+  <data name="Drives_Elevated_NotAdministrator" xml:space="preserve">
+    <value>这个 Windows 账户不是管理员，无法为管理员程序创建驱动器。</value>
+  </data>
+  <data name="Drives_Elevated_BarIs" xml:space="preserve">
+    <value>工具栏目前以管理员身份运行：普通程序看不到这些驱动器。</value>
+  </data>
+  <data name="Drives_Elevated_NotNeeded" xml:space="preserve">
+    <value>用户账户控制已关闭：以管理员身份运行的程序已看得到这些驱动器。</value>
+  </data>
+  <data name="Drives_Elevated_OwnSignIn" xml:space="preserve">
+    <value>此电脑的用户账户控制设置会让管理员程序使用另一个登录，所以此选项在这里不起作用。</value>
+  </data>
+  <data name="Drives_Elevated_OtherSession" xml:space="preserve">
+    <value>Windows 在另一个登录中执行了这项任务，所以以管理员身份运行的程序看不到这些驱动器。取消勾选即可移除。</value>
+  </data>
+  <data name="Drives_Elevated_NoProgram" xml:space="preserve">
+    <value>程序旁边找不到 {0}，所以无法打开或关闭此选项。</value>
+  </data>
+  <data name="Drives_Elevated_NoAnswer" xml:space="preserve">
+    <value>这项任务没有响应。以管理员身份运行的程序可能没有这些驱动器。</value>
+  </data>
+  <data name="Drives_Elevated_NotProtected" xml:space="preserve">
+    <value>管理员以外的人可以更改 Program Files 中的程序，所以没有注册。</value>
+  </data>
+  <data name="Drives_Elevated_WrongFolder" xml:space="preserve">
+    <value>工具栏的数据文件夹必须是您的，或在您的 Windows 用户配置文件中，而且路径不能有 %。</value>
+  </data>
+  <data name="Drives_Elevated_Failed" xml:space="preserve">
+    <value>无法完成（{0}）。</value>
+  </data>
+  <data name="Drives_Elevated_State" xml:space="preserve">
+    <value>管理员程序：{0}</value>
+  </data>
 </root>

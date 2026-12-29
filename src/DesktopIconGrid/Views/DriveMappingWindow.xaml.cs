@@ -30,7 +30,11 @@ public partial class DriveMappingWindow : Window
         ViewModel = new DriveMappingViewModel(drives, confirm ?? Ask);
         ViewModel.PasswordCleared += (_, _) => PasswordBox.Clear();
         DataContext = ViewModel;
-        Loaded += (_, _) => _ = drives.RefreshAsync(); // what is there now, off this thread
+        Loaded += (_, _) =>
+        {
+            _ = drives.RefreshAsync(); // what is there now, off this thread
+            _ = drives.ForAdministrators?.RefreshAsync();
+        };
         Closed += (_, _) =>
         {
             PasswordBox.Clear();
@@ -127,6 +131,8 @@ public partial class DriveMappingWindow : Window
     private async void Remove_Click(object sender, RoutedEventArgs e) => await ViewModel.RemoveAsync();
 
     private async void Connect_Click(object sender, RoutedEventArgs e) => await ViewModel.ConnectOrDisconnectAsync();
+
+    private async void ElevatedUpdate_Click(object sender, RoutedEventArgs e) => await ViewModel.SetElevatedAsync(true);
 
     private void Accounts_Click(object sender, RoutedEventArgs e)
     {
