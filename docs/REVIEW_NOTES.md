@@ -9,6 +9,27 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (245) — Review 74 H4: no flagged runtime in what is shipped
+
+**CI for entry 244 (`33e1e5e`):** run 369 green, App 957/957, Core 1889/1889.
+
+- **(a) What was used:** run 368 had SDK 10.0.405 with runtime **10.0.16**, and so had the Release workflow's last run (24, `v0.19.0`), by their logs. That is
+  above 10.0.14, so neither CI's helper nor the 0.19.0 self-contained zip was on the flagged one. The compiler's own version was not in
+  the log; 10.0.16 is what that SDK takes. From now on it is printed: `dotnet --version` as a step, and at each build the packs it resolved.
+- **(b) and (c), the floor:** a check in the new `Directory.Build.targets`, not a step of the workflows: any build that ships a runtime inside it, the
+  helper or the self-contained bar, stops when a resolved pack (runtime or AOT compiler) is below 10.0.14. So both workflows have it, and a build
+  at your place or here too. **A floor, not a pin:** a pinned version would stay behind when the SDK moves on. Your `-p:RuntimeFrameworkVersion=10.0.14` passes.
+- **Audit:** set in the helper's project outright, for all its packages and every severity, NU1901–NU1904 as errors. No NoWarn, no new package.
+- I took the advisory's number and versions from your message; the audit here names the same package at 10.0.12.
+- **Not covered:** the smaller zip uses the .NET runtime of the PC it runs on; the bar cannot choose that one.
+
+**Tried here:** the helper at 10.0.12 stops on NU1903, and with the audit switched off on the floor; the self-contained bar at 10.0.12 stops on the
+floor; at 10.0.14 it builds; so does everything with this SDK (10.0.15). The Release workflow itself only runs on a tag, so its part was not run.
+
+I wait now. No release commit.
+
+---
+
 ## 2026-12-29 (244) — Review 74: H1–H3
 
 **CI for entry 243 (`204e4f1`):** run 368 green, App 957/957, Core 1889/1889.

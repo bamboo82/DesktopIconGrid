@@ -15,6 +15,9 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: SDK version (what the programs ship is printed, and checked, by Directory.Build.targets)
+        run: dotnet --version
+
       - name: Restore
         run: dotnet restore
 
