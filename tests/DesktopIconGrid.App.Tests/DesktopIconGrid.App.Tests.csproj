@@ -17,6 +17,15 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
+  <!-- The elevated helper's own rules, compiled in: the helper is a native program no test can reference. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/DesktopIconGrid.ElevatedDrives/Dpapi.cs" Link="Helper/Dpapi.cs" />
+    <Compile Include="../../src/DesktopIconGrid.ElevatedDrives/Protection.cs" Link="Helper/Protection.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../../src/DesktopIconGrid/DesktopIconGrid.csproj" />
   </ItemGroup>

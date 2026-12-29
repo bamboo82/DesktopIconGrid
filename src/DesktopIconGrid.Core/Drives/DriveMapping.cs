@@ -112,7 +112,7 @@ public sealed record DriveMapping(char Letter, string Path, string Label = "", s
     private static string Text(string? text, int max)
     {
         var trimmed = (text ?? string.Empty).Trim();
-        return !CommandTileSettings.IsShowable(trimmed) ? string.Empty : trimmed.Length > max ? trimmed[..max].TrimEnd() : trimmed;
+        return !ShowableText.Is(trimmed) ? string.Empty : trimmed.Length > max ? trimmed[..max].TrimEnd() : trimmed;
     }
 }
 
@@ -120,7 +120,11 @@ public sealed record DriveMapping(char Letter, string Path, string Label = "", s
 /// <param name="CreateAtStart">Make the drives when the program starts.</param>
 /// <param name="NotifyFailures">Say on the bar when a drive fails.</param>
 /// <param name="HideOthers">Leave drives other software made out of the window's list.</param>
-public sealed record DriveList(IReadOnlyList<DriveMapping> Mappings, bool CreateAtStart = true, bool NotifyFailures = true, bool HideOthers = false)
+/// <param name="Elevated">
+/// The letters connected now, for the elevated helper to make too (plan 53): it cannot see this sign-in's drives, and a drive
+/// the user disconnected must go there as well. Letters in order, <c>XY</c>.
+/// </param>
+public sealed record DriveList(IReadOnlyList<DriveMapping> Mappings, bool CreateAtStart = true, bool NotifyFailures = true, bool HideOthers = false, string Elevated = "")
 {
     public static DriveList Empty { get; } = new([]);
 

@@ -21,7 +21,19 @@ jobs:
       - name: Build
         run: dotnet build --no-restore -c Release
 
+      # The elevated drive helper (0.20.0 plan 53): Native AOT, whose warnings are errors, so it is made here first; the tests run it.
+      - name: Publish the elevated helper
+        shell: pwsh
+        run: |
+          dotnet publish src/DesktopIconGrid.ElevatedDrives -c Release -o helper
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Get-Item helper/DesktopIconGrid.ElevatedDrives.exe
+          "helper: $($exe.Length) bytes"
+
+      # DIG_ELEVATED_HELPER: only here, on a machine thrown away after the run, does a test register a real task.
       - name: Test
+        env:
+          DIG_ELEVATED_HELPER: ${{ github.workspace }}\helper\DesktopIconGrid.ElevatedDrives.exe
         run: dotnet test --no-build -c Release --logger "trx" --results-directory TestResults
 
       - uses: actions/upload-artifact@v4
@@ -32,6 +44,9 @@ jobs:
 
       - name: Publish
         run: dotnet publish src/DesktopIconGrid -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=embedded -o publish
+
+      - name: The helper beside the program
+        run: Copy-Item helper/DesktopIconGrid.ElevatedDrives.exe publish
 
       - uses: actions/upload-artifact@v4
         with:

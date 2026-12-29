@@ -16,8 +16,8 @@ namespace DesktopIconGrid.Core.Drives;
 public sealed class DriveMappings
 {
     public const string FileName = "drives.json";
-    public const int MaxMappings = 64;
-    public const long MaxFileBytes = 1024 * 1024;
+    public const int MaxMappings = DriveListJson.MaxMappings;
+    public const long MaxFileBytes = DriveListJson.MaxFileBytes;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -54,7 +54,7 @@ public sealed class DriveMappings
         {
             if (_pc is not null && Read(out var root))
             {
-                _current = ListOf(root?["pcs"]?[_pc] as JsonObject);
+                _current = DriveListJson.ListOf(root?["pcs"]?[_pc] as JsonObject);
             }
 
             return _current;
@@ -86,7 +86,7 @@ public sealed class DriveMappings
                 pcs[_pc] = block = [];
             }
 
-            var wanted = change(ListOf(block));
+            var wanted = change(DriveListJson.ListOf(block));
             if (wanted.Mappings.Count > MaxMappings || wanted.Mappings.Select(mapping => mapping.Letter).Distinct().Count() != wanted.Mappings.Count)
             {
                 return false;
@@ -104,40 +104,17 @@ public sealed class DriveMappings
         }
     }
 
-    private static DriveList ListOf(JsonObject? block) =>
-        block is null
-            ? DriveList.Empty
-            : new DriveList(
-                Entries(block).Select(entry => entry.Mapping).ToList(),
-                BoolOf(block["createAtStart"], true),
-                BoolOf(block["notifyFailures"], true),
-                BoolOf(block["hideOthers"], false));
-
-    /// <summary>The entries this version can read, with their nodes: the first of each letter, at most <see cref="MaxMappings"/>.</summary>
-    private static List<(JsonObject Node, DriveMapping Mapping)> Entries(JsonObject block)
-    {
-        var entries = new List<(JsonObject, DriveMapping)>();
-        var letters = new HashSet<char>();
-        foreach (var node in (block["drives"] as JsonArray ?? []).OfType<JsonObject>())
-        {
-            if (entries.Count < MaxMappings
-                && TextOf(node["letter"]) is { Length: 1 } letter
-                && DriveMapping.Make(letter[0], TextOf(node["path"]), TextOf(node["label"]), TextOf(node["user"]), BoolOf(node["connectAtStart"], true)) is { } mapping
-                && letters.Add(mapping.Letter))
-            {
-                entries.Add((node, mapping));
-            }
-        }
-
-        return entries;
-    }
-
     private static void Compose(JsonObject block, DriveList wanted)
     {
         block["createAtStart"] = wanted.CreateAtStart;
         block["notifyFailures"] = wanted.NotifyFailures;
         block["hideOthers"] = wanted.HideOthers;
-        var read = Entries(block);
+        if (wanted.Elevated.Length > 0 || block["elevated"] is not null)
+        {
+            block["elevated"] = wanted.Elevated;
+        }
+
+        var read = DriveListJson.Entries(block);
         var array = block["drives"] as JsonArray ?? [];
         var unread = array.Where(node => !read.Any(entry => ReferenceEquals(entry.Node, node))).Select(node => node?.DeepClone()).ToList();
         var drives = new JsonArray();
@@ -253,8 +230,4 @@ public sealed class DriveMappings
             return false;
         }
     }
-
-    private static string? TextOf(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
-
-    private static bool BoolOf(JsonNode? node, bool otherwise) => node is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : otherwise;
 }

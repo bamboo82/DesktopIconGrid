@@ -41,12 +41,21 @@ jobs:
       - name: Publish (self-contained)
         run: dotnet publish src/DesktopIconGrid -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=embedded -p:Version=${{ steps.version.outputs.version }} -o publish/self-contained
 
+      - name: Publish the elevated helper (beside the program in both)
+        shell: pwsh
+        run: |
+          dotnet publish src/DesktopIconGrid.ElevatedDrives -c Release -p:Version=${{ steps.version.outputs.version }} -o helper
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item helper/DesktopIconGrid.ElevatedDrives.exe publish/framework-dependent
+          Copy-Item helper/DesktopIconGrid.ElevatedDrives.exe publish/self-contained
+
       - name: Zip and checksum
         shell: pwsh
         run: |
           # The licences of the packages the program ships (0.19.0) go into both zips, next to the program.
           foreach ($folder in "publish/framework-dependent", "publish/self-contained") {
             if (-not (Test-Path "$folder/THIRD-PARTY-NOTICES.md")) { throw "THIRD-PARTY-NOTICES.md is missing from $folder" }
+            if (-not (Test-Path "$folder/DesktopIconGrid.ElevatedDrives.exe")) { throw "DesktopIconGrid.ElevatedDrives.exe is missing from $folder" }
           }
           Compress-Archive -Path publish/framework-dependent/* -DestinationPath DesktopIconGrid-${{ steps.version.outputs.version }}-win-x64.zip
           Compress-Archive -Path publish/self-contained/* -DestinationPath DesktopIconGrid-${{ steps.version.outputs.version }}-win-x64-self-contained.zip

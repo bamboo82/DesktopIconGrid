@@ -14,7 +14,7 @@ public sealed class DpapiSecretProtector(string purpose = DpapiSecretProtector.C
     // Optional entropy is a salt that ties the blob to this purpose, not a secret: DPAPI's protection comes from the
     // user's key. It is fine that this string is compiled into the binary.
     public const string ClientSecret = "DesktopIconGrid.ClientSecret.v1";
-    public const string Accounts = "DesktopIconGrid.Accounts.v1";
+    public const string Accounts = Core.Drives.Elevated.ElevatedNames.AccountsPurpose; // the elevated helper opens them too
 
     private readonly byte[] _entropy = Encoding.UTF8.GetBytes(purpose);
 

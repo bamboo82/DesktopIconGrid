@@ -167,17 +167,13 @@ public sealed record CommandTileSettings(
     /// (bidi overrides such as U+202E, zero-width characters) and the Unicode line and paragraph separators. What the
     /// approval window shows must read as what runs.
     /// </summary>
-    public static bool IsShowable(string text) =>
-        !text.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format
-            or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
-            || (char.GetUnicodeCategory(c) is UnicodeCategory.SpaceSeparator && c != ' '))
-        && !text.Contains(new string(' ', MaxSpaceRun + 1), StringComparison.Ordinal);
+    public static bool IsShowable(string text) => ShowableText.Is(text);
 
     /// <summary>
     /// The longest run of spaces a field may hold: padding has to be visible ink, not a blank stretch that a drag of the
     /// scroll bar skips (review 23). Other space characters (no-break, em, ideographic…) are refused outright.
     /// </summary>
-    public const int MaxSpaceRun = 8;
+    public const int MaxSpaceRun = ShowableText.MaxSpaceRun;
 
     private static int? ReadInt(string? text) =>
         int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;

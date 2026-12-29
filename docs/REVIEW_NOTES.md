@@ -9,6 +9,64 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (238) — Plan 53 WP6, and the elevated half of WP5: the helper
+
+**CI for entry 237 (`3ae8910`):** run 362 green, App 948/948, Core 1862/1862.
+
+**The owner's word:** "Build the admin helper", said in this session on 2026-12-29, to my question whether to build plan 53. **The
+result of the check in entry 236 was not given.** So what is built tests it itself: the helper writes down the id of the sign-in
+session it ran in, and the bar will compare it with the session its own token is linked to (next entry). Where they differ
+the window says that it does not work on that PC.
+
+**What is new:** `src/DesktopIconGrid.ElevatedDrives` (Native AOT, no package; the compiler is the SDK's own, fetched at publish) with
+`--register "<folder>" <sid>`, `--unregister <sid>` and `--run "<folder>"`. Nothing in the bar uses it yet. Its rules are
+in `Core/Drives/Elevated/`, compiled into both; the drive calls are one file for both (`WindowsDriveCalls`, moved unchanged).
+
+### Your question: what else of the user's does it honour at start?
+
+- **The runtime's own settings (`DOTNET_…`).** I read the 10.0 sources. The garbage collector's DLL name and the event pipe are compiled
+  out (`IlcStandaloneGCSupport`, `EventSourceSupport`, both set to false in the project), its log files only exist in debug builds.
+  What is left are numbers such as heap limits: they can make it fail, not run anything.
+- **`%SystemRoot%`.** This was a hole: Windows fills it into the paths of the network providers' DLLs behind `WNetAddConnection2`, from
+  the process's environment, which a user's program can set. The helper throws away its whole environment first and sets four
+  variables from `GetSystemWindowsDirectory`. This happens in `Main`, so what Windows loads before that relies on the system folder alone.
+- **IFEO, AppInit_DLLs, the providers' list, `KnownDLLs`:** in HKLM, for administrators only.
+- **Compatibility layers in HKCU and `__COMPAT_LAYER`:** they choose from Microsoft's own shims. I know of none that loads a DLL of the
+  user's choice, but I found no sentence of Microsoft's that says so. **Please look at this one.**
+
+### Where I differ from the plan
+
+- **State and log are in Program Files**, `…\ElevatedDrives\users\<sid>.json` and `.log`, not beside the data: only administrators write
+  them, only that user reads them. In the data folder the made-list would be the user's programs' to forge.
+- **Which letters:** the helper cannot see the bar's own drives, so the bar will write the letters connected now into `drives.json`
+  (`elevated`). A drive the user disconnected then goes there too.
+- **One task for each Windows user** (the SID in its name), since two may share a PC; the copy stays while another has the option on.
+- **Queue, not "one instance, ignore new"**, so a change made during a run is not lost.
+- **The register arguments have the SID of the bar's user**: another account's administrator answering Windows' question is told from it.
+- **`schtasks.exe`** by its whole path from System32, with an XML file in the protected folder: .NET's COM is not there under Native AOT. An
+  earlier task of the name is deleted, not changed, or it could keep an owner and rights that are not ours.
+- A data folder whose path has `%` or `$(` is refused: the task would fill it in at its start.
+- A data folder on a FAT stick has no owner and is outside the profile: refused.
+
+### What stays, by design
+
+- The consent is given to the exe that is beside the bar *at that moment*. A program of the user's could have replaced it before, as it
+  could the bar's. After registering, no longer.
+- A program of the user's can write `drives.json`, so it can decide what a *free* letter means for administrator programs. It can
+  never take a letter that is in use.
+
+### Tests
+
+**Core:** each refusal, the list and the accounts as untrusted input, a letter in use, a letter it did not make or that has changed since,
+open files, no answer in time, the state's round trip, the task's XML and ten changed ones.
+**App (CI):** DPAPI both ways, the permission check with and without a grant. **The helper itself, for real, in CI only**
+(`DIG_ELEVATED_HELPER`, set by the workflow): registers, the copy and its rights, the task's XML and rights as Windows has
+them, makes a drive, leaves C: alone, removes the drive, unregisters; then checks that folder, task and drive are gone.
+
+**Not tested:** a network drive with a password from the helper; a PC with UAC on (the CI user has one session); the task's own start.
+
+---
+
 ## 2026-12-29 (237) — Review 72: F1–F4
 
 **CI for entries 235 and 236 (`c0f9f49`):** run 361 green, App 945/945, Core 1845/1845.

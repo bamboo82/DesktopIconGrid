@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 0.20.0 plan 53 (the owner's word, 2026-12-29): the one program that runs as administrator. It makes the bar's drives in
+       the user's elevated session. Native AOT, so nothing in the user's environment can bring code into it before its own
+       (a .NET program would load DOTNET_STARTUP_HOOKS or a profiler). No package, no reference to Core or the app: the few
+       files it shares are compiled into it. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>DesktopIconGrid.ElevatedDrives</RootNamespace>
+    <AssemblyName>DesktopIconGrid.ElevatedDrives</AssemblyName>
+    <AssemblyTitle>Desktop Icon Grid: drives for administrator programs</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../../assets/icons/app.ico</ApplicationIcon>
+    <PublishAot>true</PublishAot>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Every trimming and AOT warning is an error, in the shared code too. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>
+    <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <!-- The runtime's own ways to load or write what the environment names stay compiled out: said here, not left to defaults. -->
+    <IlcStandaloneGCSupport>false</IlcStandaloneGCSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <ControlFlowGuard>Guard</ControlFlowGuard>
+    <DebuggerSupport>false</DebuggerSupport>
+    <!-- Its own folder is only for administrators; everything else it loads is Windows'. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../DesktopIconGrid.Core/SpecialIcons/ShowableText.cs" Link="Shared/ShowableText.cs" />
+    <Compile Include="../DesktopIconGrid.Core/Models/MachineKey.cs" Link="Shared/MachineKey.cs" />
+    <Compile Include="../DesktopIconGrid.Core/Drives/DriveMapping.cs" Link="Shared/DriveMapping.cs" />
+    <Compile Include="../DesktopIconGrid.Core/Drives/DriveListJson.cs" Link="Shared/DriveListJson.cs" />
+    <Compile Include="../DesktopIconGrid.Core/Drives/DriveStates.cs" Link="Shared/DriveStates.cs" />
+    <Compile Include="../DesktopIconGrid.Core/Drives/IDriveMaker.cs" Link="Shared/IDriveMaker.cs" />
+    <Compile Include="../DesktopIconGrid.Core/Drives/Elevated/*.cs" Exclude="../DesktopIconGrid.Core/Drives/Elevated/ElevatedTaskCheck.cs" LinkBase="Shared/Elevated" />
+    <Compile Include="../DesktopIconGrid/Services/WindowsDriveCalls.cs" Link="Shared/WindowsDriveCalls.cs" />
+    <Compile Include="../DesktopIconGrid/Services/TokenFacts.cs" Link="Shared/TokenFacts.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,5 +1,4 @@
 using System.Globalization;
-using DesktopIconGrid.Core.Resources;
 
 namespace DesktopIconGrid.Core.Drives;
 
@@ -97,7 +96,7 @@ public enum DriveFailure
 }
 
 /// <summary>How a drive's making or removing ended: the words' reason, and Windows' code for the log only.</summary>
-public readonly record struct DriveResult(DriveFailure Failure, int Code = 0)
+public readonly partial record struct DriveResult(DriveFailure Failure, int Code = 0)
 {
     public static DriveResult Done => default;
 
@@ -120,23 +119,6 @@ public readonly record struct DriveResult(DriveFailure Failure, int Code = 0)
             _ => DriveFailure.Other,
         },
         code);
-
-    /// <summary>The reason in the user's language, never a code; empty when it went well.</summary>
-    public string Words => Failure switch
-    {
-        DriveFailure.None => string.Empty,
-        DriveFailure.NotFound => CoreStrings.Drives_NotFound,
-        DriveFailure.WrongAccount => CoreStrings.Drives_WrongAccount,
-        DriveFailure.Denied => CoreStrings.Drives_Denied,
-        DriveFailure.LetterTaken => CoreStrings.Drives_LetterTaken,
-        DriveFailure.OtherAccount => CoreStrings.Drives_OtherAccount,
-        DriveFailure.NoNetwork => CoreStrings.Drives_NoNetwork,
-        DriveFailure.NoFolder => CoreStrings.Drives_NoFolder,
-        DriveFailure.FilesOpen => CoreStrings.Drives_FilesOpen,
-        DriveFailure.NoAnswer => CoreStrings.Drives_NoAnswer,
-        DriveFailure.PasswordNeeded => CoreStrings.Drives_PasswordNeeded,
-        _ => CoreStrings.Drives_Other,
-    };
 
     /// <summary>For the log: the reason's name and the code.</summary>
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Failure} (Windows {Code})");
