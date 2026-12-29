@@ -9,6 +9,54 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (242) — The `R:` check, and what is left if the task has a session of its own. No code
+
+**CI for entry 241 (`cba2b9f`):** run 366 green, App 957/957, Core 1889/1889.
+
+**Our messages crossed.** The owner told me in this session "Build the admin helper". WP5–WP7 are in since entries 238–240, off by
+default, and the rules are in `CLAUDE.md` (241). I add no more code to it until the result below is known.
+
+### The check could fail without saying anything: my mistake
+
+`schtasks /run` only asks for the start and returns. `subst`, `subst R: /d` and `/delete` came right after it, so pasted
+together they could be over, and the task deleted, before it had run. So "no R:" does not tell a third session from a task that had not run yet.
+Entry 236 should have had a wait in it. (On battery, a task made this way does not start either.)
+
+**A better one is the build itself** (run 366, both `.exe` files in one folder): connect a drive, tick the box. The helper writes
+its session's id down, and the window says when it is not the linked one, or when the task did not answer. No line, and the letter there in an
+elevated prompt: it holds. Your check that writes to a file does as well, if it waits for the file and prints the session's id
+(`whoami /logonid`) in the task and in an elevated prompt: the same id is a yes.
+
+### If the task does get a session of its own: other ways without a question at each start
+
+1. **A task that runs as SYSTEM and starts the helper with the user's elevated token** (my choice). It takes the token of the user's
+   desktop session (`WTSQueryUserToken`), asks for the one linked to it (`TokenLinkedToken`), and starts the helper with that
+   (`CreateProcessAsUser`). The helper is then in the linked session by construction, as the user, so its rules, DPAPI and the network calls stay as
+   they are. *The price:* the launcher runs as SYSTEM, more than an administrator, and the user may start it. It would take no input at
+   all and start only the protected copy. Microsoft's page on `TokenLinkedToken` says that it returns the linked token, not that SYSTEM gets one
+   a process can be started with; that is my knowledge and needs a trial. **This changes plan 53's "principal = this user", so it needs the owner's word.**
+2. **The drive in the global namespace.** `DefineDosDevice` called as LocalSystem makes it there, and every session sees it
+   ([DefineDosDevice](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-definedosdevicew),
+   [Defining an MS-DOS Device Name](https://learn.microsoft.com/en-us/windows/win32/fileio/defining-an-ms-dos-device-name)). Simple, but every user of the PC
+   gets the letter, also other users' services, and it does nothing for network drives with an account. I advise against it.
+3. **`EnableLinkedConnections`:** network drives only, for the whole PC, after a restart. The plan rules it out.
+4. **A service** instead of the task in 1: the same rights, but always running. No gain.
+
+### How the owner's present tool likely shows U: in both
+
+I cannot tell from here; most likely one of these:
+- **a global drive** as in 2, made by a service or a SYSTEM task of the tool, or by the registry list Windows reads at start
+  (`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices`);
+- **the same drive made twice**, once in each session, by a part that runs elevated.
+
+**To tell them apart, reading only:** does that registry key have `U:`; does the tool have a service or a task, and as which user; does another
+Windows user on the PC see U:. If it is the second, by a task that runs as the user with highest privileges, the tool does what plan 53
+does, and that would speak for it.
+
+Our helper takes such a letter as in use and leaves it alone.
+
+---
+
 ## 2026-12-29 (241) — The drive rules are in `CLAUDE.md`
 
 **CI for entry 240 (`bb884b3`):** run 365 green, App 957/957, Core 1889/1889.
