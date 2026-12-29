@@ -9,6 +9,33 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (244) — Review 74: H1–H3
+
+**CI for entry 243 (`204e4f1`):** run 368 green, App 957/957, Core 1889/1889.
+
+- **H1, done.** The sentence is in FEATURES (*The trade*) and is the box's tooltip and its help text for a screen reader. In Chinese I wrote 您
+  where you have 你, as everywhere in the app. Your reasoning on compatibility layers is beside it, as believed and not documented.
+- **H2: it did not always, now it does.**
+  - *The task gone:* already ended Done.
+  - *The copy's folder gone:* the task was removed, but then the helper failed on the missing folder. Corrected.
+  - *And the bar did not see it:* it looked for that folder before asking the Task Scheduler, so the box was clear while the task was
+    still there. It now always asks. To keep that away from bars without drives, the program's start asks only when the list has an entry; the
+    window asks whenever it opens.
+- **H3, done.** `refused: WrongPlace` (or the other name) in the helper's log, without a path. **Only when that user's log exists already:** a
+  refusal makes no file or folder in Program Files. So a refusal at the very first registering leaves nothing there; the bar's own log
+  has it (*The helper for administrator programs ended (--register): …*). At `WrongUser` the line goes to the bar's user's log, since the
+  other account's would be of no use to them.
+
+### Tests
+
+**App (CI), with the real helper:** unregistering with the task gone, with the folder gone and with both; the bar's reader in the first two;
+the lines for WrongPlace and WrongFolder; no file for an unknown SID or one that is a path. **The window:** the tooltip.
+**Not tested:** the `WrongUser` line itself, which needs two accounts with the option.
+
+**The rules in `CLAUDE.md` (241):** the owner wrote "Add rules to CLAUDE.md" in this session, to my question naming them. I wait now. No release commit.
+
+---
+
 ## 2026-12-29 (243) — Question 1 is a yes on the owner's PC; plan 53 is ready for review. No code
 
 **CI for entry 242:** run 367 green, App 957/957, Core 1889/1889.

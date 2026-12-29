@@ -59,17 +59,39 @@ internal static class Program
         {
             case [ElevatedNames.Run, var folder]:
                 var facts = FactsOf(folder, identity.Token);
-                return facts.Check() is not ElevatedExit.Done and var refused ? refused : Run(folder);
+                return facts.Check() is not ElevatedExit.Done and var refused ? Refused(refused, user.Value) : Run(folder);
             case [ElevatedNames.Register, var folder, var sid]:
                 // Another account's administrator answered the question: that account's session is not this user's.
-                return sid != user.Value ? ElevatedExit.WrongUser
-                    : FactsOf(folder, identity.Token).CheckFolder() is not ElevatedExit.Done and var wrong ? wrong
+                return sid != user.Value ? Refused(ElevatedExit.WrongUser, sid)
+                    : FactsOf(folder, identity.Token).CheckFolder() is not ElevatedExit.Done and var wrong ? Refused(wrong, user.Value)
                     : ElevatedNames.RunArguments(folder) is { } arguments ? Register(arguments) : ElevatedExit.BadArguments;
             case [ElevatedNames.Unregister, var sid]:
-                return sid != user.Value ? ElevatedExit.WrongUser : Unregister();
+                return sid != user.Value ? Refused(ElevatedExit.WrongUser, sid) : Unregister();
             default:
                 return ElevatedExit.BadArguments;
         }
+    }
+
+    /// <summary>
+    /// One line with the refusal's name, no path (review 74 H3), in the log of the bar's user, and only when that log is there:
+    /// a refusal makes nothing in Program Files, and <paramref name="sid"/> is only what the caller says.
+    /// </summary>
+    private static ElevatedExit Refused(ElevatedExit exit, string sid)
+    {
+        try
+        {
+            var file = ElevatedNames.LogFile(s_programFiles, new SecurityIdentifier(sid).Value);
+            if (new FileInfo(file) is { Exists: true, Length: <= MaxLog }) // a new one would be made for this account, not that user
+            {
+                Log(file, [$"refused: {exit}"]);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // the exit code still says it
+        }
+
+        return exit;
     }
 
     private static ElevatedFacts FactsOf(string folder, nint token)
@@ -247,10 +269,13 @@ internal static class Program
             return ElevatedExit.TaskFailed;
         }
 
-        foreach (var file in new[] { ElevatedNames.StateFile(s_programFiles, s_user.Value), ElevatedNames.LogFile(s_programFiles, s_user.Value) })
+        if (Directory.Exists(ElevatedNames.Users(s_programFiles))) // somebody may have removed the copy by hand: the rest goes all the same
         {
-            File.Delete(file);
-            File.Delete(file + ".old");
+            foreach (var file in new[] { ElevatedNames.StateFile(s_programFiles, s_user.Value), ElevatedNames.LogFile(s_programFiles, s_user.Value) })
+            {
+                File.Delete(file);
+                File.Delete(file + ".old");
+            }
         }
 
         if (!HasOtherUsers())
@@ -374,9 +399,11 @@ internal static class Program
         File.Move(fresh.FullName, file, overwrite: true);
     }
 
-    private static void Log(IEnumerable<string> lines)
+    private static void Log(IEnumerable<string> lines) => Log(ElevatedNames.LogFile(s_programFiles, s_user.Value), lines);
+
+    private static void Log(string path, IEnumerable<string> lines)
     {
-        var file = new FileInfo(ElevatedNames.LogFile(s_programFiles, s_user.Value));
+        var file = new FileInfo(path);
         if (file is { Exists: true, Length: > MaxLog })
         {
             File.Move(file.FullName, file.FullName + ".old", overwrite: true);

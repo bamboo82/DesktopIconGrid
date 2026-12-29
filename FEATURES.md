@@ -1003,7 +1003,15 @@ default, makes the same drives in the elevated one:
   `accounts.json` alone, as files anybody could have written: only on a free letter does it make a drive, only one it made itself, still to
   the same path, does it remove, and never by force. A folder that is a link is refused. It starts nothing from them, shows no window, and refuses to run
   from anywhere but its copy, or for a data folder that is not the user's. What it did is in `users\<SID>.json` and `.log` beside its
-  copies, which only administrators write and only that user reads; no passwords and no user names.
+  copies, which only administrators write and only that user reads; no passwords and no user names. A refusal leaves a line with its name there,
+  once the log exists.
+- **The trade:** Windows keeps a normal program's drive letters away from administrator programs on purpose; with this box on, any
+  program running as this user can decide, through `drives.json`, what a free letter in the list points to for administrator programs. A
+  letter in use is never taken. The box's tooltip says it.
+- **What of the user's could reach the helper at its start:** no setting of the .NET runtime, and not the environment, which it
+  replaces first. Windows' compatibility layers, which a user can choose for a program, select by name among those in the system's own
+  database; one that loads a chosen DLL needs a database installed by an administrator. This last point is believed, not documented by Microsoft
+  in one sentence.
 - **Where it does not work:** for an account that is not an administrator (another account's password at Windows' question is refused),
   and where User Account Control asks administrators for credentials or gives them an account of its own, since each elevation is then a
   sign-in of its own. The window says so. After each run the bar compares the helper's sign-in with the one Windows links to its own, and

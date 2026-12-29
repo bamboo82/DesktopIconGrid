@@ -2292,6 +2292,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to With this on, programs running as you can decide where these drive letters point [rest of string was truncated]";.
+        /// </summary>
+        public static string Drives_Elevated_Trade {
+            get {
+                return ResourceManager.GetString("Drives_Elevated_Trade", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The bar's data folder must be yours or in your Windows profile, and its path mus [rest of string was truncated]";.
         /// </summary>
         public static string Drives_Elevated_WrongFolder {

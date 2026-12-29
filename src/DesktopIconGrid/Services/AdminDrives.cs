@@ -124,9 +124,14 @@ public sealed class AdminDrives
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>After the program's start has made its own drives.</summary>
+    /// <summary>After the program's start has made its own drives. Without any in the list there is nothing to ask Windows about.</summary>
     public async Task BeginAsync()
     {
+        if (_drives.List.Mappings.Count == 0)
+        {
+            return;
+        }
+
         await RefreshAsync();
         Request();
     }

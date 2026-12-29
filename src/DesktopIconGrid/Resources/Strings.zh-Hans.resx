@@ -3730,4 +3730,7 @@ SHA-256：{3}
   <data name="Drives_Elevated_State" xml:space="preserve">
     <value>管理员程序：{0}</value>
   </data>
+  <data name="Drives_Elevated_Trade" xml:space="preserve">
+    <value>开启后，以您身份运行的程序可以决定这些驱动器号对管理员程序指向哪里。</value>
+  </data>
 </root>

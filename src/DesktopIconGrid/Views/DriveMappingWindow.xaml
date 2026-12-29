@@ -160,7 +160,7 @@
       <StackPanel x:Name="ElevatedPart" Margin="0,-4,0,10" Visibility="{Binding HasElevated, Converter={StaticResource BoolToVisibility}}">
         <CheckBox x:Name="ElevatedBox" Margin="0,0,0,6" IsChecked="{Binding Elevated}" IsEnabled="{Binding CanChangeElevated}"
                   Content="{x:Static r:Strings.Drives_Elevated}" ContentTemplate="{StaticResource WrappingLabel}"
-                  AutomationProperties.HelpText="{x:Static r:Strings.Drives_Elevated_Hint}" />
+                  ToolTip="{x:Static r:Strings.Drives_Elevated_Trade}" AutomationProperties.HelpText="{x:Static r:Strings.Drives_Elevated_Trade}" />
         <TextBlock x:Name="ElevatedHint" Style="{StaticResource DialogHint}" Margin="20,-2,0,0" Text="{x:Static r:Strings.Drives_Elevated_Hint}" />
         <TextBlock x:Name="ElevatedNote" Style="{StaticResource DialogHint}" Margin="20,4,0,0" Text="{Binding ElevatedNote}" AutomationProperties.LiveSetting="Polite"
                    Visibility="{Binding HasElevatedNote, Converter={StaticResource BoolToVisibility}}" />

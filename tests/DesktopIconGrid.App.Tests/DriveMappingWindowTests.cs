@@ -463,6 +463,7 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             {
                 var administrators = scene.Drives.ForAdministrators!;
                 Wait(() => window.ElevatedBox.IsEnabled);
+                Assert.Equal(Strings.Drives_Elevated_Trade, window.ElevatedBox.ToolTip); // review 74 H1
                 Assert.Equal((false, true, false, false), (window.ElevatedBox.IsChecked!.Value, window.ElevatedHint.IsVisible, window.ElevatedNote.IsVisible, window.ElevatedOld.IsVisible));
 
                 DriveScene.Settle(scene.Drives.ConnectAllAsync()); // off: nothing is started or written down
@@ -553,6 +554,7 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             },
             first: scene =>
             {
+                Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Folder('X')] }));
                 var helper = scene.WithHelper(task: ElevatedTaskKind.Current);
                 helper.ElevatedSession = "0:3";
                 helper.Answers = answers;

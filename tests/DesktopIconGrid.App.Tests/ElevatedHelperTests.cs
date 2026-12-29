@@ -169,7 +169,29 @@ public sealed class ElevatedHelperTests(Xunit.Abstractions.ITestOutputHelper out
             Write(letter.ToString());
             Assert.Equal(ElevatedExit.Done, Start(copy, ElevatedNames.Run, data));
             Assert.DoesNotContain(target, File.ReadAllText(ElevatedNames.LogFile(programFiles, sid)), StringComparison.OrdinalIgnoreCase);
+
+            // Refusals leave one line with their name and no path (review 74 H3), and make no log for a user without one.
+            Assert.Equal(ElevatedExit.WrongPlace, Start(helper, ElevatedNames.Run, data));
+            Assert.Equal(ElevatedExit.WrongFolder, Start(copy, ElevatedNames.Run, Environment.GetFolderPath(Environment.SpecialFolder.Windows)));
+            Assert.Equal(ElevatedExit.WrongUser, Start(helper, ElevatedNames.Unregister, "S-1-5-21-1-2-3-1001"));
+            Assert.Equal(ElevatedExit.WrongUser, Start(helper, ElevatedNames.Unregister, @"..\..\x"));
+            Assert.Equal(["refused: WrongPlace", "refused: WrongFolder"], File.ReadAllLines(ElevatedNames.LogFile(programFiles, sid)).TakeLast(2).Select(line => line[21..]));
+            Assert.All(Directory.GetFiles(ElevatedNames.Users(programFiles)), file => Assert.StartsWith(sid, Path.GetFileName(file), StringComparison.Ordinal));
+
             Assert.Equal(ElevatedExit.Done, Start(helper, ElevatedNames.Register, data, sid)); // again, over itself
+
+            // The box can be cleared whatever is missing (review 74 H2): the task, the copy, and at the end both.
+            var taskPath = $@"{ElevatedNames.TaskFolder}\{ElevatedNames.TaskName(sid)}";
+            Assert.Equal(0, Schtasks("/delete", "/tn", taskPath, "/f"));
+            Assert.Equal(ElevatedTaskKind.None, bar.Check().Kind);
+            Assert.Equal(ElevatedExit.Done, Start(helper, ElevatedNames.Unregister, sid));
+            Assert.False(Directory.Exists(ElevatedNames.Parent(programFiles)));
+
+            Assert.Equal(ElevatedExit.Done, Start(helper, ElevatedNames.Register, data, sid));
+            Directory.Delete(ElevatedNames.Root(programFiles), recursive: true);
+            Assert.Equal(ElevatedTaskKind.Current, bar.Check().Kind); // still there: the box shows it
+            Assert.Equal(ElevatedExit.Done, Start(helper, ElevatedNames.Unregister, sid));
+            Assert.NotEqual(0, Schtasks("/query", "/tn", taskPath));
         }
         finally
         {

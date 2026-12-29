@@ -160,10 +160,10 @@ internal sealed class AdminHelper(string dataFolder) : IAdminHelper
 
     private ElevatedTaskCheck Told(string xml) => ElevatedTaskCheck.Of(xml, _programFiles, Version, ElevatedNames.RunArguments(dataFolder), _sid);
 
-    /// <summary>The Task Scheduler's own objects, only while the option's folder is there: without it there is nothing to ask.</summary>
+    /// <summary>The Task Scheduler's own objects. A task whose copy is gone is a task all the same, so that the box can be cleared (review 74 H2).</summary>
     private T WithTask<T>(Func<dynamic, T> use, T none)
     {
-        if (!Directory.Exists(ElevatedNames.Root(_programFiles)) || Type.GetTypeFromProgID("Schedule.Service") is not { } type)
+        if (Type.GetTypeFromProgID("Schedule.Service") is not { } type)
         {
             return none;
         }
