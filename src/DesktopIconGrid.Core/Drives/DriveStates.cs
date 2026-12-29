@@ -92,6 +92,9 @@ public enum DriveFailure
     FilesOpen,
     NoAnswer,
     PasswordNeeded,
+
+    /// <summary>The remembered password was refused, so it is not remembered any more (review 76): it may never have been tried.</summary>
+    PasswordForgotten,
     Other,
 }
 

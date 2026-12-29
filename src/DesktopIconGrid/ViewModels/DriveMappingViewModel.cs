@@ -234,17 +234,29 @@ public sealed class DriveMappingViewModel : ObservableObject
     /// <summary>已記住 over the empty box, and for a screen reader; empty when nothing is remembered.</summary>
     public string RememberedHint => ShowsRemembered ? Strings.Drives_Remembered : string.Empty;
 
-    /// <summary>How the last thing asked for failed; empty when it went well.</summary>
+    /// <summary>How the last thing asked for failed, or that it was saved; else empty.</summary>
     public string Status
     {
         get => _status;
         private set
         {
+            IsStatusFailure = value.Length > 0;
+            OnPropertyChanged(nameof(IsStatusFailure));
             if (SetProperty(ref _status, value))
             {
                 OnPropertyChanged(nameof(HasStatus));
             }
         }
+    }
+
+    /// <summary>The status is a failure, in the colour of one.</summary>
+    public bool IsStatusFailure { get; private set; }
+
+    private void Say(string words)
+    {
+        Status = words;
+        IsStatusFailure = false;
+        OnPropertyChanged(nameof(IsStatusFailure));
     }
 
     public bool HasStatus => Status.Length > 0;
@@ -397,7 +409,7 @@ public sealed class DriveMappingViewModel : ObservableObject
             }
             else
             {
-                await MakeAsync(entry, saving: false);
+                await MakeAsync(entry);
             }
         }
         finally
@@ -433,6 +445,7 @@ public sealed class DriveMappingViewModel : ObservableObject
     /// <summary>The text would be kept as it was typed: not cut, and nothing in it that would not be shown.</summary>
     private static bool IsKept(string text, int max) => text.Trim().Length <= max && Core.SpecialIcons.CommandTileSettings.IsShowable(text.Trim());
 
+    /// <summary>新增 and 儲存 store and nothing more (the owner's word, review 76); only a changed target's old drive is taken away. 連線 makes the drive.</summary>
     private async Task StoreAsync(DriveMapping? old)
     {
         if (Described() is not { } mapping)
@@ -467,7 +480,15 @@ public sealed class DriveMappingViewModel : ObservableObject
             OnPropertyChanged(nameof(IsNewChosen));
             _letter = null; // the entry's own again: the list's change had offered another free one
             ReloadLetters();
-            await MakeAsync(mapping, saving: true);
+            await _drives.SavedAsync(mapping);
+            if (StorePassword(mapping))
+            {
+                Say(old is null ? Strings.Drives_Added : Strings.Drives_Saved);
+            }
+            else
+            {
+                Status = Strings.Drives_PasswordNotKept;
+            }
         }
         finally
         {
@@ -475,22 +496,44 @@ public sealed class DriveMappingViewModel : ObservableObject
         }
     }
 
-    /// <summary>Makes the drive and keeps or forgets its password as the box says; the box alone forgets only at a save.</summary>
-    private async Task MakeAsync(DriveMapping mapping, bool saving)
+    /// <summary>
+    /// The password part of a save (review 76): an unticked box forgets, a ticked one keeps what was typed, untried. False
+    /// when it could not be kept. What was typed without the tick stays in the box for 連線.
+    /// </summary>
+    private bool StorePassword(DriveMapping mapping)
     {
-        Status = string.Empty;
-        var typed = Password;
-        var remember = Remember;
-        var server = mapping.User.Length > 0 ? DrivePaths.ServerOf(mapping.Path) : null;
-        var password = server is null ? null : typed.Length > 0 ? typed : _drives.RememberedPassword(mapping.Path, mapping.User);
-        if (server is not null && saving && !remember)
+        if (mapping.User.Length == 0 || DrivePaths.ServerOf(mapping.Path) is not { } server)
+        {
+            return true;
+        }
+
+        if (!Remember)
         {
             _drives.Accounts.Forget(server);
         }
+        else if (Password.Length > 0)
+        {
+            if (!_drives.Remember(mapping, Password))
+            {
+                return false;
+            }
 
-        var result = await _drives.ConnectAsync(mapping, password);
+            ClearPassword();
+        }
+
+        LookForRemembered();
+        return true;
+    }
+
+    /// <summary>連線: makes the entry's drive, and keeps what was typed when the box says so and the server did not refuse it.</summary>
+    private async Task MakeAsync(DriveMapping mapping)
+    {
+        Status = string.Empty;
+        var typed = mapping.Kind == DriveKind.Network && mapping.User.Length > 0 ? Password : string.Empty;
+        var remember = Remember;
+        var result = await _drives.ConnectAsync(mapping, typed.Length > 0 ? typed : null);
         Status = result.Words;
-        if (server is not null && remember && typed.Length > 0 && result.Failure != DriveFailure.WrongAccount && !_drives.Accounts.Remember(server, mapping.User, typed))
+        if (remember && typed.Length > 0 && result.Failure != DriveFailure.WrongAccount && !_drives.Remember(mapping, typed))
         {
             Status = Strings.Drives_PasswordNotKept;
         }
@@ -501,6 +544,10 @@ public sealed class DriveMappingViewModel : ObservableObject
         }
 
         LookForRemembered();
+        if (result.Failure == DriveFailure.PasswordForgotten)
+        {
+            Remember = true; // the one entered again is to be remembered too
+        }
     }
 
     /// <summary>Removes the entry's drive, asking before it is forced; true when the letter is free of it.</summary>

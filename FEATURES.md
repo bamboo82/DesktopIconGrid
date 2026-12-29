@@ -958,11 +958,13 @@ network shares. The icon syncs like any other and holds no settings, so on anoth
   path, and *Connected*, *Not connected* or in a few words why not. Virtual and network drives made by other software are listed
   read only (*Other software*) unless the box hides them. Under it the fields of the chosen entry or a new one: the drive (free
   letters from Z down), the label, the path with `…`, and for a network path the user name, the password and *Remember the
-  password*. *Add* and *Save* connect at once; a failure is said in the row and under the fields, and the entry stays. A
-  save that changes the letter, path or user takes the old drive away first. *Remove* asks, and forgets a remembered password
+  password*. *Add* and *Save* only store, and say so under the fields; *Connect* makes the drive, and a failure is said in
+  the row and under the fields. A save that changes the letter, path or user takes the old drive away and does not make the new one; a
+  changed label reaches a connected drive at once. *Remove* asks, and forgets a remembered password
   when no other entry uses its server. Open files are asked about before a drive is forced.
 - **The password box is never filled back:** a remembered one is an empty box with the hint *Remembered*. Unticking the box
-  and saving forgets it. One the server refused is not kept. *Remembered accounts…* lists servers and user names, each
+  and saving forgets it. A save with the box ticked keeps what was typed without trying it. One the server refuses is not kept, and a
+  remembered one it refuses, also at the program's start, is forgotten, with words that say so. *Remembered accounts…* lists servers and user names, each
   removable, never a password.
 - **A new entry:** the list's last row, *New drive…*, is always there and chosen in an empty list. It empties the fields, takes the
   first free letter from Z down, and a click or Enter on it goes on to the path; *Add* is the default button then.
@@ -997,7 +999,7 @@ default, makes the same drives in the elevated one:
 - **The box shows the task itself**, not a stored wish. An older version's copy goes on working, and a click on its line updates it.
   A task that is not what the bar registers is never started.
 - **While it is on** the bar notes in `drives.json` which of its drives are connected (`elevated`) and starts the task after
-  its start and after each change. The helper makes those, and removes the ones it made that are no longer there. A network drive with
+  its start and after each change of what is connected. The helper makes those, and removes the ones it made that are no longer there. A network drive with
   a user needs its password remembered. A row says *Administrator programs: …* where it stands otherwise there.
 - **The helper** is a small native program and the only thing that runs elevated; the bar never does. It reads `drives.json` and
   `accounts.json` alone, as files anybody could have written: only on a free letter does it make a drive, only one it made itself, still to

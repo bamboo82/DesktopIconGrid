@@ -3733,4 +3733,10 @@ The place was not changed; what was copied stays there.</value>
   <data name="Drives_Elevated_Trade" xml:space="preserve">
     <value>With this on, programs running as you can decide where these drive letters point for administrator programs.</value>
   </data>
+  <data name="Drives_Added" xml:space="preserve">
+    <value>Added.</value>
+  </data>
+  <data name="Drives_Saved" xml:space="preserve">
+    <value>Saved.</value>
+  </data>
 </root>

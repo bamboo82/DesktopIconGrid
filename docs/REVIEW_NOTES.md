@@ -9,6 +9,41 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (246) — Review 76: 儲存 and 新增 only store
+
+**CI for entry 245 (`fd66754`):** run 370 green, App 957/957, Core 1889/1889; it printed 10.0.16 for the runtime and the AOT compiler.
+
+**J1, done** as you wrote it. Only 連線, the program's start, its retries and the grey tile's offer make a drive.
+
+- **What you left to me:** a changed label reaches a connected drive **at once**: it is a registry write only (`DriveDesk.LabelAsync`, which looks first and makes nothing).
+- **A password typed without the tick** stays in the box after a save, since 連線 is what it was typed for. It goes when another entry is chosen or the drive connects.
+- **The row starts again at a save:** an earlier try's 帳號或密碼錯誤 becomes 未連線, since it was about the old password or path.
+- **A remembered password that is refused** is forgotten wherever it was used (連線, 全部連線, the start, a retry, a grey tile), with
+  *已記住的密碼遭到拒絕，已經清除。請重新輸入。* as the status or the notice. 記住密碼 stays ticked, so that the one entered again is kept. A retry
+  after the start is otherwise silent; this one failure gives its notice there too, when notices are on.
+- **已新增。 / 已儲存。** are in the dialog's text colour; failures stay red.
+- **The elevated helper** is no longer started because the list changed, only when what is connected did, or when the password of a connected drive was remembered.
+
+**J2: nothing to reword.** The accounts window, the tile's offer (按一下這裡連線) and the hints never said that saving connects. Only
+FEATURES did; it and CHANGELOG are corrected.
+
+### Please look at
+
+- **A server that wrongly answers "wrong password" once,** for example while a NAS is starting, now costs the user the remembered password. Codes 86, 1326
+  and 2202 count, not 5 (access denied) or a locked account.
+- A refusal of the elevated helper alone forgets nothing: it only reads the accounts.
+
+### Tests
+
+**Core:** the label on a drive that is there, on none and on something else's. **App (CI):** no call to make a drive at 新增, at 儲存 with the same target, with
+a changed one (the old is removed, none is made) and with the label alone; a password ticked, unticked and not typed; the owner's case with a refused
+password, in the window and at the start; another failure forgets nothing; no start of the helper for a label or a new entry.
+**Not tested:** a real server's refusal, the notice at a retry, Explorer showing the changed label.
+
+I wait. No release commit.
+
+---
+
 ## 2026-12-29 (245) — Review 74 H4: no flagged runtime in what is shipped
 
 **CI for entry 244 (`33e1e5e`):** run 369 green, App 957/957, Core 1889/1889.

@@ -56,7 +56,7 @@ public sealed class DriveService
     /// <summary>A drive was made or removed: its root (<c>Y:\</c>), for the tiles under it.</summary>
     public event EventHandler<string>? RootChanged;
 
-    /// <summary>A drive was made or removed, or tried to be, or the entries changed: what the elevated helper is told of (plan 53).</summary>
+    /// <summary>A drive was made or removed, or tried to be, or a connected one's entry or password changed: what the elevated helper is told of (plan 53).</summary>
     public event EventHandler? Acted;
 
     /// <summary>The drives for programs run as administrator, when the program has them to offer (plan 53).</summary>
@@ -73,16 +73,50 @@ public sealed class DriveService
     /// <summary>Changes this PC's list and writes it; false when it could not be written.</summary>
     public bool Update(Func<DriveList, DriveList> change)
     {
-        var before = List.Mappings;
+        var before = Connected();
         var written = _mappings.Update(change);
         _retries.Keep(List);
         Changed?.Invoke(this, EventArgs.Empty);
-        if (!before.SequenceEqual(List.Mappings))
+        if (!before.SequenceEqual(Connected())) // an entry without a drive is nothing to the helper (review 76)
         {
             Acted?.Invoke(this, EventArgs.Empty);
         }
 
         return written;
+    }
+
+    private List<(char Letter, string Path)> Connected() => List.Mappings.Where(IsConnected).Select(mapping => (mapping.Letter, mapping.Path)).ToList();
+
+    /// <summary>
+    /// The entry was saved (review 76): no drive is made. How its last try ended was the entry's before, so its row starts
+    /// again; a drive that is there gets a changed label.
+    /// </summary>
+    public async Task SavedAsync(DriveMapping mapping)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        _failures.Remove(mapping.Letter);
+        Changed?.Invoke(this, EventArgs.Empty);
+        if (IsConnected(mapping))
+        {
+            await _desk.LabelAsync(mapping);
+        }
+    }
+
+    /// <summary>Remembers the password for the mapping's server and user, tried or not. A connected drive's is news to the elevated helper.</summary>
+    public bool Remember(DriveMapping mapping, string password)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        if (DrivePaths.ServerOf(mapping.Path) is not { } server || !Accounts.Remember(server, mapping.User, password))
+        {
+            return false;
+        }
+
+        if (IsConnected(mapping))
+        {
+            Acted?.Invoke(this, EventArgs.Empty);
+        }
+
+        return true;
     }
 
     public bool IsConnected(DriveMapping mapping) => StateOf(mapping) == DriveStateKind.Connected;
@@ -114,13 +148,14 @@ public sealed class DriveService
             ? account.Password
             : null;
 
-    /// <summary>Makes the mapping's drive, with <paramref name="password"/> or the remembered one. Without either, a named user is not tried.</summary>
+    /// <summary>Makes the mapping's drive, with <paramref name="password"/> or the remembered one. Without either, a named user is not tried. A remembered one the server refuses is forgotten.</summary>
     public async Task<DriveResult> ConnectAsync(DriveMapping mapping, string? password = null)
     {
         ArgumentNullException.ThrowIfNull(mapping);
+        string? remembered = null;
         if (mapping.Kind == DriveKind.Network && mapping.User.Length > 0 && !IsConnected(mapping))
         {
-            password ??= RememberedPassword(mapping.Path, mapping.User);
+            password ??= remembered = RememberedPassword(mapping.Path, mapping.User);
             if (password is null)
             {
                 return Ended(mapping, new DriveResult(DriveFailure.PasswordNeeded));
@@ -128,6 +163,13 @@ public sealed class DriveService
         }
 
         var result = await WorkAsync(mapping, () => _desk.ConnectAsync(mapping, password));
+        if (result.Failure == DriveFailure.WrongAccount && remembered is not null && DrivePaths.ServerOf(mapping.Path) is { } server
+            && RememberedPassword(mapping.Path, mapping.User) == remembered // not one saved while the call ran
+            && Accounts.Forget(server))
+        {
+            result = result with { Failure = DriveFailure.PasswordForgotten };
+        }
+
         if (result.Ok && !_isRetrying)
         {
             _retries.Forget(mapping.Letter); // the user's own doing: nothing to tell later
@@ -218,6 +260,11 @@ public sealed class DriveService
                 }
 
                 var result = await ConnectAsync(mapping);
+                if (result.Failure == DriveFailure.PasswordForgotten && List.NotifyFailures)
+                {
+                    _notify(FailedNotice(mapping, result)); // the one later failure that is told: something of the user's is gone
+                }
+
                 if (_retries.Ended(mapping, result))
                 {
                     _notify(new Notice(Strings.Special_Drives_Name, string.Format(Strings.Drives_ConnectedNotice, mapping.Drive), NoticeKind.Information, NoticeTarget.Drives, mapping.Letter.ToString()));
@@ -290,7 +337,7 @@ public sealed class DriveService
     internal static string ShortWords(DriveFailure failure) => failure switch
     {
         DriveFailure.NotFound => Strings.Drives_Short_NotFound,
-        DriveFailure.WrongAccount => Strings.Drives_Short_WrongAccount,
+        DriveFailure.WrongAccount or DriveFailure.PasswordForgotten => Strings.Drives_Short_WrongAccount,
         DriveFailure.Denied => Strings.Drives_Short_Denied,
         DriveFailure.LetterTaken => Strings.Drives_Short_LetterTaken,
         DriveFailure.OtherAccount => Strings.Drives_Short_OtherAccount,

@@ -3733,4 +3733,10 @@ SHA-256：{3}
   <data name="Drives_Elevated_Trade" xml:space="preserve">
     <value>開啟後，以您身分執行的程式可以決定這些磁碟機代號對系統管理員程式指向哪裡。</value>
   </data>
+  <data name="Drives_Added" xml:space="preserve">
+    <value>已新增。</value>
+  </data>
+  <data name="Drives_Saved" xml:space="preserve">
+    <value>已儲存。</value>
+  </data>
 </root>

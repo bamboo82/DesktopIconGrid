@@ -19,6 +19,7 @@ public readonly partial record struct DriveResult
         DriveFailure.FilesOpen => CoreStrings.Drives_FilesOpen,
         DriveFailure.NoAnswer => CoreStrings.Drives_NoAnswer,
         DriveFailure.PasswordNeeded => CoreStrings.Drives_PasswordNeeded,
+        DriveFailure.PasswordForgotten => CoreStrings.Drives_PasswordForgotten,
         _ => CoreStrings.Drives_Other,
     };
 }

@@ -233,6 +233,22 @@ public sealed class DriveMappingTests : IDisposable
         Assert.DoesNotContain(Diagnostics.AppLog.Default.Snapshot(), entry => entry.Message.Contains("secret-word", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_label_goes_to_a_drive_that_is_there_and_makes_none()
+    {
+        var maker = new FakeDriveMaker();
+        var desk = new DriveDesk(maker);
+        var mapping = DriveMapping.Make('X', @"D:\Work", "One")!;
+        Assert.True((await desk.LabelAsync(mapping)).Ok);
+        Assert.Equal((0, 0), (maker.Made, maker.Labels.Count));
+        maker.Drives['X'] = new(DriveOwner.Subst, @"D:\Work");
+        Assert.True((await desk.LabelAsync(mapping with { Label = "Two" })).Ok);
+        Assert.Equal((0, "Two"), (maker.Made, maker.Labels['X']));
+        maker.Drives['X'] = new(DriveOwner.Subst, @"D:\Other");
+        await desk.LabelAsync(mapping);
+        Assert.Equal("Two", maker.Labels['X']); // something else's drive
+    }
+
     private sealed class FakeDriveMaker : IDriveMaker
     {
         public Dictionary<char, DriveLook> Drives { get; } = [];

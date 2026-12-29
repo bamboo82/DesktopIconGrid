@@ -172,6 +172,9 @@
   <data name="Drives_PasswordNeeded" xml:space="preserve">
     <value>需要輸入密碼。</value>
   </data>
+  <data name="Drives_PasswordForgotten" xml:space="preserve">
+    <value>已記住的密碼遭到拒絕，已經清除。請重新輸入。</value>
+  </data>
   <data name="Drives_Other" xml:space="preserve">
     <value>Windows 無法完成；詳細資料在記錄中。</value>
   </data>

@@ -3733,4 +3733,10 @@ SHA-256：{3}
   <data name="Drives_Elevated_Trade" xml:space="preserve">
     <value>开启后，以您身份运行的程序可以决定这些驱动器号对管理员程序指向哪里。</value>
   </data>
+  <data name="Drives_Added" xml:space="preserve">
+    <value>已添加。</value>
+  </data>
+  <data name="Drives_Saved" xml:space="preserve">
+    <value>已保存。</value>
+  </data>
 </root>

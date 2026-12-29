@@ -172,6 +172,9 @@
   <data name="Drives_PasswordNeeded" xml:space="preserve">
     <value>The password is needed.</value>
   </data>
+  <data name="Drives_PasswordForgotten" xml:space="preserve">
+    <value>The remembered password was refused and is forgotten. Enter it again.</value>
+  </data>
   <data name="Drives_Other" xml:space="preserve">
     <value>Windows could not do it; the log has the details.</value>
   </data>

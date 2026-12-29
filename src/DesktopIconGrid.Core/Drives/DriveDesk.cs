@@ -73,6 +73,21 @@ public sealed class DriveDesk(IDriveMaker maker, TimeSpan? limit = null)
         });
     }
 
+    /// <summary>Gives the mapping's drive its label while it is there, without making one (review 76): a new drive gets its label when it is made.</summary>
+    public Task<DriveResult> LabelAsync(DriveMapping mapping)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        return RunAsync(mapping, "labelled", () =>
+        {
+            if (DriveState.Of(mapping, maker.Look(mapping.Letter)).Kind == DriveStateKind.Connected)
+            {
+                maker.Label(mapping, mapping.Label);
+            }
+
+            return (DriveResult.Done, false);
+        });
+    }
+
     /// <summary>What is behind each letter A–Z now, or <see langword="null"/> when Windows did not say within the limit.</summary>
     public async Task<IReadOnlyDictionary<char, DriveLook>?> LookAsync()
     {

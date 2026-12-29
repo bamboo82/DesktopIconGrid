@@ -240,6 +240,15 @@ namespace DesktopIconGrid.Core.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The remembered password was refused and is forgotten. Enter it again..
+        /// </summary>
+        public static string Drives_PasswordForgotten {
+            get {
+                return ResourceManager.GetString("Drives_PasswordForgotten", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The password is needed..
         /// </summary>
         public static string Drives_PasswordNeeded {

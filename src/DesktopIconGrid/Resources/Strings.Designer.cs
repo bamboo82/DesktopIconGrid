@@ -2076,6 +2076,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Added..
+        /// </summary>
+        public static string Drives_Added {
+            get {
+                return ResourceManager.GetString("Drives_Added", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Connects as the current Windows account (Windows may use credentials it has stor [rest of string was truncated]";.
         /// </summary>
         public static string Drives_AsWindowsUser {
@@ -2495,6 +2504,15 @@ namespace DesktopIconGrid.Resources {
         public static string Drives_RemoveQuestion {
             get {
                 return ResourceManager.GetString("Drives_RemoveQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Saved..
+        /// </summary>
+        public static string Drives_Saved {
+            get {
+                return ResourceManager.GetString("Drives_Saved", resourceCulture);
             }
         }
 

@@ -163,8 +163,14 @@ internal sealed class DriveScene : IDisposable
             }
         }
 
+        public Dictionary<char, string> Labels { get; } = [];
+
         public void Label(DriveMapping mapping, string label)
         {
+            lock (_lock)
+            {
+                Labels[mapping.Letter] = label;
+            }
         }
     }
 
@@ -232,6 +238,9 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             Assert.False(window.UserBox.IsVisible || window.PasswordBox.IsVisible || window.RememberBox.IsVisible || window.WindowsUserHint.IsVisible);
             Assert.True(model.CanAdd);
             DriveScene.Settle(model.AddAsync());
+            Assert.Empty(scene.Maker.Made); // stored only (review 76)
+            Assert.Equal((Strings.Drives_Added, false, Strings.Drives_NotConnected, true), (model.Status, model.IsStatusFailure, model.Rows[0].State, model.CanConnect));
+            DriveScene.Settle(model.ConnectOrDisconnectAsync());
             Assert.Equal(("X: (Work)", @"D:\Work", "\uE8B7", Strings.Drives_Connected), (model.Rows[0].Title, model.Rows[0].Path, model.Rows[0].Glyph, model.Rows[0].State));
             Assert.Equal((model.Rows[0], (char?)'X', false, true), (model.Selected, model.Letter, model.CanAdd, model.CanSave));
             Assert.Equal((Strings.Drives_Disconnect, false), (model.ConnectText, window.AddButton.IsDefault));
@@ -251,6 +260,9 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             Assert.False(window.WindowsUserHint.IsVisible);
             window.PasswordBox.Password = "not kept";
             DriveScene.Settle(model.AddAsync());
+            Assert.Single(scene.Maker.Made);
+            Assert.Equal("not kept", window.PasswordBox.Password); // not ticked: only for 連線, which comes next
+            DriveScene.Settle(model.ConnectOrDisconnectAsync());
             Assert.Equal(('Y', "admin", "not kept"), scene.Maker.Made[^1]);
             Assert.Equal("\uE8CE", model.Rows[1].Glyph);
             Assert.Empty(scene.Accounts.List());
@@ -261,6 +273,11 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             DriveScene.Settle(model.SaveAsync());
             Assert.Equal("kept", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
             Assert.DoesNotContain("kept", scene.ListText, StringComparison.Ordinal);
+            Assert.Equal((string.Empty, Strings.Drives_Remembered, Strings.Drives_Saved), (window.PasswordBox.Password, model.RememberedHint, model.Status));
+            Assert.Equal(Strings.Drives_Connected, model.Rows[1].State);
+            DriveScene.Settle(model.SaveAsync()); // ticked and nothing typed: what is remembered stays
+            Assert.Equal("kept", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
+            Assert.Equal(2, scene.Maker.Made.Count); // no save made a drive
 
             // Chosen again: the box is empty with its hint; typing takes the hint away.
             model.Selected = model.Rows[0];
@@ -287,7 +304,10 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             model.Letter = 'Y';
             model.Path = Share;
             model.User = "admin";
-            DriveScene.Settle(model.AddAsync()); // no password: not tried
+            DriveScene.Settle(model.AddAsync());
+            Assert.False(model.IsStatusFailure);
+            DriveScene.Settle(model.ConnectOrDisconnectAsync()); // no password: not tried
+            Assert.True(model.IsStatusFailure);
             Assert.Empty(scene.Maker.Made);
             Assert.Equal((Strings.Drives_Short_PasswordNeeded, true), (model.Rows[0].State, model.Rows[0].HasFailed));
             Assert.True(window.StatusText.IsVisible);
@@ -307,6 +327,77 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
             Assert.Equal((Strings.Drives_Connected, string.Empty), (model.Rows[0].State, model.Status));
             Assert.Equal("right", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
         });
+    }
+
+    [Fact]
+    public void A_password_saved_untried_is_forgotten_and_told_when_the_server_refuses_it()
+    {
+        // Review 76: the owner's case, an entry not connected with a password typed and the box ticked.
+        Shown(
+            (scene, window, _) =>
+            {
+                var model = window.ViewModel;
+                model.Select('Y');
+                scene.Maker.Codes['Y'] = 1326;
+                window.PasswordBox.Password = "wrong";
+                model.Remember = true;
+                DriveScene.Settle(model.SaveAsync());
+                Assert.Empty(scene.Maker.Made);
+                Assert.Equal("wrong", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
+                Assert.Equal((string.Empty, Strings.Drives_Remembered, Strings.Drives_NotConnected), (window.PasswordBox.Password, window.RememberedHint.Text, model.Rows[0].State));
+
+                DriveScene.Settle(model.ConnectOrDisconnectAsync());
+                Assert.Equal(('Y', "admin", "wrong"), Assert.Single(scene.Maker.Made));
+                Assert.Empty(scene.Accounts.List());
+                Assert.Equal((new DriveResult(DriveFailure.PasswordForgotten).Words, true, string.Empty, true), (model.Status, model.IsStatusFailure, window.RememberedHint.Text, model.Remember));
+                Assert.Equal((Strings.Drives_Short_WrongAccount, true), (model.Rows[0].State, model.Rows[0].HasFailed));
+
+                scene.Maker.Codes['Y'] = 53; // another failure is no reason to forget
+                window.PasswordBox.Password = "right";
+                DriveScene.Settle(model.SaveAsync());
+                Assert.Equal(Strings.Drives_NotConnected, model.Rows[0].State); // the last try was the old password's
+                DriveScene.Settle(model.ConnectOrDisconnectAsync());
+                Assert.Equal("right", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
+
+                scene.Maker.Codes['Y'] = 1326; // the same at the program's start, with its notice
+                DriveScene.Settle(scene.Drives.StartAsync());
+                Assert.Empty(scene.Accounts.List());
+                Assert.Contains(new DriveResult(DriveFailure.PasswordForgotten).Words, Assert.Single(scene.Notices).Message, StringComparison.Ordinal);
+            },
+            first: scene => Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Share('Y')] })));
+    }
+
+    [Fact]
+    public void A_changed_label_alone_reaches_the_connected_drive_without_making_it_again()
+    {
+        DriveScene.PretendHelper helper = null!;
+        Shown(
+            (scene, window, _) =>
+            {
+                var model = window.ViewModel;
+                DriveScene.Settle(scene.Drives.ForAdministrators!.BeginAsync());
+                DriveScene.Settle(scene.Drives.ConnectAllAsync());
+                Wait(() => helper.Maker.Letters.ContainsKey('X'));
+                var starts = helper.Starts;
+                model.Select('X');
+                model.Label = "New";
+                DriveScene.Settle(model.SaveAsync());
+                Assert.Equal(("New", Strings.Drives_Connected, Strings.Drives_Saved), (scene.Maker.Labels['X'], model.Rows[0].State, model.Status));
+
+                model.Selected = model.Rows[^1];
+                model.Letter = 'W';
+                model.Path = @"D:\Work\W";
+                DriveScene.Settle(model.AddAsync());
+                DriveScene.Settle(Task.Delay(200));
+                Assert.Equal('X', Assert.Single(scene.Maker.Made).Letter);
+                Assert.Empty(scene.Maker.Removed);
+                Assert.Equal(starts, helper.Starts); // nothing for the elevated helper either
+            },
+            first: scene =>
+            {
+                helper = scene.WithHelper(task: ElevatedTaskKind.Current);
+                Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Folder('X')] }));
+            });
     }
 
     [Theory]
@@ -365,8 +456,14 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
                 Assert.Equal([string.Format(Strings.Drives_ForceQuestion, "X:")], asked);
                 Assert.Equal(answer ? 'P' : 'X', Assert.Single(scene.Drives.List.Mappings).Letter);
                 Assert.Equal(answer ? [('X', false), ('X', true)] : new[] { ('X', false) }, scene.Maker.Removed);
-                Assert.Equal(answer, scene.Maker.Letters.ContainsKey('P'));
-                Assert.Equal(answer ? string.Empty : new DriveResult(DriveFailure.FilesOpen).Words, model.Status);
+                Assert.Equal('X', Assert.Single(scene.Maker.Made).Letter); // the new one is not made (review 76)
+                Assert.False(scene.Maker.Letters.ContainsKey('P'));
+                if (answer)
+                {
+                    Assert.Equal((Strings.Drives_NotConnected, true), (model.Rows[0].State, model.CanConnect));
+                }
+
+                Assert.Equal(answer ? Strings.Drives_Saved : new DriveResult(DriveFailure.FilesOpen).Words, model.Status);
                 Assert.Equal('P', model.Letter); // what was typed stays
             },
             answer,
