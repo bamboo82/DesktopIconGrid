@@ -527,7 +527,7 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
                 Wait(() => helper.Maker.Letters.ContainsKey('X'));
                 Assert.Equal((string.Format(Strings.Drives_Elevated_Old, "0.19.0"), true, false), (administrators.Note, window.ElevatedOld.IsVisible, window.ElevatedNote.IsVisible));
                 window.ElevatedUpdate.DoClick();
-                Wait(() => !window.ElevatedOld.IsVisible);
+                Wait(() => administrators is { IsBusy: false, Note.Length: 0 } && !window.ElevatedOld.IsVisible);
                 Assert.Equal((ElevatedTaskKind.Current, string.Empty), (helper.Task, administrators.Note));
             },
             first: scene =>

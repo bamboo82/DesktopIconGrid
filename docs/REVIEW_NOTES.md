@@ -9,6 +9,18 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (240) — Entry 239's red test, and the task's start seen
+
+**CI for entry 239 (`23d07a0`):** run 364 **red**, App 956/957, Core 1889/1889. One failure, a test's own: after the click on the
+older copy's line it looked while the registering was still under way. It now waits for its end; what it checks is unchanged.
+
+**The task was really started there** by the bar's own code, and ran and answered in the session it was started from. That run only recorded
+it; the test now requires it. The CI user has one session, so it does not answer question 1, which is about two linked ones.
+
+No change of the program.
+
+---
+
 ## 2026-12-29 (239) — Plan 53 WP5 and WP7: the box and the bar's side
 
 **CI for entry 238 (`16fce95`):** run 363 **red**, App 950/951, Core 1889/1889. One failure, in the new test itself: its entry for C: named a

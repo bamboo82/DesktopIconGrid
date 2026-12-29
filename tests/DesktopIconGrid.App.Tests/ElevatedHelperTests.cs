@@ -136,7 +136,7 @@ public sealed class ElevatedHelperTests(Xunit.Abstractions.ITestOutputHelper out
                 ace.SecurityIdentifier.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || ace.SecurityIdentifier.IsWellKnown(WellKnownSidType.LocalSystemSid)
                 || (ace.AccessMask & ~0x1200A9) == 0, rights)); // everybody else: read and start
 
-            // The bar's own reading of it, and its start: whether the task runs depends on the machine's sign-in, so it is only told.
+            // The bar's own reading of it, and its start: the task runs in this sign-in's session and answers.
             var bar = new AdminHelper(data);
             Assert.Equal(check, bar.Check());
             Assert.Equal(ElevatedTaskKind.Changed, new AdminHelper(target).Check().Kind); // another data folder's bar
@@ -147,7 +147,9 @@ public sealed class ElevatedHelperTests(Xunit.Abstractions.ITestOutputHelper out
                 Thread.Sleep(250);
             }
 
-            output.WriteLine($"the task: started {started}, ran {bar.ReadState().Finished > 0}, in session {bar.ReadState().Session}, here {TokenFacts.Session()}, account {bar.Account}, xml {xml}");
+            output.WriteLine($"the task: started {started}, ran {bar.ReadState().Finished > 0}, in session {bar.ReadState().Session}, here {TokenFacts.Session()}, account {bar.Account}");
+            Assert.Equal((true, TokenFacts.Session()), (started, bar.ReadState().Session));
+            Assert.True(bar.ReadState().Find(letter)!.IsThere);
 
             // The copy as the task starts it, in this session.
             Assert.Equal(ElevatedExit.Done, Start(copy, ElevatedNames.Run, data));
