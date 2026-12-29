@@ -106,6 +106,22 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   decodes as the JPEG or PNG it claims (at most 20 MB, 3840 px), moved into `backgrounds\` only after those checks
   (`PictureSync.FetchAsync`). A synced `backgroundImage.file` must be one of the program's stored names in `backgrounds\`,
   else the picture is dropped (`BackgroundImage.Normalized`).
+- Passwords for network drives (0.20.0, plan 52; the owner's word, 2026-12-29), `ProtectedAccountMemory` in `accounts.json`:
+  - a password is kept only when 記住密碼 is ticked for it; unticking and saving forgets it;
+  - it is stored only DPAPI-protected for this Windows user on this PC; never in `drives.json`, the layout, a sync
+    profile, a card, a log line, an exception message, a tooltip or a command line;
+  - never synced, never copied by the data import, never sent over the direct connection;
+  - a copy of the data folder on another PC or under another Windows user cannot read it: the entry then reads as "enter
+    the password again", and nothing fails loudly;
+  - the password box is never filled back: a remembered one shows as an empty box with the hint 已記住; typing replaces it;
+  - Windows' own credential store is neither read nor written.
+- Drives for programs run as administrator (0.20.0, plan 53; the owner's word, 2026-12-29), `src/DesktopIconGrid.ElevatedDrives`:
+  - elevated drives are off until the user ticks the box and answers Windows' own question;
+  - the task starts only a copy under Program Files that only administrators can write; the bar never registers a task
+    for an exe in a place the user's programs can change;
+  - the elevated run only makes and removes drive letters from this user's list, treats that list as untrusted, starts
+    nothing, and touches no letter it did not make;
+  - passwords follow plan 52's rules there too.
 
 ## State
 

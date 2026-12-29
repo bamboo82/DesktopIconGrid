@@ -9,6 +9,15 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (241) — The drive rules are in `CLAUDE.md`
+
+**CI for entry 240 (`bb884b3`):** run 365 green, App 957/957, Core 1889/1889.
+
+**The owner's word:** "Add rules to CLAUDE.md", in this session on 2026-12-29. Plan 52's six password rules and plan 53's four rules are
+under *Security rules already decided*, in the plans' words. Nothing else in that file changed, and no code.
+
+---
+
 ## 2026-12-29 (240) — Entry 239's red test, and the task's start seen
 
 **CI for entry 239 (`23d07a0`):** run 364 **red**, App 956/957, Core 1889/1889. One failure, a test's own: after the click on the
