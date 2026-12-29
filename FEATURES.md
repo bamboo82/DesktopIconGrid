@@ -963,8 +963,9 @@ network shares. The icon syncs like any other and holds no settings, so on anoth
   changed label reaches a connected drive at once. *Remove* asks, and forgets a remembered password
   when no other entry uses its server. Open files are asked about before a drive is forced.
 - **The password box is never filled back:** a remembered one is an empty box with the hint *Remembered*. Unticking the box
-  and saving forgets it. A save with the box ticked keeps what was typed without trying it. One the server refuses is not kept, and a
-  remembered one it refuses, also at the program's start, is forgotten, with words that say so. *Remembered accounts…* lists servers and user names, each
+  and saving forgets it. A save with the box ticked keeps what was typed without trying it. One the server refuses is not kept. A
+  remembered one it refuses is forgotten, with words that say so, when the user asked for the connection (*Connect*, *Connect all*, a grey
+  tile's offer); at the program's start and when it is tried again by itself it stays, since a server still starting may refuse once. *Remembered accounts…* lists servers and user names, each
   removable, never a password.
 - **A new entry:** the list's last row, *New drive…*, is always there and chosen in an empty list. It empties the fields, takes the
   first free letter from Z down, and a click or Enter on it goes on to the path; *Add* is the default button then.

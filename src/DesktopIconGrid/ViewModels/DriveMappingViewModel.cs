@@ -531,7 +531,7 @@ public sealed class DriveMappingViewModel : ObservableObject
         Status = string.Empty;
         var typed = mapping.Kind == DriveKind.Network && mapping.User.Length > 0 ? Password : string.Empty;
         var remember = Remember;
-        var result = await _drives.ConnectAsync(mapping, typed.Length > 0 ? typed : null);
+        var result = await _drives.ConnectAsync(mapping, typed.Length > 0 ? typed : null, byUser: true);
         Status = result.Words;
         if (remember && typed.Length > 0 && result.Failure != DriveFailure.WrongAccount && !_drives.Remember(mapping, typed))
         {

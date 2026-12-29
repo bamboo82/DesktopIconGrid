@@ -148,8 +148,12 @@ public sealed class DriveService
             ? account.Password
             : null;
 
-    /// <summary>Makes the mapping's drive, with <paramref name="password"/> or the remembered one. Without either, a named user is not tried. A remembered one the server refuses is forgotten.</summary>
-    public async Task<DriveResult> ConnectAsync(DriveMapping mapping, string? password = null)
+    /// <summary>Makes the mapping's drive, with <paramref name="password"/> or the remembered one. Without either, a named user is not tried.</summary>
+    /// <param name="byUser">
+    /// The user asked for it just now: a remembered password the server refuses is forgotten then, and they are there to enter it
+    /// again. Not at the start or a retry (review 77): a server still starting may refuse a good one once.
+    /// </param>
+    public async Task<DriveResult> ConnectAsync(DriveMapping mapping, string? password = null, bool byUser = false)
     {
         ArgumentNullException.ThrowIfNull(mapping);
         string? remembered = null;
@@ -163,7 +167,7 @@ public sealed class DriveService
         }
 
         var result = await WorkAsync(mapping, () => _desk.ConnectAsync(mapping, password));
-        if (result.Failure == DriveFailure.WrongAccount && remembered is not null && DrivePaths.ServerOf(mapping.Path) is { } server
+        if (byUser && result.Failure == DriveFailure.WrongAccount && remembered is not null && DrivePaths.ServerOf(mapping.Path) is { } server
             && RememberedPassword(mapping.Path, mapping.User) == remembered // not one saved while the call ran
             && Accounts.Forget(server))
         {
@@ -260,11 +264,6 @@ public sealed class DriveService
                 }
 
                 var result = await ConnectAsync(mapping);
-                if (result.Failure == DriveFailure.PasswordForgotten && List.NotifyFailures)
-                {
-                    _notify(FailedNotice(mapping, result)); // the one later failure that is told: something of the user's is gone
-                }
-
                 if (_retries.Ended(mapping, result))
                 {
                     _notify(new Notice(Strings.Special_Drives_Name, string.Format(Strings.Drives_ConnectedNotice, mapping.Drive), NoticeKind.Information, NoticeTarget.Drives, mapping.Letter.ToString()));
@@ -283,7 +282,7 @@ public sealed class DriveService
     {
         foreach (var mapping in List.Mappings.ToList())
         {
-            var result = await ConnectAsync(mapping);
+            var result = await ConnectAsync(mapping, byUser: true);
             if (!result.Ok)
             {
                 _notify(FailedNotice(mapping, result));

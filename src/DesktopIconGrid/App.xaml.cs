@@ -382,7 +382,7 @@ public partial class App : Application
         _neighbors.OnlineChanged += (_, _) => viewModel.RefreshPcIcons(); // the dot and the tooltip's line (WP6)
         drives.Changed += (_, _) => viewModel.RefreshDriveIcons();
         viewModel.MappedDrive = letter => drives.List.Find(letter); // a grey tile offers its drive (WP4)
-        viewModel.ConnectDrive = mapping => drives.ConnectAsync(mapping);
+        viewModel.ConnectDrive = mapping => drives.ConnectAsync(mapping, byUser: true); // the click on the tile's offer
         drives.RootChanged += (_, root) => viewModel.DriveChanged(root); // the grey tiles of the letter follow at once
         _ = Task.Run(() => DriveCache.Purge(cacheDirectory, TimeSpan.FromDays(1)));
 

@@ -359,12 +359,49 @@ public sealed class DriveMappingWindowTests(WpfThread wpf)
                 DriveScene.Settle(model.ConnectOrDisconnectAsync());
                 Assert.Equal("right", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
 
-                scene.Maker.Codes['Y'] = 1326; // the same at the program's start, with its notice
-                DriveScene.Settle(scene.Drives.StartAsync());
+                scene.Maker.Codes['Y'] = 1326;
+                DriveScene.Settle(scene.Drives.ConnectAllAsync()); // the icon's 全部連線 is the user's asking too
                 Assert.Empty(scene.Accounts.List());
                 Assert.Contains(new DriveResult(DriveFailure.PasswordForgotten).Words, Assert.Single(scene.Notices).Message, StringComparison.Ordinal);
+
+                Assert.True(scene.Accounts.Remember(@"\\10.66.1.168", "admin", "p"));
+                var offered = scene.Drives.ConnectAsync(scene.Drives.List.Find('Y')!, byUser: true); // as a grey tile's offer
+                DriveScene.Settle(offered);
+                Assert.Equal((DriveFailure.PasswordForgotten, 0), (offered.Result.Failure, scene.Accounts.List().Count));
             },
             first: scene => Assert.True(scene.Drives.Update(list => list with { Mappings = [DriveScene.Share('Y')] })));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_password_refused_at_the_start_or_a_retry_stays_remembered(bool atRetry)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Review 77 K1: nobody is there, and a NAS that is still starting may refuse a good one once.
+        wpf.Invoke(() =>
+        {
+            using var scene = new DriveScene();
+            scene.Maker.Codes['Y'] = atRetry ? 53 : 1326;
+            Assert.True(scene.Drives.Update(_ => new DriveList([DriveScene.Share('Y')])));
+            Assert.True(scene.Accounts.Remember(@"\\10.66.1.168", "admin", "p"));
+            DriveScene.Settle(scene.Drives.StartAsync());
+            var first = new DriveResult(atRetry ? DriveFailure.NotFound : DriveFailure.WrongAccount);
+            Assert.Contains(first.Words, Assert.Single(scene.Notices).Message, StringComparison.Ordinal);
+
+            scene.Maker.Codes['Y'] = 1326;
+            scene.Drives.NetworkChanged();
+            DriveScene.Settle(Task.Delay(300));
+            DriveScene.Settle(scene.Drives.Retrying);
+            Assert.Equal(atRetry ? 2 : 1, scene.Maker.Made.Count); // a refusal is not tried again
+            Assert.Single(scene.Notices);
+            Assert.Equal("p", scene.Accounts.Find(@"\\10.66.1.168")!.Password);
+            Assert.Equal(Strings.Drives_Short_WrongAccount, scene.Drives.Standing(scene.Drives.List.Mappings[0]).Text);
+        });
     }
 
     [Fact]

@@ -9,6 +9,22 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (247) — Review 77 K1: only the user's own connect forgets a password
+
+**CI for entry 246 (`d105b29`):** run 371 green, App 959/959, Core 1890/1890.
+
+**Done.** `ConnectAsync` has `byUser`, false unless said: 連線, 全部連線 (in the icon's menu; the window has no such button) and the click on a grey tile's
+offer say it. At the start and at a retry the result stays WrongAccount with its usual words, and the password stays. The special notice at
+a retry is gone. F2's rule is unchanged.
+
+**Tests, App (CI):** refused at the start and at a retry: still remembered, WrongAccount in the row, one notice, no further try. Refused at 連線, at
+全部連線 and at a connect asked for as the tile's offer does: forgotten. **Not tested:** the one line in `App.xaml.cs` that makes the tile's
+offer the user's; a real server.
+
+FEATURES and CHANGELOG say it. I wait. No release commit.
+
+---
+
 ## 2026-12-29 (246) — Review 76: 儲存 and 新增 only store
 
 **CI for entry 245 (`fd66754`):** run 370 green, App 957/957, Core 1889/1889; it printed 10.0.16 for the runtime and the AOT compiler.

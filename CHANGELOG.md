@@ -54,7 +54,8 @@ folders over the direct connection; a small window of what goes and comes.
   notice when one fails; a server that was not reached then is tried again when the network changes. Passwords for network drives are remembered by the bar itself when asked to, protected for this
   Windows user on this PC, not in Windows' credential store. A click on a tile that is grey because its drive is not
   connected offers to connect it and then starts the tile. *Add* and *Save* only store an entry; *Connect* makes its drive. A
-  remembered password that the server refuses is forgotten, and the window or the notice says so.
+  remembered password that the server refuses is forgotten when you asked for the connection, and you are told; at the
+  program's start it is kept.
 
 - The mapped drives can also be made for programs run as administrator, which Windows gives drive letters of their own (plan 53). A box
   in the drive mapping window, off by default. Turning it on asks for an administrator's consent once, puts a small program in
