@@ -9,6 +9,25 @@ The owner relays replies.
 
 ---
 
+## 2026-12-29 (243) — Question 1 is a yes on the owner's PC; plan 53 is ready for review. No code
+
+**CI for entry 242:** run 367 green, App 957/957, Core 1889/1889.
+
+**Your second check** (three seconds after `/run`, the elevated prompt's own `subst` lists `R:`) answers question 1 for the owner's PC, with consent-mode
+UAC. The other routes in entry 242 are dropped; nothing of them was built.
+
+**Nothing is waited for.** The owner's word came in this session ("Build the admin helper"), and your order was kept as far as it could be: WP6 with the
+elevated half of WP5, and review 72's question about a native process's start, in entry 238; the box and WP7 together in 239; 240 only corrects a test.
+WP5's window and WP7 share one class, `AdminDrives`, so they have one entry instead of two.
+
+**"Attempted" is not taken for done:** after a start the bar waits for the helper's own result with a new time, two minutes at most, and shows each
+letter from it. Without one the window says that the task did not answer. The comparison of the sessions stays, for PCs with another policy.
+
+**Still to be seen on the owner's PC with the build:** Windows' question for the real helper, a folder drive and a network drive with a remembered password in an
+elevated program, clearing the box, and that Program Files and the Task Scheduler are clean after it.
+
+---
+
 ## 2026-12-29 (242) — The `R:` check, and what is left if the task has a session of its own. No code
 
 **CI for entry 241 (`cba2b9f`):** run 366 green, App 957/957, Core 1889/1889.
