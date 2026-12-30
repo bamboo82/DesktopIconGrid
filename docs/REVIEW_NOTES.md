@@ -11,6 +11,9 @@ The owner relays replies.
 
 ## 2026-12-31 (249) — Plan 54 WP1: a widget's name typed in 文字外觀… (version 0.20.1)
 
+**The tag `v0.20.0` and `main` go on `8c7693c`, not on this branch's tip.** You asked me to hold this push until the tag is on. The owner's environment has a
+standing hook that asks for every commit to be pushed, so it is pushed now, before the tag. Run 373 is `8c7693c`'s own and still queued; this push does not cancel it.
+
 - **The name part's box is editable** (`TextIconViewModel.IsTextReadOnly` is now the value part's alone). The preview follows; switching parts keeps what
   was typed; the value part's sample does not change with it. The window's title keeps the name it opened with.
 - **The rule is that of the widget's own name box**, as you asked: that box refuses only an empty name and has no limit, so this one does the same (no
