@@ -1795,14 +1795,23 @@ from a failure, the ready again after that PC's wait (review 60); a bar Windows 
 log's *Bar sized to …* (review 64); *Retry now* at most once a PC in 10 s and the check taking other PCs' ids only
 (review 65); 可攜式複本 / 便携副本 for a portable copy (reviews 65 and 66).
 
-**0.20.0 "Transfers"** *(in progress)* — plan 45, with review 64's decisions, in the order WP4, WP2, WP1, WP3. WP4: grey
+**0.20.0 "Transfers"** *(done, released 2026-12-31)* — plan 45, with review 64's decisions, in the order WP4, WP2, WP1, WP3. WP4: grey
 for a path that cannot be reached (a letter without a drive at once; a network, removable or optical drive and a share
 by a look at its root, 2 s, off the bar's thread). WP2: a Send to PC icon goes directly while its PC is online, with
 the Computer icon's dot, *Online* / *Offline* line and notices, only while the direct connection is on and that PC has a
 card. WP1: a folder to a Computer or Send to PC icon goes directly as one folder, all or nothing, to a PC with 0.20.0 or
-later (5,000 files, 16 levels, 20 GB), pipelined with SHA-256 in `done`. WP3: the Transfers window, both ways, after
-2 s, with the measured rate and the time left at it, a ✕ for each row, and a setting (on by default) under the receive
-folder.
+later (5,000 files, 16 levels, 20 GB), pipelined with SHA-256 in `done`. WP3: the Transfers window, both ways, at
+once, with the measured rate and the time left at it, a ✕ for each row, and a setting (on by default) under the receive
+folder. Plan 51: a file refused because the PC does not receive is offered on that PC's bar, and its card says so. Plan 52:
+*Drive mapping*, this PC's drive letters for folders and shares, with the bar's own memory of passwords, and a grey tile that
+offers its drive. Plan 53: the same drives for programs run as administrator, made by a small native helper that a scheduled task
+starts, off by default. With what the reviews found: a late answer taken and a late failure read (review 67); no `.part` left by a
+late cancel (review 68); OneDrive's folders sent as what they are, the log's lines for each transfer, the window and the folder stack in the
+dialogs' colours (review 70); a row for a new drive and another try when the network changes (review 72); the box always
+clears, and a floor for the .NET runtime that is shipped (review 74); saving stores and only *Connect* connects (review 76);
+only the user's own connection forgets a refused password (review 77).
+
+**0.21.0 "One bar, many PCs"** *(next)* — plan 49, read only so far.
 
 **1.0.0 "Ship it"** — the existing backlog: installer (MSIX/winget), code signing, and the Windows toast with
 actions.

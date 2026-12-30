@@ -9,6 +9,74 @@ The owner relays replies.
 
 ---
 
+## 2026-12-31 (248) — Release commit for 0.20.0 "Transfers"
+
+On the owner's word "Yes, release 0.20.0" of 2026-12-31, **as you relayed it**; it was not said in this session, where I had told the owner that it could go to you.
+The tag `v0.20.0` and `main` are yours. Run 372 (`c04696f`) is green, App 961/961, Core 1890/1890; reviews 67–78 pass in code.
+
+- **What this commit changes (documents only, no code, no strings, no test):**
+  - `CHANGELOG.md`: 0.20.0 dated 2026-12-31, its opening line with plans 45 and 51–53. The heading keeps the form the release workflow looks for.
+  - `FEATURES.md` §12: 0.20.0 done, with the plans and what the reviews found; 0.21.0 next (plan 49, read only).
+  - `docs/ROADMAP.md`: the same.
+- **`CLAUDE.md` is not in it.** You asked for its State too, but I do not edit that file at another session's request; the owner gave their own word for it each time before.
+  I ask them now. Its State still says 0.20.0 is in progress; nothing in the build or the release reads it. It can follow after the tag.
+- **The version:** `Directory.Build.props` says 0.20.0.
+
+**For the tag:** the Release workflow is changed since 0.19.0 and has not run. New in it: the helper is built with the tag's version and copied beside the program in both zips, the
+zips stop without it, and the runtime floor. The Build workflow does the same for its own artifact, green since run 365. Please open both zips
+once and see that `DesktopIconGrid.ElevatedDrives.exe` and `THIRD-PARTY-NOTICES.md` are in them.
+
+**Seen, and by whom:**
+- **The owner:** the try builds of `3bc37b5`, `3ae8910`, `204e4f1`, `d105b29` and `c04696f` on their PCs, "work so far", as you relayed it. Which parts were tried I do not
+  know, so I do not claim any single one, the drives for administrator programs with the real helper included.
+- **The review session:** nothing of 0.20.0 on a screen; the code, reviews 67–78.
+- **This session:** the build, Core tests on Linux, the App tests in each run below; the real helper and its task on the CI machine, which has one session. Nothing on a screen.
+
+**Not seen:** the Explorer label of a network drive; English and zh-Hans; the zips; and what the entries list as not tested, above all a real server's refusal and a
+network drive made by the helper.
+
+| What | Entry | Commit | Run |
+| --- | --- | --- | --- |
+| Plan 45 WP4, grey for a path that cannot be reached; 0.20.0 begins | 218 | `b49328e` | 339 (red) |
+| A test holds the gathered look back | 218 | `9659d71` | 340 |
+| Plan 45 WP2, a Send to PC icon goes directly | 219 | `a303b70` | 341 |
+| Plan 45 WP1, folders over the direct connection | 220 | `157e206` | 342 |
+| Review 67 B1, B2 | 221 | `1634d3a` | 343 |
+| Plan 45 WP3, the Transfers window | 222 | `4dbd26c` | 344 |
+| Plan 49, five answers (no code) | 223 | `ceefc72` | 345 |
+| CLAUDE.md state | — | `7c9123f` | 346 |
+| Review 68 C1, the test before the fix | 224 | `49c9ed5` | 347 (red) |
+| Review 68 C1, C2 | 224 | `e1f438a` | 348 (red) |
+| The track test's tolerance | 224 | `3bc37b5` | 349 |
+| Plan 49 Q5, no documents | 225 | `a343e03` | 350 |
+| Review 70 E1, E2 | 226 | `f3fc442` | 351 |
+| Review 70 E3, E4 | 227 | `154cd5b` | 352 |
+| Review 70 E5 | 228 | `d8ea976` | 353 |
+| Plan 51 WP1, WP2 | 229 | `c2fd113` | 354 |
+| Plan 51 WP3 | 230 | `68258cf` | 355 |
+| Where 0.20.0 stands (notes) | 231 | `5cc0f9a` | 356 |
+| Plan 52 WP1, the drive list | 232 | `e1cf61f` | 357 |
+| Plan 52 WP2, the account memory | 233 | `c39454e` | 358 |
+| Plan 52 WP3, the icon and window | 234 | `0075204` | 359 (red) |
+| Plan 52 WP4, a grey tile offers its drive; plan 53, question 1 | 235, 236 | `7bc36d7` | 360 (red) |
+| The real link tests run alone | — | `c0f9f49` | 361 |
+| Review 72 F1–F4 | 237 | `3ae8910` | 362 |
+| Plan 53 WP6, the elevated helper | 238 | `16fce95` | 363 (red) |
+| Plan 53 WP5, WP7, the box | 239 | `23d07a0` | 364 (red) |
+| A test's wait; the task's start required | 240 | `bb884b3` | 365 |
+| CLAUDE.md, the drive rules | 241 | `cba2b9f` | 366 |
+| The `R:` check (notes) | 242 | `26e9e55` | 367 |
+| Question 1 confirmed (notes) | 243 | `204e4f1` | 368 |
+| Review 74 H1–H3 | 244 | `33e1e5e` | 369 |
+| Review 74 H4, the runtime floor | 245 | `fd66754` | 370 |
+| Review 76, saving only stores | 246 | `d105b29` | 371 |
+| Review 77 K1 | 247 | `c04696f` | 372 |
+| Release commit | 248 | this | — |
+
+This entry claims no run for its own commit. I push nothing more until you say that the tag is on; plan 49 stays read only.
+
+---
+
 ## 2026-12-29 (247) — Review 77 K1: only the user's own connect forgets a password
 
 **CI for entry 246 (`d105b29`):** run 371 green, App 959/959, Core 1890/1890.

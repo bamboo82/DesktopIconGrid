@@ -294,8 +294,10 @@ folder.
 - **0.19.0 "Direct"** (released 2026-12-10): sending to a Computer icon directly over WebRTC (signalled through the sync
   place, a STUN server for the internet) and its Online state; the connection's story in the log with *Check connection*
   and *Retry now*; the bar's size on every PC; *This PC's name*; 設定備份 / 设置备份 for the sync copies in Chinese.
-- **0.20.0 "Transfers"** (in progress, plan 45): grey for a path that cannot be reached; a Send to PC icon going
-  direct; folders over the direct connection; a small window that shows transfers while they run.
+- **0.20.0 "Transfers"** (released 2026-12-31): grey for a path that cannot be reached; a Send to PC icon going
+  direct; folders over the direct connection; a small window that shows transfers while they run; a refused file offered on
+  the receiving bar; *Drive mapping*, also for programs run as administrator.
+- **0.21.0 "One bar, many PCs"** (next, plan 49): what one PC can do with the others once they are connected.
 - **1.0.0 "Ship it"**: the existing backlog — installer (MSIX/winget), code signing, toast notifications with
   actions.
 

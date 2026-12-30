@@ -3,10 +3,11 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
-## [0.20.0] – Unreleased
+## [0.20.0] – 2026-12-31
 
-"Transfers" (plan 45): grey for a path that cannot be reached; a Send to PC icon goes directly while its PC is online;
-folders over the direct connection; a small window of what goes and comes.
+"Transfers": grey for a path that cannot be reached; a Send to PC icon goes directly while its PC is online; folders over
+the direct connection; a small window of what goes and comes (plan 45); a refused file offered on the receiving bar
+(plan 51); and *Drive mapping* (plan 52), also for programs run as administrator (plan 53).
 
 ### Added
 
