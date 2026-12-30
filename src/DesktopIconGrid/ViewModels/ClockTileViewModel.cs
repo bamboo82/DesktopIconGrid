@@ -12,7 +12,7 @@ public sealed record ZoneChoice(string? Id, string Label);
 public sealed record ClockTimerChoice(ClockTimerKind Kind, string Label);
 
 /// <summary>Backs the properties dialog of a clock tile.</summary>
-public sealed class ClockTileViewModel : ObservableObject
+public sealed class ClockTileViewModel : ObservableObject, Services.ILookedWidget
 {
     public static readonly IReadOnlyList<ClockTimerChoice> TimerChoices =
     [

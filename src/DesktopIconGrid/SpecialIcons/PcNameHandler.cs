@@ -41,7 +41,7 @@ public sealed class PcNameHandler(Func<ThisPcFacts> facts, Action openSettings, 
     public GaugeState? CreateState(SpecialIconItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var state = new GaugeState(item.Name, GaugeStyle.Number, warningAt: 101, criticalAt: 101, string.Empty) { IsName = true };
+        var state = new GaugeState(item.Name, GaugeStyle.Number, warningAt: 101, criticalAt: 101, string.Empty) { IsName = true, CaptionIsName = true };
         Draw(state, facts());
         _states.Add(state);
         state.Detached += (_, _) => _states.Remove(state);

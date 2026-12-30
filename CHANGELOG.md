@@ -3,6 +3,19 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.20.1] – unreleased
+
+### Added
+
+- A widget's name can be typed in its *Text look…*, under *Name*, for the clock, the monitors, the command tile and
+  *This PC's name*: OK saves it with the two looks and Cancel leaves it. From the widget's own window it goes to that
+  window's name box and is saved with that window's OK. Under *Time* / *Value* the text stays what the widget shows now.
+
+### Fixed
+
+- The name inside a clock's, a command tile's or *This PC's name*'s tile, and in the clock's notices, follows a rename at
+  once; before, it stayed the old one until the bar started again.
+
 ## [0.20.0] – 2026-12-31
 
 "Transfers": grey for a path that cannot be reached; a Send to PC icon goes directly while its PC is online; folders over

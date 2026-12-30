@@ -2,10 +2,12 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using DesktopIconGrid.Core;
 using DesktopIconGrid.Core.Launching;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Core.SpecialIcons;
+using DesktopIconGrid.Core.Storage;
 using DesktopIconGrid.Resources;
 using DesktopIconGrid.Services;
 using DesktopIconGrid.SpecialIcons;
@@ -102,7 +104,8 @@ public sealed class NameLookAppTests(WpfThread wpf) : IDisposable
             Assert.Equal((parts.Value.Title, Strings.TextLook_NameLabel, Strings.TextIcon_PlateColour), (name.Title, name.TextLabel, name.TileColorLabel));
             Assert.Equal(Strings.TextIcon_Font[^1], name.TextLabel[^1]); // the colon the rows under it have (review 43 V2)
             Assert.NotEqual(Strings.TextLook_PartName[^1], name.TextLabel[^1]); // the part's own button has none
-            Assert.Equal((false, true, false, "Clock"), (name.ShowsSides, name.IsTextReadOnly, name.ShowsHint, name.Text));
+            Assert.Equal((false, false, false, "Clock"), (name.ShowsSides, name.IsTextReadOnly, name.ShowsHint, name.Text)); // the name can be typed (0.20.1 plan 54)
+            Assert.True(parts.Value.IsTextReadOnly);
             Assert.Equal(("11", false), (name.FontSizeText, name.Bold)); // the bar's name as it is drawn
             Assert.Null(name.ToLook());
 
@@ -394,6 +397,148 @@ public sealed class NameLookAppTests(WpfThread wpf) : IDisposable
         Assert.Equal(new TextLook { Font = "Arial", Color = "#00AA00", TileColor = "#2D4A6E" }, ItemViewModel.CaptionLookOf(new TextLook { Color = "#00AA00" }, value));
         Assert.Equal(new TextLook { Bold = true }, ItemViewModel.CaptionLookOf(new TextLook { Bold = true }, null));
         Assert.Null(ItemViewModel.CaptionLookOf(new TextLook { Size = 20 }, null).Normalized()); // nothing at all: as without
+    }
+
+    [Fact]
+    public void The_name_can_be_typed_in_its_part_and_only_there()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            var parts = new WidgetLookParts(
+                TextIconViewModel.ForWidget("Clock", "14:05", null, ValueDefaults),
+                TextIconViewModel.ForWidgetName("Clock", null, NameDefaults),
+                isClock: true);
+            Assert.Null(parts.ToAnswer().Name); // not touched: no change
+            var window = new TextIconWindow { DataContext = parts.Value, Parts = parts };
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                Assert.True(window.TextBox.IsReadOnly);
+                Assert.Equal("14:05", window.TextBox.Text);
+
+                window.NamePart.IsChecked = true;
+                window.UpdateLayout();
+                Assert.False(window.TextBox.IsReadOnly);
+                Assert.Equal("Clock", window.TextBox.Text); // the sample's text did not come along
+                window.TextBox.Text = " 台北　時間 ";
+                Assert.Equal("台北　時間", window.NamePreviewText.Text); // the preview follows
+                Assert.True(window.OkButton.IsEnabled);
+
+                window.ValuePart.IsChecked = true;
+                window.UpdateLayout();
+                Assert.Equal(("14:05", true), (window.TextBox.Text, window.TextBox.IsReadOnly));
+                window.NamePart.IsChecked = true;
+                window.UpdateLayout();
+                Assert.Equal(" 台北　時間 ", window.TextBox.Text); // kept
+                Assert.Equal("台北　時間", parts.ToAnswer().Name);
+
+                window.TextBox.Text = "  ";
+                Assert.False(window.OkButton.IsEnabled); // a widget has a name
+                window.ValuePart.IsChecked = true;
+                Assert.False(window.OkButton.IsEnabled); // on either part
+                window.NamePart.IsChecked = true;
+                window.UpdateLayout();
+                window.TextBox.Text = "Clock ";
+                Assert.True(window.OkButton.IsEnabled);
+                Assert.Equal(new LookAnswer(null, null), parts.ToAnswer()); // typed back: no change
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            var longName = new string('x', 150);
+            var whole = TextIconViewModel.ForWidgetName(longName, null, NameDefaults);
+            Assert.Equal((longName, 0), (whole.Text, whole.MaxTextLength)); // whole and without a limit, as in the widget's own window
+            var emptied = TextIconViewModel.ForWidgetName(string.Empty, null, NameDefaults);
+            Assert.True(emptied.CanSave); // opened over an emptied box: the looks can still be set, and that window's OK waits for a name
+            Assert.Null(emptied.ToName());
+        });
+    }
+
+    [Fact]
+    public void OK_from_the_menu_renames_the_widget_and_Cancel_does_not()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            var clock = new ClockTileHandler(_ => { }, () => null, Dispatcher.CurrentDispatcher);
+            var model = new LauncherModel();
+            model.Add(new SpecialIconItem { Name = "Clock", Kind = SpecialIconKinds.Clock });
+            using var bar = new TestBar(_directory, model, handlers: [clock]);
+            var changes = 0;
+            bar.ViewModel.LayoutChanged += (_, _) => changes++;
+            var item = bar.ViewModel.RootItems.Items[0];
+            var gauge = item.Gauge!;
+            Assert.Equal("Clock", gauge.Caption);
+
+            bar.Dialogs.LookAnswer = null; // Cancel
+            bar.ViewModel.EditTextLook(item);
+            Assert.Equal(("Clock", 0), (model.Items[0].Name, changes));
+
+            bar.Dialogs.LookAnswer = new LookAnswer(null, null, "Taipei"); // the name alone
+            bar.ViewModel.EditTextLook(item);
+            Assert.Equal(("Taipei", "Taipei", 1), (model.Items[0].Name, item.Name, changes)); // saved once
+            Assert.Same(gauge, item.Gauge); // a running timer goes on
+            Assert.Equal("Taipei", gauge.Caption); // and the tile says the new name
+            Assert.Equal("Taipei", new LayoutStorage(Path.Combine(_directory, "layout.json")).Load().Layout.Items[0].Name);
+
+            bar.Dialogs.LookAnswer = new LookAnswer(new TextLook { Color = "#00FF00" }, Name, "Office"); // with both looks
+            bar.ViewModel.EditTextLook(item);
+            var saved = (SpecialIconItem)model.Items[0];
+            Assert.Equal(("Office", new TextLook { Color = "#00FF00" }, Name, 2), (saved.Name, saved.TextLook, saved.NameLook, changes));
+
+            Assert.True(bar.ViewModel.RenameItem(saved.Id, "Desk")); // the other ways to rename reach the tile too
+            Assert.Equal("Desk", gauge.Caption);
+            item.Detach();
+        });
+    }
+
+    [Fact]
+    public void A_name_typed_from_a_widgets_own_window_waits_in_its_name_box_for_that_windows_OK()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            var clock = new SpecialIconItem { Kind = SpecialIconKinds.Clock, Name = "Clock" };
+            var command = new SpecialIconItem { Kind = SpecialIconKinds.CommandTile, Name = "Command" };
+            var cpu = new SpecialIconItem { Kind = SpecialIconKinds.CpuUsage, Name = "CPU" };
+            (SpecialIconItem Item, ILookedWidget Window, Action<SpecialIconItem> Ok)[] windows =
+            [
+                Of(clock, new ClockTileViewModel(clock), (window, item) => window.Apply(item)),
+                Of(command, new CommandTileViewModel(command), (window, item) => window.Apply(item)),
+                Of(cpu, new MonitorIconViewModel(cpu, showsDrive: false, "CPU"), (window, item) => window.Apply(item)),
+            ];
+            foreach (var (item, window, ok) in windows)
+            {
+                var before = item.Name;
+                new LookAnswer(null, Name).PutIn(window); // the name not changed: the box keeps its own
+                Assert.Equal((before, Name), (window.Name, window.NameLook));
+
+                new LookAnswer(null, Name, "Typed").PutIn(window);
+                Assert.Equal("Typed", window.Name);
+                Assert.Equal((before, (TextLook?)null), (item.Name, item.NameLook)); // nothing before that window's OK
+                ok(item);
+                Assert.Equal(("Typed", Name), (item.Name, item.NameLook));
+            }
+        });
+
+        static (SpecialIconItem, ILookedWidget, Action<SpecialIconItem>) Of<T>(SpecialIconItem item, T window, Action<T, SpecialIconItem> apply)
+            where T : ILookedWidget => (item, window, saved => apply(window, saved));
     }
 
     [Fact]

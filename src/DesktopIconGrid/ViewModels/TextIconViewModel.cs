@@ -42,8 +42,8 @@ public enum TextWindowMode
     Widget,
 
     /// <summary>
-    /// A widget's name (0.16.0 WP4): the look only, with the name in the bar's name size as its sample; the second part of the
-    /// widget's window (<see cref="WidgetLookParts"/>).
+    /// A widget's name (0.16.0 WP4) and its look, the name drawn in the bar's name size; the second part of the widget's window
+    /// (<see cref="WidgetLookParts"/>). The name itself can be typed there since 0.20.1 (plan 54).
     /// </summary>
     WidgetName,
 }
@@ -80,6 +80,9 @@ public sealed class TextIconViewModel : ObservableObject
 
     /// <summary>The Text side keeps the fit its icon came with (only the built-in glyphs have it); it has no control for it.</summary>
     private readonly bool _fit;
+
+    /// <summary>The text the window opened with: a name left as it is stays what it was, whatever it is (plan 54).</summary>
+    private readonly string _startText;
     private string _text;
     private FontChoice? _selectedFont;
     private string _fontSizeText;
@@ -132,6 +135,7 @@ public sealed class TextIconViewModel : ObservableObject
         _isSymbol = mode is not (TextWindowMode.Widget or TextWindowMode.WidgetName) && SymbolCatalog.IsSymbol(current) && current!.Text.Length > 0;
         var text = _isSymbol ? null : current;
         _text = text?.Text ?? Suggest(suggestedText);
+        _startText = _text;
         _selectedFont = TextIconFonts.Find(text?.FontFamily) ?? (text is null ? null : Fonts.FirstOrDefault(f => f.Source.Length > 0 && f.Source == text.FontFamily?.Trim()))
                         ?? _ownFont ?? TextIconFonts.DefaultChoice();
         _fontSizeText = (text?.FontSize ?? defaults?.Size ?? TextIcon.DefaultFontSize).ToString(CultureInfo.CurrentCulture);
@@ -181,14 +185,16 @@ public sealed class TextIconViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The window for a widget's name (0.16.0 WP4): the look only, with the name drawn as the bar draws it under the tile;
-    /// <paramref name="defaults"/> is the bar's name without a look, its size in the bar's units.
+    /// The window for a widget's name (0.16.0 WP4): the name, which can be typed (0.20.1 plan 54), and its look, drawn as the
+    /// bar draws it under the tile; <paramref name="defaults"/> is the bar's name without a look, its size in the bar's units.
+    /// The name is there in full, as in the widget's own name box; only the title's is cut.
     /// </summary>
     public static TextIconViewModel ForWidgetName(string name, TextLook? look, TextLookDefaults defaults)
     {
         ArgumentNullException.ThrowIfNull(defaults);
-        var shown = Showable(name ?? string.Empty, MaxCaptionLength);
-        return new TextIconViewModel(TextWindowMode.WidgetName, StartingIcon(shown, look, defaults, symbol: false), string.Empty, null, false, defaults, shown);
+        var whole = Showable(name ?? string.Empty, int.MaxValue);
+        return new TextIconViewModel(
+            TextWindowMode.WidgetName, StartingIcon(whole, look, defaults, symbol: false), string.Empty, null, false, defaults, Showable(whole, MaxCaptionLength));
     }
 
     /// <summary>
@@ -247,7 +253,7 @@ public sealed class TextIconViewModel : ObservableObject
     /// <summary>A widget's name (0.16.0 WP4): the preview draws it as the bar's name line.</summary>
     public bool IsWidgetNameMode => Mode == TextWindowMode.WidgetName;
 
-    /// <summary>A widget's value or name: the look only, the text read-only, no sides (0.15.0 WP7b, 0.16.0 WP4).</summary>
+    /// <summary>A widget's value or name: no sides and no symbols (0.15.0 WP7b, 0.16.0 WP4).</summary>
     private bool IsWidgetPart => Mode is TextWindowMode.Widget or TextWindowMode.WidgetName;
 
     /// <summary>The title says what is being set: 文字或符號圖示, 標題文字, or "&lt;name&gt; 的文字".</summary>
@@ -261,8 +267,8 @@ public sealed class TextIconViewModel : ObservableObject
     /// <summary>The Text and Symbol switch: a widget has neither, it shows its own text.</summary>
     public bool ShowsSides => !IsWidgetPart;
 
-    /// <summary>The text box is the widget's sample, which cannot be changed here.</summary>
-    public bool IsTextReadOnly => IsWidgetPart;
+    /// <summary>The text box is the widget's sample, what it shows now, which cannot be changed here; its name can (plan 54).</summary>
+    public bool IsTextReadOnly => IsWidgetMode;
 
     /// <summary>The label of the text row: 文字, 標題 or 目前顯示.</summary>
     public string TextLabel => Mode switch
@@ -280,7 +286,13 @@ public sealed class TextIconViewModel : ObservableObject
 
     public IReadOnlyList<double> FontSizes => TextIcon.SuggestedFontSizes;
 
-    public int MaxTextLength => Mode == TextWindowMode.Caption ? MaxCaptionLength : TextIcon.MaxTextLength;
+    /// <summary>The longest text the box takes; 0 is no limit: a widget's name, whose box in its own window has none.</summary>
+    public int MaxTextLength => Mode switch
+    {
+        TextWindowMode.Caption => MaxCaptionLength,
+        TextWindowMode.WidgetName => 0,
+        _ => TextIcon.MaxTextLength,
+    };
 
     // ----- the two sides --------------------------------------------------------------------------
 
@@ -555,7 +567,14 @@ public sealed class TextIconViewModel : ObservableObject
 
     public bool CanSave => IsColorValid && IsTileColorValid
                            && (_isSymbol ? _symbol is not null || _keptSymbol is not null
-                               : (_text.Trim().Length > 0 || Mode != TextWindowMode.Icon) && IsFontSizeValid); // an empty caption is none
+                               : (_text.Trim().Length > 0 || Mode != TextWindowMode.Icon) && IsFontSizeValid) // an empty caption is none
+                           && (!IsWidgetNameMode || !IsNameChanged || _text.Trim().Length > 0); // the rule of the widget's own name box
+
+    /// <summary>The name in the box is another than the one the window opened with; spaces around it are none of it.</summary>
+    private bool IsNameChanged => !string.Equals(_text.Trim(), _startText.Trim(), StringComparison.Ordinal);
+
+    /// <summary>The widget's name as OK saves it (0.20.1 plan 54); <see langword="null"/> when it was not changed.</summary>
+    public string? ToName() => IsWidgetNameMode && IsNameChanged ? _text.Trim() : null;
 
     /// <summary>The icon as OK would save it, for the preview; "Aa" while the text is empty, nothing before a symbol is chosen.</summary>
     public TextIcon? PreviewIcon => Build(_text.Trim().Length == 0 ? "Aa" : null);

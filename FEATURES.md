@@ -364,6 +364,13 @@ the name as before, pixel for pixel, the value's font and colour still reaching 
   value's bold never reached it); its size, place and the tile stay the tile's (the look's size, plate and up or down do
   not apply there). So a name look that sets none of those three leaves that caption exactly as it was without one.
 
+Since 0.20.1 (plan 54, the owner's request) the name itself is typed in that part too, by the rule of the widget's own name
+box: any text but an empty one, without a limit. A name left as it was is not written. From the bar's menu OK renames the
+item as the names table does, with the looks in one save; from the widget's own window the name goes to its name box and
+waits for that window's OK. The other part's text stays read-only: it is what the widget shows now. For *This PC's name* it
+is the tile's name, not the PC's. A caption inside a tile that is the item's name (clock, command tile, This PC's name) and
+the clock's notices follow a rename without the tile being made anew.
+
 Available now from *Add special icon ▸*:
 
 - **CPU usage** — the processor's busy percentage, refreshed every 2 seconds; click opens Task Manager.
@@ -1810,6 +1817,8 @@ late cancel (review 68); OneDrive's folders sent as what they are, the log's lin
 dialogs' colours (review 70); a row for a new drive and another try when the network changes (review 72); the box always
 clears, and a floor for the .NET runtime that is shipped (review 74); saving stores and only *Connect* connects (review 76);
 only the user's own connection forgets a refused password (review 77).
+
+**0.20.1** *(in progress)* — the owner's request after 0.20.0 (plan 54): a widget's name typed in *文字外觀… / Text look…*.
 
 **0.21.0 "One bar, many PCs"** *(next)* — plan 49, read only so far.
 

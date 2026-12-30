@@ -9,7 +9,7 @@ namespace DesktopIconGrid.ViewModels;
 public sealed record CommandDisplayChoice(CommandTileDisplay Display, string Label);
 
 /// <summary>Backs the properties dialog of a command tile.</summary>
-public sealed class CommandTileViewModel : ObservableObject
+public sealed class CommandTileViewModel : ObservableObject, Services.ILookedWidget
 {
     public static readonly IReadOnlyList<CommandDisplayChoice> DisplayChoices =
     [

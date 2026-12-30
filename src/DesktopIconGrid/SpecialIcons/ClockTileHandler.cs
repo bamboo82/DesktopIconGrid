@@ -37,8 +37,8 @@ public sealed class ClockTileHandler(Action<Notice> notify, Func<Window?> ownerP
     public GaugeState? CreateState(SpecialIconItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var state = new GaugeState(item.Name, GaugeStyle.Number, warningAt: 101, criticalAt: 101, string.Empty);
-        _sessions.AddOrUpdate(item, new ClockSession(item.Name, ClockTileSettings.From(item), state, notify, dispatcher));
+        var state = new GaugeState(item.Name, GaugeStyle.Number, warningAt: 101, criticalAt: 101, string.Empty) { CaptionIsName = true };
+        _sessions.AddOrUpdate(item, new ClockSession(ClockTileSettings.From(item), state, notify, dispatcher));
         return state;
     }
 
@@ -70,16 +70,14 @@ public sealed class ClockTileHandler(Action<Notice> notify, Func<Window?> ownerP
 /// <summary>The live part of one clock tile: a one-second timer that draws the time or what is left.</summary>
 internal sealed class ClockSession
 {
-    private readonly string _name;
     private readonly ClockTileSettings _settings;
     private readonly ClockTimer _timer;
     private readonly GaugeState _state;
     private readonly Action<Notice> _notify;
     private readonly DispatcherTimer _tick;
 
-    public ClockSession(string name, ClockTileSettings settings, GaugeState state, Action<Notice> notify, Dispatcher dispatcher)
+    public ClockSession(ClockTileSettings settings, GaugeState state, Action<Notice> notify, Dispatcher dispatcher)
     {
-        _name = name;
         _settings = settings;
         _timer = new ClockTimer(settings);
         _state = state;
@@ -104,13 +102,13 @@ internal sealed class ClockSession
         switch (_timer.Tick(now))
         {
             case ClockEvent.CountdownEnded:
-                _notify(PhaseNotice(_name, string.Format(Strings.Clock_CountdownEnded, _settings.Minutes)));
+                _notify(PhaseNotice(_state.Caption, string.Format(Strings.Clock_CountdownEnded, _settings.Minutes)));
                 break;
             case ClockEvent.BreakStarted:
-                _notify(PhaseNotice(_name, string.Format(Strings.Clock_BreakStarted, _settings.BreakMinutes)));
+                _notify(PhaseNotice(_state.Caption, string.Format(Strings.Clock_BreakStarted, _settings.BreakMinutes)));
                 break;
             case ClockEvent.WorkStarted:
-                _notify(PhaseNotice(_name, string.Format(Strings.Clock_WorkStarted, _settings.Minutes)));
+                _notify(PhaseNotice(_state.Caption, string.Format(Strings.Clock_WorkStarted, _settings.Minutes)));
                 break;
         }
 

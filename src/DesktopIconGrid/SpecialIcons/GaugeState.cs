@@ -43,6 +43,7 @@ public sealed class GaugeState : ObservableObject
     private GaugeLook? _look;
     private GaugeLook? _nameLook;
     private PcNameLayout? _name;
+    private string _caption;
 
     /// <summary>How wide the ring's value may be with a size of its own (0.15.0 WP7b): inside the ring, 64 units across.</summary>
     public const double RingTextWidth = 60;
@@ -52,14 +53,25 @@ public sealed class GaugeState : ObservableObject
 
     public GaugeState(string caption, GaugeStyle style, double warningAt, double criticalAt, string initialDetail)
     {
-        Caption = caption;
+        _caption = caption;
         Style = style;
         _warningAt = warningAt;
         _criticalAt = criticalAt;
         _detail = initialDetail;
     }
 
-    public string Caption { get; }
+    /// <summary>The small text in the tile: a monitor's own word (CPU), or the item's name (<see cref="CaptionIsName"/>).</summary>
+    public string Caption
+    {
+        get => _caption;
+        set => SetProperty(ref _caption, value);
+    }
+
+    /// <summary>
+    /// The caption is the item's name (the clock, a command tile, This PC's name): it follows a rename. Before 0.20.1 it kept the
+    /// old name until the tile was made again (plan 54).
+    /// </summary>
+    public bool CaptionIsName { get; init; }
 
     public GaugeStyle Style { get; }
 

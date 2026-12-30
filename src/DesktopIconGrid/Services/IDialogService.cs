@@ -152,9 +152,33 @@ public sealed record CaptionAnswer(string Text, TextLook? Look);
 
 /// <summary>
 /// A widget's looks as 文字外觀… saved them: its value's (0.15.0 WP7b) and its name's (0.16.0 WP4), each
-/// <see langword="null"/> when nothing differs from its own.
+/// <see langword="null"/> when nothing differs from its own; and its name when it was changed there (0.20.1 plan 54),
+/// <see langword="null"/> when it was not.
 /// </summary>
-public sealed record LookAnswer(TextLook? Look, TextLook? NameLook = null);
+public sealed record LookAnswer(TextLook? Look, TextLook? NameLook = null, string? Name = null)
+{
+    /// <summary>Puts the answer in a widget's own window, whose OK saves it with the rest.</summary>
+    public void PutIn(ILookedWidget window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        window.TextLook = Look;
+        window.NameLook = NameLook;
+        if (Name is not null)
+        {
+            window.Name = Name;
+        }
+    }
+}
+
+/// <summary>What 文字外觀… in a widget's own window sets there: its name box and its two looks (0.20.1 plan 54).</summary>
+public interface ILookedWidget
+{
+    string Name { get; set; }
+
+    TextLook? TextLook { get; set; }
+
+    TextLook? NameLook { get; set; }
+}
 
 /// <summary>
 /// What 文字外觀… of a widget opens with (0.16.0 WP4): its name, what it shows now (<paramref name="Sample"/>), its value's

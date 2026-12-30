@@ -535,6 +535,11 @@ public sealed class ItemViewModel : ObservableObject
     public void RefreshFromModel()
     {
         RebuildHealth();
+        if (_gauge is { CaptionIsName: true })
+        {
+            _gauge.Caption = Model.Name; // a renamed clock's, command tile's or PC name's, without making it anew (0.20.1 plan 54)
+        }
+
         OnAllPropertiesChanged();
     }
 

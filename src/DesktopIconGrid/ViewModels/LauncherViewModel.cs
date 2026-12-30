@@ -1338,7 +1338,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// <summary>
     /// 文字外觀… of a widget (0.15.0 WP7b): its value's look in the text icon window's Widget mode, with what its tile shows
     /// now, and since 0.16.0 (WP4) its name's in the window's second part; both saved on OK and drawn at once, without making
-    /// the widget anew (a command tile does not run again). Cancel, or OK without a change, changes nothing.
+    /// the widget anew (a command tile does not run again). A name typed there (0.20.1 plan 54) is the item's from then on, as
+    /// after a rename. Cancel, or OK without a change, changes nothing.
     /// </summary>
     public void EditTextLook(ItemViewModel item)
     {
@@ -1360,12 +1361,13 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
         var look = answer.Look?.Normalized();
         var nameLook = answer.NameLook?.Normalized();
-        if (Equals(look, special.TextLook) && Equals(nameLook, special.NameLook))
+        var renamed = answer.Name is { } name && RenameItem(special.Id, name, save: false);
+        if (!renamed && Equals(look, special.TextLook) && Equals(nameLook, special.NameLook))
         {
             return;
         }
 
-        var draft = (SpecialIconItem)special.Clone();
+        var draft = (SpecialIconItem)special.Clone(); // with the new name
         draft.TextLook = look;
         draft.NameLook = nameLook;
         Model.Update(draft);

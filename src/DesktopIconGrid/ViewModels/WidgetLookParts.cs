@@ -9,7 +9,7 @@ namespace DesktopIconGrid.ViewModels;
 /// The two parts of a widget's 文字外觀… (0.16.0 WP4, the owner's request): its value (時間 for the clock, 電腦名稱 for This
 /// PC's name since 0.19.0, 數值 for the others) and its name, each a look of its own edited with the same controls in the text icon window, which shows one
 /// part at a time (a two-button choice at its top). Switching keeps what was changed in the other part; OK saves both,
-/// Cancel neither; a reset in one part leaves the other.
+/// Cancel neither; a reset in one part leaves the other. The name's part changes the name itself too (0.20.1 plan 54).
 /// </summary>
 public sealed class WidgetLookParts : ObservableObject
 {
@@ -81,8 +81,8 @@ public sealed class WidgetLookParts : ObservableObject
     /// <summary>OK saves both parts: neither may hold a value that cannot be saved.</summary>
     public bool CanSave => Value.CanSave && Name.CanSave;
 
-    /// <summary>Both looks as OK saves them.</summary>
-    public LookAnswer ToAnswer() => new(Value.ToLook(), Name.ToLook());
+    /// <summary>Both looks, and the name when it was changed, as OK saves them.</summary>
+    public LookAnswer ToAnswer() => new(Value.ToLook(), Name.ToLook(), Name.ToName());
 
     private void OnPartChanged(object? sender, PropertyChangedEventArgs e)
     {

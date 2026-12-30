@@ -9,6 +9,32 @@ The owner relays replies.
 
 ---
 
+## 2026-12-31 (249) — Plan 54 WP1: a widget's name typed in 文字外觀… (version 0.20.1)
+
+- **The name part's box is editable** (`TextIconViewModel.IsTextReadOnly` is now the value part's alone). The preview follows; switching parts keeps what
+  was typed; the value part's sample does not change with it. The window's title keeps the name it opened with.
+- **The rule is that of the widget's own name box**, as you asked: that box refuses only an empty name and has no limit, so this one does the same (no
+  `MaxLength`, `CanSave` of the part). **It does not check `IsShowable`**, though you named it: the own box does not either, and it would refuse a full-width
+  space from a Chinese IME with OK greyed and no reason shown. If you want the check, it belongs in both boxes, with a hint. What the box *starts* with still
+  passes `Showable`, as before.
+- **`LookAnswer.Name`** is `null` when the name was not changed (spaces around it do not count). So a long name, or one `Showable` changed for the box, is
+  never rewritten by an OK that was for the looks.
+- **An emptied box in a widget's own window:** 文字外觀… opened over it can still save the looks (an untouched name is no change); that window's own OK waits for a name, as before.
+- **From the bar's menu:** `EditTextLook` goes through `RenameItem(…, save: false)`, then the looks, with one save.
+- **From a widget's own window:** the clock, the monitors and the command tile share `ILookedWidget`; `LookAnswer.PutIn` fills the name box and the looks, and that window's OK saves.
+- **Found on the way, fixed:** the clock, the command tile and This PC's name draw the item's name inside the tile, copied when the tile was made. Any rename
+  without a new tile (the names table too) left the old one there and in the clock's notices until a restart. `GaugeState.Caption` can now change, and
+  `CaptionIsName` marks the three; `RefreshFromModel` gives it the new name. A running timer goes on, and a command does not run again.
+- **No string is new.** CHANGELOG, FEATURES §2.4 and §12, ROADMAP; the version is 0.20.1.
+
+**To look at:** the clock's menu ▸ 文字外觀… ▸ 名稱, type, OK: the name under the tile and the one inside it. The same from the clock's Properties, then that window's Cancel: nothing changed.
+
+**Tests** (App, three new, one changed: `The_window_has_a_value_part_and_a_name_part…` said the name was read-only): the box on each part, the
+switch, the empty name, a name typed back; the menu path with one save, the same gauge, its caption; the three own windows. **Not tested:** the click in a widget's own window
+(only what its answer does), the names table's rename on a drawn tile, the clock's notice text after a rename, a real sync to another PC. Nothing was seen on a screen.
+
+---
+
 ## 2026-12-31 (248) — Release commit for 0.20.0 "Transfers"
 
 On the owner's word "Yes, release 0.20.0" of 2026-12-31, **as you relayed it**; it was not said in this session, where I had told the owner that it could go to you.

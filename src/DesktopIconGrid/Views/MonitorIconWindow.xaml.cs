@@ -22,8 +22,7 @@ public partial class MonitorIconWindow : Window
         if (DataContext is MonitorIconViewModel viewModel
             && Services.TextLookWindows.Widget(this, viewModel.ItemId, viewModel.Name.Trim(), viewModel.TextLook, viewModel.NameLook, isClock: false) is { } answer)
         {
-            viewModel.TextLook = answer.Look;
-            viewModel.NameLook = answer.NameLook; // both parts (0.16.0 WP4)
+            answer.PutIn(viewModel); // both parts (0.16.0 WP4), and the name typed there (0.20.1 plan 54)
         }
     }
 }

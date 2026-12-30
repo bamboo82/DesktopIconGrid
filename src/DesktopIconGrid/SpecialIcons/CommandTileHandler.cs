@@ -70,8 +70,8 @@ public sealed class CommandTileHandler : ISpecialIconHandler
             CommandTileDisplay.Bar => GaugeStyle.Bar,
             _ => GaugeStyle.Number,
         };
-        var state = new GaugeState(item.Name, style, settings.WarningAt, settings.CriticalAt, Strings.Command_NotRunYet);
-        var session = new CommandTileSession(item.Name, settings, state, _trust, _dispatcher);
+        var state = new GaugeState(item.Name, style, settings.WarningAt, settings.CriticalAt, Strings.Command_NotRunYet) { CaptionIsName = true };
+        var session = new CommandTileSession(settings, state, _trust, _dispatcher);
         _sessions.AddOrUpdate(item, session);
         session.Start();
         return state;
@@ -167,7 +167,6 @@ public sealed class CommandTileHandler : ISpecialIconHandler
 /// <summary>The live part of one command tile on the bar: its timer, the run under way, and what the tile shows.</summary>
 internal sealed class CommandTileSession
 {
-    private readonly string _name;
     private readonly CommandTileSettings _settings;
     private readonly GaugeState _state;
     private readonly CommandTrust _trust;
@@ -177,9 +176,8 @@ internal sealed class CommandTileSession
     private bool _started;
     private CommandLevel? _lastLevel;
 
-    public CommandTileSession(string name, CommandTileSettings settings, GaugeState state, CommandTrust trust, Dispatcher dispatcher)
+    public CommandTileSession(CommandTileSettings settings, GaugeState state, CommandTrust trust, Dispatcher dispatcher)
     {
-        _name = name;
         _settings = settings;
         _state = state;
         _trust = trust;
@@ -235,7 +233,7 @@ internal sealed class CommandTileSession
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // async void: nothing may escape to the dispatcher.
-            AppLog.Default.Error("Commands", $"Command tile \"{_name}\" failed: {ex.Message}");
+            AppLog.Default.Error("Commands", $"Command tile \"{_state.Caption}\" failed: {ex.Message}");
             Show("!", CommandLevel.Failed, ex.Message);
         }
         finally
@@ -290,7 +288,7 @@ internal sealed class CommandTileSession
             return;
         }
 
-        var message = $"Command tile \"{_name}\": {what}";
+        var message = $"Command tile \"{_state.Caption}\": {what}";
         if (level == CommandLevel.Ok)
         {
             AppLog.Default.Info("Commands", message);

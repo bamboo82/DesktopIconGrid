@@ -12,7 +12,7 @@ public sealed record DriveChoice(string Root, string Label);
 public sealed record GaugeStyleChoice(GaugeStyle Style, string Label, string Description);
 
 /// <summary>Backs the properties dialog of the CPU and disk gauge icons.</summary>
-public sealed class MonitorIconViewModel : ObservableObject
+public sealed class MonitorIconViewModel : ObservableObject, Services.ILookedWidget
 {
     public static readonly IReadOnlyList<GaugeStyleChoice> StyleChoices =
     [
