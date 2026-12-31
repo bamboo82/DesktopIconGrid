@@ -182,31 +182,79 @@ public sealed class ItemViewModel : ObservableObject
         get => _missing;
         internal set
         {
-            if (_missing == value)
-            {
-                return;
-            }
-
-            var was = _missing.IsMissing;
-            _missing = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ToolTipText));
-            OnPropertyChanged(nameof(HelpText));
-            if (was == value.IsMissing)
-            {
-                return;
-            }
-
-            OnPropertyChanged(nameof(IsMissing));
-            OnPropertyChanged(nameof(CanRepair));
-            if (value.IsMissing)
-            {
-                MakeGreyImage();
-            }
-
-            OnPropertyChanged(nameof(DrawnImage));
+            TakesMissing(BeginMissingCheck()); // said now: newer than any check still under way
+            ShowMissing(value);
         }
     }
+
+    private void ShowMissing(MissingState value)
+    {
+        if (_missing == value)
+        {
+            return;
+        }
+
+        var was = _missing.IsMissing;
+        _missing = value;
+        OnPropertyChanged(nameof(Missing));
+        OnPropertyChanged(nameof(ToolTipText));
+        OnPropertyChanged(nameof(HelpText));
+        if (was == value.IsMissing)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(IsMissing));
+        OnPropertyChanged(nameof(CanRepair));
+        if (value.IsMissing)
+        {
+            MakeGreyImage();
+        }
+
+        OnPropertyChanged(nameof(DrawnImage));
+    }
+
+    private readonly object _missingOrder = new();
+    private int _missingAsked;
+    private int _missingAnswered;
+
+    /// <summary>
+    /// A check of the target begins; its number goes with its answer to <see cref="AnswerMissing"/>, so that one which was
+    /// slow does not put its older answer over a newer one's (0.20.1: a click that found the program back was undone by it).
+    /// </summary>
+    internal int BeginMissingCheck()
+    {
+        lock (_missingOrder)
+        {
+            return ++_missingAsked;
+        }
+    }
+
+    /// <summary>What the check with this number found; dropped when one that began after it has answered.</summary>
+    internal void AnswerMissing(int check, MissingState found)
+    {
+        if (TakesMissing(check))
+        {
+            ShowMissing(found);
+        }
+    }
+
+    private bool TakesMissing(int check)
+    {
+        lock (_missingOrder)
+        {
+            if (check < _missingAnswered)
+            {
+                return false;
+            }
+
+            _missingAnswered = check;
+            return true;
+        }
+    }
+
+    /// <summary>Done when the tile's own last check has answered (tests wait for it).</summary>
+    internal Task MissingChecked { get; set; } = Task.CompletedTask;
 
     /// <summary>The glyph is drawn faded: a Computer icon whose PC is not in Neighbors (0.18.0 plan 42 WP3).</summary>
     public bool IsFaded => Model is SpecialIconItem special && SpecialHandler.IsFaded(special);

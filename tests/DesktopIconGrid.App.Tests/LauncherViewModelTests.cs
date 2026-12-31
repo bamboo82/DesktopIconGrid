@@ -718,11 +718,58 @@ public sealed class LauncherViewModelTests : IDisposable
     }
 
     [Fact]
-    public void A_click_on_a_shortcut_that_is_still_missing_opens_Repair_instead_of_launching()
+    public async Task An_older_missing_check_that_ends_late_does_not_undo_what_a_click_found()
+    {
+        // CI run 376: the check from when the tile was made answered after the click's and turned the tile grey again.
+        using var looking = new ManualResetEventSlim();
+        using var goOn = new ManualResetEventSlim();
+        var first = 0;
+        var (viewModel, _, _) = Create(isMissing: shortcut =>
+        {
+            if (shortcut.Name != "A" || Interlocked.Exchange(ref first, 1) != 0)
+            {
+                return false; // it is there now
+            }
+
+            looking.Set();
+            goOn.Wait(TimeSpan.FromSeconds(10));
+            return true; // what was so when this check looked
+        });
+        var item = viewModel.RootItems.Items[0];
+        try
+        {
+            Assert.True(looking.Wait(TimeSpan.FromSeconds(10)));
+            item.IsMissing = true;
+            viewModel.Activate(item, null, ActivationModifiers.None);
+            Assert.False(item.IsMissing);
+        }
+        finally
+        {
+            goOn.Set();
+        }
+
+        await item.MissingChecked.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(item.IsMissing);
+        Assert.Contains(_launcher.Launches, l => l.Location == @"C:\a.exe");
+
+        // Of two checks under way the one begun later counts, whichever ends first.
+        var (older, newer) = (item.BeginMissingCheck(), item.BeginMissingCheck());
+        item.AnswerMissing(older, MissingState.None);
+        item.AnswerMissing(newer, MissingState.Gone);
+        Assert.True(item.IsMissing);
+        (older, newer) = (item.BeginMissingCheck(), item.BeginMissingCheck());
+        item.AnswerMissing(newer, MissingState.None);
+        item.AnswerMissing(older, MissingState.Gone);
+        Assert.False(item.IsMissing);
+    }
+
+    [Fact]
+    public async Task A_click_on_a_shortcut_that_is_still_missing_opens_Repair_instead_of_launching()
     {
         var stillMissing = true;
         var (viewModel, _, dialogs) = Create(isMissing: _ => stillMissing);
         var item = viewModel.RootItems.Items[0];
+        await item.MissingChecked.WaitAsync(TimeSpan.FromSeconds(10)); // the check from when the tile was made
         item.IsMissing = true;
 
         viewModel.Activate(item, null, ActivationModifiers.None);

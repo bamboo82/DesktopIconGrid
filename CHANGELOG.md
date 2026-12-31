@@ -15,6 +15,8 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 - The name inside a clock's, a command tile's or *This PC's name*'s tile, and in the clock's notices, follows a rename at
   once; before, it stayed the old one until the bar started again.
+- A tile whose program came back, and which a click had just started, could turn grey again when an older check of its
+  target ended after the click. The newest check counts now.
 
 ## [0.20.0] – 2026-12-31
 

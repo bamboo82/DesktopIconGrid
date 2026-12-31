@@ -566,9 +566,10 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
             return;
         }
 
-        IconWorker.Shared.RunAsync(() => MissingNow(shortcut))
+        var check = viewModel.BeginMissingCheck();
+        viewModel.MissingChecked = IconWorker.Shared.RunAsync(() => MissingNow(shortcut))
             .ContinueWith(
-                task => viewModel.Missing = task.IsCompletedSuccessfully ? task.Result : MissingState.None,
+                task => viewModel.AnswerMissing(check, task.IsCompletedSuccessfully ? task.Result : MissingState.None),
                 CancellationToken.None,
                 TaskContinuationOptions.None,
                 _uiScheduler);
@@ -623,7 +624,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         _missingRecheck.Checked(Now());
         var shown = _viewModels.Values
             .Where(viewModel => viewModel.Model is ShortcutItem shortcut && LocationProbe.Classify(shortcut, _storageOf).Kind != StorageKind.Slow)
-            .Select(viewModel => (ViewModel: viewModel, Shortcut: (ShortcutItem)viewModel.Model))
+            .Select(viewModel => (ViewModel: viewModel, Shortcut: (ShortcutItem)viewModel.Model, Check: viewModel.BeginMissingCheck()))
             .ToList();
         LookSlow(force: false);
         if (shown.Count == 0)
@@ -647,7 +648,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
                         // A tile replaced or edited meanwhile has had its own check.
                         if (IsStillShown(shown[i].ViewModel, shown[i].Shortcut))
                         {
-                            shown[i].ViewModel.Missing = task.Result[i];
+                            shown[i].ViewModel.AnswerMissing(shown[i].Check, task.Result[i]);
                         }
                     }
                 },

@@ -9,6 +9,21 @@ The owner relays replies.
 
 ---
 
+## 2026-12-31 (250) — 0.20.0 is out; a late missing check no longer undoes a newer one (0.20.1)
+
+- **0.20.0:** Release run 25 is green. I opened both zips: each has `DesktopIconGrid.ElevatedDrives.exe` and `THIRD-PARTY-NOTICES.md`, and `SHA256SUMS.txt` matches both.
+  Run 373 (`8c7693c`): App 961/961, Core 1890/1890.
+- **0.20.1 so far:** run 374 (`f198d4c`, plan 54, entry 249) is green, App 964/964. `CLAUDE.md`'s State is updated on the owner's own word in this session (`6ad1ed8`).
+- **Run 376 (`6ad1ed8`, only CLAUDE.md changed) was red** on `A_click_on_a_shortcut_that_is_still_missing_opens_Repair_instead_of_launching`: 963/964.
+- **The cause is in the bar, not only in the test, and older than 0.20.0:** a tile's check on the icon worker, begun when the tile was made, could answer after a click's own
+  check and write its older answer over it. The program started and its tile turned grey until the next check.
+- **The fix:** each check takes a number when it begins (`BeginMissingCheck`), and its answer (`AnswerMissing`) is dropped once a later one has answered; what is set directly
+  (a click, a root's look) is newer than any check under way. `CheckMissing` and `RecheckMissing` use it.
+- **Tests:** a new one holds the first check back past a click, and takes two checks in both orders. The red one now waits for the tile's first check before it begins; its assertions are unchanged.
+- **Not tested:** the roots' looks on slow storage against each other: they still set the mark directly, with their own order (`_roots`).
+
+---
+
 ## 2026-12-31 (249) — Plan 54 WP1: a widget's name typed in 文字外觀… (version 0.20.1)
 
 **The tag `v0.20.0` and `main` go on `8c7693c`, not on this branch's tip.** You asked me to hold this push until the tag is on. The owner's environment has a
