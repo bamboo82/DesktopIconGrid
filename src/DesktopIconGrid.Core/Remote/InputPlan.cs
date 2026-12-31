@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace DesktopIconGrid.Core.Remote;
 
 public enum RemoteButton
@@ -26,7 +29,11 @@ public enum ModifierKind
     Held,
 }
 
-/// <summary>What a phone's touchpad and keyboard ask for, as the wire will give it. Checked by <see cref="InputPlanner"/>, not here.</summary>
+/// <summary>
+/// What a phone's touchpad and keyboard ask for, as the wire will give it. Checked by <see cref="InputPlanner"/>, not here.
+/// No <c>ToString</c> of a message or an input says which key or character it is: one may be part of a password, and a log line
+/// is soon written.
+/// </summary>
 public abstract record InputMessage
 {
     /// <summary>In the PC's pixels before Windows' own pointer speed.</summary>
@@ -37,13 +44,19 @@ public abstract record InputMessage
 
     public sealed record Button(RemoteButton Which, PressKind Kind) : InputMessage;
 
-    public sealed record Key(string Name, PressKind Kind) : InputMessage;
+    public sealed record Key(string Name, PressKind Kind) : InputMessage
+    {
+        public override string ToString() => $"Key {{ {Kind} }}";
+    }
 
-    public sealed record Modifier(string Name, ModifierKind Kind) : InputMessage;
+    public sealed record Modifier(string Name, ModifierKind Kind) : InputMessage
+    {
+        public override string ToString() => $"Modifier {{ {Kind} }}";
+    }
 
     /// <summary>
     /// From the phone's own keyboard once it is done composing: so many characters back, then this text. <paramref name="AsKeys"/>
-    /// is the tick 以按鍵輸入. What is typed is never in a log line: <see cref="ToString"/> gives only how much.
+    /// is the tick 以按鍵輸入.
     /// </summary>
     public sealed record Text(string Value, int Back = 0, bool AsKeys = false) : InputMessage
     {
@@ -51,7 +64,10 @@ public abstract record InputMessage
     }
 
     /// <summary>One of <see cref="RemoteKeys.OfMedia"/>, for a phone without the keyboard.</summary>
-    public sealed record BrowserKey(string Name) : InputMessage;
+    public sealed record BrowserKey(string Name) : InputMessage
+    {
+        public override string ToString() => nameof(BrowserKey);
+    }
 
     /// <summary>"Still holding", twice a second while something is held.</summary>
     public sealed record Holding : InputMessage;
@@ -67,7 +83,11 @@ public abstract record PlannedInput
 
     public sealed record ButtonIs(RemoteButton Button, bool Down) : PlannedInput;
 
-    public sealed record KeyIs(RemoteKey Key, bool Down) : PlannedInput;
+    /// <summary>A down of a key that is down already is one more stroke of it, as Windows' own repeating is.</summary>
+    public sealed record KeyIs(RemoteKey Key, bool Down) : PlannedInput
+    {
+        public override string ToString() => $"KeyIs {{ {(Down ? "down" : "up")} }}";
+    }
 
     /// <summary>One UTF-16 unit as text (<c>KEYEVENTF_UNICODE</c>); an emoji is two of them.</summary>
     public sealed record UnitIs(char Unit, bool Down) : PlannedInput
@@ -86,11 +106,14 @@ public enum InputRefusal
 {
     None,
 
-    /// <summary>Not a number, a key without a name in <see cref="RemoteKeys"/>, half an emoji, a control character.</summary>
+    /// <summary>Not a number, a key without a name in <see cref="RemoteKeys"/>, half an emoji, a control or invisible character.</summary>
     NotValid,
 
     /// <summary>Over a limit of <see cref="InputPlanner"/>.</summary>
     TooMuch,
+
+    /// <summary>A shortcut with a key this phone holds down already: it cannot be pressed.</summary>
+    IsHeld,
 }
 
 public sealed record InputPlan(IReadOnlyList<PlannedInput> Inputs, InputRefusal Refusal = InputRefusal.None);
@@ -99,8 +122,13 @@ public sealed record InputPlan(IReadOnlyList<PlannedInput> Inputs, InputRefusal 
 /// What one phone's messages become (plan 55, WP0a): a message in, the inputs out as data, or a refusal. It sends nothing and
 /// reads no clock. It knows what it holds down for its phone, so everything can be let go (rule 12): call
 /// <see cref="ReleaseAll"/> when the phone disconnects, is paused, is removed or loses 滑鼠與鍵盤, and <see cref="ReleaseWhenSilent"/>
-/// several times a second. One for each phone; not for several threads at once.
+/// several times a second. One for each phone.
 /// </summary>
+/// <remarks>
+/// For the one who sends (WP0, review 82 I12): messages and <see cref="ReleaseWhenSilent"/> come from two threads, so lock around
+/// each call together with the sending of what it gave. Send one plan with one SendInput call; when that takes fewer than given, send
+/// the ups of what went down and is not held.
+/// </remarks>
 public sealed class InputPlanner
 {
     /// <summary>The farthest one message moves the pointer, each way, in pixels.</summary>
@@ -121,6 +149,9 @@ public sealed class InputPlanner
     /// <summary>A phone that holds something and is silent for this long lets go of it.</summary>
     public const long SilentMilliseconds = 2000;
 
+    /// <summary>A modifier tapped for the next key waits this long after the last tap; the phone's page counts the same.</summary>
+    public const long OnceMilliseconds = 10_000;
+
     private const int Notch = 120;
 
     private static readonly InputPlan Nothing = new([]);
@@ -134,22 +165,24 @@ public sealed class InputPlanner
     private double _wheel;
     private double _sideways;
     private long _heard;
+    private long _tapped;
 
     public bool IsHolding => _held.Count > 0;
 
     /// <param name="message">What the phone sent, after <see cref="PhoneMessages.Check"/> allowed it.</param>
-    /// <param name="now">A clock in milliseconds that only goes forward.</param>
+    /// <param name="now"><see cref="Environment.TickCount64"/> or a stopwatch's milliseconds, never the time of day; one that went back counts as silence.</param>
     public InputPlan Plan(InputMessage message, long now)
     {
         ArgumentNullException.ThrowIfNull(message);
         _heard = now;
+        LetOnceLapse(now);
         return message switch
         {
             InputMessage.Move move => PlanMove(move),
             InputMessage.Wheel wheel => PlanWheel(wheel),
             InputMessage.Button button => PlanButton(button),
             InputMessage.Key key => PlanKey(key),
-            InputMessage.Modifier modifier => PlanModifier(modifier),
+            InputMessage.Modifier modifier => PlanModifier(modifier, now),
             InputMessage.Text text => PlanText(text),
             InputMessage.BrowserKey key => RemoteKeys.OfMedia.Contains(key.Name ?? string.Empty) ? PlanKey(new InputMessage.Key(key.Name!, PressKind.Press)) : Refused(InputRefusal.NotValid),
             InputMessage.Holding => Nothing,
@@ -167,7 +200,21 @@ public sealed class InputPlanner
     }
 
     /// <summary><see cref="ReleaseAll"/> when something is held and the phone has said nothing for <see cref="SilentMilliseconds"/>.</summary>
-    public IReadOnlyList<PlannedInput> ReleaseWhenSilent(long now) => IsHolding && now - _heard >= SilentMilliseconds ? ReleaseAll() : [];
+    public IReadOnlyList<PlannedInput> ReleaseWhenSilent(long now)
+    {
+        LetOnceLapse(now);
+        return IsHolding && HavePassed(SilentMilliseconds, _heard, now) ? ReleaseAll() : [];
+    }
+
+    private static bool HavePassed(long milliseconds, long since, long now) => now < since || now - since >= milliseconds;
+
+    private void LetOnceLapse(long now)
+    {
+        if (_once.Count > 0 && HavePassed(OnceMilliseconds, _tapped, now))
+        {
+            _once.Clear();
+        }
+    }
 
     private static InputPlan Refused(InputRefusal why) => new([], why);
 
@@ -178,7 +225,12 @@ public sealed class InputPlanner
         _ => throw new InvalidOperationException("Only keys and buttons are held"),
     };
 
-    private static PlannedInput[] Pressed(RemoteKey key) => [new PlannedInput.KeyIs(key, true), new PlannedInput.KeyIs(key, false)];
+    /// <summary>One stroke of a key that text asks for; one that is held stays down, and gets one more down.</summary>
+    private PlannedInput[] Stroke(string name)
+    {
+        var down = new PlannedInput.KeyIs(RemoteKeys.Find(name)!, true);
+        return _held.Contains(down) ? [down] : [down, Up(down)];
+    }
 
     // ---- the pointer ----
 
@@ -262,7 +314,7 @@ public sealed class InputPlanner
         }
     }
 
-    private InputPlan PlanModifier(InputMessage.Modifier message)
+    private InputPlan PlanModifier(InputMessage.Modifier message, long now)
     {
         if (RemoteKeys.Find(message.Name) is not { IsModifier: true } key || !Enum.IsDefined(message.Kind))
         {
@@ -270,30 +322,32 @@ public sealed class InputPlanner
         }
 
         var down = new PlannedInput.KeyIs(key, true);
-        _once.Remove(key);
-        switch (message.Kind)
+        var held = _held.Contains(down);
+        if (message.Kind == ModifierKind.Held && !held && _held.Count >= MaxHeld)
         {
-            case ModifierKind.Held:
-                if (_held.Contains(down))
-                {
-                    return Nothing;
-                }
-
-                if (_held.Count >= MaxHeld)
-                {
-                    return Refused(InputRefusal.TooMuch);
-                }
-
-                _held.Add(down);
-                return new InputPlan([down]);
-            case ModifierKind.Once when !_held.Contains(down):
-                _once.Add(key);
-                return Nothing;
-            case ModifierKind.Off:
-                return _held.Remove(down) ? new InputPlan([Up(down)]) : Nothing;
-            default:
-                return Nothing;
+            return Refused(InputRefusal.TooMuch); // and it still waits, if it did
         }
+
+        _once.Remove(key);
+        if (message.Kind == ModifierKind.Held)
+        {
+            if (held)
+            {
+                return Nothing;
+            }
+
+            _held.Add(down);
+            return new InputPlan([down]);
+        }
+
+        if (message.Kind == ModifierKind.Once)
+        {
+            _once.Add(key);
+            _tapped = now;
+        }
+
+        // Also from held to once: up now, and down again with the next key.
+        return _held.Remove(down) ? new InputPlan([Up(down)]) : Nothing;
     }
 
     /// <summary>The inputs between the modifiers waiting for them, which are used up.</summary>
@@ -315,21 +369,24 @@ public sealed class InputPlanner
 
     private InputPlan PlanText(InputMessage.Text message)
     {
+        if (message.Value is { Length: > MaxText } || message.Back > MaxBack)
+        {
+            return Refused(InputRefusal.TooMuch); // before every character is looked at
+        }
+
         if (message.Value is not { } value || message.Back < 0 || !IsTypable(value))
         {
             return Refused(InputRefusal.NotValid);
         }
 
-        if (value.Length > MaxText || message.Back > MaxBack)
+        // Ctrl tapped, then C on the phone's own keyboard: a shortcut and not the letter. Shift alone makes none: the phone's keyboard
+        // has its own, and the text comes as it is meant.
+        var modifiers = _held.Where(down => down is PlannedInput.KeyIs { Key.IsModifier: true }).ToList();
+        if (message.Back == 0 && value.Length == 1 && RemoteKeys.OfCharacter(value[0]) is { } shortcut
+            && _once.Concat(modifiers.Select(down => ((PlannedInput.KeyIs)down).Key)).Any(key => key.Name != "Shift"))
         {
-            return Refused(InputRefusal.TooMuch);
-        }
-
-        // Ctrl tapped, then C on the phone's own keyboard: a shortcut and not the letter.
-        var held = _held.Where(down => down is PlannedInput.KeyIs).ToList();
-        if (message.Back == 0 && value.Length == 1 && (_once.Count > 0 || held.Any(down => down is PlannedInput.KeyIs { Key.IsModifier: true })) && RemoteKeys.OfCharacter(value[0]) is { } shortcut)
-        {
-            return PlanPress(new PlannedInput.KeyIs(shortcut, true), PressKind.Press);
+            var key = new PlannedInput.KeyIs(shortcut, true);
+            return _held.Contains(key) ? Refused(InputRefusal.IsHeld) : PlanPress(key, PressKind.Press);
         }
 
         if (value.Length == 0 && message.Back == 0)
@@ -337,23 +394,24 @@ public sealed class InputPlanner
             return Nothing;
         }
 
-        // Any other text goes without what is held: with Ctrl or Win down its letters would be commands, and a held Enter could not be pressed.
+        // Any other text goes without the modifiers: with Ctrl or Win down its letters would be commands. Other keys and buttons stay
+        // as they are: up and down again around the text would be a stroke, a click or a drop that nobody asked for.
         _once.Clear();
-        var inputs = new List<PlannedInput>(Enumerable.Reverse(held).Select(Up));
+        var inputs = new List<PlannedInput>(Enumerable.Reverse(modifiers).Select(Up));
         for (var i = 0; i < message.Back; i++)
         {
-            inputs.AddRange(Pressed(RemoteKeys.Find("Backspace")!));
+            inputs.AddRange(Stroke("Backspace"));
         }
 
         foreach (var unit in value.Replace("\r\n", "\n", StringComparison.Ordinal))
         {
             switch (unit)
             {
-                case '\n' or '\r':
-                    inputs.AddRange(Pressed(RemoteKeys.Find("Enter")!));
+                case '\n' or '\r' or '\u2028' or '\u2029':
+                    inputs.AddRange(Stroke("Enter"));
                     break;
                 case '\t':
-                    inputs.AddRange(Pressed(RemoteKeys.Find("Tab")!));
+                    inputs.AddRange(Stroke("Tab"));
                     break;
                 default:
                     inputs.AddRange(message.AsKeys ? [new PlannedInput.CharacterKey(unit)] : [new PlannedInput.UnitIs(unit, true), new PlannedInput.UnitIs(unit, false)]);
@@ -361,26 +419,36 @@ public sealed class InputPlanner
             }
         }
 
-        inputs.AddRange(held);
+        inputs.AddRange(modifiers);
         return new InputPlan(inputs);
     }
 
-    /// <summary>No control characters but new lines and tabs, and no half of a pair.</summary>
+    /// <summary>
+    /// Whole characters that can be seen, new lines and tabs: no control character, none that turns the direction of text or shows
+    /// nothing. The joiner inside an emoji ("a family") is let through between two emoji only.
+    /// </summary>
     private static bool IsTypable(string text)
     {
-        for (var i = 0; i < text.Length; i++)
+        Rune? before = null;
+        for (var i = 0; i < text.Length;)
         {
-            if (char.IsControl(text[i]) && text[i] is not ('\n' or '\r' or '\t'))
+            if (!Rune.TryGetRuneAt(text, i, out var rune) || (rune.Value & 0xFFFE) == 0xFFFE || rune.Value is >= 0xFDD0 and <= 0xFDEF)
+            {
+                return false; // half a pair, or a number that is no character
+            }
+
+            i += rune.Utf16SequenceLength;
+            var isJoiner = rune.Value == 0x200D && before is { } last && IsInEmoji(last) && i < text.Length && Rune.TryGetRuneAt(text, i, out var next) && IsInEmoji(next);
+            if (!isJoiner && rune.Value is not ('\n' or '\r' or '\t') && Rune.GetUnicodeCategory(rune) is (UnicodeCategory.Control or UnicodeCategory.Format))
             {
                 return false;
             }
 
-            if (char.IsSurrogate(text[i]) && !(i + 1 < text.Length && char.IsSurrogatePair(text[i], text[++i])))
-            {
-                return false;
-            }
+            before = rune;
         }
 
         return true;
     }
+
+    private static bool IsInEmoji(Rune rune) => rune.Value == 0xFE0F || Rune.GetUnicodeCategory(rune) is UnicodeCategory.OtherSymbol or UnicodeCategory.ModifierSymbol;
 }

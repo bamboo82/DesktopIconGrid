@@ -5,7 +5,11 @@ namespace DesktopIconGrid.Core.Remote;
 /// that read the keyboard themselves see too; <paramref name="VirtualKey"/> is Windows' number for it. For a letter, a digit
 /// or a sign the place is the US keyboard's: the sender asks Windows for the place on this PC's own layout by the number.
 /// </summary>
-public sealed record RemoteKey(string Name, ushort Scan, ushort VirtualKey, bool Extended = false, bool IsModifier = false, bool IsPlaceByLayout = false);
+public sealed record RemoteKey(string Name, ushort Scan, ushort VirtualKey, bool Extended = false, bool IsModifier = false, bool IsPlaceByLayout = false)
+{
+    /// <summary>Not which one: a key pressed for a phone may be part of a password.</summary>
+    public override string ToString() => nameof(RemoteKey);
+}
 
 /// <summary>Every key there is for a phone. No name outside this list presses anything.</summary>
 public static class RemoteKeys

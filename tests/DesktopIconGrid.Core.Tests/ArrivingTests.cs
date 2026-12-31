@@ -140,7 +140,7 @@ public sealed class ArrivingTests : IDisposable
         var path = MakeFile("big.bin", 300_000);
         pcs.LowLink.Buffered = FileMessages.HoldBackAbove + 1; // the sender holds back: it stays arriving
         var sending = pcs.Sender.SendAsync(path, null, CancellationToken.None);
-        Assert.True(Until(() => pcs.Receiver.IsReceiving));
+        Assert.True(Until(() => pcs.Receiver.IsReceiving && InOrder(pcs.Said).Count > 0)); // it is said just after it counts as receiving
         var transfer = InOrder(pcs.Said)[0].Transfer;
 
         pcs.Receiver.CancelIncoming(new string('9', 32)); // one that ended meanwhile, or the next: left alone

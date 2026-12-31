@@ -9,6 +9,38 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (262) — Review 82, the input plan: I1 to I12; and the kept page against another certificate
+
+- **I1, fixed.** No `ToString` of a message, an input or `RemoteKey` says which key, modifier or character it is. The test has one of every type and fails when a new type is not in it.
+- **I2, fixed.** Only modifiers go up and down around text. When text needs a stroke of a key that is held (a new line while Enter is down), it gets one more down and no up, as Windows' own repeating does, so the hold stays.
+- **I3, I5:** held to once is up now and waits; a refused hold takes nothing. **I4:** a waiting modifier lapses 10 s after the last tap (all together), and goes when the silence rule lets go of what is held. Silence alone does not end it sooner: a phone that holds nothing sends no "still holding". The page must count the same 10 s.
+- **I6:** refused with a reason of its own, `IsHeld`, and the modifier still waits. **I7:** a letter or digit is a shortcut only with Ctrl, Alt or Win; with Shift alone it goes as text. Will be said in FEATURES with the tab. **I8:** the length first.
+- **I9, with one difference:** U+2028 and U+2029 are Enter; all control and format characters, U+FEFF, U+FFFE, U+FFFF and the other numbers that are no characters are refused. **The joiner U+200D is let through between two parts of an emoji, and only there:** 👨‍👩‍👧 and 👩🏽‍💻 are made with it, and a phone's keyboard types them. The three
+  flags made of invisible letters (England, Scotland, Wales) are refused.
+- **I10:** a clock that went back is silence, for the waiting modifier too. **I12:** written at `InputPlanner` for the sender: lock around the plan and its sending, one SendInput call for one plan, ups for what went down when it falls short.
+- **For the sender too, not solved here:** letting go of a held Win or Alt with no key in between opens the start menu or a program's menu, as on a real keyboard. It happens when text is typed while one is held and at a release of all.
+
+**The kept page against another certificate** (Chromium 158 here, not Android; two throwaway authorities, only A installed; kept by a service worker, then the server at the same address replaced by B's):
+
+| | Result |
+| --- | --- |
+| Open the kept page while B answers, browser reopened | A's page, `isSecureContext` true, no warning. B gets no request; fetch, WebSocket and the worker's update fail |
+| An address the worker lets through to the network | Chrome's warning |
+| The same, going past the warning with its button | B's page runs **at the same origin**: secure context, WebSocket to B open, and it **can sign with the kept key** (it cannot export it) |
+| The kept page after that, same browser run | Still A's; its fetch now reaches B, its WebSocket and the worker's update do not |
+| A back | Everything works, the same key |
+
+**What I take from it for WP0:**
+1. The worker must answer every navigation from its store and never pass one through; then a phone with the page kept has no address where the warning can come up. A page opened before the worker is there, or after the site's data was cleared, is not covered.
+2. `isSecureContext` and a page that opens say nothing about who answers now. Only the WebSocket does, so the page says 已連線 after the PC's own answer on it and not before.
+3. A signature with the key is not enough by itself against someone in between whose warning was passed: they could hand the PC's challenge on. 每次連線在電腦上確認 is what still stands there; 連線時不用再問 takes it away, and its text should be decided with that in mind.
+
+**Also:** `ArrivingTests.A_cancel_here_…` failed once in one run here: it read the first report just before it was made. It now waits for that report; three runs without the change passed, so it was rare.
+
+**Now I wait:** review 82 is answered; the rest of WP0 needs the owner's R lines and your word.
+
+---
+
 ## 2027-01-01 (261) — Review 82, the pads: D1 to D11
 
 - **D1, fixed.** An id that is there more than once in `before` counts as arrived, whichever pad it is in. `Read` takes a button's id once across all pads; the later one is no button and its JSON stays.

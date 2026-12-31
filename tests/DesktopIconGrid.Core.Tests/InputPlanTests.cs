@@ -155,6 +155,28 @@ public sealed class InputPlanTests
         Assert.Equal("TooMuch", Plan(new InputMessage.Text("a", InputPlanner.MaxBack + 1)));
         Assert.Equal("NotValid", Plan(new InputMessage.Text("a", -1)));
         Assert.All(new[] { "a\u001Bb", "\0", "\uD83D", "\uDE42", "\uD83Da", "a\u009B", null }, text => Assert.Equal("NotValid", Plan(new InputMessage.Text(text!))));
+        Assert.Equal("TooMuch", Plan(new InputMessage.Text(new string('\0', InputPlanner.MaxText + 1)))); // the length is looked at first
+    }
+
+    [Fact]
+    public void Text_has_no_character_that_cannot_be_seen()
+    {
+        foreach (var hidden in "\u200B\u200C\u200D\u200E\u200F\u061C\u202A\u202B\u202C\u202D\u202E\u2060\u2066\u2067\u2068\u2069\uFEFF\uFFFE\uFFFF\u00AD\uFDD0")
+        {
+            Assert.Equal("NotValid", Plan(new InputMessage.Text($"a{hidden}b")));
+            Assert.Equal("NotValid", Plan(new InputMessage.Text($"a{hidden}b", AsKeys: true)));
+        }
+
+        Assert.Equal("NotValid", Plan(new InputMessage.Text("\U000E0041"))); // a letter as an invisible tag
+        Assert.Equal("NotValid", Plan(new InputMessage.Text("🙂\u200D")));
+        Assert.Equal("NotValid", Plan(new InputMessage.Text("\u200D🙂")));
+        Assert.Equal("NotValid", Plan(new InputMessage.Text("🙂\u200D\u200D🙂")));
+        foreach (var emoji in new[] { "👨\u200D👩\u200D👧", "❤\uFE0F\u200D🔥", "👩🏽\u200D💻", "🏃\u200D♂\uFE0F" })
+        {
+            Assert.Equal(emoji.Length * 2, _planner.Plan(new InputMessage.Text(emoji), _now).Inputs.Count);
+        }
+
+        Assert.Equal("'a+ 'a- Enter+ Enter- Enter+ Enter-", Plan(new InputMessage.Text("a\u2028\u2029")));
     }
 
     [Fact]
@@ -173,15 +195,99 @@ public sealed class InputPlanTests
         Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
         Assert.Equal("'中+ '中-", Plan(new InputMessage.Text("中")));
         Assert.Equal("Escape+ Escape-", Plan(Press("Escape"))); // the Ctrl went with the text
+
+        // Shift alone makes no shortcut; with Ctrl it does.
+        Plan(new InputMessage.Modifier("Shift", ModifierKind.Once));
+        Assert.Equal("'a+ 'a-", Plan(new InputMessage.Text("a")));
+        Plan(new InputMessage.Modifier("Shift", ModifierKind.Held));
+        Assert.Equal("Shift- 'a+ 'a- Shift+", Plan(new InputMessage.Text("a")));
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
+        Assert.Equal("Ctrl+ A+ A- Ctrl-", Plan(new InputMessage.Text("a")));
+    }
+
+    [Fact]
+    public void Text_leaves_other_held_keys_and_buttons_as_they_are()
+    {
+        Plan(new InputMessage.Key("Enter", PressKind.Down));
+        Plan(new InputMessage.Button(RemoteButton.Left, PressKind.Down));
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Held));
+        Assert.Equal("Ctrl- 'a+ 'a- 'b+ 'b- Ctrl+", Plan(new InputMessage.Text("ab")));
+        Assert.Equal("Ctrl- Backspace+ Backspace- Enter+ Ctrl+", Plan(new InputMessage.Text("\n", Back: 1))); // one more stroke of the held Enter
+        Assert.Equal("Ctrl- Left- Enter-", Words(_planner.ReleaseAll()));
+    }
+
+    [Fact]
+    public void A_shortcut_with_a_key_that_is_held_is_refused_and_the_modifier_waits()
+    {
+        Plan(new InputMessage.Key("C", PressKind.Down));
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
+        Assert.Equal("IsHeld", Plan(new InputMessage.Text("c")));
+        Plan(new InputMessage.Key("C", PressKind.Up));
+        Assert.Equal("Ctrl+ C+ C- Ctrl-", Plan(new InputMessage.Text("c")));
+    }
+
+    [Fact]
+    public void A_modifier_goes_from_held_to_once_and_a_refusal_takes_nothing()
+    {
+        Plan(new InputMessage.Modifier("Alt", ModifierKind.Held));
+        Assert.Equal("Alt-", Plan(new InputMessage.Modifier("Alt", ModifierKind.Once)));
+        Assert.False(_planner.IsHolding);
+        Assert.Equal("Alt+ F4+ F4- Alt-", Plan(Press("F4")));
+
+        foreach (var name in "ABCDEFGH")
+        {
+            Plan(new InputMessage.Key(name.ToString(), PressKind.Down));
+        }
+
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
+        Assert.Equal("TooMuch", Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Held)));
+        Assert.Equal("Ctrl+ Tab+ Tab- Ctrl-", Plan(Press("Tab")));
+    }
+
+    [Fact]
+    public void A_modifier_waits_ten_seconds_after_the_last_tap()
+    {
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
+        _now += InputPlanner.OnceMilliseconds - 1;
+        Plan(new InputMessage.Modifier("Shift", ModifierKind.Once));
+        _now += InputPlanner.OnceMilliseconds - 1;
+        Assert.Empty(_planner.ReleaseWhenSilent(_now));
+        Assert.Equal("Ctrl+ Shift+ T+ T- Shift- Ctrl-", Plan(Press("T")));
+
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
+        _now += InputPlanner.OnceMilliseconds;
+        Assert.Equal("W+ W-", Plan(Press("W")));
+
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
+        Plan(new InputMessage.Key("Up", PressKind.Down)); // uses it
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
+        Assert.Equal("Up-", Words(_planner.ReleaseWhenSilent(_now + InputPlanner.SilentMilliseconds)));
+        Assert.Equal("W+ W-", Plan(Press("W"))); // let go with the rest
     }
 
     [Fact]
     public void What_is_typed_is_in_no_text_of_a_message_or_an_input()
     {
-        var message = new InputMessage.Text("pa55", 1);
-        Assert.DoesNotContain("pa55", $"{message}", StringComparison.Ordinal);
-        Assert.DoesNotContain("p", string.Concat(_planner.Plan(message, _now).Inputs.Where(input => input is PlannedInput.UnitIs)).Replace("up", "", StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.Equal("CharacterKey", $"{new PlannedInput.CharacterKey('p')}");
+        var key = RemoteKeys.Find("Q")!;
+        object[] all =
+        [
+            new InputMessage.Move(1, 2), new InputMessage.Wheel(1, 2), new InputMessage.Button(RemoteButton.Left, PressKind.Down), new InputMessage.Key("Q", PressKind.Press),
+            new InputMessage.Modifier("Q", ModifierKind.Once), new InputMessage.Text("Q", 1), new InputMessage.BrowserKey("Q"), new InputMessage.Holding(),
+            new PlannedInput.PointerBy(1, 2), new PlannedInput.WheelBy(1, true), new PlannedInput.ButtonIs(RemoteButton.Left, true), new PlannedInput.KeyIs(key, true),
+            new PlannedInput.UnitIs('Q', true), new PlannedInput.CharacterKey('Q'), key, new InputPlan([new PlannedInput.KeyIs(key, true)]),
+        ];
+        Assert.All(all, one =>
+        {
+            Assert.DoesNotContain("Q", $"{one}", StringComparison.Ordinal);
+            Assert.DoesNotContain($"{key.Scan}", $"{one}", StringComparison.Ordinal);
+            Assert.DoesNotContain($"{key.VirtualKey}", $"{one}", StringComparison.Ordinal);
+        });
+
+        // Every kind there is is in the list above.
+        foreach (var kind in new[] { typeof(InputMessage), typeof(PlannedInput) })
+        {
+            Assert.Empty(kind.GetNestedTypes().Except(all.Select(one => one.GetType())));
+        }
     }
 
     // ---- rule 12 ----
@@ -210,6 +316,9 @@ public sealed class InputPlanTests
         Assert.Empty(_planner.ReleaseWhenSilent(_now + 1999));
         Assert.Equal("Left-", Words(_planner.ReleaseWhenSilent(_now + 2000)));
         Assert.Empty(_planner.ReleaseWhenSilent(_now + 9000));
+
+        Plan(new InputMessage.Button(RemoteButton.Left, PressKind.Down));
+        Assert.Equal("Left-", Words(_planner.ReleaseWhenSilent(_now - 1))); // a clock that went back
     }
 
     [Fact]
@@ -237,14 +346,15 @@ public sealed class InputPlanTests
         {
             var planner = new InputPlanner();
             var down = new HashSet<string>();
-            void Take(IEnumerable<PlannedInput> inputs)
+            void Take(IEnumerable<PlannedInput> inputs, bool isText = false)
             {
                 foreach (var input in inputs)
                 {
                     switch (input)
                     {
                         case PlannedInput.KeyIs key:
-                            Assert.True(key.Down ? down.Add(key.Key.Name) : down.Remove(key.Key.Name), key.Key.Name);
+                            // Text strikes a held Enter or Backspace once more; nothing else goes down twice.
+                            Assert.True(key.Down ? down.Add(key.Key.Name) || (isText && key.Key.Name is ("Enter" or "Backspace")) : down.Remove(key.Key.Name), key.Key.Name);
                             break;
                         case PlannedInput.ButtonIs button:
                             Assert.True(button.Down ? down.Add($"{button.Button}") : down.Remove($"{button.Button}"), $"{button.Button}");
@@ -265,7 +375,12 @@ public sealed class InputPlanTests
                     4 => new InputMessage.Wheel(1, 1, random.Next(2) == 0),
                     _ => new InputMessage.BrowserKey(name),
                 };
-                Take(planner.Plan(message, step).Inputs);
+                var held = down.ToHashSet();
+                Take(planner.Plan(message, step * 500).Inputs, message is InputMessage.Text);
+                if (message is InputMessage.Text)
+                {
+                    Assert.True(held.SetEquals(down)); // text changes nothing that is held
+                }
             }
 
             Assert.Equal(down.Count > 0, planner.IsHolding);
