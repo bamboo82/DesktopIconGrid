@@ -28,6 +28,12 @@ public sealed class LauncherLayout
 
     public List<LauncherItem> Items { get; set; } = [];
 
+    /// <summary>
+    /// The phone remote's pads (0.21.0 plan 55), read and written by <see cref="Remote.RemotePads"/> only. Kept as it is in the
+    /// file, so that nothing in it can cost the bar; a version before 0.21.0 keeps it as a property it does not know.
+    /// </summary>
+    public JsonElement? Pads { get; set; }
+
     /// <summary>Properties written by a newer version that this one does not know; kept so saving never drops them.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }

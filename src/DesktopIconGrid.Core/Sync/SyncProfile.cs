@@ -64,6 +64,7 @@ public sealed class SyncProfile
                 Settings = layout.Settings.Clone(),
                 Items = layout.Items.Select(i => i.Clone()).ToList(),
                 Window = null,
+                Pads = layout.Pads,
                 ExtensionData = UnknownProperties.Copy(layout.ExtensionData),
             },
         };

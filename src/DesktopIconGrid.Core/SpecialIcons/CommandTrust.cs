@@ -5,7 +5,8 @@ using DesktopIconGrid.Core.Models;
 namespace DesktopIconGrid.Core.SpecialIcons;
 
 /// <summary>
-/// The command tiles approved to run on this PC, by <see cref="CommandTileSettings.Hash"/> and <see cref="ThisDevice.Id"/>.
+/// The command tiles approved to run on this PC, by <see cref="CommandTileSettings.Hash"/> and <see cref="ThisDevice.Id"/>
+/// (health checks, voice phrases and, since 0.21.0, the phone remote's pad buttons too, each by a hash of its own form).
 /// Kept in a file of the local data folder that sync never uploads, so a tile that arrives with a copy from another PC
 /// (or from a restored or imported layout) stays paused until someone approves it here. Saving the tile's properties
 /// on this PC approves what was saved.
@@ -14,8 +15,8 @@ public sealed class CommandTrust
 {
     public const string FileName = "command-trust.json";
 
-    /// <summary>The most approvals kept; the oldest go first.</summary>
-    public const int MaxEntries = 500;
+    /// <summary>The most approvals kept; the oldest go first. 500 before 0.21.0: twenty pads have more buttons than that.</summary>
+    public const int MaxEntries = 2000;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -61,13 +62,25 @@ public sealed class CommandTrust
     public bool Approve(string hash)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hash);
+        return Approve([hash]);
+    }
+
+    /// <summary>As <see cref="Approve(string)"/> for several at once, written once.</summary>
+    public bool Approve(IReadOnlyCollection<string> hashes)
+    {
+        ArgumentNullException.ThrowIfNull(hashes);
+        if (hashes.Count == 0)
+        {
+            return true;
+        }
+
         var device = Device;
         bool saved;
         if (!ThisDevice.IsOfThisMachine)
         {
             lock (_gate)
             {
-                _session.Add(hash);
+                _session.UnionWith(hashes);
             }
 
             AppLog.Default.Info("Commands", "Approved until the program ends: this PC's own id could not be read, so nothing is saved as approved here");
@@ -77,8 +90,9 @@ public sealed class CommandTrust
 
         lock (_gate)
         {
-            _entries.RemoveAll(e => e.Device == device && string.Equals(e.Hash, hash, StringComparison.OrdinalIgnoreCase));
-            _entries.Add(new Entry(device, hash.ToLowerInvariant(), _clock()));
+            var now = _clock();
+            _entries.RemoveAll(e => e.Device == device && hashes.Contains(e.Hash, StringComparer.OrdinalIgnoreCase));
+            _entries.AddRange(hashes.Select(hash => new Entry(device, hash.ToLowerInvariant(), now)));
             if (_entries.Count > MaxEntries)
             {
                 _entries = _entries.OrderByDescending(e => e.Approved).Take(MaxEntries).ToList();

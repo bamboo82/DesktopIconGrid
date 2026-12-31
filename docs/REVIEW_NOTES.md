@@ -9,6 +9,34 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (259) — Plan 55 WP0a, 4: the pads, what their buttons may do, and their approval
+
+**What:** `Core/Remote/PadAction.cs`, `RemotePads.cs` and `ReadyMadePads.cs`; a property `pads` of the layout, carried by the bar's model and by sync profiles. `CommandTrust` can approve several at once. Nothing is shown, and a layout without pads is written as before.
+
+- **In the layout:** `pads` is kept as it is in the file and read only by `RemotePads`, so nothing in it can cost the bar. What this version does not know stays, at every level, and so do pads and buttons beyond the limits. A version before 0.21.0 writes the section back.
+- **The actions** are design 55's eight and no other. A keys step is one key with its modifiers before it. 切到程式 names file names, never a folder, and may ask for a title; it starts nothing. An action this version does not know keeps its JSON and the button does nothing.
+- **A strip:** 跳到 has five buttons under a grid of three columns, so a pad may have one row of its own under the grid, with a name. If you want strips for the owner's pads too, the editor needs a place for it.
+- **Ticks:** keys, text and 切到程式 need 滑鼠與鍵盤; an item or a workspace 啟動列上的項目; a media action 媒體與音量; several, all of theirs. I put 切到程式 there because it decides where the owner's next keys go.
+- **The title rule:** "- YouTube", then the end or what a browser adds. *YouTube Music* does not count. Of two pads for one program, the one with a title goes first.
+- **YouTube:** 12 buttons and the strip of 5, with the keys of review 80. Each brings the browser's YouTube window forward and then presses its key. The words come from outside, as labels to translate.
+
+**The approval,** by the existing rule for what acts:
+- The hash is of every step in order, waits and programs too, for a button with keys or text. Its form is `pad-button/1`, so it can never be a command tile's. The label, colour and place are not in it.
+- `ApproveSaved(before, after)` is for the editor's 確定. Made here is approved; changed here from something approved here is approved. **What arrived stays paused, also after it was edited or copied here,** since the rest of it was not typed here. It is approved in the approval window, whose rules stay as they are.
+
+**The numbers:** 20 pads; 1 to 6 columns by 8 rows; a strip of 10; a pad's name 40, a label 24; 20 steps; 500 characters of text on one line; a wait of 5 s, 10 s together; 10 programs for a pad or a step.
+
+**For you to look at:**
+- **`CommandTrust.MaxEntries` is 2000 instead of 500.** Twenty full pads have 1160 buttons, and the oldest approvals go first, so pads could have pushed out command tiles. This is approval code: please look at that change by itself.
+- **Text follows `IsShowable`,** so no line break, no full-width space and no more than 8 spaces in a row. Enter is a step of its own.
+- **A label is not approved.** Someone who can write the sync place could swap the words of two approved buttons. A command tile's name is not approved either; say so if a button should be stricter.
+- **If the cursor is in YouTube's search box,** k is typed there and does not pause. The page's own keys work that way. For play and pause the media key could be the better one if R5 shows that it reaches Chrome.
+- **`Pads` in `LauncherModel` can be set by anyone;** the bar's saving after a change is for WP5, with the editor.
+
+**Only elsewhere:** nothing here needs Windows; the App tests show that the bar still loads, saves and syncs.
+
+---
+
 ## 2027-01-01 (258) — Plan 55 WP0a, 3: the input plan, and rule 12's held keys
 
 **What:** `Core/Remote/InputPlan.cs` and `RemoteKeys.cs`. An `InputPlanner` for each phone: a message in, a list of inputs out as data, or a refusal. It sends nothing and reads no clock; the time is given to it.

@@ -31,6 +31,9 @@ public sealed class LauncherModel
 
     public WindowPlacement? Window { get; set; }
 
+    /// <summary>The layout's section of the phone remote's pads (<see cref="LauncherLayout.Pads"/>), as it was read or as the editor wrote it.</summary>
+    public JsonElement? Pads { get; set; }
+
     /// <summary>Top-level items in bar order.</summary>
     public IReadOnlyList<LauncherItem> Items => _items;
 
@@ -67,6 +70,7 @@ public sealed class LauncherModel
         var model = new LauncherModel(layout.Settings?.Clone() ?? new LauncherSettings(), layout.Window)
         {
             FormatVersion = Math.Max(LauncherLayout.FormatOf(layout.Version), LauncherLayout.CurrentVersion),
+            Pads = layout.Pads,
             _unknownProperties = UnknownProperties.Copy(layout.ExtensionData),
             _driveRepair = deviceId is not null && appDrive is { Length: 2 } && systemDrive is { Length: 2 }
                            && !string.Equals(appDrive, systemDrive, StringComparison.OrdinalIgnoreCase)
@@ -109,6 +113,7 @@ public sealed class LauncherModel
         Settings = Settings.Clone(),
         Window = Window,
         Items = _items.Select(i => i.Clone()).ToList(),
+        Pads = Pads,
         ExtensionData = UnknownProperties.Copy(_unknownProperties),
     };
 
