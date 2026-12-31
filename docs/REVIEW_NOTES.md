@@ -9,6 +9,252 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (251) — Plan 55 手機遙控 "Phone as a remote": its text, and answers to its seven questions. No code
+
+**Plan 49 is on hold and nothing of it is in the repository.** I had begun its foundation when your hold came; it was never built or committed. The code is still that of `bbf9463`,
+version 0.20.1. This commit is this entry only. `ROADMAP.md` and `CLAUDE.md` are untouched.
+
+**The three things to decide before WP0:**
+1. **The transport (Q1) needs the owner.** Neither (a) nor (b) as written meets your rule 4. The one way I found that does needs a page on a public address, which changes the plan's
+   "no server" and rules 2, 6 and 10. By rule 4 itself: stop and tell the owner.
+2. **Media information (Q4)** needs another target framework and makes each zip about 6.3 MB larger, with a Microsoft library that is shipped inside.
+3. **A run as administrator (Q7):** I would refuse to switch on.
+
+How sure each answer is: *read* = in this repository; *measured* = tried here; *documented* = the source is linked; *from memory* = to be shown by a spike. No phone and no Windows screen was used.
+
+### Q1. The transport
+
+**The question behind all of them is who guarantees the page's own code.** The QR's secret is used by the page's JavaScript. Whoever can change the page on its way reads the secret.
+
+| | (a) own certificate, warning accepted | (b) plain HTTP + data channel | (a2) own certificate, installed on the phone | (c) page on a public HTTPS address + data channel |
+| --- | --- | --- | --- | --- |
+| Someone who only listens | learns nothing | sees the page; not what goes over the channel | learns nothing | learns nothing |
+| Someone who changes traffic, at pairing | can put their own certificate there: the phone shows the same warning either way | **replaces the page and takes the secret** | can swap the certificate as it is fetched, unless the owner compares its fingerprint | cannot: the page is under a real certificate, the PC's fingerprint is in the QR |
+| The same, later | a new warning, which the owner has learned to accept | **replaces the page at any later load** and takes the phone's key | cannot | cannot |
+| What the phone shows | a full-page warning, perhaps again later | "not secure" | a profile to install and a second switch deep in Settings (iPhone); a certificate install (Android) | nothing, or one question about the local network |
+| Home screen, gyroscope, clipboard, screen awake | uncertain; Chrome's service worker fails | gyroscope, clipboard and screen awake are lost | all | all |
+
+- **(b) fails rule 4, and no HMAC in the page repairs it.** The HMAC does bind the two DTLS fingerprints, but the code that computes it came over plain HTTP. An attacker on the network serves a
+  page that sends them the secret, then pairs. I would not build it for something that can type on the PC.
+- **(a), and Safari with `wss`:** two sources say iPhone Safari refuses `wss` to such a certificate even after the page's warning was accepted ([a developer's
+  note](https://gist.github.com/apankrat/612dde3d7f01c4713c9579b0a94d9547), [Cockpit](https://cockpit-project.org/running/safari)). They are not Apple's, and may be old. Ordinary requests to
+  the same address could replace the WebSocket. The pairing problem stays.
+- **(a2):** [Apple's steps](https://support.apple.com/102390) are a profile and then *Certificate Trust Settings*. If chosen: the PC makes a certificate authority, signs one certificate and
+  destroys the authority's key at once, so nobody can later sign another site with it. An address that changes then needs a stable name (`<pc>.local`), which I have not checked on Android.
+- **HttpListener: yes, it needs a URL reservation made as administrator** for any address but localhost, unless the bar runs elevated. So a `TcpListener` if anything is served here.
+
+**(c), what I would build, if the owner accepts it:**
+- **How it goes.** The QR opens a static page of ours on a public HTTPS address, e.g. this repository's GitHub Pages (the repository is public; Pages is off). After the `#`, which a browser does not send to
+  the server, are the PC's private addresses, port, DTLS fingerprint and the 128-bit secret. The page then connects **straight to the PC** over a WebRTC data channel.
+- **No signalling server.** libp2p's [`webrtc-direct`](https://github.com/libp2p/specs/blob/master/webrtc/webrtc-direct.md) does this from browsers today. Its first form rewrites the browser's own
+  ICE name, which Chromium is taking away; its [second form](https://github.com/libp2p/specs/pull/715) does not. The browser's ICE password travels in the name of the first STUN packet, and the PC builds the rest from it.
+- **Who is who.** The PC is known by the fingerprint in the QR. The phone proves the secret (later its own key) by an HMAC over both fingerprints and two fresh numbers. The phone's own fingerprint could go in
+  that first packet too, so the engine's strict check stays on; that is my idea, not libp2p's.
+- **What it costs, plainly:**
+  - The page's host is trusted: whoever can change that page can control paired phones' remotes. That is GitHub, and anyone who can push to the repository or its Pages.
+  - GitHub sees that a phone at some address loaded the page, and nothing of what is typed or of the PC.
+  - The phone needs the internet the first time; a service worker keeps the page afterwards.
+  - The page must fit every bar version still in use, so it needs a folder for each protocol version (`remote/1/`).
+  - The plan's words change: "serves a private page", "no server", rule 2's "listens" becomes one UDP port, rule 10 becomes "the PC serves no page at all" (which is one door less).
+- **What only a spike can show, and could end it:**
+  - whether SIPSorcery can take a connection known only by its first STUN packet. It has no listener for many phones on one port that I found; it does have a bind port and a bind address in its options;
+  - iPhone Safari with the second form (what I found was tested on Chromium);
+  - a stable certificate for the PC across restarts;
+  - Chrome's question about [the local network](https://developer.chrome.com/blog/local-network-access), which Chrome plans to ask for WebRTC too;
+  - whether a home-screen page on iPhone has the pairing made in Safari. From memory its storage is separate: then the owner pairs **after** adding it to the home screen, and the window must say so.
+
+**My advice:** ask the owner (c) or (a2). Then a spike first, outside the product, with the owner's own iPhone and Android phone. No WP0 before both connect. If the spike fails, (a2).
+
+**An iPhone in the pocket:** a page is suspended soon after the screen locks, whatever the transport. The remote reconnects when it is looked at; it cannot stay connected.
+
+### Q2. SendInput
+
+- **Nothing here sends input today** (*read*: no `SendInput` or `keybd_event` in `src`).
+- **Where it sits:** `Services/InputSender.cs`, the only class with `SendInput`. In Core `Remote/InputPlan`: a message in, a list of inputs out, or a refusal, with tests here on Linux.
+- **What Windows refuses:** [Microsoft's page](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput) says input goes only into programs at an equal or lower integrity level, and that neither the
+  return value nor `GetLastError` tells that this was the reason.
+- **So we look before sending:**
+  - **keys:** the program of the window in front; **a click or the wheel:** the program of the window under the pointer. If its integrity level is above ours, or its token cannot be read, the phone is told 這個視窗不接受遙控;
+  - `TokenFacts` reads only our own token; reading another process's level is new. `WindowSwitcher` already follows the window in front, so this is looked up once for each change and not for each key;
+  - **the UAC question and the lock screen:** the input desktop is not ours (`OpenInputDesktop` fails or is not `Default`). The phone is told and nothing is sent;
+  - a UIAccess manifest would get past the integrity check. I would not use it: it is exactly the door the rule keeps shut.
+- **Held keys must never stay down.** Not in the plan, and I would make it a rule: every key and button held for a phone is released when it disconnects, is paused, is removed, or says nothing for a second or two while
+  holding. A lost connection with Ctrl or the left button down leaves the PC unusable. The page repeats "still holding" twice a second.
+- **Relative moves:** Windows applies the owner's own pointer speed and *Enhance pointer precision* to them (*from memory*). So the page sends plain finger distances times the sensitivity and adds **no** acceleration of its own, or it
+  is applied twice. Moves are summed on the phone and sent once a frame, 60 a second. Absolute moves only for the presentation spot.
+- **Text:** `KEYEVENTF_UNICODE` arrives as `VK_PACKET` and then a character ([Microsoft](https://learn.microsoft.com/windows/win32/api/winuser/ns-winuser-keybdinput)). Emoji go as two halves. A program that reads scan codes (many games, perhaps a
+  remote desktop window) sees nothing useful, and we cannot detect it. **Proposal:** a tick on the 鍵盤 tab, 以按鍵輸入: characters the PC's keyboard layout has go as scan codes, the rest are marked as not sent.
+- **The phone's own keyboard:** autocorrect changes text already sent. The page must send differences (so many characters back, then this text), only once a Chinese input method has finished composing.
+- **Ctrl+Alt+Del and Win+L** cannot be sent this way (*from memory*); locking uses Windows' own call.
+
+### Q3. The bar on the phone
+
+- **There is no single picture of a tile today** (*read*). A tile is the XAML template `IconTemplate` in `IconGridControl.xaml`: the picture (`ItemViewModel.DrawnImage`, grey when missing), or the text or symbol icon (`TextIconTile`), or a gauge
+  (`GaugeState`), with the text over the picture, the dots and the tag on top.
+- **Pictures:** draw `DrawnImage`, or a `TextIconTile`, off screen into a PNG of 192 px (`TrayIcon` and `BackgroundPictures` already draw this way). It must run on the UI thread, so a few tiles at a time and kept by a hash of
+  the bytes. The tile's colours come from the theme, so a theme change draws them again.
+- **Not as pictures:** the running dot, the missing mark, the name, the tag and every gauge go as data, and the page draws them. A clock or CPU tile as a new PNG every 2 s would be waste.
+- **State that exists:** `IsRunning`, `Missing`, `GaugeState` (`Percent`, `Label`, level), `Name`; `PropertyChanged` on each, `LayoutChanged` and `LayoutReplaced` on the bar.
+- **To add:**
+  - a snapshot in Core: groups, items by id, each with a picture hash and its state; a comparison of two snapshots gives the changes to send, at most 5 times a second. Pictures go only when the phone asks for a hash it does not have;
+  - view models for items in groups never opened: only live ones there have one now (`StartLiveItemsInGroups`);
+  - updates only while the 列 tab is open on a phone.
+- **A tap** needs what entry 223 (Q2) found for plan 49's remote launch, and those answers fit here: a caller in `ActivateAndReport` and `ILaunchService.Launch`; no modifiers; never minimise; `{ask:}` and `{clipboard}` refused; an unapproved
+  command tile refused, not asked about.
+- **Bringing a window forward may be refused.** `TrySwitch` relies on the bar having just had the click (its comment says so). From a phone it has not. This needs a try on Windows; it decides how good 視窗 can be.
+- **視窗:** `WindowSwitcher.Windows()` lists them, but without titles. Titles would be read and sent to the phone: they show document names and pages. I would give 視窗 a tick of its own, or put it under 啟動列上的項目 with
+  that said in the window.
+
+### Q4. What is playing, the mixer, the output device
+
+- **Not with today's `net10.0-windows`.** With `net10.0-windows10.0.19041.0` it compiles. *Measured* on a scratch copy, a class that asks for the session, title, artist and program, no other change and no warning:
+
+  | Zip, without the helper | Today | With the Windows framework | More |
+  | --- | --- | --- | --- |
+  | small (needs .NET) | 8.5 MB | 14.9 MB | 6.3 MB |
+  | self-contained | 64.8 MB | 71.2 MB | 6.3 MB |
+
+- **What else changes:** `DesktopIconGrid.App.Tests` needs the same framework. `SupportedOSPlatformVersion` would be 10.0.17763. The helper and Core do not change. `tools/VoiceProbe` is built this way already.
+- **Windows 10:** the API is there [from version 1809](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager). That page also names an app capability, `globalMediaControl`. From memory it
+  binds packaged apps only and a program like ours works without it; **to be shown on the owner's PC first**. When it fails, the tab keeps its keys and shows no title.
+- **It is not a package reference, but it is a Microsoft library shipped in the exe.** You said "no new package", so I would name it to the owner and in `THIRD-PARTY-NOTICES.md`.
+- **Without it:** play, pause, next and previous still work as media keys; only the title, the picture and seeking are lost.
+- **The volume and the mixer:** the overall volume is there (`MicrophoneControl`, read every 2 s; `RegisterControlChangeNotify` would tell changes at once). Each program's volume is documented Core Audio: `IAudioSessionManager2`,
+  `IAudioSessionEnumerator`, `ISimpleAudioVolume`. New interfaces of the kind `CaptureDevices` has.
+- **The output device:** listing them is documented; **choosing one is not**. Every tool uses `IPolicyConfig`, which [may change with any Windows version](https://learn.microsoft.com/en-us/answers/questions/226483/set-active-audio-endpoint). **I would leave
+  the choice out** and show which device plays. If the owner wants it: in one class of its own, which checks that the default really changed and otherwise says 無法切換.
+
+### Q5. The pads
+
+- **Where: with the layout, synced,** in a section of its own. They are the owner's content like groups and workspaces, and a version that does not know the section keeps it (`JsonExtensionData` in `LauncherLayout`).
+- **But a synced pad must not act by itself on trust.** Keys and text are a command line in all but name: Win+R, a text, Enter. Whoever can write the sync folder could change what a button does. So a button with keys
+  or text is **paused until it is approved on this PC**, with its hash in `command-trust.json` as a command tile is: made or changed here is approved, arrived is asked about. This is the existing rule for what acts, applied to pads.
+- **A button needs the tick of what it does:** keys and text need 滑鼠與鍵盤, an item needs 啟動列上的項目. A phone with only 媒體 sees the others grey.
+- **No passwords in a button's text:** the layout and its copies are plain files. The editor should say so.
+- **Reusable** (*read*): `SymbolCatalog` and `SymbolGlyphs`; `TextIcon` and `TextIconTile` for a button's face; `TextIconWindow` for choosing symbol, text and colours as it is; `ColourPickerWindow` and the swatches. New: the grid, the action list,
+  recording a key combination (the 按鍵 tab's hotkey box is close, but takes one combination with modifiers).
+- **Following the program in front:** `WindowSwitcher`'s hook knows it. A pad names programs by exe name.
+
+### Q6. The QR code
+
+- **Size:** byte mode, level M holds 62 bytes in version 4, 106 in 6, 152 in 8, 213 in 10.
+  - A local address with a 128-bit code is about 53 characters: version 4.
+  - Option (c) carries three addresses, the port, the fingerprint and the secret: about 137 characters, **version 8**. So the encoder should go to 10, which adds the version bits (from 7) and a 16-bit length (at 10).
+- **The code:** about 300 to 400 lines in Core, from text to a matrix of dark and light: Reed–Solomon, interleaving, placement, the eight masks and their penalty.
+- **Tests:**
+  - the standard's published tables: format bits, version bits, alignment positions, and a Reed–Solomon block;
+  - whole codes for fixed texts, versions and masks, made once with an independent encoder and committed as text. The tool that made them is named in the test and is not a dependency;
+  - a small reader in the tests that undoes the mask and the interleaving and gets the text back, for every version from 1 to 10;
+  - in the end, both phones' cameras.
+- **On screen:** black on white with the four-module margin in every theme, never the theme's colours.
+
+### Q7. The bar run as administrator
+
+- **I would refuse to switch on.** Then a phone would type into every administrator window, and every item it starts would run as administrator (`Elevation.Note` says so already). A tick is too small a door for that.
+- **How:** the switch is grey with the reason and what to do (start the bar normally). If it was on and the bar starts elevated once, it stays off for that run and the setting is kept; the tile's tooltip says why.
+- **One exception:** with User Account Control off there is only one half (`AdminAccount.OneSession`, against `BarIsElevated`). Refusing would mean never, and there is no line left to protect. Allow it there, with that sentence in the window.
+
+### Gaps in the rules, for you
+
+- **Rule 5:** 媒體與音量 is ticked at pairing, but the tab has 空白鍵 and F. In a dialog, Space presses the button that has the focus. I would keep only media, volume, browser back and forward, and F11 under it, and move Space and F to 滑鼠與鍵盤.
+- **Rule 6** says "only", but its list leaves out media commands, a volume, a seek, a window's id (forward, close) and the power actions. They should be named.
+- **滑鼠與鍵盤 is everything.** Whoever holds the keyboard can open a console, whatever the other ticks say. The window should say it next to the tick.
+- **A lost phone:** its key opens the remote until 移除. The keyboard tab could ask for the phone's own unlock (a passkey), which only a properly trusted page can. For later.
+- **Firewall:** Windows asks once and the answer is per network kind. A home network marked *Public* is blocked silently and the phone finds nothing; the window should be able to say so.
+- **The phone's own key** is stored in its browser, which can lose it (iPhone Safari clears pages not used for a while, *from memory*; a home-screen page less so). Pairing again must be easy.
+
+### Order
+
+As in the plan, with **WP(-1), the spike**, before WP0: a page and a console program outside the product that show the transport on an iPhone and an Android phone, `SendInput` into a normal and an administrator window,
+a window brought forward without a click, and the media session from an ordinary program. Its answers decide the text of Q1, Q3 and Q4. It needs the owner's two phones and their PC, and your go.
+
+**CLAUDE.md's rules:** not proposed as final text yet. Rules 2, 6 and 10 depend on Q1; I propose them when that is decided.
+
+### Plan 55, as you sent it
+
+> #### Plan 55 — 手機遙控 "Phone as a remote" (the owner's request of 2027-01-01)
+>
+> The owner's words in my session: "plan new feature for 加入特殊圖示 -> `Phone as a remote`. Media Control, Volume, Back/Forward. Emulate Mouse, Keyboard etc. Be ambitious."
+>
+> A new special icon, 手機遙控 (en "Phone remote", zh-Hans 手机遥控). Switched on, this PC serves a private page to phones on the same network. A phone paired by a QR code becomes a remote for this PC: media keys, volume, back and forward, a touchpad, a keyboard, the bar itself, pads of the owner's own buttons. No app to install on the phone, no account, no server, no new package.
+>
+> This plan is the candidate for 0.21.0.
+>
+> #### What the owner gets
+>
+> #### On the PC
+>
+> - 加入特殊圖示 ▸ 手機遙控. The tile shows a phone glyph and its state: off (grey), on and waiting (theme colour), a phone connected (accent, with the count when more than one). Tooltip: the address, the phones connected.
+> - A click opens the window 手機遙控:
+>   - the switch 開啟手機遙控 (off at first);
+>   - 配對新手機: a QR code and under it the address and a 6-digit code for typing by hand; valid 2 minutes, once;
+>   - when a phone asks to pair: its name (as the browser gives it, through Printable), and 允許 / 拒絕, default 拒絕;
+>   - 已配對的手機: a row each: name (rename), last seen, connected dot, and what it may do as five ticks: 媒體與音量 · 滑鼠與鍵盤 · 啟動列上的項目 · 傳送檔案與文字 · 鎖定與電源; 移除 forgets the phone at once and closes its connection;
+>   - 網路: which of this PC's addresses it listens on (private addresses only), the port (default 47800, editable).
+> - Tray menu: 暫停手機遙控 (one click, everything from phones stops until switched back; the tile turns grey with a pause mark).
+> - A notice on the bar when a phone connects ("Pixel 已連線") and when one is refused. While any phone has 滑鼠與鍵盤 and is connected, the tile keeps its accent colour: the owner can always see that something can type.
+>
+> #### On the phone (one page, installable to the home screen)
+>
+> Bottom tabs; the page remembers the last one. Dark and light by the phone's setting. Everything works one-handed.
+>
+> 1. 媒體 Media. What is playing on the PC (title, artist, picture, the program's name) with previous, play/pause, next, seek where the program offers it; a big volume slider with mute, following changes made on the PC; a list of the programs making sound with a slider each (the mixer); the output device, changeable. Row of keys: 上一頁 / 下一頁 (browser back and forward), 全螢幕 (F11 / F), 空白鍵.
+> 2. 觸控板 Touchpad. The whole screen is the pad: one finger moves (with acceleration, a sensitivity slider), tap = click, two-finger tap = right click, two fingers = scroll both ways, pinch = zoom (Ctrl + wheel), double-tap and hold = drag, three-finger swipe = Alt+Tab / the desktop. Left / middle / right buttons along the bottom for press-and-hold. Optional air mouse: the phone's gyroscope moves the pointer while a button is held.
+> 3. 鍵盤 Keyboard. The phone's own keyboard types on the PC, as text: Chinese from the phone's input method, emoji, the phone's voice typing all arrive as what they are. Above it a row that stays: Esc, Tab, Ctrl, Alt, Shift, Win (sticky: tap once for the next key, twice to hold), arrows, Home/End, PgUp/PgDn, Del, F1–F12 on a second row. A strip of shortcuts: 複製, 貼上, 復原, 全選, Alt+Tab, Alt+F4, Win+D, 螢幕截圖.
+> 4. 列 The bar. This PC's bar on the phone: the same tiles in the same groups, with their pictures and names, the running dots, the gauges and the clock live. A tap is a click on that tile (start it, or switch to it when it runs); a long press offers 啟動另一個. Workspaces listed above. A second section 視窗: the open windows (as the taskbar would list them), tap = bring to the front, swipe = close (asks first).
+> 5. 按鈕板 Pads. Pages of the owner's own buttons, designed on the PC in a small editor (grid of 3 × 4 to 5 × 8; each button: a symbol or picture, a label, a colour, and one action: keys, a text to type, a bar item, a workspace, a media action, a wait, or several in a row). Ready-made pads: 簡報 (next, previous, black screen, start from the beginning, a timer on the phone, a pointer spot drawn on the PC's screen where the phone points), 瀏覽器, 影片, 視訊會議 (mute microphone, camera, raise hand, leave: per program). Follows the PC: a pad can name programs; when one of them comes to the front on the PC, the phone switches to its pad.
+> 6. 傳送 Send. Text or a link from the phone to the PC's clipboard (a notice with 複製 unless the phone's tick says straight to the clipboard); the PC's clipboard text to the phone; a photo or file from the phone into this PC's receive folder (the inbox's own rules); a file dropped on the 手機遙控 tile offered to the phone as a download. 電源: 鎖定, 螢幕關閉, 睡眠 (each asks once on the phone).
+>
+> #### Work packages, in order
+>
+> - WP0 — the wire and the pairing (nothing visible but a test page). The listener, the encrypted channel, pairing by QR, the paired-phones store, the message format, rate limits, the QR encoder (our own, in Core, tested against published vectors). The transport is decided by the answers to Q1.
+> - WP1 — the special icon, its window, the tray pause, the notices.
+> - WP2 — 媒體 and its keys (the owner's first words: media control, volume, back/forward).
+> - WP3 — 觸控板 and 鍵盤 (the owner's second words).
+> - WP4 — 列 and 視窗.
+> - WP5 — 按鈕板 with its editor, the ready-made pads, following the front program.
+> - WP6 — 傳送 and 電源.
+>
+> Each is a commit (or a few) with its notes entry, green CI before the next. WP2 and WP3 alone would already be a release worth making; if the owner wants it early, 0.21.0 is WP0–WP3 and the rest 0.22.0.
+>
+> #### How (as far as I decide it now)
+>
+> - Input through SendInput: media and browser keys as virtual keys (VK_MEDIA_*, VK_VOLUME_* only as a fallback, VK_BROWSER_BACK/FORWARD), text as KEYEVENTF_UNICODE, named keys by scan code so games and remote desktops take them, the mouse as relative moves and wheel (horizontal too). One class in Services names SendInput; what to send is decided in Core (a pure function from a message to a list of inputs, with tests).
+> - Volume and mixer through Core Audio, where the volume tile already is. What is playing through Windows' media session (GlobalSystemMediaTransportControlsSessionManager), if the target framework allows it (Q4).
+> - The page is static files embedded in the exe: plain HTML, CSS and JavaScript written by us, no framework, no request to anywhere but this PC, a strict Content-Security-Policy. I design it and send the design.
+> - The bar on the phone sends tiles as they are drawn here (PNG from the icon cache, names, state); a tap sends the item's id and goes through the same path as a click.
+> - Limits said plainly in the window and FEATURES: Windows does not let the bar type into a program run as administrator unless the bar itself runs as administrator, never into Windows' own UAC question, and never on the lock screen. The remote says so on the phone when it happens ("這個視窗不接受遙控") instead of failing silently.
+>
+> #### Security rules (proposed; they go into CLAUDE.md only on the owner's word, given to you by the owner)
+>
+> 1. Off until switched on, on this PC, by hand. The switch, the port and the paired phones are this PC's alone (sync.json / a phones.json beside it): never synced, restored, imported or sent over the direct connection. A synced bar can add the tile but never turn it on.
+> 2. It listens only while switched on and not paused, only on private addresses (10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10), never on a public one. Windows' firewall question is the owner's to answer.
+> 3. Nothing is accepted from a phone that is not paired. Pairing needs all of: the switch on, a code this PC is showing now (2 minutes, once, 128 bits in the QR; the 6 typed digits allow 5 tries, then a new code), and a click on 允許 at this PC with the phone's name in view. Each phone gets its own key; 移除 ends it at once.
+> 4. Everything after the pairing travels encrypted and authenticated with that phone's key; a message that fails the check closes the connection. If the transport cannot give this on both iPhone and Android, we stop and tell the owner (Q1).
+> 5. A phone can do only what its five ticks allow; 媒體與音量 is ticked at pairing, the other four are not.
+> 6. From a phone come only: key and mouse events, an item's id, a pad button's id, and text or files under 傳送. Never a command line, a path to run, or parameters. A tile started from the phone goes through the click path with all its rules (placeholders, command-tile trust, the elevation question answered at the PC).
+> 7. Nothing typed is ever written to the log, a notice or an exception message; the log says "keys from <phone>" at most once a minute.
+> 8. Seen at the PC: a notice at every connection, the tile's accent while a phone with 滑鼠與鍵盤 is connected, the tray's pause one click away. A connection idle for 10 minutes sleeps until the phone is touched again; a phone not seen for 90 days is unpaired.
+> 9. Limits: 4 phones connected; input at most 250 messages a second per phone, item starts 6 a minute, pairing attempts 5 a minute overall; text 1 MB; files by the inbox's limits; anything over closes that connection.
+> 10. The page is served from files inside the exe only; the server answers no other path, lists nothing, and reads no file named by a request.
+> 11. 鎖定與電源 actions ask on the phone each time; none of them can unlock, sign in, or shut down with unsaved work forced.
+>
+> #### Questions for your notes (no code)
+>
+> 1. The transport. Compare, for iPhone Safari and Android Chrome on a home network, and say which you would build: (a) HTTPS + WebSocket on a TcpListener with a certificate this PC makes for itself (CertificateRequest), the phone accepting it once; does Safari allow wss to it after that? (b) plain HTTP for the page and a WebRTC data channel (the engine we have) for everything else, with the QR's secret binding both DTLS fingerprints by an HMAC written in the page's own JavaScript (no crypto.subtle on plain HTTP); (c) anything better you see. For each: what a person on the same network who can read or change traffic can do at pairing and afterwards, what the phone shows the owner (warnings), and what the page loses without a secure context (home-screen install, the gyroscope on iPhone, the clipboard, screen wake lock). No HttpListener if it needs a URL reservation as administrator; say whether it does.
+> 2. SendInput. Where would the one class sit, what does Windows refuse (administrator windows, the secure desktop) and how can we tell so the phone can say it; relative mouse moves and pointer acceleration; Unicode text into a program that reads scan codes (games, a remote desktop window).
+> 3. The bar on the phone. Which existing code gives a tile's picture as drawn (text and symbol icons, overlays, gauges) and its state, and what would have to be added to send changes only.
+> 4. What is playing. Can the media session API be used from our target framework today; if it needs the Windows target framework (net10.0-windows10.0.19041.0), what does that change for the build, the self-contained zip's size and Windows 10; and the per-program mixer and output-device switch through Core Audio: what is documented and what is not (setting the default device is not a documented API: say what you would do).
+> 5. The pad editor. Where pads are stored (they are the owner's content: synced with the layout, or this PC's?) and what of the symbol picker, colour picker and text-icon renderer it can reuse.
+> 6. The QR code. Size of the encoder we need (byte mode, versions up to about 6, level M) and how it is tested.
+> 7. Running as administrator. When the bar itself runs elevated, a paired phone types into elevated windows too. Should the feature refuse to switch on then, warn, or need its own tick?
+>
+> #### UI
+>
+> I design the phone page (all six tabs), the 手機遙控 window, the pad editor and the tile's glyph, and send them before WP1. Do not build those from this text alone.
+
+---
+
 ## 2026-12-31 (250) — 0.20.0 is out; a late missing check no longer undoes a newer one (0.20.1)
 
 - **0.20.0:** Release run 25 is green. I opened both zips: each has `DesktopIconGrid.ElevatedDrives.exe` and `THIRD-PARTY-NOTICES.md`, and `SHA256SUMS.txt` matches both.
