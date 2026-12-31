@@ -9,6 +9,29 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (260) — Review 82, the paired phones: P1 to P15
+
+**Order:** I did each area whole, its smaller findings with its important ones, since they are in the same lines; three commits instead of six. This is the first. Entry 259's run, 387: green (1974 and 965).
+
+- **P1, fixed.** Everything that counts of a phone is one sealed value: form, PC, id, name, key, ticks, 連線時不用再問, and both times. Beside it are `device`, `id`, `name` and `lastSeen` for people; an entry whose own `id` or `device` is not the seal's is no phone. Tests edit each, move a seal between entries,
+  and add plain `ticks` and `input`.
+- **What the seal does not stop:** who can write the folder can put back an older `phones.json`. Then a phone removed since is paired again, and a tick taken away is back, at the next start. DPAPI cannot tell old from new, and a counter in the same folder would be put back with it. A counter in the registry would
+  tell, if you want it; I did not add one. It needs a phone that was once paired here, with its key.
+- **P2, fixed.** `Change` gives `Saved`, `UntilTheEnd` or `Gone`. What the file has not taken is written at the next use, any use, until it holds.
+- **P3, fixed.** After a late read the file is written whenever it differs from memory. The test no longer makes another change, and a second one has only the removal.
+- **P4, P5:** a time ahead is cut on the way in and at load, and the cut is saved. Times are read by the one form they are written in.
+- **P6 with review 82's answer to 256:** `Arrives(id)` is for a connection: it checks the 90 days, sets when it was seen, and gives the phone or none.
+- **P7:** nothing is latched while this PC's id is not known. When it is known later in the run, the file is read and what was paired meanwhile goes in.
+- **P8:** an entry this version cannot open stays as it is and pairs nothing. A whole file of a higher `version` is neither read nor written.
+- **P9:** `Add` gives 媒體與音量 and nothing else, whatever it is given. `Change` keeps the six known ticks.
+- **P10:** more than 256 KB is not written, and the log says so. **P11:** the caller's function runs outside the lock, and again when the phone changed meanwhile. **P14:** sorted by when they were paired, also for which four count.
+- **P12, in part:** what is tried at every use is logged once a minute at most. The try itself stays at every use: it is one refused open, and waiting a minute would keep every phone out for a minute after a scanner let go of the file.
+- **P15:** names keep whole emoji and count characters as a person does, with 160 units as the end for marks upon marks. A joined emoji (a family) falls apart into its parts, because the joiner is an invisible character.
+
+**P13:** as you accepted it. **Only Windows CI shows:** that a file held by another program is refused there as here. The tests' protector tells a changed value by its text; that DPAPI does is Windows' own.
+
+---
+
 ## 2027-01-01 (259) — Plan 55 WP0a, 4: the pads, what their buttons may do, and their approval
 
 **What:** `Core/Remote/PadAction.cs`, `RemotePads.cs` and `ReadyMadePads.cs`; a property `pads` of the layout, carried by the bar's model and by sync profiles. `CommandTrust` can approve several at once. Nothing is shown, and a layout without pads is written as before.

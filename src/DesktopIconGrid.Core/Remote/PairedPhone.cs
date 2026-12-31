@@ -1,5 +1,6 @@
+using System.Globalization;
 using System.Security.Cryptography;
-using DesktopIconGrid.Core.Sync.Direct;
+using System.Text;
 
 namespace DesktopIconGrid.Core.Remote;
 
@@ -26,6 +27,8 @@ public enum PhoneTicks
 
     /// <summary>鎖定與電源.</summary>
     Power = 32,
+
+    All = Media | Input | Bar | Windows | Send | Power,
 }
 
 /// <summary>
@@ -51,12 +54,43 @@ public sealed record PairedPhone(string Id, string Name, PhoneKey Key, DateTimeO
 {
     public const int MaxNameLength = 40;
 
+    private const int MaxNameUnits = 4 * MaxNameLength;
+
     private const int IdLength = 32;
 
     public static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(IdLength / 2)).ToLowerInvariant();
 
     public static bool IsId(string? id) => id is { Length: IdLength } && id.All(char.IsAsciiHexDigitLower);
 
-    /// <summary>A phone's name as it is kept and shown: no control or invisible characters, one line, at most <see cref="MaxNameLength"/>; "?" when nothing is left.</summary>
-    public static string NameOf(string? name) => DirectStory.Printable(name, MaxNameLength) is { Length: > 0 } printable ? printable : "?";
+    /// <summary>
+    /// A phone's name as it is kept and shown: one line, no control, invisible or half characters, whole emoji, at most
+    /// <see cref="MaxNameLength"/> characters as a person counts them; "?" when nothing is left.
+    /// </summary>
+    public static string NameOf(string? name)
+    {
+        var kept = new StringBuilder();
+        foreach (var rune in (name ?? string.Empty).EnumerateRunes())
+        {
+            if (rune != Rune.ReplacementChar && Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator
+                or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Surrogate or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned))
+            {
+                kept.Append(rune.ToString());
+            }
+        }
+
+        var text = kept.ToString().Trim();
+        var end = 0;
+        for (var count = 0; count < MaxNameLength && end < text.Length; count++)
+        {
+            var next = StringInfo.GetNextTextElementLength(text, end);
+            if (end + next > MaxNameUnits)
+            {
+                break; // marks upon marks: one character as counted, and any number of units
+            }
+
+            end += next;
+        }
+
+        return text[..end].TrimEnd() is { Length: > 0 } shown ? shown : "?";
+    }
 }

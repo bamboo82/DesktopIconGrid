@@ -51,13 +51,13 @@ public sealed class PairedPhonesTests : IDisposable
         Assert.Equal(PhoneSaved.Saved, Phones().Add(phone));
         Assert.Equal(phone, Assert.Single(Phones().List()));
 
-        Assert.True(Phones().Change(phone.Id, p => p with { Name = "  My\nphone ", Ticks = PhoneTicks.Media | PhoneTicks.Input | PhoneTicks.Power, WithoutAsking = true, LastSeen = Now.AddDays(1), Key = new("x", "y"), Id = OtherPc }));
         _now = Now.AddDays(2);
+        Assert.Equal(PhoneSaved.Saved, Phones().Change(phone.Id, p => p with { Name = "  My\nphone ", Ticks = PhoneTicks.Media | PhoneTicks.Input | PhoneTicks.Power, WithoutAsking = true, LastSeen = Now.AddDays(1), Key = new("x", "y"), Id = OtherPc, Paired = Now.AddDays(9) }));
         Assert.Equal(phone with { Name = "Myphone", Ticks = PhoneTicks.Media | PhoneTicks.Input | PhoneTicks.Power, WithoutAsking = true, LastSeen = Now.AddDays(1) }, Phones().Find(phone.Id));
 
         Assert.True(Phones().Remove(phone.Id));
         Assert.Empty(Phones().List());
-        Assert.False(Phones().Change(phone.Id, p => p));
+        Assert.Equal(PhoneSaved.Gone, Phones().Change(phone.Id, p => p));
         Assert.Single(Directory.GetFiles(_folder)); // no temporary file is left
     }
 
@@ -67,6 +67,10 @@ public sealed class PairedPhonesTests : IDisposable
         Assert.Equal("?", PairedPhone.NameOf(" \u202E\n"));
         Assert.Equal("?", PairedPhone.NameOf(null));
         Assert.Equal("王的手機", PairedPhone.NameOf("王的\u200F手機"));
+        Assert.Equal("🙂📱", PairedPhone.NameOf("🙂\uD83D📱\uDE42"));
+        Assert.Equal(string.Concat(Enumerable.Repeat("🙂", PairedPhone.MaxNameLength)), PairedPhone.NameOf(string.Concat(Enumerable.Repeat("🙂", 100))));
+        Assert.True(PairedPhone.NameOf("a" + new string('\u0301', 5000)).Length <= 4 * PairedPhone.MaxNameLength);
+        Assert.Equal(PairedPhone.NameOf(new string('a', 39) + " b"), PairedPhone.NameOf(PairedPhone.NameOf(new string('a', 39) + " b")));
         Assert.Equal(PairedPhone.MaxNameLength, PairedPhone.NameOf(new string('a', 500)).Length);
         Assert.True(PairedPhone.IsId(PairedPhone.NewId()));
         Assert.NotEqual(PairedPhone.NewId(), PairedPhone.NewId());
@@ -79,7 +83,7 @@ public sealed class PairedPhonesTests : IDisposable
         var phones = Phones();
         for (var i = 0; i < PairedPhones.MaxPhones; i++)
         {
-            Assert.Equal(PhoneSaved.Saved, phones.Add(Phone($"P{i}")));
+            Assert.Equal(PhoneSaved.Saved, phones.Add(Phone($"P{i}") with { Paired = Now.AddMinutes(i) }));
         }
 
         Assert.Equal(PhoneSaved.Full, phones.Add(Phone()));
@@ -90,6 +94,103 @@ public sealed class PairedPhonesTests : IDisposable
         Assert.Equal(PhoneSaved.Refused, phones.Add(Phone() with { Id = "me" }));
         Assert.Equal(PhoneSaved.Refused, new PairedPhones(FilePath, new FailingProtector()).Add(Phone()));
         Assert.Equal(["P1", "P2", "P3"], Phones().List().Select(p => p.Name));
+    }
+
+    [Fact]
+    public void Pairing_gives_media_and_nothing_else_and_only_known_ticks_are_kept()
+    {
+        var phones = Phones();
+        var phone = Phone() with { Ticks = PhoneTicks.All, WithoutAsking = true };
+        phones.Add(phone);
+        Assert.Equal((PhoneTicks.Media, false), (phones.Find(phone.Id)!.Ticks, phones.Find(phone.Id)!.WithoutAsking));
+        phones.Change(phone.Id, p => p with { Ticks = (PhoneTicks)(-1) });
+        Assert.Equal((PhoneTicks)63, Phones().Find(phone.Id)!.Ticks);
+    }
+
+    [Fact]
+    public void The_longest_paired_is_first()
+    {
+        var phones = Phones();
+        foreach (var (name, day) in new[] { ("C", 3), ("A", 1), ("B", 2) })
+        {
+            phones.Add(Phone(name) with { Paired = Now.AddDays(-day) });
+        }
+
+        Assert.Equal(["C", "B", "A"], phones.List().Select(p => p.Name));
+        Assert.Equal(["C", "B", "A"], Phones().List().Select(p => p.Name));
+    }
+
+    // ---- the seal (review 82 P1) ----
+
+    private JsonObject Root() => JsonNode.Parse(File.ReadAllText(FilePath))!.AsObject();
+
+    [Fact]
+    public void Nothing_beside_the_seal_gives_a_phone_anything()
+    {
+        var phone = Phone();
+        Phones().Add(phone);
+        var written = File.ReadAllText(FilePath);
+        void Edited(Action<JsonObject> edit, PairedPhone? expected)
+        {
+            var root = JsonNode.Parse(written)!.AsObject();
+            edit(root["phones"]![0]!.AsObject());
+            File.WriteAllText(FilePath, root.ToJsonString());
+            Assert.Equal(expected, Phones().List().SingleOrDefault());
+        }
+
+        Edited(node => node["ticks"] = 63, phone);
+        Edited(node => node["input"] = true, phone);
+        Edited(node => node["withoutAsking"] = true, phone);
+        Edited(node => node["name"] = "The owner's own", phone);
+        Edited(node => node["lastSeen"] = "2099-01-01T00:00:00.0000000+00:00", phone);
+        Edited(node => node["id"] = OtherPc, null);
+        Edited(node => node["device"] = OtherPc, null);
+        Edited(node => node.Remove("sealed"), null);
+        Edited(node => node["sealed"] = "x", null);
+        Edited(node => node["sealed"] = 5, null);
+
+        // Moved to this PC's id from another PC's entry.
+        ThisDevice.Id = OtherPc;
+        Edited(node => node["device"] = OtherPc, null);
+    }
+
+    [Fact]
+    public void A_seal_moved_to_another_phones_entry_opens_neither()
+    {
+        var (all, media) = (Phone("All", "key-a"), Phone("Media", "key-b"));
+        Phones().Add(all);
+        Phones().Add(media);
+        Phones().Change(all.Id, p => p with { Ticks = PhoneTicks.All, WithoutAsking = true });
+        var root = Root();
+        var nodes = root["phones"]!.AsArray();
+        var of = nodes.ToDictionary(node => (string)node!["id"]!, node => node!.AsObject());
+        of[media.Id]["sealed"] = (string?)of[all.Id]["sealed"];
+        File.WriteAllText(FilePath, root.ToJsonString());
+        Assert.Equal("All", Assert.Single(Phones().List()).Name);
+    }
+
+    [Theory]
+    [InlineData("\"lastSeen\":\"2027", "\"lastSeen\":\"00:00\",\"x\":\"2027")]
+    [InlineData("\"ticks\":1", "\"ticks\":\"1\"")]
+    [InlineData("\"ticks\":1", "\"ticks\":1,\"ticks\":63")]
+    [InlineData("\"form\":\"phone/1\"", "\"form\":\"phone/2\"")]
+    public void What_is_sealed_is_read_strictly_and_what_cannot_be_read_stays(string from, string to)
+    {
+        var phone = Phone();
+        Phones().Add(phone);
+        var protector = new FakeProtector("me");
+        var root = Root();
+        var plain = protector.Unprotect((string)root["phones"]![0]!["sealed"]!)!;
+        Assert.Contains(from, plain, StringComparison.Ordinal);
+        var value = protector.Protect(plain.Replace(from, to, StringComparison.Ordinal));
+        root["phones"]![0]!["sealed"] = value;
+        File.WriteAllText(FilePath, root.ToJsonString());
+
+        var phones = Phones();
+        Assert.Empty(phones.List());
+        Assert.Equal(PhoneSaved.Saved, phones.Add(Phone("Another"))); // P8: a newer version's entry is not this one's to delete
+        Assert.Equal(2, Root()["phones"]!.AsArray().Count);
+        Assert.Contains(Root()["phones"]!.AsArray(), node => (string?)node!["sealed"] == value);
     }
 
     [Fact]
@@ -108,11 +209,35 @@ public sealed class PairedPhonesTests : IDisposable
     }
 
     [Fact]
+    public void A_phone_not_seen_for_90_days_does_not_get_in_either()
+    {
+        var phone = Phone();
+        var phones = Phones(); // a bar that runs for months
+        phones.Add(phone);
+        _now += PairedPhones.KeptUnseen;
+        Assert.Equal(_now, phones.Arrives(phone.Id)!.LastSeen);
+        Assert.Equal(_now, Phones().Find(phone.Id)!.LastSeen);
+        _now += PairedPhones.KeptUnseen + TimeSpan.FromSeconds(1);
+        Assert.Null(phones.Arrives(phone.Id));
+        Assert.Empty(phones.List());
+        Assert.Empty(Phones().List());
+        Assert.Null(phones.Arrives("nobody"));
+    }
+
+    [Fact]
     public void A_time_ahead_of_the_clock_counts_as_now()
     {
         var phone = Phone();
-        Phones().Add(phone with { LastSeen = Now.AddYears(50) });
+        var phones = Phones();
+        phones.Add(phone with { LastSeen = Now.AddYears(50) });
+        Assert.Equal(Now, phones.Find(phone.Id)!.LastSeen);
+        phones.Change(phone.Id, p => p with { LastSeen = Now.AddYears(50) });
         Assert.Equal(Now, Phones().Find(phone.Id)!.LastSeen);
+
+        _now = Now.AddDays(-1); // the clock was ahead when the phone was seen
+        Assert.Equal(_now, Phones().Find(phone.Id)!.LastSeen);
+        _now += PairedPhones.KeptUnseen + TimeSpan.FromHours(1);
+        Assert.Empty(Phones().List()); // the cut time was saved
     }
 
     [Fact]
@@ -141,6 +266,17 @@ public sealed class PairedPhonesTests : IDisposable
         Assert.Single(phones.List());
         Assert.False(File.Exists(FilePath));
         Assert.Empty(Phones().List());
+
+        // P7: the id is known later in the run; what the file has for this PC stays, and what was paired goes in.
+        ThisDevice.IsOfThisMachine = true;
+        Phones().Add(Phone("Before"));
+        ThisDevice.IsOfThisMachine = false;
+        phones = Phones();
+        phones.Add(Phone("Now"));
+        Assert.Equal("Now", Assert.Single(phones.List()).Name);
+        ThisDevice.IsOfThisMachine = true;
+        Assert.Equal(["Before", "Now"], phones.List().Select(p => p.Name).Order());
+        Assert.Equal(["Before", "Now"], Phones().List().Select(p => p.Name).Order());
     }
 
     [Fact]
@@ -158,13 +294,85 @@ public sealed class PairedPhonesTests : IDisposable
     }
 
     [Fact]
+    public void A_tick_taken_away_is_reported_and_written_when_it_can_be()
+    {
+        var phone = Phone();
+        var phones = Phones();
+        phones.Add(phone);
+        phones.Change(phone.Id, p => p with { Ticks = PhoneTicks.All });
+        var before = File.ReadAllText(FilePath);
+        File.Delete(FilePath);
+        Directory.CreateDirectory(FilePath); // nothing can be moved in its place
+
+        Assert.Equal(PhoneSaved.UntilTheEnd, phones.Change(phone.Id, p => p with { Ticks = PhoneTicks.Media }));
+        Assert.Equal(PhoneTicks.Media, phones.Find(phone.Id)!.Ticks);
+        Directory.Delete(FilePath);
+        File.WriteAllText(FilePath, before); // as it was: the file still allows all
+        Assert.Equal(PhoneTicks.All, Phones().Find(phone.Id)!.Ticks);
+
+        Assert.Single(phones.List()); // any use
+        Assert.Equal(PhoneTicks.Media, Phones().Find(phone.Id)!.Ticks);
+        Assert.Equal(PhoneSaved.Saved, phones.Change(phone.Id, p => p));
+    }
+
+    [Fact]
+    public void A_change_is_made_on_the_phone_as_it_is_and_outside_the_lock()
+    {
+        var phone = Phone();
+        var phones = Phones();
+        phones.Add(phone);
+        var runs = 0;
+        var saved = phones.Change(phone.Id, p =>
+        {
+            if (runs++ == 0)
+            {
+                // Another change comes in between, from another thread: a lock held here would stop it.
+                Assert.True(Task.Run(() => phones.Change(phone.Id, q => q with { Name = "Between" })).Wait(TimeSpan.FromSeconds(10)));
+            }
+
+            return p with { Ticks = PhoneTicks.Bar };
+        });
+        Assert.Equal((PhoneSaved.Saved, 2), (saved, runs));
+        Assert.Equal(("Between", PhoneTicks.Bar), (Phones().Find(phone.Id)!.Name, Phones().Find(phone.Id)!.Ticks));
+        Assert.Equal(PhoneSaved.Gone, phones.Change(phone.Id, p =>
+        {
+            phones.Remove(phone.Id);
+            return p;
+        }));
+        Assert.Empty(phones.List());
+    }
+
+    [Fact]
+    public void A_file_that_would_be_too_large_to_read_again_is_not_written()
+    {
+        Phones().Add(Phone());
+        var root = Root();
+        root["later"] = new string('x', (int)PairedPhones.MaxFileBytes - 1500);
+        File.WriteAllText(FilePath, root.ToJsonString());
+        var phones = Phones();
+        phones.Add(Phone("Two"));
+        Assert.Equal(PhoneSaved.UntilTheEnd, phones.Add(Phone("Three")));
+        Assert.True(new FileInfo(FilePath).Length <= PairedPhones.MaxFileBytes);
+        Assert.Contains("Pixel", Phones().List().Select(p => p.Name));
+        Assert.Empty(Directory.GetFiles(_folder, "*.corrupt-*"));
+    }
+
+    [Fact]
+    public void A_newer_versions_file_pairs_nothing_and_stays()
+    {
+        Phones().Add(Phone());
+        var root = Root();
+        root["version"] = 2;
+        File.WriteAllText(FilePath, root.ToJsonString());
+        var phones = Phones();
+        Assert.Empty(phones.List());
+        Assert.Equal(PhoneSaved.UntilTheEnd, phones.Add(Phone("New")));
+        Assert.Equal(root.ToJsonString(), File.ReadAllText(FilePath));
+    }
+
+    [Fact]
     public void A_file_that_cannot_be_read_just_now_pairs_nothing_and_is_not_written_over()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return; // only Windows refuses to read a file another program holds
-        }
-
         var (gone, stays) = (Phone("Gone"), Phone("Stays"));
         Phones().Add(gone);
         Phones().Add(stays);
@@ -176,9 +384,24 @@ public sealed class PairedPhonesTests : IDisposable
             Assert.Equal(PhoneSaved.UntilTheEnd, phones.Add(Phone("New")));
         }
 
+        // The next use alone brings both into the file (review 82 P3): no other change has to come.
         Assert.Equal(["New", "Stays"], phones.List().Select(p => p.Name).Order());
-        Assert.True(phones.Change(stays.Id, p => p with { WithoutAsking = true }));
         Assert.Equal(["New", "Stays"], Phones().List().Select(p => p.Name).Order());
+    }
+
+    [Fact]
+    public void Only_a_removal_during_the_lock_is_written_too()
+    {
+        var phone = Phone();
+        Phones().Add(phone);
+        var phones = Phones();
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(phones.Remove(phone.Id));
+        }
+
+        Assert.Empty(phones.List());
+        Assert.Empty(Phones().List());
     }
 
     [Fact]
@@ -199,17 +422,6 @@ public sealed class PairedPhonesTests : IDisposable
         Assert.Equal("red", (string?)entry["colour"]);
         Assert.Contains(root["phones"]!.AsArray(), node => node is JsonValue);
         Assert.Equal(PhoneTicks.Bar, Phones().Find(phone.Id)!.Ticks);
-    }
-
-    [Theory]
-    [InlineData("\"input\": false", "\"input\": 1")]
-    [InlineData("\"input\": false", "\"input\": \"true\"")]
-    [InlineData("\"input\": false", "\"input\": null")]
-    public void Only_a_plain_true_is_a_tick(string from, string to)
-    {
-        Phones().Add(Phone());
-        File.WriteAllText(FilePath, File.ReadAllText(FilePath).Replace(from, to, StringComparison.Ordinal));
-        Assert.Equal(PhoneTicks.Media, Assert.Single(Phones().List()).Ticks);
     }
 
     [Theory]
