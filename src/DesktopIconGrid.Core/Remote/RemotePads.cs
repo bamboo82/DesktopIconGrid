@@ -35,6 +35,12 @@ public sealed record RemotePad(
 
     internal IReadOnlyList<JsonNode?> OtherStrip { get; init; } = [];
 
+    /// <summary>
+    /// What the pad follows was not understood: it follows nothing, and its <c>programs</c> and <c>title</c> stay as they were until
+    /// the editor gives it others.
+    /// </summary>
+    internal bool KeepsItsRule { get; init; }
+
     public IEnumerable<PadButton> AllButtons => Buttons.Concat(Strip ?? []);
 
     /// <summary>A copy for the editor's 複製: new ids, and each button knows the one it came from.</summary>
@@ -62,27 +68,34 @@ public static class RemotePads
 
     public static IReadOnlyList<RemotePad> Read(JsonElement? section)
     {
-        var pads = new List<RemotePad>();
+        return [.. ReadAll(section).Select(entry => entry.Pad).OfType<RemotePad>()];
+    }
+
+    /// <summary>
+    /// Every entry with the pad it is, or none: it is something else, there is no room for it, or its id is used by an earlier one. A
+    /// button's id counts across all pads (review 82 D1): the later of two is no button.
+    /// </summary>
+    private static List<(JsonNode? Node, RemotePad? Pad)> ReadAll(JsonElement? section)
+    {
+        var all = new List<(JsonNode?, RemotePad?)>();
+        var pads = new HashSet<Guid>();
+        var buttons = new HashSet<Guid>();
         foreach (var node in Nodes(section))
         {
-            if (pads.Count < MaxPads && ReadPad(node) is { } pad && pads.All(p => p.Id != pad.Id))
-            {
-                pads.Add(pad);
-            }
+            all.Add((node, pads.Count < MaxPads ? ReadPad(node, pads, buttons) : null));
         }
 
-        return pads;
+        return all;
     }
 
     /// <summary>The section with these pads, and what <paramref name="before"/> held that this version could not read behind them.</summary>
     public static JsonElement? Write(IReadOnlyList<RemotePad> pads, JsonElement? before)
     {
         ArgumentNullException.ThrowIfNull(pads);
-        var read = Read(before).Select(pad => pad.Id).ToHashSet();
         var array = new JsonArray([.. pads.Take(MaxPads).Select(WritePad)]);
-        foreach (var node in Nodes(before))
+        foreach (var (node, pad) in ReadAll(before))
         {
-            if (ReadPad(node) is not { } pad || !read.Remove(pad.Id))
+            if (pad is null)
             {
                 array.Add(node?.DeepClone());
             }
@@ -99,31 +112,28 @@ public static class RemotePads
             return [];
         }
 
-        return [.. array.EnumerateArray().Select(PadJson.NodeOf)];
+        return PadJson.NodeOf(array) is JsonArray nodes ? [.. nodes] : [];
     }
 
-    private static RemotePad? ReadPad(JsonNode? node)
+    private static RemotePad? ReadPad(JsonNode? node, HashSet<Guid> pads, HashSet<Guid> seen)
     {
-        if (node is not JsonObject pad || !Guid.TryParse(PadJson.Text(pad, "id"), out var id) || id == Guid.Empty)
+        if (node is not JsonObject pad || !Guid.TryParse(PadJson.Text(pad, "id"), out var id) || id == Guid.Empty || !pads.Add(id))
         {
             return null;
         }
 
         var columns = Math.Clamp(PadJson.Number(pad, "columns") ?? 3, 1, MaxColumns);
-        var programs = (PadJson.Texts(pad, "programs") ?? []).Where(PadRules.IsProgram).Take(PadAction.MaxPrograms).ToList();
+        var programs = pad["programs"] is null ? [] : PadJson.Texts(pad, "programs");
         var title = PadJson.Text(pad, "title");
-        if (title is not null && !PadRules.IsTitle(title))
-        {
-            (title, programs) = (null, []); // a rule that is not understood must not widen what the pad follows
-        }
 
-        var seen = new HashSet<Guid>();
+        // A rule that is not understood whole must not make the pad follow more than it says (review 82 D4).
+        var isRule = programs is not null && PadRules.ArePrograms(programs) && (pad["title"] is null || (title is not null && PadRules.IsTitle(title)));
         var buttons = ReadButtons(pad["buttons"], columns * MaxRows, seen, out var others);
         var strip = ReadButtons(pad["strip"], MaxStrip, seen, out var otherStrip);
         return new RemotePad(
-            id, Shown(PadJson.Text(pad, "name"), MaxNameLength), columns, buttons, programs.Count == 0 ? null : programs, title,
+            id, Shown(PadJson.Text(pad, "name"), MaxNameLength), columns, buttons, isRule && programs!.Count > 0 ? programs : null, isRule ? title : null,
             Shown(PadJson.Text(pad, "stripName"), MaxLabelLength) is { Length: > 0 } name ? name : null, strip.Count == 0 ? null : strip)
-        { Raw = pad, OtherButtons = others, OtherStrip = otherStrip };
+        { Raw = pad, OtherButtons = others, OtherStrip = otherStrip, KeepsItsRule = !isRule };
     }
 
     private static List<PadButton> ReadButtons(JsonNode? node, int cells, HashSet<Guid> seen, out List<JsonNode?> others)
@@ -153,8 +163,12 @@ public static class RemotePads
         node["id"] = pad.Id.ToString("D");
         node["name"] = Shown(pad.Name, MaxNameLength);
         node["columns"] = Math.Clamp(pad.Columns, 1, MaxColumns);
-        PadJson.Put(node, "programs", pad.Programs is { Count: > 0 } programs ? PadJson.Array(programs) : null);
-        PadJson.Put(node, "title", pad.Title);
+        if (!pad.KeepsItsRule || pad.Programs is not null || pad.Title is not null)
+        {
+            PadJson.Put(node, "programs", pad.Programs is { Count: > 0 } programs ? PadJson.Array(programs) : null);
+            PadJson.Put(node, "title", pad.Title);
+        }
+
         PadJson.Put(node, "stripName", pad.StripName);
         PadJson.Put(node, "strip", WriteButtons(pad.Strip ?? [], pad.OtherStrip));
         node["buttons"] = WriteButtons(pad.Buttons, pad.OtherButtons) ?? [];
@@ -192,7 +206,7 @@ public static class RemotePads
     private static string Shown(string? text, int max)
     {
         var kept = string.Concat((text ?? string.Empty).EnumerateRunes().Where(rune => ShowableText.Is(rune.ToString()) && rune != System.Text.Rune.ReplacementChar)).Trim();
-        return kept.Length <= max ? kept : kept[..(char.IsHighSurrogate(kept[max - 1]) ? max - 1 : max)];
+        return kept.Length <= max ? kept : kept[..(char.IsHighSurrogate(kept[max - 1]) ? max - 1 : max)].TrimEnd(); // the same at the next read
     }
 
     // ---- which pad, and whether a button may act ----
@@ -205,55 +219,112 @@ public static class RemotePads
         return following.FirstOrDefault(pad => pad.Title is not null) ?? following.FirstOrDefault();
     }
 
-    /// <summary>A button with keys or text whose steps are not approved on this PC: it does nothing until they are.</summary>
-    public static bool IsPaused(PadButton button, CommandTrust trust)
+    /// <summary>
+    /// The one question before a button does anything: whether it can run, is approved on this PC where it must be, and the phone has
+    /// the ticks for all of it.
+    /// </summary>
+    public static PadAnswer MayAct(PadButton button, CommandTrust trust, PhoneTicks ticks)
     {
         ArgumentNullException.ThrowIfNull(button);
         ArgumentNullException.ThrowIfNull(trust);
-        return PadRules.HashOf(button.Action) is { } hash && !trust.IsApproved(hash);
+        if (PadRules.Needs(button.Action) is not { } needs)
+        {
+            return new PadAnswer(PadAnswerKind.CannotRun);
+        }
+
+        if (IsPaused(button.Action, trust))
+        {
+            return new PadAnswer(PadAnswerKind.Paused);
+        }
+
+        var verdict = PhoneMessages.Check(PhoneMessage.PadButton, ticks, needs);
+        return verdict.Allowed ? new PadAnswer(PadAnswerKind.Yes) : new PadAnswer(PadAnswerKind.NotTicked, verdict.Missing);
     }
 
+    /// <summary>One that must be approved on this PC and is not; one that cannot run counts as paused too.</summary>
+    internal static bool IsPaused(PadAction action, CommandTrust trust) =>
+        PadRules.HashOf(action) is not { } hash || (PadRules.NeedsApproval(action) && !trust.IsApproved(hash));
+
     /// <summary>
-    /// After the editor's 確定: approves what was made here, or changed here from something approved here. A button that arrived
-    /// and is not approved stays paused, also when it was edited or copied: what else is in it was not typed here. It is
-    /// approved in the approval window, which shows every step. Gives back how many were approved.
+    /// After the editor's 確定, with all pads before and after: records what was made here, or changed here from something recorded here,
+    /// as approved, buttons that need no approval too. A button that arrived is not recorded, and stays so when it is edited or
+    /// copied here: what else is in it was not typed here, so with a key, a text or 切到程式 in it, it goes to the approval window
+    /// (review 82 D2). Records of buttons that are no more are dropped.
     /// </summary>
-    public static int ApproveSaved(IReadOnlyList<RemotePad> before, IReadOnlyList<RemotePad> after, CommandTrust trust)
+    public static PadsApproved ApproveSaved(IReadOnlyList<RemotePad> before, IReadOnlyList<RemotePad> after, CommandTrust trust)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
         ArgumentNullException.ThrowIfNull(trust);
-        var old = before.SelectMany(pad => pad.AllButtons).DistinctBy(button => button.Id).ToDictionary(button => button.Id);
-        var arrived = old.Values.Where(button => IsPaused(button, trust)).Select(button => PadRules.HashOf(button.Action)!).ToHashSet(StringComparer.Ordinal);
-        var typed = new HashSet<string>(StringComparer.Ordinal);
+        var old = before.SelectMany(pad => pad.AllButtons).ToLookup(button => button.Id);
+        bool IsRecorded(PadAction action) => PadRules.HashOf(action) is { } hash && trust.IsApproved(hash);
+        var arrived = old.SelectMany(same => same).Where(button => IsPaused(button.Action, trust)).Select(button => PadRules.HashOf(button.Action)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var made = new HashSet<string>(StringComparer.Ordinal);
+        var kept = new HashSet<string>(StringComparer.Ordinal);
         foreach (var button in after.SelectMany(pad => pad.AllButtons))
         {
-            if (PadRules.HashOf(button.Action) is not { } hash || trust.IsApproved(hash) || arrived.Contains(hash))
+            if (PadRules.HashOf(button.Action) is not { } hash)
             {
                 continue;
             }
 
-            var from = old.GetValueOrDefault(button.CopyOf ?? button.Id);
-
-            // One that arrived as something this version cannot run was not seen whole either.
-            if (from is null || (!IsPaused(from, trust) && PadRules.CanRun(from.Action)))
+            kept.Add(hash);
+            var from = old[button.CopyOf ?? button.Id].ToList();
+            var isMadeHere = from switch
             {
-                typed.Add(hash);
+                [] => button.CopyOf is null, // a copy of nothing that was there is no one's
+                [var one] => IsRecorded(one.Action),
+                _ => false, // an id that is there more than once says nothing of where a button is from
+            };
+            if (isMadeHere && !trust.IsApproved(hash) && !arrived.Contains(hash))
+            {
+                made.Add(hash);
             }
         }
 
-        trust.Approve(typed);
-        return typed.Count;
+        return new PadsApproved(made.Count, trust.ApprovePadButtons(made, kept));
+    }
+
+    /// <summary>After the approval window, which showed every step: approves the button on this PC. False when that holds only until the program ends, or it cannot run.</summary>
+    public static bool Approve(PadButton button, CommandTrust trust)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        ArgumentNullException.ThrowIfNull(trust);
+        return PadRules.HashOf(button.Action) is { } hash && trust.ApprovePadButtons([hash]);
     }
 }
+
+public enum PadAnswerKind
+{
+    Yes,
+
+    /// <summary>Not whole, or a newer version's.</summary>
+    CannotRun,
+
+    /// <summary>It arrived and is not approved on this PC.</summary>
+    Paused,
+
+    /// <summary>The phone lacks <see cref="PadAnswer.Missing"/>.</summary>
+    NotTicked,
+}
+
+public readonly record struct PadAnswer(PadAnswerKind Kind, PhoneTicks Missing = PhoneTicks.None);
+
+/// <summary>What <see cref="RemotePads.ApproveSaved"/> did: how many it approved, and whether that is kept past this run.</summary>
+public readonly record struct PadsApproved(int Approved, bool IsKept);
 
 /// <summary>Reading JSON that may hold anything: a wrong kind of value reads as absent.</summary>
 internal static class PadJson
 {
     public static readonly JsonSerializerOptions Options = Storage.LayoutStorage.JsonOptions;
 
-    /// <summary>An element as a node. Of a member named twice, which a node cannot hold, the last counts, as when a layout is read.</summary>
-    public static JsonNode? NodeOf(JsonElement element)
+    /// <summary>
+    /// An element as a node; none when its text is not whole. Of a member named twice, which a node cannot hold, the last counts, as
+    /// when a layout is read.
+    /// </summary>
+    public static JsonNode? NodeOf(JsonElement element) => PadSectionConverter.Whole(element) is { } whole ? Node(whole) : null;
+
+    private static JsonNode? Node(JsonElement element)
     {
         switch (element.ValueKind)
         {
@@ -261,12 +332,12 @@ internal static class PadJson
                 var node = new JsonObject();
                 foreach (var member in element.EnumerateObject())
                 {
-                    node[member.Name] = NodeOf(member.Value);
+                    node[member.Name] = Node(member.Value);
                 }
 
                 return node;
             case JsonValueKind.Array:
-                return new JsonArray([.. element.EnumerateArray().Select(NodeOf)]);
+                return new JsonArray([.. element.EnumerateArray().Select(Node)]);
             case JsonValueKind.Null or JsonValueKind.Undefined:
                 return null;
             default:

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using DesktopIconGrid.Core.Launching;
 using DesktopIconGrid.Core.SpecialIcons;
 
@@ -74,7 +75,7 @@ public enum PadMedia
 }
 
 /// <summary>What the actions mean: whether they can run, which ticks they need, and the hash they are approved by.</summary>
-public static class PadRules
+public static partial class PadRules
 {
     /// <summary>The action's steps in order: itself, when it is not several.</summary>
     public static IReadOnlyList<PadAction> StepsOf(PadAction action) => action is PadAction.Steps steps ? steps.Actions : [action];
@@ -97,7 +98,7 @@ public static class PadRules
         PadAction.Type type => type.Value.Length is > 0 and <= PadAction.MaxText && ShowableText.Is(type.Value) && IsWholeText(type.Value),
         PadAction.SwitchTo to => ArePrograms(to.Programs) && to.Programs.Count > 0 && (to.Title is null || IsTitle(to.Title)),
         PadAction.StartItem start => start.Item != Guid.Empty,
-        PadAction.OpenWorkspace open => Workspaces.Same(open.Name, Workspaces.MultiLaunch) || Workspaces.Normalize(open.Name) is not null,
+        PadAction.OpenWorkspace open => Workspaces.Same(open.Name, Workspaces.MultiLaunch) || (Workspaces.Normalize(open.Name) is not null && IsWholeText(open.Name)),
         PadAction.Media media => Enum.IsDefined(media.Command),
         PadAction.Wait wait => wait.Milliseconds is > 0 and <= PadAction.MaxWaitMilliseconds,
         _ => false, // several inside several, and what this version does not know
@@ -105,27 +106,29 @@ public static class PadRules
 
     private static bool IsWholeText(string text) => !text.EnumerateRunes().Any(rune => rune == Rune.ReplacementChar);
 
-    /// <summary>A program by its file name: "chrome.exe", no folder.</summary>
+    /// <summary>
+    /// A program by its file name: "chrome.exe", no folder. ASCII only: other letters have look-alikes, and forms that are the same
+    /// in one comparison and not in another (review 82 D5).
+    /// </summary>
     public static bool IsProgram(string? name) =>
         name is { Length: > 4 and <= PadAction.MaxProgramLength } && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-        && name == name.Trim() && ShowableText.Is(name) && name.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) < 0;
+        && name == name.Trim() && name.All(c => c is >= ' ' and <= '~') && ShowableText.Is(name) && name.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) < 0;
 
     internal static bool ArePrograms(IReadOnlyList<string> names) => names.Count <= PadAction.MaxPrograms && names.All(IsProgram);
 
-    internal static bool IsTitle(string text) => text.Trim().Length > 0 && text.Length <= PadAction.MaxProgramLength && ShowableText.Is(text);
+    internal static bool IsTitle(string text) => text.Trim().Length > 0 && text.Length <= PadAction.MaxProgramLength && ShowableText.Is(text) && IsWholeText(text);
 
     /// <summary>
     /// Whether a window's title says it shows the page or document <paramref name="part"/> ends with: "Song - YouTube" has
-    /// "- YouTube", and so has what a browser makes of it ("… - YouTube - Google Chrome", "… - YouTube and 3 more pages - …",
-    /// "… - YouTube 和其他 3 個頁面 - …"), but not "… - YouTube Music". The title is read here and goes nowhere.
+    /// "- YouTube", and so has what Chrome and Edge make of it in English and Chinese ("… - YouTube - Google Chrome", "… - YouTube and
+    /// 3 more pages - Personal - Microsoft Edge"), but not "… - YouTube Music". The title is read here and goes nowhere.
     /// </summary>
     public static bool TitleHas(string? title, string part)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(part);
         for (var at = title?.IndexOf(part, StringComparison.OrdinalIgnoreCase) ?? -1; at >= 0; at = title!.IndexOf(part, at + 1, StringComparison.OrdinalIgnoreCase))
         {
-            var after = title![(at + part.Length)..];
-            if (after.Length == 0 || new[] { " - ", " and ", " 和" }.Any(next => after.StartsWith(next, StringComparison.Ordinal)))
+            if (at + part.Length == title!.Length || AfterTheTitle().IsMatch(title[(at + part.Length)..]))
             {
                 return true;
             }
@@ -133,6 +136,10 @@ public static class PadRules
 
         return false;
     }
+
+    /// <summary>What a browser puts after the page's own title: how many more tabs, Edge's profile, and its name.</summary>
+    [GeneratedRegex(@"^( and \d+ more pages?| 和其他 \d+ 個頁面| 和另外 \d+ 个页面)?( - Google Chrome|( - [^-]{1,60})? - Microsoft\u200B? Edge)$", RegexOptions.CultureInvariant)]
+    private static partial Regex AfterTheTitle();
 
     /// <summary>
     /// The ticks a phone needs for it; <see langword="null"/> when it cannot run. Bringing a window forward needs 滑鼠與鍵盤: it
@@ -147,13 +154,20 @@ public static class PadRules
     });
 
     /// <summary>
-    /// What is approved on a PC (<see cref="CommandTrust"/>) before a button with keys or text does anything: every step, in
-    /// order, as it will be done. <see langword="null"/> for a button without keys and text, which needs none, and for one that
-    /// cannot run. The label, the colour and the place are not in it: they do not change what is done.
+    /// Whether a button must be approved on this PC before it does anything: it presses keys, types, or brings a window forward,
+    /// which decides where the owner's own next keys go. One of items, workspaces, media actions and waits acts as a synced
+    /// shortcut does.
+    /// </summary>
+    public static bool NeedsApproval(PadAction action) => StepsOf(action).Any(step => step is PadAction.Keys or PadAction.Type or PadAction.SwitchTo);
+
+    /// <summary>
+    /// What is approved on a PC (<see cref="CommandTrust"/>): every step, in order, as it will be done; <see langword="null"/> for an
+    /// action that cannot run. Every button has one, also one that needs no approval: approved, it says that the button was made
+    /// here (<see cref="RemotePads.ApproveSaved"/>). The label, the colour and the place are not in it: they do not change what is done.
     /// </summary>
     public static string? HashOf(PadAction action)
     {
-        if (!CanRun(action) || !StepsOf(action).Any(step => step is PadAction.Keys or PadAction.Type))
+        if (!CanRun(action))
         {
             return null;
         }
@@ -182,6 +196,12 @@ public static class PadRules
             return new PadAction.Unknown();
         }
 
+        // A property this version does not know: a newer one gave the action a meaning that the hash here does not cover (review 82 D6).
+        if (action.Any(member => member.Key != "kind" && !(MembersOf(PadJson.Text(action, "kind")) ?? []).Contains(member.Key)))
+        {
+            return new PadAction.Unknown();
+        }
+
         switch (PadJson.Text(action, "kind"))
         {
             case "steps" when !inside && action["steps"] is JsonArray { Count: <= PadAction.MaxSteps } steps:
@@ -204,6 +224,19 @@ public static class PadRules
                 return new PadAction.Unknown();
         }
     }
+
+    private static string[]? MembersOf(string? kind) => kind switch
+    {
+        "steps" => ["steps"],
+        "keys" => ["keys"],
+        "text" => ["text"],
+        "switchTo" => ["programs", "title"],
+        "item" => ["item"],
+        "workspace" => ["workspace"],
+        "media" => ["command"],
+        "wait" => ["milliseconds"],
+        _ => null,
+    };
 
     /// <summary>The action as JSON; none for <see cref="PadAction.Unknown"/>, whose own JSON the button still has.</summary>
     internal static JsonObject? Write(PadAction action)

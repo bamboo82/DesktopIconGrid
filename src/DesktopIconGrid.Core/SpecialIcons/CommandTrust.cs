@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Models;
 
@@ -15,8 +16,16 @@ public sealed class CommandTrust
 {
     public const string FileName = "command-trust.json";
 
-    /// <summary>The most approvals kept; the oldest go first. 500 before 0.21.0: twenty pads have more buttons than that.</summary>
-    public const int MaxEntries = 2000;
+    /// <summary>The most approvals kept of all but pad buttons; the oldest go first.</summary>
+    public const int MaxEntries = 500;
+
+    /// <summary>
+    /// The most approvals of pad buttons kept (0.21.0), counted by themselves: twenty full pads have 1160, and none of them may push out
+    /// a command tile's, a health check's or a voice phrase's.
+    /// </summary>
+    public const int MaxPadEntries = 1500;
+
+    private const string PadKind = "pad";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -27,6 +36,8 @@ public sealed class CommandTrust
 
     /// <summary>Approved while the device id is not this PC's own (<see cref="ThisDevice.IsOfThisMachine"/>): kept until the program ends.</summary>
     private readonly HashSet<string> _session = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly HashSet<string> _sessionPads = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="filePath">The file; <see langword="null"/> keeps approvals in memory only (tests).</param>
     public CommandTrust(string? filePath, Func<DateTimeOffset>? clock = null)
@@ -48,7 +59,7 @@ public sealed class CommandTrust
             if (!ThisDevice.IsOfThisMachine)
             {
                 // The id travels with the data folder, so the file says nothing about this PC (review 21).
-                return _session.Contains(hash);
+                return _session.Contains(hash) || _sessionPads.Contains(hash);
             }
 
             return _entries.Any(e => e.Device == device && string.Equals(e.Hash, hash, StringComparison.OrdinalIgnoreCase));
@@ -62,47 +73,68 @@ public sealed class CommandTrust
     public bool Approve(string hash)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hash);
-        return Approve([hash]);
+        return Change([hash], kind: null, keep: null);
     }
 
-    /// <summary>As <see cref="Approve(string)"/> for several at once, written once.</summary>
-    public bool Approve(IReadOnlyCollection<string> hashes)
+    /// <summary>
+    /// As <see cref="Approve"/> for buttons of the phone remote's pads (<see cref="Remote.RemotePads"/>), several at once and written once.
+    /// With <paramref name="keep"/>, this PC's pad approvals that are neither in it nor approved now are dropped.
+    /// </summary>
+    public bool ApprovePadButtons(IReadOnlyCollection<string> hashes, IReadOnlyCollection<string>? keep = null)
     {
         ArgumentNullException.ThrowIfNull(hashes);
-        if (hashes.Count == 0)
+        var once = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var hash in hashes)
         {
-            return true;
+            ArgumentException.ThrowIfNullOrWhiteSpace(hash);
+            once.Add(hash);
         }
 
+        return Change(once, PadKind, keep?.ToHashSet(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private bool Change(HashSet<string> hashes, string? kind, HashSet<string>? keep)
+    {
         var device = Device;
-        bool saved;
-        if (!ThisDevice.IsOfThisMachine)
-        {
-            lock (_gate)
-            {
-                _session.UnionWith(hashes);
-            }
-
-            AppLog.Default.Info("Commands", "Approved until the program ends: this PC's own id could not be read, so nothing is saved as approved here");
-            Changed?.Invoke(this, EventArgs.Empty);
-            return false;
-        }
-
+        var isKept = ThisDevice.IsOfThisMachine;
+        bool changed;
         lock (_gate)
         {
-            var now = _clock();
-            _entries.RemoveAll(e => e.Device == device && hashes.Contains(e.Hash, StringComparer.OrdinalIgnoreCase));
-            _entries.AddRange(hashes.Select(hash => new Entry(device, hash.ToLowerInvariant(), now)));
-            if (_entries.Count > MaxEntries)
+            bool IsGone(string hash) => keep is not null && !keep.Contains(hash) && !hashes.Contains(hash);
+            if (!isKept)
             {
-                _entries = _entries.OrderByDescending(e => e.Approved).Take(MaxEntries).ToList();
+                changed = _sessionPads.RemoveWhere(IsGone) > 0 | hashes.Count > 0;
+                (kind == PadKind ? _sessionPads : _session).UnionWith(hashes);
             }
+            else
+            {
+                changed = _entries.RemoveAll(e => e.Device == device && e.Kind == PadKind && IsGone(e.Hash)) > 0 | hashes.Count > 0;
+                if (changed)
+                {
+                    var now = _clock();
+                    _entries.RemoveAll(e => e.Device == device && hashes.Contains(e.Hash));
+                    _entries.AddRange(hashes.Select(hash => new Entry(device, hash.ToLowerInvariant(), now, kind)));
+                    if (_entries.Count(e => e.Kind != PadKind) > MaxEntries || _entries.Count(e => e.Kind == PadKind) > MaxPadEntries)
+                    {
+                        _entries = [.. _entries.GroupBy(e => e.Kind == PadKind).SelectMany(group => group.OrderByDescending(e => e.Approved).Take(group.Key ? MaxPadEntries : MaxEntries))];
+                    }
 
-            saved = Save();
+                    isKept = Save();
+                }
+            }
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
-        return saved;
+        if (!ThisDevice.IsOfThisMachine && hashes.Count > 0)
+        {
+            AppLog.Default.Info("Commands", "Approved until the program ends: this PC's own id could not be read, so nothing is saved as approved here");
+        }
+
+        if (changed)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return isKept;
     }
 
     /// <summary>
@@ -118,7 +150,7 @@ public sealed class CommandTrust
         var saved = true;
         lock (_gate)
         {
-            changed = _session.Remove(hash);
+            changed = _session.Remove(hash) | _sessionPads.Remove(hash);
             if (ThisDevice.IsOfThisMachine && _entries.RemoveAll(e => e.Device == device && string.Equals(e.Hash, hash, StringComparison.OrdinalIgnoreCase)) > 0)
             {
                 changed = true;
@@ -180,7 +212,8 @@ public sealed class CommandTrust
         }
     }
 
-    private sealed record Entry(string Device, string Hash, DateTimeOffset Approved);
+    /// <param name="Kind"><see cref="PadKind"/>, or nothing for all others, as every version before 0.21.0 wrote them.</param>
+    private sealed record Entry(string Device, string Hash, DateTimeOffset Approved, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null);
 
     private sealed record TrustFile(int Version, List<Entry> Approved);
 }

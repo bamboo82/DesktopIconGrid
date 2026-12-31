@@ -9,6 +9,28 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (261) — Review 82, the pads: D1 to D11
+
+- **D1, fixed.** An id that is there more than once in `before` counts as arrived, whichever pad it is in. `Read` takes a button's id once across all pads; the later one is no button and its JSON stays.
+- **D2, as you decided.** Every button that can run has a hash; the form is still `pad-button/1` and the hash of a K button is the same. `ApproveSaved` records every button made or changed here. A button with a key, a text or 切到程式 is paused until approved; the others act at once, but an edit of one not recorded here counts
+  as arrived. The YouTube pad's 17 buttons are approved where it is added and paused elsewhere. The new test goes from an arrived media button by two edits to one with a key: paused; the same made here: approved.
+- **D3, fixed, and it was worse than found.** A half character anywhere in `pads` also stopped `LayoutStorage.Save`, so the bar could not have saved its layout at all. `PadSectionConverter` on `LauncherLayout.Pads` turns each half into U+FFFD as the layout or a sync profile is read; `RemotePads` does the same for a section that did not come that way.
+  **Two differences from what you asked:** the pad and its other buttons still work, since only the one value is unusable (a key or program with it does not match, a text with it does not run, a label loses it); and what is written back has U+FFFD in its place, because .NET will not write the half.
+  A half elsewhere in the layout, in a property no version knows, still stops a save; that was so before the pads and I did not touch it.
+- **D4:** a pad whose `programs` or `title` is not understood whole follows nothing, and both stay as they were until the editor gives it others. This includes one bad name among good ones, which used to be left out.
+- **D5:** program names are printable ASCII; titles and workspace names must be whole text. **A program with a Chinese file name can therefore not be named in a pad.** Windows allows such names; if the owner has one, it needs another rule.
+- **D6:** an action or a step with a property this version does not know does nothing, and its JSON stays.
+- **D7, what remains:** deleting a visible pad or button can bring a hidden twin of its id, or one in its place, into view at the next read. It is then an arrived button: with a key it is paused, without one it acts, as any arrived one does.
+- **D8:** pad approvals have `"kind": "pad"` in `command-trust.json` and are counted by themselves, at most 1500; all others are at most 500 again, so neither pushes the other out. Hashes are checked before the lock and taken once. `ApproveSaved` gives how many it approved and whether that is kept, and drops this PC's
+  records of buttons that are no more. An older version that saves the file loses `kind`: those then count among the 500.
+- **D9:** `MayAct(button, trust, ticks)` answers `Yes`, `CannotRun`, `Paused` or `NotTicked` with what is missing; `IsPaused` is internal and true for what cannot run. `RemotePads.Approve(button, trust)` is for the approval window.
+- **D10:** after the title's part comes the end, or the forms I know of Chrome and Edge in English, Traditional and Simplified Chinese: more tabs, a profile, the browser's name. Another browser or language does not match. I know these forms from memory and not from a screen: **please look at an Edge title with several tabs in zh-TW when you have one.**
+- **D11:** trimmed after the cut.
+
+**Tests:** the Core tests are 2012, all passing here.
+
+---
+
 ## 2027-01-01 (260) — Review 82, the paired phones: P1 to P15
 
 **Order:** I did each area whole, its smaller findings with its important ones, since they are in the same lines; three commits instead of six. This is the first. Entry 259's run, 387: green (1974 and 965).

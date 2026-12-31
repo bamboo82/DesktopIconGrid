@@ -155,7 +155,7 @@ public sealed class RemotePadsTests : IDisposable
             """);
         var pad = Assert.Single(RemotePads.Read(section));
         Assert.Equal(("AB", RemotePads.MaxColumns), (pad.Name, pad.Columns));
-        Assert.Equal(["chrome.exe"], pad.Programs);
+        Assert.Null(pad.Programs); // not understood whole: it follows nothing
         var button = Assert.Single(pad.Buttons);
         Assert.Equal((2, RemotePads.MaxLabelLength, null, null), (button.Cell, button.Label.Length, button.Colour, button.Symbol));
         Assert.Null(PadRules.Needs(button.Action));
@@ -213,9 +213,10 @@ public sealed class RemotePadsTests : IDisposable
     // ---- approval ----
 
     [Fact]
-    public void Every_step_is_in_the_hash_and_only_keys_and_text_need_one()
+    public void Every_step_is_in_the_hash_and_only_keys_text_and_switching_need_approval()
     {
-        Assert.Equal([true, true, true, false, false, false, false, false], OneOfEach.Select(action => PadRules.HashOf(action) is not null));
+        Assert.Equal([true, true, true, true, false, false, false, false], OneOfEach.Select(PadRules.NeedsApproval));
+        Assert.All(OneOfEach, action => Assert.NotNull(PadRules.HashOf(action)));
         PadAction With(params PadAction[] steps) => new PadAction.Steps([.. steps]);
         var k = new PadAction.Keys(["K"]);
         PadAction[] different =
@@ -234,21 +235,21 @@ public sealed class RemotePadsTests : IDisposable
     {
         var trust = new CommandTrust(null);
         var mine = Pad(Button(new PadAction.Keys(["K"])), Button(new PadAction.Media(PadMedia.Next), 1));
-        Assert.True(RemotePads.IsPaused(mine.Buttons[0], trust));
-        Assert.False(RemotePads.IsPaused(mine.Buttons[1], trust)); // nothing to approve
-        Assert.Equal(1, RemotePads.ApproveSaved([], [mine], trust));
-        Assert.False(RemotePads.IsPaused(mine.Buttons[0], trust));
+        Assert.True(RemotePads.IsPaused(mine.Buttons[0].Action, trust));
+        Assert.False(RemotePads.IsPaused(mine.Buttons[1].Action, trust)); // nothing to approve
+        Assert.Equal(new PadsApproved(2, true), RemotePads.ApproveSaved([], [mine], trust)); // the second is recorded as made here
+        Assert.False(RemotePads.IsPaused(mine.Buttons[0].Action, trust));
 
         // Changed here from something approved here.
         var changed = mine with { Buttons = [mine.Buttons[0] with { Action = new PadAction.Type("hello") }] };
-        Assert.Equal(1, RemotePads.ApproveSaved([mine], [changed], trust));
-        Assert.False(RemotePads.IsPaused(changed.Buttons[0], trust));
+        Assert.Equal(1, RemotePads.ApproveSaved([mine], [changed], trust).Approved);
+        Assert.False(RemotePads.IsPaused(changed.Buttons[0].Action, trust));
 
         // Changed on another PC: the same button, other steps.
         var arrived = changed with { Buttons = [changed.Buttons[0] with { Action = new PadAction.Type("bad") }] };
-        Assert.True(RemotePads.IsPaused(arrived.Buttons[0], trust));
-        Assert.Equal(0, RemotePads.ApproveSaved([arrived], [arrived with { Name = "renamed here" }], trust));
-        Assert.True(RemotePads.IsPaused(arrived.Buttons[0], trust));
+        Assert.True(RemotePads.IsPaused(arrived.Buttons[0].Action, trust));
+        Assert.Equal(0, RemotePads.ApproveSaved([arrived], [arrived with { Name = "renamed here" }], trust).Approved);
+        Assert.True(RemotePads.IsPaused(arrived.Buttons[0].Action, trust));
     }
 
     [Fact]
@@ -266,12 +267,12 @@ public sealed class RemotePadsTests : IDisposable
             again,
             Pad(Button(arrived.Buttons[0].Action)), // the same steps under a new id
         };
-        Assert.Equal(0, RemotePads.ApproveSaved([arrived], after, trust));
-        Assert.All(after.SelectMany(pad => pad.Buttons).Where(button => PadRules.HashOf(button.Action) is not null), button => Assert.True(RemotePads.IsPaused(button, trust)));
+        Assert.Equal(0, RemotePads.ApproveSaved([arrived], after, trust).Approved);
+        Assert.All(after.SelectMany(pad => pad.Buttons).Where(button => PadRules.HashOf(button.Action) is not null), button => Assert.True(RemotePads.IsPaused(button.Action, trust)));
 
         // Approved in the approval window, then all of that is the owner's.
-        trust.Approve(PadRules.HashOf(arrived.Buttons[0].Action)!);
-        Assert.Equal(1, RemotePads.ApproveSaved([arrived], [arrived with { Buttons = [edited] }], trust));
+        Assert.True(RemotePads.Approve(arrived.Buttons[0], trust));
+        Assert.Equal(1, RemotePads.ApproveSaved([arrived], [arrived with { Buttons = [edited] }], trust).Approved);
     }
 
     [Fact]
@@ -281,12 +282,212 @@ public sealed class RemotePadsTests : IDisposable
         var changes = 0;
         trust.Changed += (_, _) => changes++;
         var buttons = Enumerable.Range(0, 48).Select(i => Button(new PadAction.Type($"text {i}"), i % 18)).ToList();
-        Assert.Equal(48, RemotePads.ApproveSaved([], [Pad([.. buttons])], trust));
+        Assert.Equal(48, RemotePads.ApproveSaved([], [Pad([.. buttons])], trust).Approved);
         Assert.Equal(1, changes);
-        Assert.All(buttons, button => Assert.False(RemotePads.IsPaused(button, trust)));
-        Assert.Equal(0, RemotePads.ApproveSaved([], [Pad([.. buttons])], trust));
+        Assert.All(buttons, button => Assert.False(RemotePads.IsPaused(button.Action, trust)));
+        Assert.Equal(0, RemotePads.ApproveSaved([], [Pad([.. buttons])], trust).Approved);
         Assert.Equal(1, changes);
-        Assert.True(CommandTrust.MaxEntries >= RemotePads.MaxPads * ((RemotePads.MaxColumns * RemotePads.MaxRows) + RemotePads.MaxStrip));
+        Assert.True(CommandTrust.MaxPadEntries >= RemotePads.MaxPads * ((RemotePads.MaxColumns * RemotePads.MaxRows) + RemotePads.MaxStrip));
+    }
+
+    [Fact]
+    public void An_arrived_button_without_keys_acts_and_stays_an_arrived_one()
+    {
+        var trust = new CommandTrust(null);
+        var next = new PadAction.Media(PadMedia.Next);
+        var arrived = Pad(Button(new PadAction.Steps([next])));
+        Assert.Equal(PadAnswerKind.Yes, RemotePads.MayAct(arrived.Buttons[0], trust, PhoneTicks.Media).Kind);
+        RemotePad With(params PadAction[] steps) => arrived with { Buttons = [arrived.Buttons[0] with { Action = new PadAction.Steps([.. steps]) }] };
+
+        // Saved unchanged, then edited twice: it never becomes one made here.
+        Assert.Equal(0, RemotePads.ApproveSaved([arrived], [arrived], trust).Approved);
+        var edited = With(next, new PadAction.Wait(1));
+        Assert.Equal(0, RemotePads.ApproveSaved([arrived], [edited], trust).Approved);
+        var withKey = With(next, new PadAction.Wait(1), new PadAction.Keys(["K"]));
+        Assert.Equal(0, RemotePads.ApproveSaved([edited], [withKey], trust).Approved);
+        Assert.Equal(PadAnswerKind.Paused, RemotePads.MayAct(withKey.Buttons[0], trust, PhoneTicks.All).Kind);
+
+        // The same, made here.
+        var mine = Pad(Button(new PadAction.Steps([next])));
+        Assert.Equal(1, RemotePads.ApproveSaved([], [mine], trust).Approved);
+        var mineWithKey = mine with { Buttons = [mine.Buttons[0] with { Action = new PadAction.Steps([next, new PadAction.Keys(["K"])]) }] };
+        Assert.Equal(1, RemotePads.ApproveSaved([mine], [mineWithKey], trust).Approved);
+        Assert.Equal(PadAnswerKind.Yes, RemotePads.MayAct(mineWithKey.Buttons[0], trust, PhoneTicks.All).Kind);
+    }
+
+    [Fact]
+    public void An_id_used_twice_approves_nothing_that_arrived()
+    {
+        var trust = new CommandTrust(null);
+        var mine = Button(new PadAction.Keys(["K"]));
+        RemotePads.ApproveSaved([], [Pad(mine)], trust);
+        var twin = mine with { Action = new PadAction.Type("bad") };
+
+        // As pads that were not read by this version would have it, in either order.
+        foreach (var before in new RemotePad[][] { [Pad(mine), Pad(twin)], [Pad(twin), Pad(mine)] })
+        {
+            Assert.Equal(0, RemotePads.ApproveSaved(before, before, trust).Approved);
+            var edited = before.Select(pad => pad with { Buttons = [pad.Buttons[0] with { Action = new PadAction.Steps([pad.Buttons[0].Action, new PadAction.Wait(1)]) }] }).ToList();
+            Assert.Equal(0, RemotePads.ApproveSaved(before, edited, trust).Approved);
+            Assert.True(RemotePads.IsPaused(twin.Action, trust));
+        }
+
+        // Read: the later one is no button, and stays as it was.
+        var strip = Pad(Button(new PadAction.Wait(1)), mine with { Cell = 1 }) with { Strip = [twin] };
+        var section = JsonElement.Parse($"[{Text(Pad(mine)).Trim()[1..^1]},{Text(Pad(twin)).Trim()[1..^1]},{Text(strip).Trim()[1..^1]}]");
+        var read = RemotePads.Read(section);
+        Assert.Equal([1, 0, 1], read.Select(pad => pad.AllButtons.Count()));
+        Assert.True(JsonElement.DeepEquals(section, RemotePads.Write(read, section)!.Value));
+    }
+
+    [Fact]
+    public void The_one_question_says_why_not()
+    {
+        var trust = new CommandTrust(null);
+        var key = Button(new PadAction.Steps([new PadAction.StartItem(Item), new PadAction.Keys(["K"])]));
+        Assert.Equal(new PadAnswer(PadAnswerKind.CannotRun), RemotePads.MayAct(Button(new PadAction.Type("a\nb")), trust, PhoneTicks.All));
+        Assert.Equal(new PadAnswer(PadAnswerKind.Paused), RemotePads.MayAct(key, trust, PhoneTicks.None));
+        Assert.True(RemotePads.Approve(key, trust));
+        Assert.Equal(new PadAnswer(PadAnswerKind.NotTicked, PhoneTicks.Input), RemotePads.MayAct(key, trust, PhoneTicks.Bar));
+        Assert.Equal(new PadAnswer(PadAnswerKind.Yes), RemotePads.MayAct(key, trust, PhoneTicks.Bar | PhoneTicks.Input));
+        Assert.True(RemotePads.IsPaused(new PadAction.Type("a\nb"), trust));
+        Assert.False(RemotePads.Approve(Button(new PadAction.Unknown()), trust));
+
+        ThisDevice.IsOfThisMachine = false;
+        Assert.Equal(new PadsApproved(1, false), RemotePads.ApproveSaved([], [Pad(Button(new PadAction.Type("until the end")))], trust));
+    }
+
+    [Fact]
+    public void Approvals_of_pads_go_with_their_buttons_and_push_out_no_others()
+    {
+        var folder = Directory.CreateTempSubdirectory("dig-pads-").FullName;
+        try
+        {
+            var file = Path.Combine(folder, CommandTrust.FileName);
+            var now = DateTimeOffset.UnixEpoch;
+            var trust = new CommandTrust(file, () => now);
+            var tile = new string('a', 64);
+            trust.Approve(tile);
+            now = now.AddDays(1);
+            var first = Pad(Button(new PadAction.Keys(["K"])), Button(new PadAction.Wait(7), 1));
+            RemotePads.ApproveSaved([], [first], trust);
+            Assert.Equal(new PadsApproved(0, true), RemotePads.ApproveSaved([first], [first with { Buttons = [first.Buttons[1]] }], trust));
+            trust = new CommandTrust(file, () => now);
+            Assert.True(RemotePads.IsPaused(first.Buttons[0].Action, trust));
+            Assert.True(trust.IsApproved(PadRules.HashOf(first.Buttons[1].Action)!));
+            Assert.True(trust.IsApproved(tile));
+
+            now = now.AddDays(1);
+            trust.ApprovePadButtons([.. Enumerable.Range(0, CommandTrust.MaxPadEntries).Select(i => i.ToString("x64"))]);
+            Assert.True(trust.IsApproved(tile));
+            Assert.False(trust.IsApproved(PadRules.HashOf(first.Buttons[1].Action)!)); // the oldest pad approval
+            Assert.True(trust.IsApproved(0.ToString("x64")));
+            Assert.ThrowsAny<ArgumentException>(() => trust.ApprovePadButtons([new string('b', 64), " "]));
+            Assert.False(trust.IsApproved(new string('b', 64)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // ---- half characters (review 82 D3) ----
+
+    [Theory]
+    [InlineData("\"name\":\"Pad\"", "\"name\":\"P\\uD800ad\"")]
+    [InlineData("\"label\":\"B\"", "\"label\":\"\\uDC00\"")]
+    [InlineData("\"programs\":[\"chrome.exe\"]", "\"programs\":[\"chr\\uD83Dome.exe\"]")]
+    [InlineData("\"title\":\"- YouTube\"", "\"title\":\"- YouTube\\uD800\"")]
+    [InlineData("\"name\":\"Pad\"", "\"name\":\"Pad\",\"\\uD800\":1,\"\\uD801\":2")]
+    [InlineData("\"text\":\"hello\"", "\"text\":\"hel\\uD800\\uD800lo\"")]
+    public void Half_a_character_costs_what_it_is_in_and_stops_no_save(string from, string to)
+    {
+        var pad = Pad(Button(new PadAction.Type("hello")), Button(new PadAction.Wait(1), 1, "other")) with { Programs = ["chrome.exe"], Title = "- YouTube" };
+        var compact = JsonSerializer.Serialize(Section(pad), JsonSerializerOptions.Web);
+        Assert.Contains(from, compact, StringComparison.Ordinal);
+        var section = compact.Replace(from, to, StringComparison.Ordinal);
+        Assert.Equal(1, RemotePads.Read(JsonElement.Parse(section)).Count(p => p.Id == pad.Id)); // also when nothing cleaned it before
+        Assert.NotNull(RemotePads.Write(RemotePads.Read(JsonElement.Parse(section)), JsonElement.Parse(section)));
+
+        var folder = Directory.CreateTempSubdirectory("dig-pads-").FullName;
+        try
+        {
+            var file = Path.Combine(folder, "layout.json");
+            File.WriteAllText(file, $"{{\"version\":1,\"items\":[],\"pads\":{section}}}");
+            var storage = new LayoutStorage(file);
+            var loaded = storage.Load();
+            Assert.Null(loaded.Error);
+            storage.Save(loaded.Layout); // threw before
+            var profile = SyncProfile.FromJson(SyncProfile.FromLayout("Home", loaded.Layout, "PC", DateTimeOffset.UnixEpoch, "0.21.0").ToJson());
+            var read = Assert.Single(RemotePads.Read(storage.Load().Layout.Pads));
+            Assert.Equal(Text(read), Text(Assert.Single(RemotePads.Read(profile.Layout.Pads))));
+            Assert.Equal("other", read.Buttons[1].Label);
+            var isRule = from.Contains("programs", StringComparison.Ordinal) || from.Contains("title", StringComparison.Ordinal);
+            Assert.Equal(isRule, RemotePads.For([read], "chrome.exe", "Song - YouTube") is null);
+            Assert.Equal(from.Contains("text", StringComparison.Ordinal), !PadRules.CanRun(read.Buttons[0].Action));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"a":"\uD83D\uDE42 \\uD800 \n"}""", null)]
+    [InlineData("""["\uD83D","\uDE42"]""", """["\uFFFD","\uFFFD"]""")]
+    [InlineData("""["\uD83D\uD83D\uDE42","\\\uD800","\ud83dx"]""", """["\uFFFD\uD83D\uDE42","\\\uFFFD","\uFFFDx"]""")]
+    public void Only_halves_are_replaced(string json, string? expected) => Assert.Equal(expected ?? json, PadSectionConverter.WithoutHalves(json));
+
+    // ---- read strictly ----
+
+    [Theory]
+    [InlineData("\"title\":7")]
+    [InlineData("\"title\":\" \"")]
+    [InlineData("\"title\":[\"- YouTube\"]")]
+    public void A_title_that_is_not_understood_follows_nothing_and_stays(string title)
+    {
+        var section = JsonElement.Parse($$"""[{"id":"{{Guid.NewGuid()}}","name":"P","columns":3,"programs":["chrome.exe"],{{title}},"buttons":[]}]""");
+        var pad = Assert.Single(RemotePads.Read(section));
+        Assert.Null(RemotePads.For([pad], "chrome.exe", "Anything"));
+        Assert.True(JsonElement.DeepEquals(section, RemotePads.Write([pad], section)!.Value));
+        var written = JsonNode.Parse(RemotePads.Write([pad with { Programs = ["code.exe"] }], section)!.Value.GetRawText())![0]!;
+        Assert.Equal(("code.exe", null), ((string?)written["programs"]![0], written["title"])); // the owner gave it another rule
+    }
+
+    [Fact]
+    public void An_action_with_a_property_this_version_does_not_know_does_nothing_and_stays()
+    {
+        var pad = Pad(Button(new PadAction.Steps([new PadAction.Keys(["K"])])));
+        foreach (var path in new[] { "action", "step" })
+        {
+            var root = JsonNode.Parse(Text(pad))!.AsArray();
+            var action = root[0]!["buttons"]![0]!["action"]!;
+            (path == "action" ? action : action["steps"]![0]!)["hold"] = 500;
+            var section = JsonSerializer.SerializeToElement(root);
+            var read = Assert.Single(RemotePads.Read(section));
+            Assert.False(PadRules.CanRun(read.Buttons[0].Action));
+            var renamed = RemotePads.Write([read with { Name = "New" }], section)!.Value.GetRawText();
+            Assert.Contains("\"hold\"", renamed, StringComparison.Ordinal);
+            Assert.Contains("\"K\"", renamed, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("K.exe", true)] // the letter K
+    [InlineData("\u212A.exe", false)] // the Kelvin sign: the same without case, another letter in lower case
+    [InlineData("記事本.exe", false)]
+    [InlineData("a\uD800.exe", false)]
+    public void Programs_are_named_in_ascii(string name, bool isOne) => Assert.Equal(isOne, PadRules.CanRun(new PadAction.SwitchTo([name])));
+
+    [Fact]
+    public void Half_characters_are_in_no_title_or_workspace_and_a_cut_label_reads_the_same()
+    {
+        Assert.False(PadRules.CanRun(new PadAction.SwitchTo(["a.exe"], "x\uD800")));
+        Assert.False(PadRules.CanRun(new PadAction.OpenWorkspace("x\uD800")));
+        var label = new string('a', RemotePads.MaxLabelLength - 1) + " bcd";
+        var once = Text(Pad(Button(new PadAction.Wait(1), 0, label)));
+        Assert.Equal(new string('a', RemotePads.MaxLabelLength - 1), (string?)JsonNode.Parse(once)![0]!["buttons"]![0]!["label"]);
+        Assert.Equal(once, Text([.. RemotePads.Read(JsonElement.Parse(once))]));
     }
 
     // ---- which pad ----
@@ -297,6 +498,11 @@ public sealed class RemotePadsTests : IDisposable
     [InlineData("(3) Song - YouTube - Google Chrome", true)]
     [InlineData("Song - YouTube and 3 more pages - Personal - Microsoft\u200B Edge", true)]
     [InlineData("Song - YouTube 和其他 3 個頁面 - 個人 - Microsoft Edge", true)]
+    [InlineData("Song - YouTube 和另外 1 个页面 - 个人 - Microsoft\u200B Edge", true)]
+    [InlineData("Song - YouTube and 1 more page - Personal - Microsoft Edge", true)]
+    [InlineData("How to use - YouTube and more - Google Chrome", false)]
+    [InlineData("- YouTube and 3 more pages of news - Google Chrome", false)]
+    [InlineData("Song - YouTube - my notes - Google Chrome", false)]
     [InlineData("How - YouTube Music works - YouTube - Google Chrome", true)]
     [InlineData("Song - YouTube Music - Google Chrome", false)]
     [InlineData("YouTube - Google Chrome", false)]
@@ -326,7 +532,7 @@ public sealed class RemotePadsTests : IDisposable
         Assert.All(pad.AllButtons, button => Assert.Equal(PhoneTicks.Input, PadRules.Needs(button.Action)));
         Assert.All(pad.AllButtons, button => Assert.IsType<PadAction.SwitchTo>(PadRules.StepsOf(button.Action)[0]));
         Assert.Equal(Text(pad), Text(Assert.Single(RemotePads.Read(Section(pad)))));
-        Assert.Equal(17, RemotePads.ApproveSaved([], [pad], new CommandTrust(null)));
+        Assert.Equal(17, RemotePads.ApproveSaved([], [pad], new CommandTrust(null)).Approved);
 
         // The same keys on every PC: approved once here, another one of these is approved too.
         Assert.Equal(pad.AllButtons.Select(b => PadRules.HashOf(b.Action)), ReadyMadePads.YouTube(_ => "x").AllButtons.Select(b => PadRules.HashOf(b.Action)));
