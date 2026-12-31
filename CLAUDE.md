@@ -142,13 +142,14 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   release run 23; entry 200 has its table).
 - Released too: 0.19.0 "Direct" on 2026-12-10 (release commit `448dca1`, annotated tag `v0.19.0` on it, `main` there,
   release run 24; entry 217 has its table), plans 44, 46, 47, 48 and 50 with reviews 59–66 (entries 201–216).
-- In progress: 0.20.0 "Transfers" (plan 45 with review 64's decisions, the answers in entry 211): all four work packages
-  are in (WP4 entry 218, WP2 219, WP1 220, WP3 222; review 67's B1 and B2 in 221), the version is 0.20.0; no release
-  commit until the review session and the owner say so. Plan 49 (0.21.0 "One bar, many PCs": what one PC can do with
-  the others once they are connected; its text in entry 218) is READ ONLY: its five questions are answered in entry 223,
-  and no code until the review session says go. A word the owner gives in this session goes into the notes and waits for
-  the review session's go before a release commit. 1.0.0 keeps the installer, code signing and the Windows toast with
-  actions.
+- Released too: 0.20.0 "Transfers" on 2026-12-31 (release commit `8c7693c`, annotated tag `v0.20.0` on it, `main` there,
+  release run 25; entry 248 has its table), plans 45, 51, 52 and 53 with reviews 67–78 (entries 218–247).
+- In progress: 0.20.1 (plan 54, the owner's request: a widget's name typed in 文字外觀…; entry 249), the version is 0.20.1;
+  no release commit until the review session and the owner say so. Plan 49 (0.21.0 "One bar, many PCs": what one PC can do
+  with the others once they are connected; its text in entry 218) is READ ONLY: its five questions are answered in entries
+  223 and 225 (no documents, the owner's word), and no code until the review session says go. A word the owner gives in this
+  session goes into the notes and waits for the review session's go before a release commit. 1.0.0 keeps the installer, code
+  signing and the Windows toast with actions.
 - Keep as designed (0.16.1):
   - the lock keeps the bar's size: `BarResizing` is the one place that decides; locked, or docked with auto-hide, the bar
     has NoResize and no resize border, so its edge is its own (no resize cursor; Size, Maximize and Minimize greyed; no
@@ -297,7 +298,9 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
     the group under the choice), a folder with a bucket icon (the closed line with 未連線, opened); the first choice's
     text; the state 8 units clear of the chevron;
   - for 0.19.0: the offline states, in the review session's earlier checks; and, by the owner, two PCs with a build of
-    `b3d41c1` ("tested. turn out fine", relayed by the review session).
+    `b3d41c1` ("tested. turn out fine", relayed by the review session);
+  - for 0.20.0: by the owner, builds of `3bc37b5`, `3ae8910`, `204e4f1`, `d105b29` and `c04696f` on their PCs ("work so far",
+    relayed by the review session; which parts is not known); nothing by the review session on a screen.
 - Not seen anywhere:
   - a real notification banner, a real sign-out, a real Windows snap, and maximise on a second monitor;
   - the recogniser with a microphone (the reviewer asks the owner before it opens one);
@@ -321,5 +324,7 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   - for 0.19.0: the review session's checks of plans 46–48 and 50 in the app were not done (the owner's bar was running
     on its PC): the log's story, *Check connection* and *Retry now*, the bar's size arriving from another PC, the PC name
     tile (one and two lines, a rename, 文字外觀…), 設定備份 / 设置备份 in the Sync window; what came after `b3d41c1` (review
-    65's limits, 可攜式複本 and 便携副本); 150 %; English and zh-Hans; the zips.
+    65's limits, 可攜式複本 and 便携副本); 150 %; English and zh-Hans; the zips;
+  - for 0.20.0: the Explorer label of a network drive; a real server's refusal of a password; a network drive made by the
+    elevated helper; English and zh-Hans; the zips.
 - Nothing is open for the owner from this session.
