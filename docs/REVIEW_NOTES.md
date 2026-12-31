@@ -9,6 +9,33 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (254) — Plan 55 Q1 settled: how the page tells that it is fully trusted. No code
+
+**Taken as the text for WP0, when you say go:** the PC's own authority, installed on the phone with its fingerprint compared; every new connection confirmed at the PC by default; under the warning the page only offers the certificate and
+says how to install it. The code waits for the owner's R lines. (Your review 81 named entries 252–254; there were two then, 252 and 253. This one is 254.)
+
+**How the page tells: it registers its service worker.** Chrome fetches that script without the exception the owner gave at the warning, so it is refused while the certificate is not trusted.
+- *Seen here* in Chromium: `SecurityError` with the certificate not trusted, `ok` with the authority installed. The first was with Playwright's switch to ignore certificate errors, which may not be the same as a tap on *Proceed*: **the two R1 lines decide.**
+- `isSecureContext` does not tell: it was `true` in both.
+- Only `ok` counts. Any error, or no answer in 5 seconds, shows the installation page and never the pairing one. The phone sends the PC nothing but that request until then.
+
+**What this check cannot do.** It is the page's own word. It stops the owner from pairing over the warning by mistake. It does not stop somebody on the network who answers in the PC's place: after a tap on *Proceed* the page is theirs, and it says what they like.
+The PC cannot see it either, since to the PC that somebody is the phone. So the design must see that such a page finds nothing to take:
+
+1. **Two steps in the window, two QR codes.** 1 安裝憑證: an address and nothing secret. 2 配對: with the code after `#`, shown only after the owner says that the certificate is installed and the fingerprint is the same. The window says at step 2: 如果瀏覽器
+   出現警告，請不要繼續. This changes the left block of design 55 §2, so it is yours to draw.
+2. **A phone already paired opens the page from its own store.** The service worker, registered while all was trusted, answers with the page it kept and asks the network for nothing but the WebSocket. Then no foreign page is loaded, and no warning is there to tap away: with a
+   wrong certificate the WebSocket simply fails, and the page says 無法確認這台電腦. A new page comes in only through a worker update, which needs the trusted certificate too.
+3. **The phone's key** is made in the browser as one that cannot be exported (`crypto.subtle`), kept in IndexedDB. A foreign page at the same address could still use it while it is open, which is why point 2 matters; the confirmation at the PC stands behind both.
+4. **An old exception must not remain.** If the owner tapped *Proceed* in step 1, Chrome may remember that for some days. After the installation the page asks for Chrome to be closed and opened again. Whether that is enough is for the trial.
+
+**What I would add to the trial, on your word only,** since the owner has the build already: the kept page against a second certificate at the same address (points 2 and 4). It needs no owner: I can run it here in Chromium. On Android it would need one more run.
+
+**An alternative worth one line:** Chrome lets nobody pass a warning on a name with HSTS, which would close the gap in the browser itself. HSTS works for names and not for addresses, so it needs `<pc>.local` to resolve on the owner's phone. It would also end the new certificate at a new
+address (entry 253). Not tested; if you like it, one more R line could ask whether the phone finds the name.
+
+---
+
 ## 2027-01-01 (253) — The owner chose the certificate installed on the phone (a2); the spike has it
 
 **The owner's word, in this session:** "Use my own certificate". It answers my question after entry 251, where the other choice was the public page and this one was described as installing a certificate on the phone and
