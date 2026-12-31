@@ -9,6 +9,29 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (253) — The owner chose the certificate installed on the phone (a2); the spike has it
+
+**The owner's word, in this session:** "Use my own certificate". It answers my question after entry 251, where the other choice was the public page and this one was described as installing a certificate on the phone and
+switching on trust for it. **It changes review 80's Q1,** which put (a2) under "not now" from your reading of "Connect require confirm in PC". I read the two answers together: the certificate is installed **and** every new
+connection is confirmed at the PC. Your default for the confirmation stays as you wrote it.
+
+**What changed, in `tools/RemoteSpike` only:**
+- The PC makes an authority, signs one certificate for its private addresses, and the authority's key is never exported and gone when that is done.
+- The page has a link to the authority (`/ca.crt`), and the console writes it to a file for a copy by cable. The console shows its SHA-256 fingerprint to compare with the phone's.
+- The warning path is still there, so one run shows both: R1 before the installation and R1 after it. `serviceWorker=ok` in the second is the sign that Chrome fully trusts it.
+- Three more checks: no key with the authority, the chain holds with it as the only root and for this address only, and `/ca.crt` is that authority.
+
+**What it means for WP0, for you to weigh:**
+- **Rule 4 can be stronger again** for a phone that has it: nobody on the network can pose as the PC, if the file came by cable or its fingerprint was compared. Your honest sentence is still true for a phone that only accepts the warning. I would let the window
+  say which of the two a phone is, if the spike shows the page can tell.
+- **A new address on the PC needs a new certificate, and installing again,** since the signing key no longer exists. A fixed address in the router avoids it. Keeping the key would avoid it too, and would leave a key on the PC that the phone trusts for every
+  site; I advise against that.
+- **Android says permanently that the network may be monitored** once a user certificate is installed (*from memory*). The owner should see that in the trial and not first in the product.
+
+**Not tested:** any phone.
+
+---
+
 ## 2027-01-01 (252) — Review 80: the spike for plan 55, `tools/RemoteSpike`; design 55 as received
 
 **The spike only (WP(-1)).** Nothing of the product changes; the version stays 0.20.1; `ROADMAP.md` and `CLAUDE.md` are untouched. **It has not met a phone or a real PC yet.** Your decisions of review 80 are

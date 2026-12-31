@@ -5,7 +5,6 @@ using System.Net.WebSockets;
 using System.Reflection;
 using System.Security.Authentication;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -58,7 +57,7 @@ public sealed class RemoteSession(WebSocket socket, CancellationToken stopping)
 /// into the program by name and nothing else, to private addresses only, and takes a WebSocket only from its own page.
 /// Before the number the phone may send nothing else, and no message is over <see cref="MostText"/>.
 /// </summary>
-public sealed class RemoteServer(X509Certificate2 certificate, IReadOnlyList<IPAddress> addresses, int port, PairCode code, IRemoteHandler handler, Action<string> log) : IDisposable
+public sealed class RemoteServer(OwnCertificate certificate, IReadOnlyList<IPAddress> addresses, int port, PairCode code, IRemoteHandler handler, Action<string> log) : IDisposable
 {
     public const int MostText = 4096;
     private const int MostHeader = 8192;
@@ -80,7 +79,7 @@ public sealed class RemoteServer(X509Certificate2 certificate, IReadOnlyList<IPA
 
     private readonly CancellationTokenSource _stop = new();
     private readonly List<TcpListener> _listeners = [];
-    private readonly SslStreamCertificateContext _context = SslStreamCertificateContext.Create(certificate, additionalCertificates: null, offline: true);
+    private readonly SslStreamCertificateContext _context = SslStreamCertificateContext.Create(certificate.Server, additionalCertificates: null, offline: true);
     private int _connections;
     private int _phone;
 
@@ -227,6 +226,13 @@ public sealed class RemoteServer(X509Certificate2 certificate, IReadOnlyList<IPA
             await tls.FlushAsync(wait.Token).ConfigureAwait(false);
             using var socket = WebSocket.CreateFromStream(tls, new WebSocketCreationOptions { IsServer = true, KeepAliveInterval = TimeSpan.FromSeconds(10), KeepAliveTimeout = TimeSpan.FromSeconds(10) });
             await TalkAsync(socket).ConfigureAwait(false);
+            return;
+        }
+
+        if (path == "/ca.crt")
+        {
+            // The authority without its key (which no longer exists), for the phone's settings.
+            await AnswerAsync(tls, "200 OK", "application/x-x509-ca-cert", certificate.Authority.RawData, "Content-Disposition: attachment; filename=\"RemoteSpike-ca.crt\"\r\n", wait.Token).ConfigureAwait(false);
             return;
         }
 

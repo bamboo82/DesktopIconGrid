@@ -27,10 +27,15 @@ PC with a YouTube playlist. Start it normally, not as administrator.
    - **3** windows: four times, a click on one of two programs' windows.
    - **4** YouTube: play a video, click another program; later go back to the video and click an empty place under it.
 5. Try the touchpad area and the text box by hand.
-6. Optional: Chrome's menu ▸ *Add to Home screen*, open the page from there, and press **1** again (`standalone` tells whether it opened as an app).
-7. Press Enter in the console and copy the block of lines that begin with `R`.
+6. **Install this PC's certificate on the phone** (the owner's choice of 2027-01-01):
+   - get the file: the link on the page, or by cable from `%LOCALAPPDATA%\RemoteSpike\RemoteSpike-ca.crt` (by cable nobody on the network can swap it);
+   - on the phone: Settings ▸ Security ▸ Encryption & credentials ▸ Install a certificate ▸ *CA certificate* (the names differ by phone);
+   - compare the SHA-256 fingerprint in the phone's list of user certificates with the console's. **If it differs, remove it at once;**
+   - close Chrome fully, open the address again: no warning should come. Press **1** again; this second R1 line is the one that counts.
+7. Chrome's menu ▸ *Add to Home screen*, open the page from there, and press **1** again (`standalone` tells whether it opened as an app).
+8. Press Enter in the console and copy the block of lines that begin with `R`.
 
-Run it a second time to see whether Chrome asks about the certificate again.
+Run it a second time: nothing should have to be installed again while the PC keeps its address.
 
 ## What it does and does not
 
@@ -39,9 +44,11 @@ Run it a second time to see whether Chrome asks about the certificate again.
 - It sends input only into windows of the PC's own level. The one exception is test 2: a single `x`, without Enter, into the
   administrator window you opened for it, to see what Windows does.
 - The lines hold yes, no, numbers and program kinds: no titles, texts, names or addresses.
-- **Whoever is on the same network and can change its traffic could get in while you accept Chrome's warning.** Run it at home only.
+- **Whoever is on the same network and can change its traffic could get in while you accept Chrome's warning, or if you install a certificate whose fingerprint differs.** Run it at home only.
 
 ## Afterwards
 
-It leaves two things: the folder `%LOCALAPPDATA%\RemoteSpike` (its certificate, protected for your Windows account) and the firewall's
+**On the phone, remove the certificate** (user certificates in the same settings). Its signing key was destroyed when it was made, so it can vouch for nothing but this PC.
+
+On the PC it leaves two things: the folder `%LOCALAPPDATA%\RemoteSpike` (its certificates, the key protected for your Windows account) and the firewall's
 answer, *RemoteSpike* under Windows Defender Firewall ▸ Allowed apps. Both can be deleted.

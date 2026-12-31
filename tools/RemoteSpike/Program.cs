@@ -13,6 +13,8 @@ internal static class Program
 {
     private const int Port = 47800;
 
+    private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RemoteSpike");
+
     private static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
@@ -63,6 +65,13 @@ internal static class Program
             }
 
             Console.WriteLine($"Chrome 會警告憑證（{(made ? "這次新做的" : "和上次相同")}）：按「進階」，再按「繼續前往」。");
+            var authority = Path.Combine(Folder, "RemoteSpike-ca.crt");
+            File.WriteAllBytes(authority, certificate.Authority.RawData);
+            Console.WriteLine("要讓 Chrome 不再警告，請把這台電腦的憑證裝到手機（手機頁面上有下載連結，也可以用傳輸線複製這個檔案）：");
+            Console.WriteLine($"    {authority}");
+            Console.WriteLine("手機：設定 > 安全性 > 加密與憑證 > 安裝憑證 > CA 憑證（名稱依手機而異）。裝好後，請核對手機上顯示的 SHA-256 指紋：");
+            Console.WriteLine($"    {certificate.Fingerprint}");
+            Console.WriteLine("指紋不同，就立刻從手機移除那個憑證。");
             code.Next();
             Console.WriteLine("做完後在這裡按 Enter 結束。");
             Console.ReadLine();
@@ -97,15 +106,15 @@ internal static class Program
     /// The same certificate at the next run while the addresses are the same, so the trial shows whether Chrome asks again. It is
     /// kept for this Windows user on this PC only (DPAPI), in %LOCALAPPDATA%\RemoteSpike.
     /// </summary>
-    private static X509Certificate2 Certificate(IReadOnlyList<IPAddress> addresses, out bool made)
+    private static OwnCertificate Certificate(IReadOnlyList<IPAddress> addresses, out bool made)
     {
-        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RemoteSpike", "certificate.bin");
+        var file = Path.Combine(Folder, "certificate.bin");
         made = false;
         try
         {
             var kept = OwnCertificate.Load(ProtectedData.Unprotect(File.ReadAllBytes(file), null, DataProtectionScope.CurrentUser));
-            var names = kept.Extensions.OfType<X509SubjectAlternativeNameExtension>().SelectMany(e => e.EnumerateIPAddresses()).ToHashSet();
-            if (kept.NotAfter > DateTime.Now.AddDays(1) && addresses.All(names.Contains))
+            var names = kept.Server.Extensions.OfType<X509SubjectAlternativeNameExtension>().SelectMany(e => e.EnumerateIPAddresses()).ToHashSet();
+            if (kept.Server.NotAfter > DateTime.Now.AddDays(1) && addresses.All(names.Contains))
             {
                 return kept;
             }

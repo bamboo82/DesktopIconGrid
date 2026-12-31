@@ -37,12 +37,23 @@ public static class ServerCheck
 
         Expect("five wrong numbers make a new one", shown != first || code.Try(first) == CodeAnswer.Right);
 
-        using var certificate = OwnCertificate.Load(OwnCertificate.Make([IPAddress.Loopback]));
+        using var own = OwnCertificate.Load(OwnCertificate.Make([IPAddress.Loopback]));
+        var certificate = own.Server;
+        Expect("the authority's key is gone", !own.Authority.HasPrivateKey);
+        using (var chain = new X509Chain())
+        {
+            // As a phone with the authority installed judges it.
+            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            chain.ChainPolicy.CustomTrustStore.Add(own.Authority);
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+            Expect("the installed authority vouches for this PC's address only", chain.Build(certificate) && certificate.MatchesHostname("127.0.0.1") && !certificate.MatchesHostname("127.0.0.2"));
+        }
+
         var port = FreePort();
         var handler = new Echo();
         code = new PairCode(value => shown = value);
         code.Next();
-        using var server = new RemoteServer(certificate, [IPAddress.Loopback], port, code, handler, Console.WriteLine);
+        using var server = new RemoteServer(own, [IPAddress.Loopback], port, code, handler, Console.WriteLine);
         server.Start();
 
         using var http = new HttpClient(new SocketsHttpHandler
@@ -62,6 +73,11 @@ public static class ServerCheck
         {
             using var file = await http.GetAsync(path);
             Expect(path, file.IsSuccessStatusCode && (await file.Content.ReadAsByteArrayAsync()).Length > 50);
+        }
+
+        using (var file = await http.GetAsync("/ca.crt"))
+        {
+            Expect("the authority, without a key", (await file.Content.ReadAsByteArrayAsync()).AsSpan().SequenceEqual(own.Authority.RawData));
         }
 
         foreach (var path in new[] { "/index.html", "/../RemoteSpike.exe", "/page.js?x=1", "/favicon.ico" })
