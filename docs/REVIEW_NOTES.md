@@ -48,9 +48,66 @@ Kept below as received; nothing of it is built. What I see on reading, for WP1:
 - **The QR** should carry the code after `#`, so scanning leaves only the browser's warning and 允許.
 - **The strings:** I propose en and zh-Hans with WP1's entry, all at once, when the spike has settled which parts stay.
 
-> Design 55 for plan 55' not in l: continue
->   for x in walk(json.loads(l)):
->       if 'Design 55 for plan 55' in x and '## 4. The tile' in x and '
+> Design 55 for plan 55 (手機遙控): the phone page, the window, the pad editor, the tile. For WP1 and later; READ ONLY now, the spike WP(-1) stays your only work. Put it in the notes as received.
+>
+> From the review session. The owner accepted the phone page's look on 2027-01-01 ("Yes, design the PC side"); the PC side is my design and the owner has not commented on it yet.
+>
+> #### 1. The phone page
+>
+> Frame. Designed at 390 × 844 CSS px, fluid from 320 wide; portrait; the touchpad tab also works in landscape. Dark by default, light when the phone asks for light (same structure, colours swapped). One accent.
+>
+> Tokens (dark): ground #101418 (page) · surface #1A2027 (cards, tab bar) · surface 2 #242C35 (buttons, keys) · line #2E3742 (borders, slider track) · text #EEF2F5 · muted #A3AEBA (labels, hints, 12–13 px) · accent #5AAEFF with text #06121F on it (the one primary action per tab, the active tab, slider fill, a held key) · ok #5DD39E (connected dot) · warn #FFB454 (waiting, the "follows the PC" dot).
+>
+> Type: the system font stack (system-ui, "Noto Sans TC", sans-serif); no web font is fetched. 17/600 page title, 14–15 body, 12–13 hints, 11 tab labels. Radii: 16 cards, 12 buttons, 10 keys, 22 chips. Gaps 14 between blocks, 8 between buttons. Every touch target at least 44 × 44. Icons: our own inline stroke SVG (1.8 px), never emoji.
+>
+> Header (56 px), every tab: the tab's name; under it a dot and "<PC name> · 已連線" (green) / 重新連線中 (amber) / 已暫停 (grey); at the right a pause button (asks the PC to pause this phone's remote; tap again resumes).
+>
+> Tab bar (64 px), bottom: 媒體 · 觸控板 · 鍵盤 · 列 · 按鈕板 · 傳送, icon over label; active in accent, others muted. A tab whose tick the phone lacks is shown at 45 % and opens a card "這支手機沒有這個權限，請在電腦上的「手機遙控」視窗勾選".
+>
+> 連線時的確認 (before the tabs): centred: 等待電腦確認; two lines of help (電腦上會出現這個號碼。號碼相同，再在電腦上按「允許」。); the 4 digits as four boxes (60 × 76, 40 px digits); "還有 N 秒 · 逾時就當作拒絕"; 取消 at the bottom. Header status amber "等待確認". The pairing screen is the same with the title 等待電腦允許配對.
+>
+> 媒體. Top card: picture 72 × 72 (a note glyph when none), title 17/600, "artist · program" muted, position bar with times (only with the media library; without it the card shows the program's name alone). Row of three: previous, play/pause (accent, wider), next, 64 high. Volume card: mute button, slider (22 px thumb), the number 20/600; under it "輸出 <device>" as plain text (not a control). 各程式的音量: a row per program, name 84 wide, slider, number. Bottom row: 上一頁, 下一頁, 全螢幕 F11. Nothing else here: Space and letters need 滑鼠與鍵盤.
+>
+> 觸控板. One large surface (dashed line border) with the gesture help in its middle until first touch, then empty; a 4 px scroll track hint at its right edge. Under it: 靈敏度 slider and a 空中滑鼠 toggle. Bottom: 左鍵 (2) · 中 (1) · 右鍵 (2), 64 high, press-and-hold. A touch shows a 56 px accent ring under the finger. Help text: 一指移動 · 點一下 = 按一下 / 兩指滑動 = 捲動 · 兩指點 = 右鍵 / 捏合 = 縮放 · 點兩下按住 = 拖曳 / 三指左右 = 切換視窗.
+>
+> 鍵盤. Card with the text box (accent border while focused; 16 px so Android does not zoom), its hint 注音、表情符號、語音輸入都可以, and the tick 以按鍵輸入. Row: Esc Tab Ctrl Alt Shift Win; a held modifier is filled accent (tap = next key only, double tap = held, shown with a small lock dot). Row: Home End PgUp PgDn Del F1–F12 (opens a second row of F keys). Arrow cluster (3 × 56) with 退格 and Enter beside it. Chips (wrap): 複製 貼上 復原 全選 Alt+Tab Alt+F4 Win+D 螢幕截圖. The phone's own keyboard takes the rest.
+>
+> 列. Gauges as small cards in a row (label, value 20/600, sub-line). 工作區 chips. Groups as headed grids, 5 tiles a row: 52 px picture, 11 px name, running dot (12 px, ok colour, bottom right), missing = 45 % with a "?". A group tile opens its grid in place. 視窗 (only with the tick 視窗清單): rows 48 high, title, program muted, a close button (asks first).
+>
+> 按鈕板. Pad chips on top (active filled accent). Under them, when the pad was chosen by the PC: amber dot and "跟隨電腦：<what>，已切到「<pad>」". The grid fills the rest; buttons take their colour from the editor, label 15/600, optional symbol over it. A paused (unapproved) button is 45 % with a small lock and says on tap where to approve. YouTube pad, 3 columns: −10 秒 · 播放/暫停 (accent) · +10 秒 / 上一部 · 全螢幕 · 下一部 / 靜音 · 字幕 · 劇院模式 / 慢一點 · −5 秒 · 快一點, and a strip 跳到: 開頭 20% 40% 60% 80%.
+>
+> 傳送. Card: text area, 傳到電腦 (accent). Two tall buttons: 相片或檔案, 取得電腦的剪貼簿. 最近: rows with what and when. 電源 at the bottom: 鎖定 · 螢幕關閉 · 睡眠, each asks once in a sheet.
+>
+> Errors on any tab: a one-line strip under the header, amber, gone after 4 s: 這個視窗不接受遙控 / 電腦已暫停遙控 / 沒有這個權限.
+>
+> #### 2. The window 手機遙控 (house dialog style, the dialogs' font and scale; about 760 wide, scrolls when short)
+>
+> Top to bottom, each block a bordered group as in the Sync window:
+> 1. Switch row: toggle 開啟手機遙控, its hint (同一個網路上、配對過的手機可以遙控這台電腦。這個開關只屬於這台電腦，不會同步。), 暫停 / 繼續 at the right. Elevated bar: toggle disabled with the reason.
+> 2. Two columns. Left 配對新手機: QR (black on white, 4-module margin, about 150 px), beside it "用手機的相機掃描，或在手機的瀏覽器輸入：" and the address in a monospace font, 配對碼 as "482 915" (26 px monospace), the countdown (N 分 N 秒後失效，只能用一次。), 換一組. Right, only while a phone waits: a card on the warning fill (#FFF4CE in a light dialog, the theme's notice fill otherwise) titled 手機想要配對 or 手機想要連線, phone glyph + name, the 4 digits large, one hint line (手機上也顯示這個號碼才按允許。N 秒後自動拒絕。), buttons 拒絕 (default, left) 允許. With nothing waiting the left block takes the width.
+> 3. 已配對的手機: per phone: state dot, name (bold), 已連線 or 上次連線…, at the right the tick 連線時不用再問, 重新命名, 移除 (red text). Second line: six ticks 媒體與音量 · 滑鼠與鍵盤 · 啟動列上的項目 · 視窗清單 · 傳送檔案與文字 · 鎖定與電源. Under the list one hint: 「滑鼠與鍵盤」等於全部：拿到鍵盤的手機可以在這台電腦上做任何事。「視窗清單」會把視窗標題傳到手機。 Empty list: 尚未配對任何手機。
+> 4. 網路: a tick per private address of this PC, 連接埠 box at the right, the hint 只在私人網路的位址上接聽。第一次開啟時 Windows 防火牆會詢問一次。 (and the Public network sentence when that is the case).
+> 5. Two hint lines: 手機不能輸入到以系統管理員身分執行的程式、Windows 的權限詢問視窗和鎖定畫面。打的字不會寫進記錄。 / 連線以這台電腦自己的憑證加密。同一個網路上能竄改流量的人，仍可能在您接受瀏覽器警告或按允許的那一刻混進來；請只在信任的網路上開啟。
+> 6. Buttons: 按鈕板… and 關閉 (default).
+>
+> #### 3. The pad editor (about 940 × 680, resizable)
+>
+> - Left (190): list of pads, each with "跟隨 N 個程式 / 不跟隨"; selected = accent bar at its left and a tinted row; bottom: 新增按鈕板, 複製, 刪除.
+> - Middle: 名稱 and 格數 on one line; the phone preview (dark, rounded 26, about 250 × 430) titled 手機上的樣子 with the grid as it will look; selected button has a 3 px accent outline; empty cells are dashed with "+"; drag to reorder; hint 拖曳按鈕可以換位置；點空格加入按鈕。; under it the box 這些程式到最前面時，手機自動切到這個按鈕板.
+> - Right (300): 選取的按鈕: 文字; 符號 with 選符號… (the existing symbol picker); 顏色 as six swatches plus the colour picker; 動作 (連續幾個動作 / 按鍵 / 輸入一段文字 / 切到程式 / 列上的項目 / 工作區 / 媒體動作 / 等待); the 步驟 list or the single action's field (keys are recorded by pressing them); two hints: 有按鍵或文字的按鈕，從同步來的要先在這台電腦核准才會動作。不要把密碼放進按鈕。 / 按鈕只能做這裡列出的動作；不能執行命令列。要執行程式，請先把它放到列上，再選「列上的項目」。; 移除按鈕 bottom right.
+> - Bottom: 確定 (default) 取消.
+>
+> #### 4. The tile
+>
+> A phone outline (portrait, rounded, a short home line), drawn through the symbol renderer at the tile's size:
+> - off: grey, phone alone;
+> - on, waiting: the theme's text colour, phone with two arcs at its right;
+> - a phone connected: accent, phone with arcs;
+> - a connected phone has 滑鼠與鍵盤: accent plus a 2 px amber (#FFB454) outline around the tile, kept for as long as that is true; a count badge top right only when more than one phone is connected;
+> - paused: grey phone with a pause mark in place of the arcs.
+> Tooltip: state, address, the connected phones' names.
+>
+> The Chinese strings above are zh-Hant as I want them; en and zh-Hans are yours to propose in the notes. Where the house style of an existing window conflicts with a measure here, the house style wins and you say so.
 
 ---
 
