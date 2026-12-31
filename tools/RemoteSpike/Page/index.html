@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RemoteSpike</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/page.css">
+</head>
+<body>
+<p id="status">連線中…</p>
+<form id="enter">
+  <label for="code">電腦視窗上的 6 位數字</label>
+  <input id="code" inputmode="numeric" autocomplete="off" maxlength="6">
+  <button>連線</button>
+</form>
+<main id="tools" hidden>
+  <div id="buttons">
+    <button id="t1">1 手機檢查</button>
+    <button id="t2">2 輸入</button>
+    <button id="t3">3 視窗</button>
+    <button id="t4">4 YouTube</button>
+  </div>
+  <p id="say" role="status"></p>
+  <p id="ask" hidden><button id="yes">有</button> <button id="no">沒有</button></p>
+  <div id="pad">觸控板：滑動移動，輕點按一下</div>
+  <form id="type">
+    <input id="text" autocomplete="off" maxlength="200" aria-label="要送到電腦的文字">
+    <button>送出</button>
+  </form>
+  <ol id="results"></ol>
+</main>
+<script src="/page.js"></script>
+</body>
+</html>

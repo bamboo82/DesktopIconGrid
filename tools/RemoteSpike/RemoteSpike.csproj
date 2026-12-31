@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Plan 55's spike (docs/REVIEW_NOTES.md, entries 251 and 252): can a page this PC serves over its own certificate drive it
+    from an Android phone, and what does Windows let an ordinary program do with input, windows and the media session. Not
+    part of the app, its solution or its release: CI builds it by itself. README.md says how to run it.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <IsPackable>false</IsPackable>
+    <Version>0.0.1</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Page/*" LogicalName="page/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

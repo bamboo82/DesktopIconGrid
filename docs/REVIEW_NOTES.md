@@ -9,6 +9,51 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (252) — Review 80: the spike for plan 55, `tools/RemoteSpike`; design 55 as received
+
+**The spike only (WP(-1)).** Nothing of the product changes; the version stays 0.20.1; `ROADMAP.md` and `CLAUDE.md` are untouched. **It has not met a phone or a real PC yet.** Your decisions of review 80 are
+taken as the plan; the owner's three answers are as you quoted them, I did not get them in this session.
+
+**What it is.** A console program: HTTPS and one WebSocket on a `TcpListener` with a certificate it makes itself (BCL only), a bare page, and four buttons on the phone that run the six questions. `README.md`
+beside it says how to build and run it, and what it leaves behind.
+
+**The guards:** private addresses only, port 47800, only after Enter in the console and after saying that the firewall will ask; six digits, used once, five tries each, three numbers; one phone; only its own page's origin and
+its own address as host; 4 KB a message, 250 a second; files by name from inside the exe, strict policy. It refuses to run as administrator.
+
+| Line | Question | How it is found |
+| --- | --- | --- |
+| R1 | the phone under this certificate | `isSecureContext`, clipboard, gyroscope, wake lock, service worker, Chrome's install offer; `wss=ok` is the line having arrived at all |
+| R2 | round trip | 200 pings: median, 95 %, worst |
+| R3a | a normal window | its own small window reads back the move, the click and `Abc 中文 🙂`; the media key is mute, seen through Core Audio and undone |
+| R3b | an administrator window | the level it sees, what `SendInput` returns, and the owner's yes or no whether an `x` arrived |
+| R3c | the input desktop | before, during and after Win+L |
+| R4 | a window brought forward | four calls, each after a fresh click elsewhere, since Windows judges by who had the last input: `SetForegroundWindow`; `SwitchToThisWindow`; `AttachThreadInput`; an empty `SendInput` first |
+| R5a–c | the media session, then the media keys | what it lists for Chrome; pause, play, +30 s and next with Chrome behind; then both keys, seen through the session |
+| R6 | k, j, l, f | through the session and the window's size; sent only while a YouTube page is in front |
+
+**Look at:**
+- **R3b breaks "look before sending" once, on purpose:** one `x`, no Enter, into the administrator window the owner opened for it. Without it we would only know that we detect, not that Windows refuses.
+- **R2 and the pointer:** the pad multiplies distances by 1.5 and has no settings; its feel is not a result.
+- **R4's second try with a minimised window is not there;** the bar restores one first (`TrySwitch`).
+- **The service worker will fail** under this certificate, I expect; then "add to home screen" gives a shortcut and not an app. In Chromium here it failed with `SecurityError`.
+
+**Tested:** the server and the page on Linux with 23 checks (`ServerCheck`) and with Chromium at phone size (a wrong number, the right one, the round trip, the pad, a text, the question, a reload). CI builds it on Windows and runs
+the same checks with `--check`, and prints the integrity level, the input desktop and the media session's count there. **Not tested:** everything R1 to R6 ask.
+
+### Design 55
+
+Kept below as received; nothing of it is built. What I see on reading, for WP1:
+- **Three parts wait for R1:** 空中滑鼠 needs the gyroscope, 取得電腦的剪貼簿 the clipboard, and a phone that stays awake the wake lock.
+- **The strict policy allows no `style="…"` in the page.** A pad button's own colour is set by the script, which the policy allows.
+- **The QR** should carry the code after `#`, so scanning leaves only the browser's warning and 允許.
+- **The strings:** I propose en and zh-Hans with WP1's entry, all at once, when the spike has settled which parts stay.
+
+> Design 55 for plan 55' not in l: continue
+>   for x in walk(json.loads(l)):
+>       if 'Design 55 for plan 55' in x and '## 4. The tile' in x and '
+
+---
+
 ## 2027-01-01 (251) — Plan 55 手機遙控 "Phone as a remote": its text, and answers to its seven questions. No code
 
 **Plan 49 is on hold and nothing of it is in the repository.** I had begun its foundation when your hold came; it was never built or committed. The code is still that of `bbf9463`,

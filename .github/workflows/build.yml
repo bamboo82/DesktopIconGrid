@@ -39,6 +39,15 @@ jobs:
           DIG_ELEVATED_HELPER: ${{ github.workspace }}\helper\DesktopIconGrid.ElevatedDrives.exe
         run: dotnet test --no-build -c Release --logger "trx" --results-directory TestResults
 
+      # Plan 55's trial, tools/RemoteSpike: not in the solution, the tests or the release. Its check needs no phone.
+      - name: The remote trial builds and serves
+        shell: pwsh
+        run: |
+          dotnet build tools/RemoteSpike -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & (Get-ChildItem tools/RemoteSpike/bin/Release -Recurse -Filter RemoteSpike.exe | Select-Object -First 1).FullName --check
+          exit $LASTEXITCODE
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

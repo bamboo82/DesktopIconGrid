@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; }
+body { font: 16px system-ui, sans-serif; margin: 12px; }
+button, input { font: inherit; padding: 12px; }
+#code { width: 7em; font-size: 24px; }
+#enter label { display: block; margin-bottom: 8px; }
+#buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#say { min-height: 3em; font-weight: 600; }
+#pad { height: 38vh; border: 2px solid; border-radius: 8px; display: grid; place-items: center; touch-action: none; user-select: none; }
+#type { display: flex; gap: 8px; margin-top: 8px; }
+#text { flex: 1; min-width: 0; }
+#results { font: 13px monospace; padding-left: 2em; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
