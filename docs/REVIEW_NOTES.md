@@ -9,6 +9,31 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (256) — Plan 55 WP0a, 2: the paired phones, their file, and what a phone may do
+
+**What:** `Core/Remote/PairedPhone.cs`, `PairedPhones.cs` and `PhoneMessages.cs`. Nothing uses them yet, and no file is made. (Entry 255's run, 383: green.)
+
+- **A phone:** an id made here, a name through the log's `Printable`, a `PhoneKey`, when it was paired and last seen, the six ticks (only 媒體與音量 at first), and 連線時不用再問 (off).
+- **`PhoneKey` is the one open type:** a kind and a value, both text. Its value is always stored through `ISecretProtector` (DPAPI in the app), also when it will be a public key: then a copied folder pairs nothing elsewhere. It is not in its own `ToString`.
+- **`phones.json`** beside `sync.json`: written to the disk before it replaces the old one; what a newer version wrote stays; a file that is not ours is kept as `….corrupt-<date>`; one that cannot be read just now is not written over and pairs nothing meanwhile. Each entry names its PC
+  (`ThisDevice.Id`), so a portable copy has each PC's own. Without this PC's own id a phone is paired until the program ends, as with approvals.
+- **A removal holds at once,** also when the file cannot be written. `Remove` then says false, since the phone would be back after a restart; the window should show that.
+- **Kept out:** the test runs a sync save and its restore, the import both ways, the layout history and a card with a phone in the folder, and looks for its id and name in every file that comes out.
+- **`PhoneMessages`** is the one list of what a phone can ask, with its name on the wire and its tick. `Check(kind, ticks)` gives allowed, or the ticks that are missing. An unknown name or number is refused whatever is ticked. A pad's button is checked with the ticks of what it does, and
+  refused when that is not given.
+
+**The numbers:** 4 phones for each PC (rule 9 says 4; I read it as paired, so connected follows); 90 days, looked at when the file is first read in a run; a name of 40 characters; a key of 1024; a file of 256 KB.
+
+**For you to accept or change:**
+- **Four messages need no tick:** 仍按著, 暫停, 繼續, and `watchPads` (the pads' names and labels). The first three only stop or keep what is allowed anyway. The labels are the owner's own words; if you want them behind a tick, it is one line.
+- **`readClipboard`** (取得電腦的剪貼簿) is under 傳送檔案與文字. A clipboard can hold a password, so I would say that beside the tick.
+- **A bar that runs for months** drops an unseen phone only at its next start. That is what "at load" says; the check at a connection can be stricter when the wire is there.
+- **When it was last seen** is written at each change. The wire should write it at a connection and at its end, not in between.
+
+**Only Windows CI shows:** the file held by another program (`A_file_that_cannot_be_read_just_now…`). Nothing shows DPAPI itself; `AccountMemory` uses the same one.
+
+---
+
 ## 2027-01-01 (255) — Plan 55 WP0a, 1: the QR encoder in Core. The version is 0.21.0
 
 **What:** `Core/Remote/QrCode.cs` and `ReedSolomon.cs`. `QrCode.Encode(text)` gives a square with `Size` and `IsDark(row, column)`, or none when the text is too long. Nothing uses it yet. The version is 0.21.0 and `CHANGELOG.md` has an empty section

@@ -18,7 +18,7 @@ public sealed record DataImportResult(IReadOnlyList<string> Copied, IReadOnlyLis
 /// the bar's paths to them made the target's (review 33 R4: a portable copy is made to travel). Not what belongs to one
 /// copy or one PC: <c>command-trust.json</c> (approvals are given where a command runs), the Google sign-in,
 /// <c>sync.json</c> (its link to an account or a folder, and the device id: two copies must not be one device),
-/// <c>this-pc.json</c>, <c>drives.json</c> and <c>accounts.json</c> (a PC's own drives and passwords, plan 52), the logs, the layout's history and the Drive cache. A file already in the target is renamed
+/// <c>this-pc.json</c>, <c>drives.json</c> and <c>accounts.json</c> (a PC's own drives and passwords, plan 52), <c>phones.json</c> (the phones paired with a PC, plan 55), the logs, the layout's history and the Drive cache. A file already in the target is renamed
 /// <c>&lt;name&gt;.before-import-&lt;date&gt;</c> first: nothing is written over.
 /// </summary>
 public static class DataImport
