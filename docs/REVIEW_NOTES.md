@@ -9,6 +9,30 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (258) — Plan 55 WP0a, 3: the input plan, and rule 12's held keys
+
+**What:** `Core/Remote/InputPlan.cs` and `RemoteKeys.cs`. An `InputPlanner` for each phone: a message in, a list of inputs out as data, or a refusal. It sends nothing and reads no clock; the time is given to it.
+
+- **Pointer:** whole pixels; the rest waits for the next message, so a slow finger still moves it. The wheel goes both ways in Windows' units, in fractions of a notch; a pinch is the wheel with Ctrl.
+- **Keys** by name from one list of 90, each with its scan code and Windows' number. For letters, digits and signs the place is the US keyboard's, and the sender must ask Windows for the place on this PC's own layout by the number: on a French keyboard the key of M is elsewhere. That is for WP0's `InputSender`.
+- **Modifiers:** once (nothing goes down until the next key or click) or held.
+- **Text** as UTF-16 units, an emoji as two; a new line is Enter and a tab is Tab. Other control characters and half emoji are refused, the whole message with them. Differences: so many times 退格, then the text. With 以按鍵輸入 each character is left to the sender to find on this PC's layout.
+- **Rule 12:** the planner knows what is down for its phone. `ReleaseAll` gives every up, the last down first; `ReleaseWhenSilent` does so after 2 s without a word. An up for something this phone does not hold gives nothing, so a late one does not let go of a key the owner holds at the PC.
+- What is typed is in no `ToString` of a message or an input.
+
+**The numbers, for each message:** 2000 px and 10 notches each way (more is cut to that); 1000 units of text and 200 back (more is refused); 8 keys and buttons held at a time.
+
+**Three choices to check:**
+- **Ctrl tapped, then C on the phone's own keyboard is Ctrl+C,** since 鍵盤 leaves the letters to that keyboard. Any other text goes **without** the held modifiers: they go up before it and down again after it. With Win held, "rm" would otherwise open windows.
+- **Pressing a key that is held already does nothing.** A test with 500 random runs found that it would otherwise end the hold unseen.
+- **Two phones holding the same key** each know only their own: the first to let go lets go for both. I would leave that.
+
+**Not here:** checking the tick (`PhoneMessages.Check` comes before it) and calling `ReleaseAll` when 滑鼠與鍵盤 is unticked while a phone is connected. That call is WP0's, and rule 12 should name it beside disconnect, pause and removal.
+
+**Only elsewhere:** what Windows does with these inputs; the trial's R3 lines are the first to say.
+
+---
+
 ## 2027-01-01 (257) — A test that measured the build machine: `RootLooksTests`
 
 **Run 384 (entry 256) was red** in `A_look_that_hangs_is_not_reachable_after_its_time…`: 1930 of 1931 Core tests, App 965 of 965. It is a test of 0.20.0, and nothing in the phone store touches that code. Its first check was that a call comes back in under
