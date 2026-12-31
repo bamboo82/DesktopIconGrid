@@ -9,6 +9,26 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (255) — Plan 55 WP0a, 1: the QR encoder in Core. The version is 0.21.0
+
+**What:** `Core/Remote/QrCode.cs` and `ReedSolomon.cs`. `QrCode.Encode(text)` gives a square with `Size` and `IsDark(row, column)`, or none when the text is too long. Nothing uses it yet. The version is 0.21.0 and `CHANGELOG.md` has an empty section
+"in progress"; the 0.20.1 section is as it was, and `bbf9463` stays its candidate.
+
+**The numbers:** byte mode, UTF-8, level M, versions 1 to 10, so at most **213 bytes**; the smallest version that holds the text; a margin of 4 light modules, which the drawing adds.
+
+**How it is shown to be right:**
+- the standard's tables: format bits for all masks, version bits 7 to 10, the capacities, and the error correction of its example;
+- ten whole codes of another encoder, one for each version, all eight masks among them, the same module by module (`Remote.QrCodes.txt`);
+- a reader in the tests, written apart from the encoder, gets the text back at the least, a middle and the greatest length of every version, and each block's error correction holds.
+- *Not in the repository:* 320 codes (all versions, all masks, four lengths) against the same encoder, all the same.
+
+**Worth knowing:** the first encoder I compared with (segno 1.6.6) differed in every code whose last byte was not full. It adds a zero byte where the text already ends on a whole byte; the standard adds none there. The second one (qrcode 8.2) and the reader
+agree with ours. Its choice of mask differs from ours in 19 of 40 codes; every mask gives a right code, and ours is the least of the standard's penalty as I read it.
+
+**Only elsewhere:** nothing here needs Windows. The two phones' cameras, or the owner's one, are still the last word.
+
+---
+
 ## 2027-01-01 (254) — Plan 55 Q1 settled: how the page tells that it is fully trusted. No code
 
 **Taken as the text for WP0, when you say go:** the PC's own authority, installed on the phone with its fingerprint compared; every new connection confirmed at the PC by default; under the warning the page only offers the certificate and

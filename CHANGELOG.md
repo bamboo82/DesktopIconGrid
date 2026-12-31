@@ -3,6 +3,8 @@
 All notable changes to Desktop Icon Grid. The format follows [Keep a Changelog](https://keepachangelog.com/);
 version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] – in progress
+
 ## [0.20.1] – unreleased
 
 ### Added

@@ -20,4 +20,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- QR codes made by another encoder (QrCodeTests). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Remote.QrCodes.txt" LogicalName="Remote.QrCodes.txt" />
+  </ItemGroup>
+
 </Project>
