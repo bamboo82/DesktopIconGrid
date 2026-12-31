@@ -127,7 +127,9 @@ public sealed record InputPlan(IReadOnlyList<PlannedInput> Inputs, InputRefusal 
 /// <remarks>
 /// For the one who sends (WP0, review 82 I12): messages and <see cref="ReleaseWhenSilent"/> come from two threads, so lock around
 /// each call together with the sending of what it gave. Send one plan with one SendInput call; when that takes fewer than given, send
-/// the ups of what went down and is not held.
+/// the ups of what went down and is not held. A held Win or Alt that goes up with no key in between would open the start menu or a
+/// program's menu; the plans have a stroke of a key nobody has (<see cref="RemoteKeys.Unassigned"/>) before such an up (review 83),
+/// so the sender adds nothing, but must send that key by its number.
 /// </remarks>
 public sealed class InputPlanner
 {
@@ -160,6 +162,9 @@ public sealed class InputPlanner
     private readonly List<PlannedInput> _held = [];
 
     private readonly List<RemoteKey> _once = [];
+
+    /// <summary>"Win" or "Alt" when it is down and no other key went down since.</summary>
+    private string? _alone;
     private double _x;
     private double _y;
     private double _wheel;
@@ -176,7 +181,7 @@ public sealed class InputPlanner
         ArgumentNullException.ThrowIfNull(message);
         _heard = now;
         LetOnceLapse(now);
-        return message switch
+        var plan = message switch
         {
             InputMessage.Move move => PlanMove(move),
             InputMessage.Wheel wheel => PlanWheel(wheel),
@@ -188,6 +193,36 @@ public sealed class InputPlanner
             InputMessage.Holding => Nothing,
             _ => Refused(InputRefusal.NotValid),
         };
+        return plan.Inputs.Count == 0 ? plan : plan with { Inputs = WithoutMenus(plan.Inputs) };
+    }
+
+    /// <summary>The inputs with a stroke of <see cref="RemoteKeys.Unassigned"/> before each up of Win or Alt that had no key since its down. A press of just that key stays as it is: it asks for the menu.</summary>
+    private List<PlannedInput> WithoutMenus(IReadOnlyList<PlannedInput> inputs)
+    {
+        var all = new List<PlannedInput>();
+        foreach (var input in inputs)
+        {
+            if (input is PlannedInput.KeyIs { Down: true } down)
+            {
+                _alone = down.Key.Name is "Win" or "Alt" ? down.Key.Name : null;
+            }
+            else if (input is PlannedInput.KeyIs up && up.Key.Name == _alone)
+            {
+                _alone = null;
+                if (all.Count > 0 && all[^1] == up with { Down = true })
+                {
+                    all.Add(up);
+                    continue;
+                }
+
+                all.Add(new PlannedInput.KeyIs(RemoteKeys.Unassigned, true));
+                all.Add(new PlannedInput.KeyIs(RemoteKeys.Unassigned, false));
+            }
+
+            all.Add(input);
+        }
+
+        return all;
     }
 
     /// <summary>The ups for everything this phone holds, the last down first; afterwards it holds nothing.</summary>
@@ -196,7 +231,7 @@ public sealed class InputPlanner
         var ups = Enumerable.Reverse(_held).Select(Up).ToList();
         _held.Clear();
         _once.Clear();
-        return ups;
+        return WithoutMenus(ups);
     }
 
     /// <summary><see cref="ReleaseAll"/> when something is held and the phone has said nothing for <see cref="SilentMilliseconds"/>.</summary>
@@ -438,8 +473,7 @@ public sealed class InputPlanner
             }
 
             i += rune.Utf16SequenceLength;
-            var isJoiner = rune.Value == 0x200D && before is { } last && IsInEmoji(last) && i < text.Length && Rune.TryGetRuneAt(text, i, out var next) && IsInEmoji(next);
-            if (!isJoiner && rune.Value is not ('\n' or '\r' or '\t') && Rune.GetUnicodeCategory(rune) is (UnicodeCategory.Control or UnicodeCategory.Format))
+            if (!EmojiJoiner.Is(rune, before, text, i) && rune.Value is not ('\n' or '\r' or '\t') && Rune.GetUnicodeCategory(rune) is (UnicodeCategory.Control or UnicodeCategory.Format))
             {
                 return false;
             }
@@ -449,6 +483,4 @@ public sealed class InputPlanner
 
         return true;
     }
-
-    private static bool IsInEmoji(Rune rune) => rune.Value == 0xFE0F || Rune.GetUnicodeCategory(rune) is UnicodeCategory.OtherSymbol or UnicodeCategory.ModifierSymbol;
 }

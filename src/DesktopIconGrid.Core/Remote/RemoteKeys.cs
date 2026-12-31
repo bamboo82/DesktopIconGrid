@@ -17,6 +17,12 @@ public static class RemoteKeys
     /// <summary>What <see cref="PhoneMessage.BrowserKey"/> may press: all a phone with only 媒體與音量 has of the keyboard.</summary>
     public static readonly IReadOnlySet<string> OfMedia = new HashSet<string>(StringComparer.Ordinal) { "BrowserBack", "BrowserForward", "F11" };
 
+    /// <summary>
+    /// A key no keyboard has and no program knows, which <see cref="InputPlanner"/> strikes itself; it has no place, so it is sent by
+    /// its number. Not among <see cref="All"/>: no phone and no pad can name it.
+    /// </summary>
+    internal static readonly RemoteKey Unassigned = new("Unassigned", 0, 0xE8);
+
     private static readonly Dictionary<string, RemoteKey> ByName = Make().ToDictionary(key => key.Name, StringComparer.Ordinal);
 
     private static readonly Dictionary<char, RemoteKey> ByCharacter = ByName.Values.Where(key => key.IsPlaceByLayout && key.Name.Length == 1).ToDictionary(key => key.Name[0]);

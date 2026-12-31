@@ -9,6 +9,22 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (263) — Review 83: the four small points
+
+Entry 262's run, 390: green (2017 and 965).
+
+1. **An older `phones.json` put back: a known limit, no counter.** For FEATURES' security part when WP1 writes it: *Who can write the bar's data folder can put an older list of phones back. A phone removed since, or a tick taken away, is then there again from the next start. It needs that phone itself, with its key, and
+   the connection is still confirmed at the PC unless 連線時不用再問 was ticked for it. Nothing can be given that way that the owner had not once given.*
+2. **D5: program names of any script.** ASCII as before, and letters and digits of any script with the marks that belong to them; no other sign outside ASCII, so no full-width colon or space. The hash and the match for the window in front both use `PadRules.ProgramKey` (`ToUpperInvariant`, compared by ordinal). The test
+   compares 19 names with each other, the Kelvin sign and 記事本 among them: the hash is the same exactly when the window matches. K and the Kelvin sign are two programs. WP0's 切到程式 must use the same key.
+3. **P15: a name keeps the joiner between two parts of an emoji**, by the same function as the input plan's (`EmojiJoiner`).
+4. **Win and Alt: as data in the plan.** `InputPlanner` puts a stroke of 0xE8 (`RemoteKeys.Unassigned`) before every up of Win or Alt with no other key since its down: before text, at off, at a release of all, and after a click with a tapped Win or Alt. A click is no key; another modifier is one. A press of just Win or Alt
+   stays as it is, since that asks for the menu. The key has no place on a keyboard, so the sender must send it by its number; no phone and no pad can name it. That Windows then opens no menu is not tried: it needs SendInput.
+
+**Now I wait** for the owner's R lines and your word.
+
+---
+
 ## 2027-01-01 (262) — Review 82, the input plan: I1 to I12; and the kept page against another certificate
 
 - **I1, fixed.** No `ToString` of a message, an input or `RemoteKey` says which key, modifier or character it is. The test has one of every type and fails when a new type is not in it.

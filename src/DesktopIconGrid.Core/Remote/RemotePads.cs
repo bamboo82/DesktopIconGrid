@@ -215,7 +215,8 @@ public static class RemotePads
     public static RemotePad? For(IReadOnlyList<RemotePad> pads, string? program, string? title)
     {
         ArgumentNullException.ThrowIfNull(pads);
-        var following = pads.Where(pad => pad.Programs?.Contains(program ?? string.Empty, StringComparer.OrdinalIgnoreCase) == true && (pad.Title is null || PadRules.TitleHas(title, pad.Title))).ToList();
+        var key = PadRules.ProgramKey(program ?? string.Empty);
+        var following = pads.Where(pad => pad.Programs?.Any(name => PadRules.ProgramKey(name) == key) == true && (pad.Title is null || PadRules.TitleHas(title, pad.Title))).ToList();
         return following.FirstOrDefault(pad => pad.Title is not null) ?? following.FirstOrDefault();
     }
 

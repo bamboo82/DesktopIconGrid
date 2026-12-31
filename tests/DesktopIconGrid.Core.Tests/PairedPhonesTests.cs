@@ -67,6 +67,9 @@ public sealed class PairedPhonesTests : IDisposable
         Assert.Equal("?", PairedPhone.NameOf(" \u202E\n"));
         Assert.Equal("?", PairedPhone.NameOf(null));
         Assert.Equal("王的手機", PairedPhone.NameOf("王的\u200F手機"));
+        Assert.Equal("👨\u200D👩\u200D👧 ❤\uFE0F\u200D🔥", PairedPhone.NameOf("👨\u200D👩\u200D👧\u200D ❤\uFE0F\u200D🔥\u200D"));
+        Assert.Equal("ab🙂", PairedPhone.NameOf("a\u200Db\u200D🙂\u200D\u200B"));
+        Assert.Equal(string.Concat(Enumerable.Repeat("👩\u200D💻", 32)), PairedPhone.NameOf(string.Concat(Enumerable.Repeat("👩\u200D💻", 50)))); // whole ones, up to 160 units
         Assert.Equal("🙂📱", PairedPhone.NameOf("🙂\uD83D📱\uDE42"));
         Assert.Equal(string.Concat(Enumerable.Repeat("🙂", PairedPhone.MaxNameLength)), PairedPhone.NameOf(string.Concat(Enumerable.Repeat("🙂", 100))));
         Assert.True(PairedPhone.NameOf("a" + new string('\u0301', 5000)).Length <= 4 * PairedPhone.MaxNameLength);

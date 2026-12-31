@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -107,12 +108,17 @@ public static partial class PadRules
     private static bool IsWholeText(string text) => !text.EnumerateRunes().Any(rune => rune == Rune.ReplacementChar);
 
     /// <summary>
-    /// A program by its file name: "chrome.exe", no folder. ASCII only: other letters have look-alikes, and forms that are the same
-    /// in one comparison and not in another (review 82 D5).
+    /// A program by its file name: "chrome.exe", no folder. ASCII, and the letters and digits of any script with their marks. Two
+    /// names are one program by <see cref="ProgramKey"/> alone, in the hash and for the window in front (reviews 82 D5 and 83).
     /// </summary>
     public static bool IsProgram(string? name) =>
         name is { Length: > 4 and <= PadAction.MaxProgramLength } && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-        && name == name.Trim() && name.All(c => c is >= ' ' and <= '~') && ShowableText.Is(name) && name.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) < 0;
+        && name == name.Trim() && name.EnumerateRunes().All(IsInProgram) && ShowableText.Is(name) && name.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) < 0;
+
+    private static bool IsInProgram(Rune rune) => rune.Value is >= ' ' and <= '~' || Rune.IsLetterOrDigit(rune)
+        || Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+
+    internal static string ProgramKey(string name) => name.ToUpperInvariant();
 
     internal static bool ArePrograms(IReadOnlyList<string> names) => names.Count <= PadAction.MaxPrograms && names.All(IsProgram);
 
@@ -177,7 +183,7 @@ public static partial class PadRules
         {
             PadAction.Keys keys => "keys:" + string.Join('+', keys.Names),
             PadAction.Type type => "text:" + type.Value,
-            PadAction.SwitchTo to => $"switch:{string.Join('|', to.Programs).ToLowerInvariant()}|title:{to.Title}",
+            PadAction.SwitchTo to => $"switch:{string.Join('|', to.Programs.Select(ProgramKey))}|title:{to.Title}",
             PadAction.StartItem start => $"item:{start.Item:D}",
             PadAction.OpenWorkspace open => "workspace:" + open.Name.Trim(),
             PadAction.Media media => $"media:{media.Command}",

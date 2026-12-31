@@ -474,10 +474,36 @@ public sealed class RemotePadsTests : IDisposable
 
     [Theory]
     [InlineData("K.exe", true)] // the letter K
-    [InlineData("\u212A.exe", false)] // the Kelvin sign: the same without case, another letter in lower case
-    [InlineData("記事本.exe", false)]
+    [InlineData("\u212A.exe", true)] // the Kelvin sign: another letter, see below
+    [InlineData("記事本.exe", true)]
+    [InlineData("記事本 2.exe", true)]
+    [InlineData("𠮷.exe", true)] // a letter of two units
+    [InlineData("é.exe", true)]
+    [InlineData("e\u0301.exe", true)]
+    [InlineData("記\u200B事.exe", false)]
+    [InlineData("a\u202Eexe.exe", false)]
+    [InlineData("a\u3000b.exe", false)]
+    [InlineData("a\uFF1Ab.exe", false)] // looks like a colon
+    [InlineData("記/事.exe", false)]
     [InlineData("a\uD800.exe", false)]
-    public void Programs_are_named_in_ascii(string name, bool isOne) => Assert.Equal(isOne, PadRules.CanRun(new PadAction.SwitchTo([name])));
+    public void Programs_are_named_in_letters_of_any_script(string name, bool isOne) => Assert.Equal(isOne, PadRules.CanRun(new PadAction.SwitchTo([name])));
+
+    [Fact]
+    public void Two_names_are_one_program_in_the_hash_exactly_when_they_match_the_same_window()
+    {
+        string[] names = ["K.exe", "k.EXE", "\u212A.exe", "記事本.exe", "記事本.EXE", "é.exe", "É.exe", "e\u0301.exe", "i.exe", "I.exe", "\u0130.exe", "\u0131.exe", "ß.exe", "\u1E9E.exe", "ſ.exe", "s.exe", "ς.exe", "σ.exe", "Σ.exe"];
+        foreach (var one in names)
+        {
+            foreach (var other in names)
+            {
+                var isSame = PadRules.HashOf(new PadAction.SwitchTo([one])) == PadRules.HashOf(new PadAction.SwitchTo([other]));
+                Assert.Equal(isSame, RemotePads.For([Pad() with { Programs = [one] }], other, null) is not null);
+            }
+        }
+
+        Assert.NotNull(RemotePads.For([Pad() with { Programs = ["記事本.exe"] }], "記事本.EXE", null));
+        Assert.Null(RemotePads.For([Pad() with { Programs = ["K.exe"] }], "\u212A.exe", null));
+    }
 
     [Fact]
     public void Half_characters_are_in_no_title_or_workspace_and_a_cut_label_reads_the_same()

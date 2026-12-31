@@ -190,7 +190,7 @@ public sealed class InputPlanTests
         Assert.Equal("R+ R-", Plan(new InputMessage.Text("r")));
         Assert.Equal("Win- 'r+ 'r- 'm+ 'm- Win+", Plan(new InputMessage.Text("rm")));
         Assert.True(_planner.IsHolding);
-        Assert.Equal("Win-", Words(_planner.ReleaseAll()));
+        Assert.Equal("Unassigned+ Unassigned- Win-", Words(_planner.ReleaseAll()));
 
         Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Once));
         Assert.Equal("'中+ '中-", Plan(new InputMessage.Text("中")));
@@ -230,7 +230,7 @@ public sealed class InputPlanTests
     public void A_modifier_goes_from_held_to_once_and_a_refusal_takes_nothing()
     {
         Plan(new InputMessage.Modifier("Alt", ModifierKind.Held));
-        Assert.Equal("Alt-", Plan(new InputMessage.Modifier("Alt", ModifierKind.Once)));
+        Assert.Equal("Unassigned+ Unassigned- Alt-", Plan(new InputMessage.Modifier("Alt", ModifierKind.Once)));
         Assert.False(_planner.IsHolding);
         Assert.Equal("Alt+ F4+ F4- Alt-", Plan(Press("F4")));
 
@@ -288,6 +288,37 @@ public sealed class InputPlanTests
         {
             Assert.Empty(kind.GetNestedTypes().Except(all.Select(one => one.GetType())));
         }
+    }
+
+    [Fact]
+    public void Win_and_alt_let_go_with_no_key_between_open_no_menu()
+    {
+        const string None = "Unassigned+ Unassigned- ";
+        foreach (var name in new[] { "Win", "Alt" })
+        {
+            Plan(new InputMessage.Modifier(name, ModifierKind.Held));
+            Assert.Equal($"{None}{name}- 'a+ 'a- 'b+ 'b- {name}+", Plan(new InputMessage.Text("ab")));
+            Assert.Equal("Left+ Left-", Plan(new InputMessage.Button(RemoteButton.Left, PressKind.Press))); // a click is no key
+            Assert.Equal($"{None}{name}-", Plan(new InputMessage.Modifier(name, ModifierKind.Off)));
+
+            Plan(new InputMessage.Modifier(name, ModifierKind.Held));
+            Plan(Press("Tab"));
+            Assert.Equal($"{name}-", Plan(new InputMessage.Modifier(name, ModifierKind.Off)));
+
+            Plan(new InputMessage.Modifier(name, ModifierKind.Held));
+            Assert.Equal($"{None}{name}-", Words(_planner.ReleaseWhenSilent(_now + InputPlanner.SilentMilliseconds)));
+
+            Plan(new InputMessage.Modifier(name, ModifierKind.Once));
+            Assert.Equal($"{name}+ Left+ Left- {None}{name}-", Plan(new InputMessage.Button(RemoteButton.Left, PressKind.Press)));
+
+            Assert.Equal($"{name}+ {name}-", Plan(Press(name))); // this one asks for the menu
+        }
+
+        Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Held));
+        Assert.Equal("Ctrl-", Plan(new InputMessage.Modifier("Ctrl", ModifierKind.Off)));
+        Assert.Null(RemoteKeys.Find("Unassigned"));
+        Assert.Equal("NotValid", Plan(Press("Unassigned")));
+        Assert.DoesNotContain(RemoteKeys.All, key => key.VirtualKey == RemoteKeys.Unassigned.VirtualKey);
     }
 
     // ---- rule 12 ----

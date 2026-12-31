@@ -69,13 +69,19 @@ public sealed record PairedPhone(string Id, string Name, PhoneKey Key, DateTimeO
     public static string NameOf(string? name)
     {
         var kept = new StringBuilder();
-        foreach (var rune in (name ?? string.Empty).EnumerateRunes())
+        var given = name ?? string.Empty;
+        var at = 0;
+        Rune? before = null;
+        foreach (var rune in given.EnumerateRunes())
         {
-            if (rune != Rune.ReplacementChar && Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator
+            at += rune.Utf16SequenceLength;
+            if (EmojiJoiner.Is(rune, before, given, at) || rune != Rune.ReplacementChar && Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator
                 or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Surrogate or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned))
             {
                 kept.Append(rune.ToString());
             }
+
+            before = rune;
         }
 
         var text = kept.ToString().Trim();
