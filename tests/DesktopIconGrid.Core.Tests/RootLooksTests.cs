@@ -118,9 +118,13 @@ public class RootLooksTests
             () => T0,
             TimeSpan.FromMilliseconds(200));
 
+        // Nothing blocks the caller: with a minute for the look, the call is back while its wait is still open.
+        var patient = new RootLooks(_ => release.Wait(TimeSpan.FromSeconds(30)), _ => true, () => T0, TimeSpan.FromMinutes(1));
+        Assert.False(patient.LookAsync([(root, path)]).IsCompleted, "the caller waited for the look");
+        Assert.True(patient.IsLooking(root));
+
         var watch = Stopwatch.StartNew();
         var first = looks.LookAsync([(root, path)]);
-        Assert.True(watch.ElapsedMilliseconds < 150, "the caller waited for the look"); // nothing blocks the caller
         await first.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.InRange(watch.Elapsed, TimeSpan.FromMilliseconds(150), TimeSpan.FromSeconds(5)); // its time, not the hang's
 
@@ -129,9 +133,7 @@ public class RootLooksTests
         Assert.Equal(1, looks.Started);
 
         // A click while it hangs: no second look, and nothing to wait for.
-        watch.Restart();
-        await looks.LookAsync([(root, path)], force: true).WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.True(watch.ElapsedMilliseconds < 150, "a hanging look was waited for again");
+        Assert.True(looks.LookAsync([(root, path)], force: true).IsCompletedSuccessfully, "a hanging look was waited for again");
         Assert.Equal(1, looks.Started);
         Assert.Equal(MissingState.NoReach(root), looks.StateOf(root, path));
 

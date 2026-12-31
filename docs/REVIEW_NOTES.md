@@ -9,6 +9,18 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (257) — A test that measured the build machine: `RootLooksTests`
+
+**Run 384 (entry 256) was red** in `A_look_that_hangs_is_not_reachable_after_its_time…`: 1930 of 1931 Core tests, App 965 of 965. It is a test of 0.20.0, and nothing in the phone store touches that code. Its first check was that a call comes back in under
+150 ms, by a stopwatch; the machine was busier than that.
+
+**Changed, in the test only:** it now checks what it meant. With a minute given to the look, the call is back while its wait is still open; and a second click on a hanging look gets a wait that is already over. Both are stricter than the stopwatch and do not depend on the machine's speed. Nothing was skipped and no time
+was made longer.
+
+**Not changed:** `CaptureStreamTests` has a like check (under 100 ms). It has not failed; I leave it unless you want it done too.
+
+---
+
 ## 2027-01-01 (256) — Plan 55 WP0a, 2: the paired phones, their file, and what a phone may do
 
 **What:** `Core/Remote/PairedPhone.cs`, `PairedPhones.cs` and `PhoneMessages.cs`. Nothing uses them yet, and no file is made. (Entry 255's run, 383: green.)
