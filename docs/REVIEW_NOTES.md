@@ -9,6 +9,53 @@ The owner relays replies.
 
 ---
 
+## 2027-01-01 (264) — Design 55, section 5, as received from the review session (no code)
+
+Entry 263's run, 391: green (2028 and 965); accepted by the review session. This section belongs to design 55 in entry 252 and replaces the parts of it that it names. It is for WP1 and WP5.
+
+### 5. Changes of 2027-01-01 (after reviews 82 and 83); these replace the parts named
+
+#### 5.1 配對新手機 is two steps (replaces §2 item 2, left column)
+
+The card keeps its place and width (430). Under the heading a stepper: circle 1 安裝憑證, a line, circle 2 配對. The current step's circle is filled with the accent and its word is semibold; a done step's circle is green; the other is outlined and muted.
+
+**Step 1 安裝憑證**
+- QR at the left (about 125 px; it holds the address only, no secret). Beside it: 用手機的相機掃描，照頁面的說明安裝這台電腦的憑證。安裝時比對指紋： then the SHA-256 fingerprint in the monospace font, 12 px, four lines of eight pairs with colons.
+- Under both, muted: 這個 QR 碼只有網址，沒有密碼。瀏覽器這時出現警告是正常的；裝好憑證後請把 Chrome 關掉再開。
+- Buttons: 已安裝，指紋相同 (accent; goes to step 2) and a link 這支手機已經裝過 (goes to step 2 too).
+- No pairing number exists while step 1 shows: it is made when step 2 opens.
+
+**Step 2 配對**
+- QR at the left (about 145 px; the address with the number after #). Beside it: 再掃描一次，或在手機的 Chrome 輸入： · the address in monospace · 配對碼 and the six digits (monospace 26 px, in two groups of three) · muted: 1 分 42 秒後失效，只能用一次。(counts down)
+- A red note across the card (background #FDE7E9, text #8E1B16, semibold): 如果瀏覽器出現警告，請不要繼續，回到步驟 1。
+- Buttons: 上一步 · 換一組.
+- After a pairing, or when the number lapses three times, the card goes back to step 1.
+
+#### 5.2 連線時不用再問 says what it gives up (adds to §2 item 3)
+
+- Ticking it asks first, in a house dialog, default button 取消: title 連線時不用再問？ · text 這支手機以後連線時，電腦不會再顯示確認號碼。拿到這支手機的人，或在網路上冒充這台電腦的人，不必經過您按允許就能連線。 · buttons 不用再問 · 取消.
+- While it is ticked, a line under that phone's ticks in the warning colour (#8A5300 on white), 12 px: 不用再問：拿到這支手機的人，或在網路上冒充這台電腦的人，不必經過您按允許就能連線。
+- Beside the tick 傳送檔案與文字, as a tooltip and in the hint line under the list: 剪貼簿裡可能有密碼。
+
+#### 5.3 The window's last paragraph (replaces §2's closing hint, second sentence)
+
+連線以這台電腦自己的憑證加密。裝好憑證以後，手機的瀏覽器不應該再出現警告；出現了就不要繼續，也不要在電腦上按允許。請只在信任的網路上開啟。
+
+#### 5.4 The pad editor: one strip under the grid (adds to §3)
+
+- Top row: 名稱 · 格數 · 底下一列 (a text box for the strip's name; empty = no name shown).
+- In the phone preview, under the grid: the strip's name (11 px, muted), then one row of small buttons, 34 high, six to a row in the preview, the last cell a dashed + while there are fewer than 10. A strip button is selected, edited, dragged and removed like a grid button; dragging between grid and strip is allowed.
+- Hint under the preview: 拖曳按鈕可以換位置；點空格加入按鈕。底下可以有一列小按鈕（最多 10 個）。
+- 格數: columns 1–6, rows 1–8.
+- The approval hint at the right now reads: 有按鍵、文字或「切到程式」的按鈕，只有在這台電腦做的才會動作；從同步來的要先在這台電腦核准。不要把密碼放進按鈕。
+- A paused button shows in the preview with a small amber pause mark at its top right corner, and the right side shows 這個按鈕是從別台電腦來的，還沒有在這台電腦核准。 with the button 檢視並核准… (the approval window, which lists every step).
+
+**One thing I see in it, for when WP5 comes (end of the section as received):** 格數 has rows 1–8, but a pad keeps only its columns; its rows are where its last button is, up to 8. Either the pad gets a `rows` member with WP5, or 格數 is columns only. Yours to decide; nothing is changed now.
+
+**I wait** for the owner's R lines and your word.
+
+---
+
 ## 2027-01-01 (263) — Review 83: the four small points
 
 Entry 262's run, 390: green (2017 and 965).
@@ -293,6 +340,8 @@ its own address as host; 4 KB a message, 250 a second; files by name from inside
 the same checks with `--check`, and prints the integrity level, the input desktop and the media session's count there. **Not tested:** everything R1 to R6 ask.
 
 ### Design 55
+
+**Section 5, which replaces parts of §2 and §3, is in entry 264.**
 
 Kept below as received; nothing of it is built. What I see on reading, for WP1:
 - **Three parts wait for R1:** 空中滑鼠 needs the gyroscope, 取得電腦的剪貼簿 the clipboard, and a phone that stays awake the wake lock.
