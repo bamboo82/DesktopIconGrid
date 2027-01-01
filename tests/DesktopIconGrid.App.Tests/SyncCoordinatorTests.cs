@@ -26,8 +26,16 @@ public class SyncCoordinatorTests
 
         public Task<DriveUser> GetUserAsync(CancellationToken cancellationToken) => Task.FromResult(new DriveUser("me@example.com", "Me"));
 
+        /// <summary>When set, listing the copies fails with it.</summary>
+        public Exception? Failure { get; set; }
+
         public Task<IReadOnlyList<DriveFile>> ListFilesAsync(CancellationToken cancellationToken)
         {
+            if (Failure is { } failure)
+            {
+                return Task.FromException<IReadOnlyList<DriveFile>>(failure);
+            }
+
             IReadOnlyList<DriveFile> files = Files
                 .Select(f => new DriveFile(f.Key, f.Value.Properties["name"], null, f.Value.Content.Length, f.Value.Properties))
                 .ToList();
@@ -140,13 +148,20 @@ public class SyncCoordinatorTests
         // The start check has its own word; the line stays the held one and nothing is said again (review 85 L8).
         coordinator.Service.Settings.CheckAtStartup = true;
         await coordinator.RunStartupCheckAsync();
-        Assert.Equal(Strings.Sync_HeldAfterFailedLoad, coordinator.Status);
+        Assert.Equal(Strings.Sync_HeldHere, coordinator.Status);
+
+        // A load that failed is the very way out the line names: it says so too (review 86 S12).
+        drive.Failure = new IOException("no answer");
+        await coordinator.RunStartupCheckAsync();
+        Assert.Contains("no answer", coordinator.Status, StringComparison.Ordinal);
+        Assert.EndsWith(Strings.Sync_HeldHere, coordinator.Status, StringComparison.Ordinal);
+        drive.Failure = null;
         host.Change();
         Assert.Single(notices, notice => notice.Message == Strings.Sync_HeldAfterFailedLoad);
 
         unconfirmed = false;
         coordinator.BarConfirmed();
-        Assert.NotEqual(Strings.Sync_HeldAfterFailedLoad, coordinator.Status);
+        Assert.DoesNotContain(Strings.Sync_HeldHere, coordinator.Status, StringComparison.Ordinal);
         drive.Log.Clear();
         await coordinator.UploadNowAsync();
         Assert.Single(drive.Log);

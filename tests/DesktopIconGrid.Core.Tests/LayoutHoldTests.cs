@@ -21,6 +21,8 @@ public sealed class LayoutHoldTests : IDisposable
 
     private static string NameOf(LoadResult load) => Assert.Single(load.Layout.Items).Name;
 
+    private static string LayoutText(string name) => $$"""{ "items": [ { "$type": "shortcut", "name": "{{name}}", "location": "x" } ] }""";
+
     private void TwoSaves()
     {
         Storage().Save(Bar("older"));
@@ -73,10 +75,18 @@ public sealed class LayoutHoldTests : IDisposable
         Assert.True(load is { RecoveredFromBackup: true, IsUnconfirmed: true });
         Assert.NotNull(load.UnreadableKeptAt);
         Assert.Equal("older", NameOf(load));
-        Storage().Confirm();
+        Storage().Confirm(); // and the program ended before the bar was saved: the answer counts once it is in layout.json
+        Assert.True(Storage().Load() is { RecoveredFromBackup: true, IsUnconfirmed: true, UnreadableKeptAt: not null });
+        var storage = Storage();
+        storage.Load();
+        storage.Confirm();
+        storage.Save(Bar("older"));
+        Assert.True(Storage().Load() is { IsUnconfirmed: false, Shown: LayoutFileKind.Main });
 
-        var gone = Storage().Load(); // moved aside, and nothing was saved since
-        Assert.True(gone is { RecoveredFromBackup: true, IsUnconfirmed: true, UnreadableKeptAt: null });
+        File.Delete(File_);
+        File.Copy(load.UnreadableKeptAt!, File_ + ".bak", overwrite: true);
+        File.WriteAllText(File_ + ".bak", LayoutText("gone"));
+        Assert.True(Storage().Load() is { RecoveredFromBackup: true, IsUnconfirmed: true, UnreadableKeptAt: null } gone && NameOf(gone) == "gone");
     }
 
     [Fact]
@@ -135,27 +145,29 @@ public sealed class LayoutHoldTests : IDisposable
         var backup = File.ReadAllText(File_ + ".bak");
         using (new FileStream(File_, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            Assert.True(Storage().Load() is { IsBusy: true } busy && busy.UnreadableKeptAt == File_);
+            Assert.True(Storage().Load() is { IsBusy: true, Shown: LayoutFileKind.Backup } busy && busy.BusyFile == File_);
             var storage = Storage();
             var load = storage.LoadAnyway();
             Assert.True(load is { IsBusy: false, IsUnconfirmed: true, RecoveredFromBackup: true });
-            Assert.Equal(("older", storage.MeanwhilePath, File_), (NameOf(load), load.SavedBeside, load.UnreadableKeptAt));
+            Assert.Equal(("older", storage.MeanwhilePath, File_), (NameOf(load), load.SavedBeside, load.LeftAsTheyAre));
             storage.Save(Bar("meanwhile 1"));
             storage.Save(Bar("meanwhile 2"));
 
             // A restart while it is still held goes on with that bar.
             var next = Storage().LoadAnyway();
-            Assert.True(next is { IsFromMeanwhile: true, IsUnconfirmed: true });
+            Assert.True(next is { Shown: LayoutFileKind.Meanwhile, IsUnconfirmed: true });
             Assert.Equal("meanwhile 2", NameOf(next));
         }
 
         Assert.Equal(backup, File.ReadAllText(File_ + ".bak"));
         var back = Storage().Load();
-        Assert.True(back is { IsUnconfirmed: false, IsMeanwhileInHistory: true, SavedBeside: null });
+        Assert.True(back is { IsUnconfirmed: true, Shown: LayoutFileKind.Main, SavedBeside: null }); // the user has two bars now, and says which
+        Assert.Equal([LayoutFileKind.Backup, LayoutFileKind.Meanwhile], back.AlsoKept);
         Assert.Equal("newer", NameOf(back));
-        Assert.Contains(Storage().History.List(), entry => Assert.Single(LayoutHistory.Read(entry.FilePath)!.Items).Name == "meanwhile 2");
+        Assert.Contains(Storage().History.List(), entry => entry.Kind == LayoutFileKind.Meanwhile && Assert.Single(LayoutHistory.Read(entry.FilePath)!.Items).Name == "meanwhile 2");
+        Storage().Confirm();
         Assert.False(File.Exists(Storage().MeanwhilePath));
-        Assert.False(Storage().Load().IsMeanwhileInHistory); // told once
+        Assert.False(Storage().Load().IsUnconfirmed);
     }
 
     [Theory]
@@ -174,8 +186,8 @@ public sealed class LayoutHoldTests : IDisposable
             {
                 storage.Confirm();
                 storage.Save(Bar("mine too")); // still held, still saved
-                var next = Storage().Load(); // and no question
-                Assert.True(next is { IsUnconfirmed: false, IsBusy: false } && next.SavedBeside == storage.ChosenPath);
+                var next = Storage().LoadAnyway(); // ended before the file was free: the chosen one, asked about again
+                Assert.True(next is { IsUnconfirmed: true, Shown: LayoutFileKind.Chosen } && next.SavedBeside == storage.ChosenPath);
                 Assert.Equal("mine too", NameOf(next));
             }
         }
@@ -281,7 +293,7 @@ public sealed class LayoutHoldTests : IDisposable
         }
 
         var next = Storage().Load(); // now it can be moved: the bar used since takes its place, still held
-        Assert.True(next is { IsFromMeanwhile: true, IsUnconfirmed: true, SavedBeside: null });
+        Assert.True(next is { Shown: LayoutFileKind.Meanwhile, IsUnconfirmed: true, SavedBeside: null });
         Assert.Equal("meanwhile", NameOf(next));
         Assert.Equal("{ no json", File.ReadAllText(next.UnreadableKeptAt!));
     }
@@ -290,12 +302,72 @@ public sealed class LayoutHoldTests : IDisposable
     public void A_bar_brought_from_elsewhere_is_the_users_choice()
     {
         TwoSaves();
+        var there = Portable();
+        File.WriteAllText(there.FilePath, "{ no json");
+        File.WriteAllText(there.BackupPath, LayoutText("other"));
+        Assert.True(there.Load().IsUnconfirmed);
+        Assert.Null(DataImport.Run(_folder, there.Directory, "E:", DateTimeOffset.UnixEpoch).Problem);
+        Assert.True(there.Load() is { IsUnconfirmed: false } load && NameOf(load) == "newer");
+        Assert.False(File.Exists(there.BackupPath)); // another bar's, kept aside
+    }
+
+    private LayoutStorage Portable()
+    {
         var target = Path.Combine(_folder, "portable");
         Directory.CreateDirectory(target);
-        var there = new LayoutStorage(Path.Combine(target, "layout.json"));
-        File.WriteAllText(there.FilePath, "{ no json");
-        Assert.True(there.Load().IsUnconfirmed);
-        Assert.Null(DataImport.Run(_folder, target, "E:", DateTimeOffset.UnixEpoch).Problem);
-        Assert.False(there.Load().IsUnconfirmed);
+        return new LayoutStorage(Path.Combine(target, "layout.json"));
+    }
+
+    /// <summary>Review 86 S3: a copy of the data is no answer to the question; the bar that runs is copied, wherever it is saved.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_held_bar_stays_held_in_a_copy_of_its_data(bool isRunning)
+    {
+        TwoSaves();
+        File.WriteAllText(File_, "{ no json");
+        var storage = Storage();
+        var kept = storage.Load().UnreadableKeptAt;
+        if (isRunning)
+        {
+            storage.Save(Bar("mine"));
+        }
+
+        var there = Portable();
+        Assert.Null(DataImport.Run(_folder, there.Directory, null, DateTimeOffset.UnixEpoch, running: isRunning ? storage : null).Problem);
+        var load = there.Load();
+        Assert.True(load is { IsUnconfirmed: true, Shown: LayoutFileKind.Main });
+        Assert.Equal(isRunning ? "mine" : "older", NameOf(load));
+        Assert.Equal(kept, load.UnreadableKeptAt);
+        Assert.Contains(there.History.List(), entry => Assert.Single(LayoutHistory.Read(entry.FilePath)!.Items).Name == "older");
+
+        storage.Confirm();
+        Assert.Equal(isRunning, !storage.IsUnconfirmed && File.Exists(File_));
+    }
+
+    [Fact]
+    public void The_bar_saved_beside_is_the_one_copied()
+    {
+        TwoSaves();
+        var storage = Storage();
+        using (new FileStream(File_, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            storage.LoadAnyway();
+            storage.Save(Bar("mine"));
+        }
+
+        var there = Portable();
+        Assert.Null(DataImport.Run(_folder, there.Directory, null, DateTimeOffset.UnixEpoch, running: storage).Problem);
+        Assert.True(there.Load() is { IsUnconfirmed: true } load && NameOf(load) == "mine");
+    }
+
+    [Fact]
+    public void A_folder_whose_layout_was_put_aside_still_has_a_bar()
+    {
+        TwoSaves();
+        Assert.True(DataImport.HasBar(_folder));
+        File.Delete(File_);
+        Assert.True(DataImport.HasBar(_folder));
+        Assert.False(DataImport.HasBar(Portable().Directory));
     }
 }

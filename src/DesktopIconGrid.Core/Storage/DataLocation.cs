@@ -44,7 +44,7 @@ public static partial class DataLocation
         CanWriteTo,
         ReadMarker,
         MakeFolder,
-        hasBar: folder => File.Exists(Path.Combine(folder, LayoutStorage.FileName))));
+        hasBar: LayoutStorage.IsIn));
 
     /// <summary>The folder for <c>layout.json</c>, <c>sync.json</c>, logs and caches.</summary>
     public static string Directory => Here.Value.Directory;

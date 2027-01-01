@@ -1279,29 +1279,6 @@
 
 詳細資訊請見 {1}。</value>
   </data>
-  <data name="App_LayoutUnreadableTitle" xml:space="preserve">
-    <value>無法讀取版面配置檔</value>
-  </data>
-  <data name="App_LayoutUnreadable" xml:space="preserve">
-    <value>儲存的版面配置無法讀取，工具列以空白啟動。
-
-{0}
-
-舊檔案保留於：
-{1}</value>
-  </data>
-  <data name="App_LayoutRestoredTitle" xml:space="preserve">
-    <value>已從備份還原版面配置</value>
-  </data>
-  <data name="App_LayoutRestored" xml:space="preserve">
-    <value>版面配置檔遺失或無法讀取，因此改載入上一次的儲存 (layout.json.bak)。{0}</value>
-  </data>
-  <data name="App_UnreadableKeptAt" xml:space="preserve">
-    <value>
-
-無法讀取的檔案保留於：
-{0}</value>
-  </data>
   <data name="App_LayoutNewerTitle" xml:space="preserve">
     <value>來自較新版本的版面配置</value>
   </data>
@@ -3745,15 +3722,6 @@ SHA-256：{3}
   <data name="App_LayoutStillHeldTitle" xml:space="preserve">
     <value>這是正確的工具列嗎？</value>
   </data>
-  <data name="App_LayoutStillHeld" xml:space="preserve">
-    <value>版面配置檔在先前啟動時無法讀取，而您還沒有確認這就是正確的工具列。{0}</value>
-  </data>
-  <data name="App_LayoutBusy" xml:space="preserve">
-    <value>另一個程式正開啟著版面配置檔，因此現在無法讀取：
-{0}
-
-請稍候再試一次，或不使用這個檔案直接啟動：以上一次的備份啟動，沒有備份時則是空白的工具列。這個檔案會保持原狀，在它能夠讀取之前，您的變更會儲存在它旁邊的另一個檔案。</value>
-  </data>
   <data name="App_LayoutBusyAgain" xml:space="preserve">
     <value>再試一次</value>
   </data>
@@ -3766,18 +3734,6 @@ SHA-256：{3}
   <data name="App_LayoutReading" xml:space="preserve">
     <value>正在讀取版面配置檔…</value>
   </data>
-  <data name="App_LayoutSavedBeside" xml:space="preserve">
-    <value>
-
-上面列出的檔案無法移動，因此保持原狀。在它能夠讀取或您選用這個工具列之前，您的變更會儲存在：
-{0}</value>
-  </data>
-  <data name="App_LayoutBackTitle" xml:space="preserve">
-    <value>您的工具列回來了</value>
-  </data>
-  <data name="App_LayoutBack" xml:space="preserve">
-    <value>版面配置檔又可以讀取了，所以工具列就是檔案裡的那一個。這段期間使用的工具列，可以用工具列選單的「還原較早的版面…」找到。</value>
-  </data>
   <data name="App_LayoutHeldQuestion" xml:space="preserve">
     <value>在您確認之前，這個工具列不會上傳到您的設定備份。要找回先前的工具列，請選「否」，再用工具列選單的「還原較早的版面…」，或在「跨電腦同步」載入您的設定備份。
 
@@ -3789,5 +3745,70 @@ SHA-256：{3}
   <data name="Item_UnreadableToolTip" xml:space="preserve">
     <value>{0}
 無法從版面配置檔讀取；在檔案裡原樣保留。</value>
+  </data>
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>另一個程式正開啟著這個檔案，因此現在無法讀取：
+{0}
+
+請稍候再試一次，或不使用它直接啟動，工具列會是{1}。這個檔案會保持原狀，而在您確認那就是正確的工具列之前，它不會上傳。</value>
+  </data>
+  <data name="App_LayoutOutOfReach" xml:space="preserve">
+    <value>現在無法連上這個檔案所在的資料夾：
+{0}
+{2}
+
+請接上磁碟機或等待網路恢復後再試一次，或不使用它直接啟動，工具列會是{1}。要等資料夾恢復之後，您的變更才能儲存，而且會存在這個檔案旁邊的另一個檔案。</value>
+  </data>
+  <data name="App_LayoutHeldUnreadable" xml:space="preserve">
+    <value>有版面配置檔無法讀取：
+{0}</value>
+  </data>
+  <data name="App_LayoutHeldMissing" xml:space="preserve">
+    <value>版面配置檔不在原來的位置。</value>
+  </data>
+  <data name="App_LayoutHeldEarlier" xml:space="preserve">
+    <value>先前啟動時有版面配置檔無法讀取，而您還沒有確認哪一個才是正確的工具列。</value>
+  </data>
+  <data name="App_LayoutHeldShown" xml:space="preserve">
+    <value>現在的工具列是{0}。</value>
+  </data>
+  <data name="App_LayoutKindMain" xml:space="preserve">
+    <value>版面配置檔裡的那一個</value>
+  </data>
+  <data name="App_LayoutKindBackup" xml:space="preserve">
+    <value>上一次的備份</value>
+  </data>
+  <data name="App_LayoutKindMeanwhile" xml:space="preserve">
+    <value>版面配置檔無法使用期間的那一個</value>
+  </data>
+  <data name="App_LayoutKindChosen" xml:space="preserve">
+    <value>您先前啟動時選用的那一個</value>
+  </data>
+  <data name="App_LayoutKindEmpty" xml:space="preserve">
+    <value>新的空白工具列</value>
+  </data>
+  <data name="App_LayoutHeldOthers" xml:space="preserve">
+    <value>另外還找到下列工具列，現在可以用工具列選單的「還原較早的版面…」取回：
+{0}</value>
+  </data>
+  <data name="App_LayoutPutAside" xml:space="preserve">
+    <value>原封不動移到一旁的檔案：
+{0}</value>
+  </data>
+  <data name="App_LayoutLeft" xml:space="preserve">
+    <value>無法複製也無法移動，因此留在原處：
+{0}</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>因此您的變更會儲存在：
+{0}
+如果選「是」，版面配置檔會改用別的名稱移到一旁，由這個工具列取代它的位置。如果在程式結束之前都無法這樣做，下次啟動時會再問您一次。</value>
+  </data>
+  <data name="History_EntryAtStart" xml:space="preserve">
+    <value>{0}
+啟動時找到：{1}</value>
+  </data>
+  <data name="Sync_HeldHere" xml:space="preserve">
+    <value>未上傳：有版面配置檔無法讀取，而您還沒有確認這就是正確的工具列。請載入您的設定備份，或將這個工具列儲存為您的設定備份。</value>
   </data>
 </root>

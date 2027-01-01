@@ -1279,29 +1279,6 @@
 
 详细信息请见 {1}。</value>
   </data>
-  <data name="App_LayoutUnreadableTitle" xml:space="preserve">
-    <value>无法读取布局文件</value>
-  </data>
-  <data name="App_LayoutUnreadable" xml:space="preserve">
-    <value>保存的布局无法读取，工具栏以空白启动。
-
-{0}
-
-旧文件保留于：
-{1}</value>
-  </data>
-  <data name="App_LayoutRestoredTitle" xml:space="preserve">
-    <value>已从备份还原布局</value>
-  </data>
-  <data name="App_LayoutRestored" xml:space="preserve">
-    <value>布局文件丢失或无法读取，因此改为加载上一次的保存 (layout.json.bak)。{0}</value>
-  </data>
-  <data name="App_UnreadableKeptAt" xml:space="preserve">
-    <value>
-
-无法读取的文件保留于：
-{0}</value>
-  </data>
   <data name="App_LayoutNewerTitle" xml:space="preserve">
     <value>来自较新版本的布局</value>
   </data>
@@ -3745,15 +3722,6 @@ SHA-256：{3}
   <data name="App_LayoutStillHeldTitle" xml:space="preserve">
     <value>这是正确的工具栏吗？</value>
   </data>
-  <data name="App_LayoutStillHeld" xml:space="preserve">
-    <value>布局文件在先前启动时无法读取，而您还没有确认这就是正确的工具栏。{0}</value>
-  </data>
-  <data name="App_LayoutBusy" xml:space="preserve">
-    <value>另一个程序正打开着布局文件，因此现在无法读取：
-{0}
-
-请稍候再试一次，或不使用这个文件直接启动：以上一次的备份启动，没有备份时则是空白的工具栏。这个文件会保持原状，在它能够读取之前，您的更改会保存在它旁边的另一个文件。</value>
-  </data>
   <data name="App_LayoutBusyAgain" xml:space="preserve">
     <value>再试一次</value>
   </data>
@@ -3766,18 +3734,6 @@ SHA-256：{3}
   <data name="App_LayoutReading" xml:space="preserve">
     <value>正在读取布局文件…</value>
   </data>
-  <data name="App_LayoutSavedBeside" xml:space="preserve">
-    <value>
-
-上面列出的文件无法移动，因此保持原状。在它能够读取或您选用这个工具栏之前，您的更改会保存在：
-{0}</value>
-  </data>
-  <data name="App_LayoutBackTitle" xml:space="preserve">
-    <value>您的工具栏回来了</value>
-  </data>
-  <data name="App_LayoutBack" xml:space="preserve">
-    <value>布局文件又可以读取了，所以工具栏就是文件里的那一个。这段期间使用的工具栏，可以用工具栏菜单的“还原较早的布局…”找到。</value>
-  </data>
   <data name="App_LayoutHeldQuestion" xml:space="preserve">
     <value>在您确认之前，这个工具栏不会上传到您的设置备份。要找回先前的工具栏，请选“否”，再用工具栏菜单的“还原较早的布局…”，或在“跨电脑同步”加载您的设置备份。
 
@@ -3789,5 +3745,70 @@ SHA-256：{3}
   <data name="Item_UnreadableToolTip" xml:space="preserve">
     <value>{0}
 无法从布局文件读取；在文件中原样保留。</value>
+  </data>
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>另一个程序正打开着这个文件，因此现在无法读取：
+{0}
+
+请稍候再试一次，或不使用它直接启动，工具栏会是{1}。这个文件会保持原状，而在您确认那就是正确的工具栏之前，它不会上传。</value>
+  </data>
+  <data name="App_LayoutOutOfReach" xml:space="preserve">
+    <value>现在无法连上这个文件所在的文件夹：
+{0}
+{2}
+
+请接上驱动器或等待网络恢复后再试一次，或不使用它直接启动，工具栏会是{1}。要等文件夹恢复之后，您的更改才能保存，而且会存在这个文件旁边的另一个文件。</value>
+  </data>
+  <data name="App_LayoutHeldUnreadable" xml:space="preserve">
+    <value>有布局文件无法读取：
+{0}</value>
+  </data>
+  <data name="App_LayoutHeldMissing" xml:space="preserve">
+    <value>布局文件不在原来的位置。</value>
+  </data>
+  <data name="App_LayoutHeldEarlier" xml:space="preserve">
+    <value>先前启动时有布局文件无法读取，而您还没有确认哪一个才是正确的工具栏。</value>
+  </data>
+  <data name="App_LayoutHeldShown" xml:space="preserve">
+    <value>现在的工具栏是{0}。</value>
+  </data>
+  <data name="App_LayoutKindMain" xml:space="preserve">
+    <value>布局文件里的那一个</value>
+  </data>
+  <data name="App_LayoutKindBackup" xml:space="preserve">
+    <value>上一次的备份</value>
+  </data>
+  <data name="App_LayoutKindMeanwhile" xml:space="preserve">
+    <value>布局文件无法使用期间的那一个</value>
+  </data>
+  <data name="App_LayoutKindChosen" xml:space="preserve">
+    <value>您先前启动时选用的那一个</value>
+  </data>
+  <data name="App_LayoutKindEmpty" xml:space="preserve">
+    <value>新的空白工具栏</value>
+  </data>
+  <data name="App_LayoutHeldOthers" xml:space="preserve">
+    <value>另外还找到下列工具栏，现在可以用工具栏菜单的“还原较早的布局…”取回：
+{0}</value>
+  </data>
+  <data name="App_LayoutPutAside" xml:space="preserve">
+    <value>原封不动移到一旁的文件：
+{0}</value>
+  </data>
+  <data name="App_LayoutLeft" xml:space="preserve">
+    <value>无法复制也无法移动，因此留在原处：
+{0}</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>因此您的更改会保存在：
+{0}
+如果选“是”，布局文件会改用别的名称移到一旁，由这个工具栏取代它的位置。如果在程序结束之前都无法这样做，下次启动时会再问您一次。</value>
+  </data>
+  <data name="History_EntryAtStart" xml:space="preserve">
+    <value>{0}
+启动时找到：{1}</value>
+  </data>
+  <data name="Sync_HeldHere" xml:space="preserve">
+    <value>未上传：有布局文件无法读取，而您还没有确认这就是正确的工具栏。请加载您的设置备份，或将这个工具栏保存为您的设置备份。</value>
   </data>
 </root>

@@ -5,6 +5,12 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [0.21.0] – in progress
 
+### Changed
+
+- The text of a command tile may no longer hold characters that do not show: invisible tag characters, letters that are
+  drawn as blanks and variation selectors that change nothing count as such now. A tile with one stops until its text is edited. The flags made of tag characters
+  (England, Scotland, Wales) are refused with them.
+
 ### Fixed
 
 - One setting of a special icon, one place of a shortcut or one window key that is a number, a tick or something else in
@@ -15,15 +21,20 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - An item of the layout file that cannot be read (a number where a name should be, half a character) no longer makes the
   whole layout unreadable, or ends the program at the next save: it is a placeholder on the bar, can be moved or removed,
   and stays in the file as it is. A group that cannot be read keeps its items inside it.
-- When the layout file cannot be read at the start, and the bar comes up empty or from the backup, that bar no longer
-  goes up over the synced copy by itself, and the background picture is no longer deleted, until you say that the bar
-  is right: in the question at the start (asked again at the next one), by restoring an earlier layout, or by loading or
-  saving a copy in the Sync window.
+- When the layout file cannot be read at the start, the bar comes up from the newest other copy there is, or empty, and says
+  which it is. That bar no longer goes up over the synced copy by itself, and the background picture is no longer deleted,
+  until you say that the bar is right: in the question at the start (asked again at the next one), by restoring an earlier
+  layout, or by loading or saving a copy in the Sync window.
+- No save after such a start can cost you a layout any more: every copy found is under *Restore an earlier layout…*, with a
+  line that says which it was, and every file that cannot be read is put aside and named in the message. The backup is not
+  renewed until you have answered.
 - A layout file that another program holds at the start is tried again for two seconds, then the bar asks: try again, start
-  without the file, or close the program. Started without it, the file is left as it is and the bar is saved beside it;
-  once the file can be read, it is your bar again, and the other one is under *Restore an earlier layout…*. Before, the
-  bar started from the older backup, which the next save put in the file's place.
-- A backup of the layout that cannot be read is put aside like the layout file, instead of being replaced by the second save.
+  without the file, or close the program. Started without it, the file is left as it is and the bar is saved beside it.
+  Before, the bar started from the older backup, which the next save put in the file's place.
+- A data folder that cannot be reached at the start (a stick that is not in, a share that does not answer) is asked about in
+  the same way. Before, it counted as a first start with an empty bar, which was saved over the good one once the folder was back.
+- Moving the data to another folder while that question is open keeps it open there, and takes the bar that is on the screen.
+- The Sync window shows an error again while the bar waits for that answer.
 - A setting of the wrong kind in the layout file (a text where a number should be) no longer makes the whole layout
   unreadable: that setting has its default, a shortcut key none, and the log names it.
 

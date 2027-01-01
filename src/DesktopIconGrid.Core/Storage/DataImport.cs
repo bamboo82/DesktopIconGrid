@@ -19,7 +19,9 @@ public sealed record DataImportResult(IReadOnlyList<string> Copied, IReadOnlyLis
 /// copy or one PC: <c>command-trust.json</c> (approvals are given where a command runs), the Google sign-in,
 /// <c>sync.json</c> (its link to an account or a folder, and the device id: two copies must not be one device),
 /// <c>this-pc.json</c>, <c>drives.json</c> and <c>accounts.json</c> (a PC's own drives and passwords, plan 52), <c>phones.json</c> (the phones paired with a PC, plan 55), the plugins and
-/// what is known of them (<c>plugins\</c>, <c>plugin-trust.json</c>, <c>plugin-arrivals.json</c>, plan 56), the logs, the layout's history and the Drive cache. A file already in the target is renamed
+/// what is known of them (<c>plugins\</c>, <c>plugin-trust.json</c>, <c>plugin-arrivals.json</c>, plan 56), the logs, the layout's history and the Drive cache. A bar that is held (<see cref="LayoutStorage.IsUnconfirmed"/>) is held in the
+/// target too, and brings the files found at its starts along in the history: a copy is no answer to the question whether it is the
+/// right bar (review 86). A file already in the target is renamed
 /// <c>&lt;name&gt;.before-import-&lt;date&gt;</c> first: nothing is written over.
 /// </summary>
 public static class DataImport
@@ -35,7 +37,7 @@ public static class DataImport
         $"{path}.before-import-{now.ToLocalTime().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
 
     /// <summary>Whether <paramref name="source"/> has a bar to bring.</summary>
-    public static bool HasBar(string source) => File.Exists(Path.Combine(source, LayoutStorage.FileName));
+    public static bool HasBar(string source) => LayoutStorage.IsIn(source);
 
     /// <summary>
     /// The file Settings leaves in a portable copy's data folder when its user asked to bring this PC's bar in: the bar
@@ -60,7 +62,11 @@ public static class DataImport
     /// bar's paths on that drive are written with <c>%APPDRIVE%</c>, as a portable copy writes them when they are entered.
     /// </param>
     /// <param name="deviceId">This PC's id: of a shortcut's own locations, only this PC's is written so (review 33 R6).</param>
-    public static DataImportResult Run(string source, string target, string? appDrive, DateTimeOffset now, string? deviceId = null)
+    /// <param name="running">
+    /// The storage of the bar that runs in <paramref name="source"/>, when one does and has saved: what is copied is that bar,
+    /// wherever it is saved now. Without one it is the bar a start would show there.
+    /// </param>
+    public static DataImportResult Run(string source, string target, string? appDrive, DateTimeOffset now, string? deviceId = null, LayoutStorage? running = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
@@ -84,26 +90,43 @@ public static class DataImport
 
             foreach (var name in Files)
             {
-                var from = Path.Combine(source, name);
-                if (!File.Exists(from))
-                {
-                    continue;
-                }
-
                 var to = Path.Combine(target, name);
-                KeepAside(to, name, now, keptAside);
                 if (name == LayoutStorage.FileName)
                 {
-                    foreach (var beside in LayoutStorage.BesideNames)
+                    var bar = running ?? new LayoutStorage(Path.Combine(source, name));
+                    if ((running is null ? bar.Peek() : running.SavedTo) is not { } layout)
                     {
-                        KeepAside(Path.Combine(target, beside), beside, now, keptAside); // what a failed load there left would win over this bar
+                        continue;
                     }
 
-                    CopyLayout(from, to, source, target, appDrive, deviceId);
-                    new LayoutStorage(to).Confirm(); // the user chose this bar
+                    if (running is not null && !File.Exists(layout))
+                    {
+                        throw new FileNotFoundException(null, layout); // its last save failed: nothing in the target is touched for it
+                    }
+
+                    var there = new LayoutStorage(to);
+                    KeepAside(to, name, now, keptAside);
+                    foreach (var beside in there.Beside())
+                    {
+                        KeepAside(beside, Path.GetFileName(beside), now, keptAside); // what is left there of another bar would be taken for this one's
+                    }
+
+                    if (bar.IsUnconfirmed)
+                    {
+                        bar.CopyHoldTo(there); // the mark before the bar
+                    }
+
+                    CopyLayout(layout, to, source, target, appDrive, deviceId);
                 }
                 else
                 {
+                    var from = Path.Combine(source, name);
+                    if (!File.Exists(from))
+                    {
+                        continue;
+                    }
+
+                    KeepAside(to, name, now, keptAside);
                     File.Copy(from, to);
                 }
 

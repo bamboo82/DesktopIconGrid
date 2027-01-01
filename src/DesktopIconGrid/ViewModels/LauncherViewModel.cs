@@ -203,7 +203,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     public IReadOnlyList<SpecialItemSection> SpecialItemSections { get; }
 
-    public string LayoutFilePath => _storage.FilePath;
+    /// <summary>Where the bar is saved now: beside the layout file while that one has to be left alone (<see cref="LayoutStorage.SavedTo"/>).</summary>
+    public string LayoutFilePath => _storage.SavedTo;
 
     // ----- settings-derived appearance ----------------------------------------------------------
 
@@ -2862,7 +2863,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
             return;
         }
 
-        _storage.History.Record(_storage.FilePath, force: true);
+        _storage.History.Record(LayoutFilePath, force: true);
         ReplaceLayout(layout);
         AppLog.Default.Info("Layout", $"Restored the layout kept at {entry.SavedAt:u}");
         LayoutChanged?.Invoke(this, EventArgs.Empty);
@@ -2871,18 +2872,18 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     private void OpenLayoutFolder()
     {
         var result = Directory.Exists(_storage.Directory)
-            ? ShellHelper.RevealInExplorer(_storage.FilePath)
+            ? ShellHelper.RevealInExplorer(LayoutFilePath)
             : LaunchResult.Failure(Strings.Launch_LayoutNotCreated);
         if (result.Outcome == LaunchOutcome.Failed)
         {
-            _dialogs.Notify(Strings.Launch_LayoutFileTitle, $"{result.ErrorMessage}\n{_storage.FilePath}");
+            _dialogs.Notify(Strings.Launch_LayoutFileTitle, $"{result.ErrorMessage}\n{LayoutFilePath}");
         }
     }
 
     private void ShowAbout()
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "dev";
-        var text = string.Format(Strings.About_Text, version, _storage.FilePath);
+        var text = string.Format(Strings.About_Text, version, LayoutFilePath);
         if (_dialogs.Choose(Strings.About_Title, text, [Strings.Common_OK, Strings.About_Notices], 0, 0) == 1)
         {
             ShowNotices();
@@ -2956,7 +2957,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _dialogs.Notify(Strings.Launch_SaveFailed, $"{ex.Message}\n{_storage.FilePath}");
+            _dialogs.Notify(Strings.Launch_SaveFailed, $"{ex.Message}\n{LayoutFilePath}");
         }
 
         if (contentChanged)

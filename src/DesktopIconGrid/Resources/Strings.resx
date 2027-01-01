@@ -1279,29 +1279,6 @@ Layout file:
 
 Details are in {1}.</value>
   </data>
-  <data name="App_LayoutUnreadableTitle" xml:space="preserve">
-    <value>Layout file could not be read</value>
-  </data>
-  <data name="App_LayoutUnreadable" xml:space="preserve">
-    <value>The saved layout was unreadable and the bar starts empty.
-
-{0}
-
-The old file was kept at:
-{1}</value>
-  </data>
-  <data name="App_LayoutRestoredTitle" xml:space="preserve">
-    <value>Layout restored from backup</value>
-  </data>
-  <data name="App_LayoutRestored" xml:space="preserve">
-    <value>The layout file was missing or unreadable, so the previous save (layout.json.bak) was loaded instead.{0}</value>
-  </data>
-  <data name="App_UnreadableKeptAt" xml:space="preserve">
-    <value>
-
-The unreadable file was kept at:
-{0}</value>
-  </data>
   <data name="App_LayoutNewerTitle" xml:space="preserve">
     <value>Layout from a newer version</value>
   </data>
@@ -3745,15 +3722,6 @@ The place was not changed; what was copied stays there.</value>
   <data name="App_LayoutStillHeldTitle" xml:space="preserve">
     <value>Is this bar the right one?</value>
   </data>
-  <data name="App_LayoutStillHeld" xml:space="preserve">
-    <value>The layout file could not be read at an earlier start, and you have not yet said that this bar is the right one.{0}</value>
-  </data>
-  <data name="App_LayoutBusy" xml:space="preserve">
-    <value>Another program has the layout file open, so it cannot be read now:
-{0}
-
-Try again in a moment, or start without the file: with the last backup, or an empty bar when there is none. The file is then left as it is, and your changes are saved in a file beside it until it can be read again.</value>
-  </data>
   <data name="App_LayoutBusyAgain" xml:space="preserve">
     <value>Try again</value>
   </data>
@@ -3766,18 +3734,6 @@ Try again in a moment, or start without the file: with the last backup, or an em
   <data name="App_LayoutReading" xml:space="preserve">
     <value>Reading the layout file…</value>
   </data>
-  <data name="App_LayoutSavedBeside" xml:space="preserve">
-    <value>
-
-A file named above could not be moved and is left as it is. Until it can be read again, or you choose this bar, your changes are saved in:
-{0}</value>
-  </data>
-  <data name="App_LayoutBackTitle" xml:space="preserve">
-    <value>Your bar is back</value>
-  </data>
-  <data name="App_LayoutBack" xml:space="preserve">
-    <value>The layout file can be read again, so the bar is the one it holds. The bar you used in the meantime is under Restore an earlier layout… in the bar's menu.</value>
-  </data>
   <data name="App_LayoutHeldQuestion" xml:space="preserve">
     <value>Until you say so, this bar is not uploaded to your settings copy. To get your earlier bar back, choose No, then Restore an earlier layout… in the bar's menu, or load your settings copy in Sync across PCs.
 
@@ -3789,5 +3745,70 @@ Use this bar from now on?</value>
   <data name="Item_UnreadableToolTip" xml:space="preserve">
     <value>{0}
 Could not be read from the layout file; kept in the file unchanged.</value>
+  </data>
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>Another program has this file open, so it cannot be read now:
+{0}
+
+Try again in a moment, or start without it: the bar is then {1}. The file is left as it is, and that bar is not uploaded until you say that it is the right one.</value>
+  </data>
+  <data name="App_LayoutOutOfReach" xml:space="preserve">
+    <value>The folder of this file cannot be reached now:
+{0}
+{2}
+
+Connect its drive or wait for the network and try again, or start without it: the bar is then {1}. Your changes can be saved only once the folder is there, in a file beside this one.</value>
+  </data>
+  <data name="App_LayoutHeldUnreadable" xml:space="preserve">
+    <value>A layout file could not be read:
+{0}</value>
+  </data>
+  <data name="App_LayoutHeldMissing" xml:space="preserve">
+    <value>There is no layout file at its place.</value>
+  </data>
+  <data name="App_LayoutHeldEarlier" xml:space="preserve">
+    <value>A layout file could not be read at an earlier start, and you have not yet said which bar is the right one.</value>
+  </data>
+  <data name="App_LayoutHeldShown" xml:space="preserve">
+    <value>This bar is {0}.</value>
+  </data>
+  <data name="App_LayoutKindMain" xml:space="preserve">
+    <value>the one in the layout file</value>
+  </data>
+  <data name="App_LayoutKindBackup" xml:space="preserve">
+    <value>the last backup</value>
+  </data>
+  <data name="App_LayoutKindMeanwhile" xml:space="preserve">
+    <value>the one you used while the layout file had to be left alone</value>
+  </data>
+  <data name="App_LayoutKindChosen" xml:space="preserve">
+    <value>the one you chose at an earlier start</value>
+  </data>
+  <data name="App_LayoutKindEmpty" xml:space="preserve">
+    <value>a new, empty one</value>
+  </data>
+  <data name="App_LayoutHeldOthers" xml:space="preserve">
+    <value>Also found, and now under Restore an earlier layout… in the bar's menu:
+{0}</value>
+  </data>
+  <data name="App_LayoutPutAside" xml:space="preserve">
+    <value>Put aside, unchanged, at:
+{0}</value>
+  </data>
+  <data name="App_LayoutLeft" xml:space="preserve">
+    <value>Left where it is, as it could be neither copied nor moved:
+{0}</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>So your changes are saved in:
+{0}
+If you choose Yes, the layout file is put aside under another name and this bar takes its place. If that is not possible before the program ends, you are asked again at the next start.</value>
+  </data>
+  <data name="History_EntryAtStart" xml:space="preserve">
+    <value>{0}
+Found at a start: {1}</value>
+  </data>
+  <data name="Sync_HeldHere" xml:space="preserve">
+    <value>Not uploaded: a layout file could not be read, and you have not yet said that this bar is the right one. Load your settings copy, or save this bar as your settings copy.</value>
   </data>
 </root>

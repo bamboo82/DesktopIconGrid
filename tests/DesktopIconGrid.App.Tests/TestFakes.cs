@@ -383,13 +383,14 @@ internal sealed class TestBar : IDisposable
         IWindowSwitcher? windows = null,
         Func<ShortcutItem, bool>? isMissing = null,
         IEnumerable<ISpecialIconHandler>? handlers = null,
-        DesktopIconGrid.Core.SpecialIcons.CommandTrust? trust = null)
+        DesktopIconGrid.Core.SpecialIcons.CommandTrust? trust = null,
+        LayoutStorage? storage = null)
     {
         Model = model;
         Tracker = new ProcessTracker(Dispatcher.CurrentDispatcher, Path.Combine(directory, "logs"));
         ViewModel = new LauncherViewModel(
             model,
-            new LayoutStorage(Path.Combine(directory, "layout.json")),
+            storage ?? new LayoutStorage(Path.Combine(directory, "layout.json")),
             new NoIcons(),
             Dialogs,
             launcher ?? new RecordingLauncher(),

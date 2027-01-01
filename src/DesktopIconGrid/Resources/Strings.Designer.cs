@@ -213,25 +213,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The layout file can be read again, so the bar is the one it holds. The bar you u [rest of string was truncated]";.
-        /// </summary>
-        public static string App_LayoutBack {
-            get {
-                return ResourceManager.GetString("App_LayoutBack", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Your bar is back.
-        /// </summary>
-        public static string App_LayoutBackTitle {
-            get {
-                return ResourceManager.GetString("App_LayoutBackTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Another program has the layout file open, so it cannot be read now: [rest of string was truncated]";.
+        ///   Looks up a localized string similar to Another program has this file open, so it cannot be read now: [rest of string was truncated]";.
         /// </summary>
         public static string App_LayoutBusy {
             get {
@@ -267,11 +249,110 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to A layout file could not be read at an earlier start, and you have not yet said w [rest of string was truncated]";.
+        /// </summary>
+        public static string App_LayoutHeldEarlier {
+            get {
+                return ResourceManager.GetString("App_LayoutHeldEarlier", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There is no layout file at its place..
+        /// </summary>
+        public static string App_LayoutHeldMissing {
+            get {
+                return ResourceManager.GetString("App_LayoutHeldMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Also found, and now under Restore an earlier layout… in the bar's menu: [rest of string was truncated]";.
+        /// </summary>
+        public static string App_LayoutHeldOthers {
+            get {
+                return ResourceManager.GetString("App_LayoutHeldOthers", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Until you say so, this bar is not uploaded to your settings copy. To get your ea [rest of string was truncated]";.
         /// </summary>
         public static string App_LayoutHeldQuestion {
             get {
                 return ResourceManager.GetString("App_LayoutHeldQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This bar is {0}..
+        /// </summary>
+        public static string App_LayoutHeldShown {
+            get {
+                return ResourceManager.GetString("App_LayoutHeldShown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A layout file could not be read: [rest of string was truncated]";.
+        /// </summary>
+        public static string App_LayoutHeldUnreadable {
+            get {
+                return ResourceManager.GetString("App_LayoutHeldUnreadable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the last backup.
+        /// </summary>
+        public static string App_LayoutKindBackup {
+            get {
+                return ResourceManager.GetString("App_LayoutKindBackup", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the one you chose at an earlier start.
+        /// </summary>
+        public static string App_LayoutKindChosen {
+            get {
+                return ResourceManager.GetString("App_LayoutKindChosen", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to a new, empty one.
+        /// </summary>
+        public static string App_LayoutKindEmpty {
+            get {
+                return ResourceManager.GetString("App_LayoutKindEmpty", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the one in the layout file.
+        /// </summary>
+        public static string App_LayoutKindMain {
+            get {
+                return ResourceManager.GetString("App_LayoutKindMain", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the one you used while the layout file had to be left alone.
+        /// </summary>
+        public static string App_LayoutKindMeanwhile {
+            get {
+                return ResourceManager.GetString("App_LayoutKindMeanwhile", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Left where it is, as it could be neither copied nor moved: [rest of string was truncated]";.
+        /// </summary>
+        public static string App_LayoutLeft {
+            get {
+                return ResourceManager.GetString("App_LayoutLeft", resourceCulture);
             }
         }
 
@@ -294,6 +375,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The folder of this file cannot be reached now: [rest of string was truncated]";.
+        /// </summary>
+        public static string App_LayoutOutOfReach {
+            get {
+                return ResourceManager.GetString("App_LayoutOutOfReach", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Put aside, unchanged, at: [rest of string was truncated]";.
+        /// </summary>
+        public static string App_LayoutPutAside {
+            get {
+                return ResourceManager.GetString("App_LayoutPutAside", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Reading the layout file….
         /// </summary>
         public static string App_LayoutReading {
@@ -303,38 +402,11 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The layout file was missing or unreadable, so the previous save (layout.json.bak [rest of string was truncated]";.
-        /// </summary>
-        public static string App_LayoutRestored {
-            get {
-                return ResourceManager.GetString("App_LayoutRestored", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Layout restored from backup.
-        /// </summary>
-        public static string App_LayoutRestoredTitle {
-            get {
-                return ResourceManager.GetString("App_LayoutRestoredTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to  [rest of string was truncated]";.
+        ///   Looks up a localized string similar to So your changes are saved in: [rest of string was truncated]";.
         /// </summary>
         public static string App_LayoutSavedBeside {
             get {
                 return ResourceManager.GetString("App_LayoutSavedBeside", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The layout file could not be read at an earlier start, and you have not yet said [rest of string was truncated]";.
-        /// </summary>
-        public static string App_LayoutStillHeld {
-            get {
-                return ResourceManager.GetString("App_LayoutStillHeld", resourceCulture);
             }
         }
 
@@ -344,24 +416,6 @@ namespace DesktopIconGrid.Resources {
         public static string App_LayoutStillHeldTitle {
             get {
                 return ResourceManager.GetString("App_LayoutStillHeldTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The saved layout was unreadable and the bar starts empty. [rest of string was truncated]";.
-        /// </summary>
-        public static string App_LayoutUnreadable {
-            get {
-                return ResourceManager.GetString("App_LayoutUnreadable", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Layout file could not be read.
-        /// </summary>
-        public static string App_LayoutUnreadableTitle {
-            get {
-                return ResourceManager.GetString("App_LayoutUnreadableTitle", resourceCulture);
             }
         }
 
@@ -416,15 +470,6 @@ namespace DesktopIconGrid.Resources {
         public static string App_UnexpectedErrorTitle {
             get {
                 return ResourceManager.GetString("App_UnexpectedErrorTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to  [rest of string was truncated]";.
-        /// </summary>
-        public static string App_UnreadableKeptAt {
-            get {
-                return ResourceManager.GetString("App_UnreadableKeptAt", resourceCulture);
             }
         }
 
@@ -3026,6 +3071,15 @@ namespace DesktopIconGrid.Resources {
         public static string History_Entry {
             get {
                 return ResourceManager.GetString("History_Entry", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} [rest of string was truncated]";.
+        /// </summary>
+        public static string History_EntryAtStart {
+            get {
+                return ResourceManager.GetString("History_EntryAtStart", resourceCulture);
             }
         }
 
@@ -9344,6 +9398,15 @@ namespace DesktopIconGrid.Resources {
         public static string Sync_HeldAfterFailedLoad {
             get {
                 return ResourceManager.GetString("Sync_HeldAfterFailedLoad", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not uploaded: a layout file could not be read, and you have not yet said that th [rest of string was truncated]";.
+        /// </summary>
+        public static string Sync_HeldHere {
+            get {
+                return ResourceManager.GetString("Sync_HeldHere", resourceCulture);
             }
         }
 

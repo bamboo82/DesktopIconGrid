@@ -5,15 +5,17 @@ using DesktopIconGrid.Core.Models;
 namespace DesktopIconGrid.Core.Storage;
 
 /// <summary>One kept copy of the layout: when it was saved, and what it holds.</summary>
-public sealed record LayoutHistoryEntry(string FilePath, DateTimeOffset SavedAt, int Shortcuts, int Groups);
+/// <param name="Kind">Which file it was, for one kept at a start that did not read <c>layout.json</c> cleanly; none for one kept before a save.</param>
+public sealed record LayoutHistoryEntry(string FilePath, DateTimeOffset SavedAt, int Shortcuts, int Groups, LayoutFileKind? Kind = null);
 
 /// <summary>
 /// Earlier layouts, kept in <c>history\</c> next to <c>layout.json</c> so a change can be undone later: before a save
 /// overwrites the file, the file as it was is copied there, at most once per <see cref="Interval"/> (a session of
-/// dragging icons is one entry, not fifty), and only the newest <see cref="MaxEntries"/> are kept. The history stays on
-/// this PC and is never synced.
+/// dragging icons is one entry, not fifty), and only the newest <see cref="MaxEntries"/> are kept. The files found at a start
+/// that did not go well are kept too, each under a name that says which it was (<see cref="Keep"/>), counted on their own, and
+/// none of them goes while the bar is held (<see cref="KeepsAllStarts"/>). The history stays on this PC and is never synced.
 /// </summary>
-public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock = null)
+public sealed class LayoutHistory
 {
     public const int MaxEntries = 20;
 
@@ -22,9 +24,33 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
     private const string Prefix = "layout-";
     private const string Format = "yyyyMMdd-HHmmss-fff";
 
-    private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
+    private static readonly IReadOnlyDictionary<LayoutFileKind, string> Names = new Dictionary<LayoutFileKind, string>
+    {
+        [LayoutFileKind.Main] = "-layout",
+        [LayoutFileKind.Backup] = "-bak",
+        [LayoutFileKind.Meanwhile] = "-meanwhile",
+        [LayoutFileKind.Chosen] = "-chosen",
+    };
 
-    public string Directory { get; } = directory ?? throw new ArgumentNullException(nameof(directory));
+    private readonly Func<DateTimeOffset> _clock;
+    private readonly LayoutFiles _files;
+
+    public LayoutHistory(string directory, Func<DateTimeOffset>? clock = null)
+        : this(directory, clock, LayoutFiles.Disk)
+    {
+    }
+
+    internal LayoutHistory(string directory, Func<DateTimeOffset>? clock, LayoutFiles files)
+    {
+        Directory = directory ?? throw new ArgumentNullException(nameof(directory));
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        _files = files;
+    }
+
+    public string Directory { get; }
+
+    /// <summary>While the bar is held, every file found at its starts stays, however many there are: one of them may be the right bar.</summary>
+    internal bool KeepsAllStarts { get; set; }
 
     /// <summary>
     /// Keeps <paramref name="layoutFile"/> as it is now, unless the newest entry is younger than <see cref="Interval"/>
@@ -37,32 +63,80 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
         ArgumentNullException.ThrowIfNull(layoutFile);
         try
         {
-            if (!File.Exists(layoutFile))
+            if (!_files.IsThere(layoutFile))
             {
                 return false;
             }
 
-            var now = _clock();
-            var newest = Files().FirstOrDefault();
-            if (!force && newest.Path is not null && now - newest.SavedAt < Interval)
+            var newest = Files().FirstOrDefault(file => file.Kind is null); // one kept at a start says nothing of the file about to be replaced
+            if (!force && newest is not null && _clock() - newest.SavedAt < Interval)
             {
                 return false;
             }
 
-            System.IO.Directory.CreateDirectory(Directory);
-            var target = Path.Combine(Directory, Prefix + now.UtcDateTime.ToString(Format, CultureInfo.InvariantCulture) + ".json");
-            File.Copy(layoutFile, target, overwrite: true);
-            foreach (var old in Files().Skip(MaxEntries))
+            Add(_files.Read(layoutFile), null);
+            return true;
+        }
+        catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
+        {
+            Diagnostics.AppLog.Default.Warning("Layout", $"An earlier layout could not be kept in {Directory}: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Keeps a file found at a start, as it is and whatever the interval says, under a name with its <paramref name="kind"/>; once
+    /// only, when the same bytes are kept so already.
+    /// </summary>
+    /// <returns>Whether its bytes are here now: only then may something else be written in its place.</returns>
+    internal bool Keep(string layoutFile, LayoutFileKind kind)
+    {
+        try
+        {
+            var bytes = _files.Read(layoutFile);
+            if (!Starts().Any(kept => _files.Read(kept.Path).AsSpan().SequenceEqual(bytes)))
             {
-                File.Delete(old.Path);
+                Add(bytes, kind);
             }
 
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
         {
-            Diagnostics.AppLog.Default.Warning("Layout", $"An earlier layout could not be kept in {Directory}: {ex.Message}");
+            Diagnostics.AppLog.Default.Warning("Layout", $"{layoutFile} could not be kept in {Directory}: {ex.Message}");
             return false;
+        }
+    }
+
+    /// <summary>The files kept at starts, oldest first.</summary>
+    internal IEnumerable<(string Path, LayoutFileKind Kind)> Starts() =>
+        Files().Where(file => file.Kind is not null).Reverse().Select(file => (file.Path, file.Kind!.Value));
+
+    private void Add(byte[] bytes, LayoutFileKind? kind)
+    {
+        _files.MakeFolder(Directory);
+        string target;
+        var now = _clock();
+        do
+        {
+            target = Path.Combine(Directory, Prefix + now.UtcDateTime.ToString(Format, CultureInfo.InvariantCulture) + (kind is { } which ? Names[which] : string.Empty) + ".json");
+            now += TimeSpan.FromMilliseconds(1); // two in one moment are two
+        }
+        while (_files.IsThere(target));
+
+        _files.WriteNew(target, bytes);
+        var files = Files();
+        foreach (var old in files.Where(file => file.Kind is null).Skip(MaxEntries)
+            .Concat(KeepsAllStarts ? [] : files.Where(file => file.Kind is not null).Skip(MaxEntries)))
+        {
+            try
+            {
+                _files.Delete(old.Path);
+            }
+            catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
+            {
+                Diagnostics.AppLog.Default.Warning("Layout", $"{old.Path} could not be deleted: {ex.Message}"); // the new one is kept all the same
+            }
         }
     }
 
@@ -70,12 +144,12 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
     public IReadOnlyList<LayoutHistoryEntry> List()
     {
         var entries = new List<LayoutHistoryEntry>();
-        foreach (var (path, savedAt) in Files())
+        foreach (var (path, savedAt, kind) in Files())
         {
-            if (Read(path) is { } layout)
+            if (Read(path, _files) is { } layout)
             {
                 var shortcuts = layout.Items.OfType<ShortcutItem>().Count() + layout.Items.OfType<GroupItem>().Sum(g => g.Items.OfType<ShortcutItem>().Count());
-                entries.Add(new LayoutHistoryEntry(path, savedAt, shortcuts, layout.Items.OfType<GroupItem>().Count()));
+                entries.Add(new LayoutHistoryEntry(path, savedAt, shortcuts, layout.Items.OfType<GroupItem>().Count(), kind));
             }
         }
 
@@ -83,11 +157,13 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
     }
 
     /// <summary>The layout a kept file holds, or <see langword="null"/> when it cannot be read.</summary>
-    public static LauncherLayout? Read(string filePath)
+    public static LauncherLayout? Read(string filePath) => Read(filePath, LayoutFiles.Disk);
+
+    private static LauncherLayout? Read(string filePath, LayoutFiles files)
     {
         try
         {
-            var layout = LayoutStorage.Parse(File.ReadAllText(filePath));
+            var layout = LayoutStorage.Parse(LayoutStorage.TextOf(files.Read(filePath)));
             if (layout is not null)
             {
                 layout.Items ??= [];
@@ -102,24 +178,25 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
         }
     }
 
-    /// <summary>The kept files and when each was saved (from its name), newest first.</summary>
-    private List<(string Path, DateTimeOffset SavedAt)> Files()
-    {
-        if (!System.IO.Directory.Exists(Directory))
-        {
-            return [];
-        }
+    private sealed record Kept(string Path, DateTimeOffset SavedAt, LayoutFileKind? Kind);
 
-        var files = new List<(string, DateTimeOffset)>();
-        foreach (var path in System.IO.Directory.EnumerateFiles(Directory, Prefix + "*.json"))
+    /// <summary>The kept files, when each was saved and which file it was (from its name), newest first.</summary>
+    private List<Kept> Files()
+    {
+        var files = new List<Kept>();
+        foreach (var path in _files.List(Directory, Prefix + "*.json"))
         {
-            var stamp = Path.GetFileNameWithoutExtension(path)[Prefix.Length..];
-            if (DateTime.TryParseExact(stamp, Format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var savedAt))
+            var name = Path.GetFileNameWithoutExtension(path)[Prefix.Length..];
+            var stamp = name.Length > Format.Length ? name[..Format.Length] : name;
+            var which = name[stamp.Length..];
+            LayoutFileKind? kind = Names.Where(pair => pair.Value == which).Select(pair => (LayoutFileKind?)pair.Key).FirstOrDefault();
+            if ((which.Length == 0 || kind is not null)
+                && DateTime.TryParseExact(stamp, Format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var savedAt))
             {
-                files.Add((path, new DateTimeOffset(savedAt, TimeSpan.Zero)));
+                files.Add(new Kept(path, new DateTimeOffset(savedAt, TimeSpan.Zero), kind));
             }
         }
 
-        return files.OrderByDescending(f => f.Item2).ToList();
+        return files.OrderByDescending(file => file.SavedAt).ThenByDescending(file => file.Path, StringComparer.Ordinal).ToList();
     }
 }

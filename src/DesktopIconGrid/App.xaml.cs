@@ -196,21 +196,27 @@ public partial class App : Application
         var syncService = CreateSyncService();
         BringThisPcBar();
         var storage = new LayoutStorage(LayoutStorage.GetDefaultFilePath());
-        LoadResult Load(Func<LoadResult> how) => AskBeforeTheBar(() => BusyWindow.Wait(Strings.App_Name, Strings.App_LayoutReading, how));
+        LoadResult? Load(Func<LoadResult> how) => AskBeforeTheBar(() => BusyWindow.Wait(Strings.App_Name, Strings.App_LayoutReading, how));
         var load = Load(storage.Load);
-        while (load.IsBusy)
+        while (load is { IsBusy: true })
         {
-            AppLog.Default.Warning("App", $"Another program holds {load.UnreadableKeptAt}: {load.Error}");
-            var answer = AskBeforeTheBar(() => ChoiceWindow.Ask(null, Strings.App_Name, string.Format(Strings.App_LayoutBusy, load.UnreadableKeptAt),
+            AppLog.Default.Warning("App", $"{(load.IsOutOfReach ? "Out of reach" : "Another program holds")}: {load.BusyFile}: {load.Error}");
+            var question = HeldStart.Busy(load);
+            var answer = AskBeforeTheBar(() => ChoiceWindow.Ask(null, Strings.App_Name, question,
                 [Strings.App_LayoutBusyAgain, Strings.App_LayoutBusyWithout, Strings.App_LayoutBusyClose], defaultButton: 0, cancelButton: 2));
             if (answer == 2)
             {
-                AppLog.Default.Info("App", "Ended without a bar: another program holds the layout file");
+                AppLog.Default.Info("App", "Ended without a bar: a layout file could not be got at");
                 Shutdown(1);
                 return;
             }
 
             load = Load(answer == 1 ? storage.LoadAnyway : storage.Load); // without it: the file is left alone (review 85 L1)
+        }
+
+        if (load is null || Dispatcher.HasShutdownStarted)
+        {
+            return; // Windows is ending the session: no bar now, and what the load did stands as after any end (review 86 S13)
         }
 
         var model = LauncherModel.FromLayout(load.Layout);
@@ -242,7 +248,12 @@ public partial class App : Application
 
         if (load.SavedBeside is { } beside)
         {
-            AppLog.Default.Warning("App", $"The bar is saved in {beside}; left as they are: {load.UnreadableKeptAt?.ReplaceLineEndings(", ")}");
+            AppLog.Default.Warning("App", $"The bar is saved in {beside}; left as they are: {load.LeftAsTheyAre?.ReplaceLineEndings(", ")}");
+        }
+
+        if (isUnconfirmed)
+        {
+            AppLog.Default.Warning("App", $"The bar is held until it is confirmed: from {load.Shown?.ToString() ?? "no file"}; also in the history: {string.Join(", ", load.AlsoKept)}; put aside: {load.UnreadableKeptAt?.ReplaceLineEndings(", ")}");
         }
 
         foreach (var item in model.Items.Concat(model.Items.OfType<GroupItem>().SelectMany(group => group.Items)).OfType<UnknownItem>().Where(item => item.IsUnreadable))
@@ -414,7 +425,15 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         SystemEvents.TimeChanged += OnTimeChanged;
 
-        _sync = new SyncCoordinator(syncService, viewModel, dialogs.Confirm) { Notify = dialogs.Show, IsBarUnconfirmed = () => isUnconfirmed, ConfirmBar = ConfirmBar };
+        _sync = new SyncCoordinator(syncService, viewModel, dialogs.Confirm) { Notify = dialogs.Show, IsBarUnconfirmed = () => isUnconfirmed };
+        _sync.ConfirmBar = () =>
+        {
+            if (isUnconfirmed)
+            {
+                ConfirmBar();
+                viewModel.SaveNow(); // the answer counts once the bar is in its file, and it may not have been saved yet
+            }
+        };
         viewModel.LayoutReplaced += (_, _) => ConfirmBar(); // an earlier layout restored, or a copy loaded: the user's choice
         dialogs.SyncViewModelFactory = () => new SyncViewModel(_sync, dialogs);
         viewModel.FlushBeforeExit = () => Task.WhenAll(_sync.FlushPendingAsync(TimeSpan.FromSeconds(5)), usageSaver.FlushAsync());
@@ -578,12 +597,7 @@ public partial class App : Application
 
         if (isUnconfirmed)
         {
-            var keptAt = load.UnreadableKeptAt is null ? string.Empty : string.Format(Strings.App_UnreadableKeptAt, load.UnreadableKeptAt);
-            var savedBeside = load.SavedBeside is null ? string.Empty : string.Format(Strings.App_LayoutSavedBeside, load.SavedBeside);
-            var (title, what) = load.RecoveredFromBackup ? (Strings.App_LayoutRestoredTitle, string.Format(Strings.App_LayoutRestored, keptAt))
-                : load.Error is not null && !load.IsFromMeanwhile ? (Strings.App_LayoutUnreadableTitle, string.Format(Strings.App_LayoutUnreadable, load.Error, load.UnreadableKeptAt ?? storage.BackupPath))
-                : (Strings.App_LayoutStillHeldTitle, string.Format(Strings.App_LayoutStillHeld, keptAt));
-            if (dialogs.ConfirmDefaultNo(title, $"{what}{savedBeside}\n\n{Strings.App_LayoutHeldQuestion}"))
+            if (dialogs.ConfirmDefaultNo(Strings.App_LayoutStillHeldTitle, $"{HeldStart.Describe(load)}\n\n{Strings.App_LayoutHeldQuestion}"))
             {
                 ConfirmBar();
                 viewModel.SaveNow(); // the repairs, and a bar that was saved beside its file (review 85 L4)
@@ -594,11 +608,6 @@ public partial class App : Application
         {
             // Persist the repaired structure so the next start is clean.
             viewModel.SaveNow();
-        }
-
-        if (load.IsMeanwhileInHistory)
-        {
-            dialogs.ShowInfo(Strings.App_LayoutBackTitle, Strings.App_LayoutBack);
         }
 
         if (load.NewerVersion is not null)
@@ -707,6 +716,11 @@ public partial class App : Application
                 [Strings.Data_Import, Strings.Data_StartEmpty],
                 defaultButton: 1,
                 cancelButton: 1));
+            if (Dispatcher.HasShutdownStarted)
+            {
+                return; // Windows ended the session: that is no answer, and the question comes again (review 86 S13)
+            }
+
             if (answer != 0)
             {
                 AppLog.Default.Info("App", "This PC's bar was offered to the portable copy; it starts empty");
@@ -738,6 +752,11 @@ public partial class App : Application
     /// </summary>
     private T AskBeforeTheBar<T>(Func<T> ask)
     {
+        if (Dispatcher.HasShutdownStarted)
+        {
+            return ask(); // the session ended during the window before; each one says so itself
+        }
+
         var mode = ShutdownMode;
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         try
@@ -746,8 +765,11 @@ public partial class App : Application
         }
         finally
         {
-            MainWindow = null;
-            ShutdownMode = mode;
+            if (!Dispatcher.HasShutdownStarted)
+            {
+                MainWindow = null;
+                ShutdownMode = mode; // not to be changed once the app ends
+            }
         }
     }
 

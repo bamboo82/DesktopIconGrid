@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using DesktopIconGrid.Core.Storage;
 using DesktopIconGrid.Resources;
+using DesktopIconGrid.Services;
 
 namespace DesktopIconGrid.Views;
 
@@ -24,7 +25,7 @@ public partial class LayoutHistoryWindow : Window
             List.ItemsSource = (entries ?? []).Select(e => new Row(
                 e,
                 e.SavedAt.ToLocalTime().ToString("f", CultureInfo.CurrentCulture),
-                string.Format(CultureInfo.CurrentCulture, Strings.History_Entry, e.Shortcuts, e.Groups))).ToList();
+                What(e))).ToList();
             EmptyText.Text = entries is null ? Strings.History_TimedOut : Strings.History_None;
             EmptyText.Visibility = entries is { Count: > 0 } ? Visibility.Collapsed : Visibility.Visible;
         };
@@ -44,6 +45,13 @@ public partial class LayoutHistoryWindow : Window
     }
 
     private void Restore_Click(object sender, RoutedEventArgs e) => DialogResult = List.SelectedItem is not null;
+
+    /// <summary>What an entry holds, and for a file found at a start that did not go well, which one it was.</summary>
+    internal static string What(LayoutHistoryEntry entry)
+    {
+        var what = string.Format(CultureInfo.CurrentCulture, Strings.History_Entry, entry.Shortcuts, entry.Groups);
+        return entry.Kind is { } kind ? string.Format(CultureInfo.CurrentCulture, Strings.History_EntryAtStart, what, HeldStart.Name(kind)) : what;
+    }
 
     private sealed record Row(LayoutHistoryEntry Entry, string When, string What);
 }

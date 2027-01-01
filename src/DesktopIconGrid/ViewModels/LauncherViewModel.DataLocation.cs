@@ -43,7 +43,8 @@ public sealed partial class LauncherViewModel
             await WriteWhatWaitsAsync();
             var appDrive = move.Portable ? folders.AppDrive : null;
             var deviceId = Core.Models.ThisDevice.Id;
-            var copied = await Task.Run(() => DataImport.Run(folders.Directory, move.Folder, appDrive, Now(), deviceId));
+            var running = DataLocation.SameFolder(_storage.Directory, folders.Directory) ? _storage : null; // the bar as it is now, and its hold with it (review 86 S3)
+            var copied = await Task.Run(() => DataImport.Run(folders.Directory, move.Folder, appDrive, Now(), deviceId, running));
             AppLog.Default.Info("App", $"The bar's data copied from {folders.Directory} to {move.Folder}: {string.Join(", ", copied.Copied)}{(copied.KeptAside.Count > 0 ? $"; kept aside: {string.Join(", ", copied.KeptAside)}" : string.Empty)}");
             if (copied.Problem is not null)
             {

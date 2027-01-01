@@ -37,9 +37,16 @@ public partial class BusyWindow : Window
     /// Does <paramref name="work"/> on another thread before there is a bar, with a window that says so once it takes longer than a
     /// blink (review 85 L9). It cannot be cancelled.
     /// </summary>
-    public static T Wait<T>(string title, string message, Func<T> work)
+    /// <returns>What it came to; <see langword="null"/> when Windows ended the session meanwhile, which closes the window and the app.</returns>
+    public static T? Wait<T>(string title, string message, Func<T> work)
+        where T : class
     {
         ArgumentNullException.ThrowIfNull(work);
+        if (Dispatcher.CurrentDispatcher.HasShutdownStarted)
+        {
+            return null;
+        }
+
         var task = Task.Run(work);
         if (!((IAsyncResult)task).AsyncWaitHandle.WaitOne(300))
         {
@@ -51,6 +58,11 @@ public partial class BusyWindow : Window
             task.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
             window.Show();
             Dispatcher.PushFrame(frame);
+            if (window.Dispatcher.HasShutdownStarted)
+            {
+                return null; // nobody waits for it now, and no window may be made any more (review 86 S13)
+            }
+
             window.Finish();
         }
 

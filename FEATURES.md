@@ -1513,21 +1513,31 @@ replaced while they were open, and a notice says so: it was made on the bar befo
     the default, which saves the empty bar so the question does not come again), and from *Import this PC's data…*
     in Settings ▸ Portable, shown in a portable copy whose data is not `%LocalAppData%`'s when this PC has a bar
     there: that one restarts the bar, which brings it in before it reads its bar.
-- A corrupt file is renamed to `layout.json.corrupt-<timestamp>` and the app starts from `layout.json.bak`, or with an
-  empty bar, telling the user where the file is. That bar is not uploaded by itself and no background picture is deleted
-  until the user says it is right (0.21.0): *Yes* to the question at the start, which defaults to *No* and comes again at
-  each start (`layout.json.unconfirmed` stands for it), an earlier layout restored, or a copy loaded or saved by hand in
-  the Sync window.
-- An unreadable `layout.json.bak` is put aside the same way (`layout.json.bak.corrupt-<timestamp>`) before anything is
-  saved, and the question names every file put aside, at later starts too, until it is answered (0.21.0).
-- Only a file another program holds (a sharing or lock violation) is asked about: tried for two seconds, then *Try again*,
-  *Start without it* or *Close the program*. Any other trouble (a bad sector, rights) is an unreadable file, and the bar
-  starts from the backup (0.21.0).
-- Started without a held file, or beside one that can be neither read nor moved, the bar is held and is saved as
-  `layout.json.meanwhile`; `layout.json` and its backup are not touched. At the next start at which the file can be read it
-  is the bar again, the other one goes to the earlier layouts, and the user is told. Once the user has chosen that bar
-  (*Yes*, a restore, a copy loaded or saved) it is `layout.json.chosen`, and takes the file's place as soon as the file can
-  be moved; the file is kept as `layout.json.replaced-<timestamp>`.
+- A start is clean when `layout.json` can be read and no earlier question is open. A start with no layout file at all, in a
+  folder that can be looked at, is a first start. At every other start one rule holds (0.21.0):
+  - *Which bar is shown:* `layout.json` if it can be read, else `.chosen`, else the later written of `.bak` and `.meanwhile`,
+    else an empty one. The message says which it is.
+  - *Nothing is lost:* before anything is written, every one of these files that can be read is in the history, listed under
+    *Restore an earlier layout…* with a line that says which file it was; while the bar is held none of these entries goes,
+    afterwards the newest 20 stay. Every one that cannot be read is moved to `<name>.corrupt-<timestamp>`, and the message
+    names it, at later starts too. One that can be neither copied nor moved is left and not written to in that run.
+  - *The bar is held:* it is not uploaded by itself and no background picture is deleted until the user says it is right:
+    *Yes* to the question at the start, which defaults to *No* and comes again at each start (`layout.json.unconfirmed` stands
+    for it, and is written before any file is moved), an earlier layout restored, or a copy loaded or saved by hand in the
+    Sync window. While it is held no save renews `layout.json.bak`. The hold ends once the bar is saved as `layout.json` and
+    the backup has been read.
+  - *Saved beside:* while `layout.json` has to be left alone, the bar is saved as `layout.json.meanwhile`. After *Yes* the file
+    is put aside as `layout.json.replaced-<timestamp>` and the bar takes its place; while that is not possible the bar is
+    `layout.json.chosen`, and if the program ends before it is, the question comes again. Every path the app shows, and the
+    history, go by where the bar is saved now.
+  - A copy of the data to another folder takes the bar that runs, and its hold with it.
+- A file another program holds (a sharing or lock violation), or a folder that cannot be reached (a stick that is not in, a
+  share that does not answer), is asked about when that file could be the better bar: tried for two seconds, then *Try again*,
+  *Start without it*, which says with what, or *Close the program*. Any other trouble (a bad sector, rights) is a file that
+  cannot be read (0.21.0).
+- When another program takes hold of `layout.json` only after a good start, a save fails: a notice says so, and the change is
+  in the running bar alone until a later save succeeds. Nothing is saved beside the file then. A held backup alone does not
+  stop a save.
 - A member of `settings` or `window` that cannot be read has its default (a shortcut key none) and a line in the log;
   *Start with Windows* and *Start hidden* then say what Windows' own list says, which stays as it is. `version`, `items` and
   `settings` themselves of a wrong kind still make the layout unreadable (0.21.0).
