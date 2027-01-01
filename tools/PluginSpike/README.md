@@ -29,7 +29,7 @@ dotnet publish tools/PluginSpike/Sample -c Release -o PluginSpike-self/plugin
 
 ## Run
 
-`PluginSpike.exe` shows the lines in a window, `PluginSpike.exe --check` writes them to the console; about a minute. It uses no
+`PluginSpike.exe` shows the lines in a window, `PluginSpike.exe --check` writes them to the console; about 45 seconds. It uses no
 network, asks nothing, and does not need an administrator. It starts hosts that crash on purpose: Windows may keep a few lines about
 them in its event log. One plugin takes memory until it is stopped at 400 MB. Everything it starts ends with it, and what it writes is
 in one folder under the temporary files, deleted at the end.

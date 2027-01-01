@@ -9,6 +9,85 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (268) — Plan 56: the trial's S lines, and design 56 received
+
+Entry 267's run, 395: green. The trial: `c5fd6ad`, `tools/PluginSpike`, runs 396 and 397: green (2036 and 965). Nothing in `src` changed, no package added to the app; CI publishes the trial in both single-file forms and runs `--check` in each.
+
+**Result: the plan works as written, in both forms.** Three things to change in it: see "What it changes" below.
+
+**Where it was seen:** GitHub's Windows Server 2025 (build 26100), 4 processors, .NET 10.0.16. Numbers: framework-dependent / self-contained, run 397 where not said otherwise.
+
+| | Seen |
+| --- | --- |
+| **S0** load | The host loads the plugin into a collectible context and calls it. It gives only the contract, the plugin's own files and the framework (a list of 206 names made at the build); asking for the bar's own assembly is refused. 25 assemblies in the host, none of WPF. **`AssemblyDependencyResolver` works in both forms**, for a package's assembly and its native DLL. |
+| **S0** time | Our `Main` after 40–58 / 37–41 ms, the plugin started after 83–107 / 74–81 ms. Four at once: the last after 155 / 140 ms. |
+| **S0** memory | One idle host: private 10.6 / 10.9 MB, working set 33 / 34 MB. Of four: private 7.7–8.6 MB each, working set 29–30 MB each, much of it shared. |
+| **S1** unload | The context is gone after 2 collections, about 50 ms, also after the package and the native DLL were used. **Not with a timer left running:** still there after 20 collections. **The native DLL stays locked while the host lives, even after the context is gone;** with the timer the plugin's own DLLs too. After the process ended every file could be deleted, each time. |
+| **S2** throws in Start, in a call | An answer with the error (in a call after 9 ms); the host lives. |
+| **S2** throws on a timer | The process ends with 0xE0434352; the pipe's end seen 337 / 322 ms after the call, 300 of them the timer's. |
+| **S2** exits; endless recursion | The pipe's end after 10 ms (code 7); after 220 / 51 ms (code 0xC00000FD; run 396 had 0xC0000005). |
+| **S2** hangs | The ping gets no answer; seen after its 2 s; the process ended 5 ms later. |
+| **S2** allocates without end | With 400 MB a process as the job's limit: `OutOfMemoryException` in the plugin after about 70 ms at 310 MB (managed), 95 / 143 ms at 399 MB (native). **The host lives and still answers.** |
+| **S3** handles | Made suspended, looked at before its first instruction: 2 handles, both inherited, both our pipes' ends; already in the job. |
+| **S3** the bar killed | `taskkill /f` on a second bar with two hosts that do not watch their pipe, and a program one of the plugins had started: all three gone at once. |
+| **S5** own packages | The plugin has Microsoft.Extensions.Logging.Abstractions 8.0, the bar 10.0, side by side. SQLite's native DLL found and called. |
+| **S6** flood | See the next table. |
+| **S7** build folder | From its files: a build cannot write the plugin's DLL, the package's or the native one. From streams: only the native one is locked; the resolver still works, but `Assembly.Location` is empty. **From a copy: nothing is locked;** 2 MB copied in 6–7 ms (run 396). |
+
+**S3, how I checked:** the bar holds a file that is deliberately inheritable. The child's handles are listed from outside (`NtQueryInformationProcess`, 51); each is copied into the bar and compared by `CompareObjectHandles`. The same start without the handle list shows that the look finds things: 19 inherited handles, the file among them.
+
+**S6, four hosts with 50 a second each for 5 s** (% of one processor; the limiter 4 a second a tile):
+
+| | Came | Drawn | The bar | The hosts together | One drawn |
+| --- | --- | --- | --- | --- | --- |
+| text only, no limiter | 1000 | 1000 | 5.3 / 5.9 % | 13 / 15 % | 0.07 ms |
+| 256 × 256, no limiter | 1000 | 1000 | 5.6 / 5.9 % | 19 / 15 % | 0.19 ms |
+| 256 × 256, limiter in the bar | 1000 | 80 | 1.2 / 2.2 % | 14 / 17 % | 0.2 ms |
+| 256 × 256, limiter in host and bar | 80 | 79 / 80 | 2.2 / 0.0 % | 9 / 3 % | 0.2 ms |
+
+The processor figures are coarse: a 5-second run on a shared machine, up to 13 % for the second line in run 396. "Drawn" is the copy into a `WriteableBitmap` on a dispatcher thread; **no window was open, so showing it is not in these numbers.**
+
+**What it changes in the plan:**
+1. **Update, remove and disable end the process;** unloading inside a living host is not worth having. The context may stay collectible, but nothing relies on it.
+2. **A memory limit alone does not stop a plugin.** It gets an exception, may catch it and go on near the limit. The bar must read the host's memory now and then and treat a plugin that stays near its limit as failing. On a thread of the plugin's own the exception ends the process, which is seen.
+3. **開發模式 always from a copy**, as entry 267 says. Loading from streams is dropped.
+
+Also: the template must set `win-x64`. Without it this one native package made the plugin's folder 84 MB, against 2 MB. And it must be published, not built with `-o`, which puts the contract's DLL in too.
+
+**What this environment could not show:**
+- Windows 11 on a real PC: the times with its virus scanner and a cold disk (the first start after a restart above all), and memory there;
+- a plugin that brings an assembly the framework also has (System.Text.Json): the plugin's own copy should win, as its folder is asked first, but it was not tried;
+- drawing in a real window; a host started while the bar is busy starting;
+- a debugger on a host, and a plugin that opens windows of its own.
+
+**To run it on Windows 11:** `tools/PluginSpike/README.md`, four commands to build, then `PluginSpike.exe --check`, or the exe alone for a window with the lines. It takes about 45 seconds, uses no network when built, asks nothing and removes its folder. The build itself needs NuGet.
+
+**Design 56, received; no code.** Menu, window, approval, tiles, remove and notices can be built as drawn, except for these:
+
+*Cannot be built as drawn:*
+- **「在做出這個插件的電腦上，「插件」視窗會顯示同一串」 is true only if that PC installed the same package file.** A plugin run by 開發模式 comes from a build folder and has no package, so no such number; packing it again gives another one, as a zip carries times. To make the sentence true the author's PC must make the package: a button 匯出插件檔… on a 開發模式 plugin, which writes the package and then shows its SHA-256. Or the line is left out.
+- **來自 PC-NAME, after a restart.** The inbox knows the sender when a file arrives; a file in the receive folder no longer says it. I would keep a small local list (hash, PC name, date) made at arrival. A file that was there before is 在 <folder> 找到的.
+- **唯讀 settings of a plugin that is not on this PC.** The names and kinds of its fields are in the package. Without it Properties can show only the raw names and texts from the layout; a `secret` field is not there at all.
+- **「同時刪除這個插件存的資料」 reaches only the data folder the host gives it.** What a plugin wrote elsewhere stays, and we cannot know it. Better: 「…存在列給它的資料夾裡的資料…」.
+
+*Missing in the drawing:*
+- **暫停所有插件 has no tile state and no text in the list.** Proposed: like 已停用, with the tooltip 「所有插件已暫停」; a click opens 插件. The same for a bar run as administrator, where no plugin runs: 「列以系統管理員身分執行時不執行插件」, and a line at the window's top.
+- **Starting,** the second or so before the first face: the plain puzzle glyph, no corner.
+- **A package that cannot be read** (broken, too large, for a newer bar) in a searched folder: I would list it under 可安裝 with the reason and no button; otherwise nobody learns why it is not offered.
+- **A lower version than the installed one:** not a 更新. I would list it without a badge; the approval window says 「較舊的版本：1.3.0 → 1.2.0」.
+
+*To decide:*
+- **The package's own icon before approval** means decoding a stranger's picture in the bar. I would show the letter until it is approved, in the window and in the approval window.
+- **「把檔案清單捲到底」 at a large dialog text size:** a dialog is capped to the work area and its body scrolls, so the list could be at its end while it is out of view. The rule then is: the list at its end and its last line in view, as in `CommandApprovalWindow`. To keep to one scroll, only the list should scroll and the rest stay.
+- **Greyed but clickable** in the menu: a disabled item of WPF takes no click, so it is an enabled one in grey text; a screen reader reads （等待核准）.
+- **Searched folders:** only the folder's own level, only files with our ending, none over 50 MB; hashes are read in the background and remembered by size and date.
+
+English and zh-Hans come with the code.
+
+**I wait for your word before any of Core.**
+
+---
+
 ## 2027-01-02 (267) — Plan 56: the owner's "Only my own", and what 開發模式 needs (no code)
 
 Entry 266's run, 394: green (2036 and 965).
