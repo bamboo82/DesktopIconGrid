@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/DesktopIconGrid.Core/DesktopIconGrid.Core.csproj" />
     <Project Path="src/DesktopIconGrid/DesktopIconGrid.csproj" />
+    <Project Path="src/DesktopIconGrid.Plugin.Abstractions/DesktopIconGrid.Plugin.Abstractions.csproj" />
     <Project Path="src/DesktopIconGrid.ElevatedDrives/DesktopIconGrid.ElevatedDrives.csproj" />
   </Folder>
   <Folder Name="/tests/">

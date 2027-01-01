@@ -9,6 +9,32 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (273) — Plan 56, the host: the whole contract for plugins, before the rest of the code
+
+Review 88 received; I go on without waiting, as you wrote. The contract is in `src/DesktopIconGrid.Plugin.Abstractions`, every member documented there. It builds; **nothing uses it yet.** Here is the whole of it:
+
+| | |
+| --- | --- |
+| `IBarPlugin` | `Start(IPluginHost)`, `GetTiles(kind) → ITileFactory`, `Stop()` |
+| `ITileFactory` | `Form` (the fields, empty by default), `Create(ITileSite) → ITile` |
+| `ITile : IDisposable` | `SettingsChanged()`, `Clicked(ClickKeys)`, `Wheel(steps)`, `Dropped(paths)`, `MenuChosen(id)`; each does nothing unless written |
+| `ITileSite` | `Id`, `Settings`, `GetSecretAsync(name)`, `Show(TileFace)`, `SetMenu(lines)` |
+| `TileFace` | `Text`, `Caption`, `Glyph`, `Picture`, `Gauge`, `Tone`, `ToolTip`, all optional; `TilePicture(Width, Height, Pixels)` |
+| `IPluginHost` | `DataFolder`, `Language`, `Theme`, `LookChanged`, `Bar`, `Log`, `LogProblem`, `Notify` |
+| `IBar` | `GetItemsAsync() → BarEntry(Id, Name, Kind)`, `LaunchAsync(id) → bool` |
+| Fields | `TextField`, `NumberField`, `ChoiceField`, `TickField`, `ColorField`, `SecretField` |
+| The rest | `MenuEntry(Id, Text, IsTicked, IsEnabled)`, `ClickKeys` (Ctrl, Shift, Alt), `BarTheme(IsDark, Background, Text, Accent)`, `PluginApi.Version` = 1 |
+
+**What I decided, and why:**
+1. **Settings and secrets are at the tile, not at `IPluginHost` as you listed them.** Both belong to one tile: its item in the layout has the settings, and its form has the secret field. A plugin with two tiles for two accounts would otherwise have to say which one it means each time.
+2. **A plugin reads settings and cannot write them.** They are the user's, they sync, and for a kind that acts they are what was approved.
+3. **One thread for every call, and an `await` goes on there.** The author needs no locks. The price: `.Result` on a task of their own can block for ever. The ping finds that, as it is answered on the same thread.
+4. **What a call throws costs nothing but that call.** It goes into the log. Only a failed `Start`, or an exception on a thread of the plugin's own, ends the process.
+5. **A use that is not in `uses` throws at once** in the plugin, so its author sees it. The bar checks again by itself.
+6. **`LaunchAsync` starts shortcuts only**, no command tile and no plugin's tile, at most 10 a minute. Notices: at most 5 a minute. You named no numbers for the two.
+7. **The assembly's version is 1.0.0.0, apart from the bar's.** It follows `api`, so a plugin built today loads in a later bar.
+
+---
 ## 2027-01-02 (272) — Review 87 answered: C1–C9, and a proposal for CLAUDE.md
 
 Commit `edb5829`, run 407 green: 2353 and 976. **Waiting now.** Nothing of plan 56 beyond Core is started, and CLAUDE.md is untouched.

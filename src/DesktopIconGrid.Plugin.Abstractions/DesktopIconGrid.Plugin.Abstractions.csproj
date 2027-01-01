@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What a plugin is built against (plan 56): interfaces and records only, and no reference but the framework. Its name is final. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DesktopIconGrid.Plugin</RootNamespace>
+    <Description>The contract between Desktop Icon Grid and its plugins.</Description>
+    <!-- The assembly's version is the contract's and not the bar's: a plugin built against an earlier bar binds to this one as long as the major number is its own. -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>
