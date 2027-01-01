@@ -40,7 +40,7 @@ public sealed partial record PluginManifest(
     public const int Format = 1;
 
     /// <summary>The plugin interface this bar has; a package for a later one waits for a newer bar.</summary>
-    public const int CurrentApi = 1;
+    public const int CurrentApi = Plugin.PluginApi.Version;
 
     public const int MaxBytes = 64 * 1024;
     public const int MaxId = 64;

@@ -16,6 +16,9 @@ public sealed class DpapiSecretProtector(string purpose = DpapiSecretProtector.C
     public const string ClientSecret = "DesktopIconGrid.ClientSecret.v1";
     public const string Accounts = Core.Drives.Elevated.ElevatedNames.AccountsPurpose; // the elevated helper opens them too
 
+    /// <summary>What was typed into the secret fields of plugins' tiles (0.21.0 plan 56).</summary>
+    public const string PluginSecrets = "DesktopIconGrid.PluginSecrets.v1";
+
     private readonly byte[] _entropy = Encoding.UTF8.GetBytes(purpose);
 
     public string Protect(string secret)

@@ -29,6 +29,25 @@ public static class PluginPacker
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
+        var package = Pack(Read(folder, withSymbols));
+        PluginPackage.Open(new MemoryStream(package, writable: false)).Dispose(); // refused here rather than on the other PC
+        var temporary = target + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, package);
+            File.Move(temporary, target, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    /// <summary>What <see cref="Pack(string, string, bool)"/> takes of a folder, read once.</summary>
+    /// <exception cref="PluginException">Too many files, too many bytes, or a link.</exception>
+    /// <exception cref="IOException">The folder cannot be read, or one of its files is being written.</exception>
+    internal static List<(string Path, byte[] Bytes)> Read(string folder, bool withSymbols)
+    {
         var files = new List<(string Path, byte[] Bytes)>();
         var left = PluginPackage.MaxBytes;
         foreach (var (path, file) in PluginFolder.Files(folder, path => IsPacked(path, withSymbols)))
@@ -46,21 +65,10 @@ public static class PluginPacker
             files.Add((path, File.ReadAllBytes(file.FullName)));
         }
 
-        var package = Pack(files);
-        PluginPackage.Open(new MemoryStream(package, writable: false)).Dispose(); // refused here rather than on the other PC
-        var temporary = target + ".tmp";
-        try
-        {
-            File.WriteAllBytes(temporary, package);
-            File.Move(temporary, target, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temporary);
-        }
+        return files;
     }
 
-    private static bool IsPacked(string path, bool withSymbols) =>
+    internal static bool IsPacked(string path, bool withSymbols) =>
         path is PluginManifest.FileName or IconName or PluginPackage.LibraryFolder
         || (path.StartsWith(PluginPackage.LibraryFolder, StringComparison.Ordinal) && !path.Contains("/.", StringComparison.Ordinal)
             && (withSymbols || !path.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)));

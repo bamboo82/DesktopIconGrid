@@ -1028,6 +1028,33 @@ default, makes the same drives in the elevated one:
   says when they differ. A bar that itself runs as administrator offers nothing here and says that normal programs do not
   see its drives.
 
+### 2.8 Plugins (in work, plan 56)
+
+A plugin is a .NET class library somebody else wrote that fills tiles on the bar. **Nothing of it can be seen or chosen in the app yet**:
+no window, no menu line, no drawn tile. What exists:
+
+- **The package** (`.digplugin`): `plugin.json` and `lib\`, with a limit for everything in it, a SHA-256 over the files, and an installed
+  folder that is never changed. Installing approves nothing. An approval is this PC's, in `plugin-trust.json`; a tile whose kind *acts*
+  (starts something) also needs its settings approved here.
+- **The contract**, `DesktopIconGrid.Plugin.Abstractions`: all a plugin is compiled against. Text, a glyph, a picture or a gauge on a
+  tile, a form with six kinds of field, menu lines, a notice, the names on the bar, the start of a shortcut. Files and text can be
+  dropped on a tile (a text of up to 32768 characters).
+- **The host.** Each plugin runs in a process of its own, which is the bar's exe with `--plugin-host`, started only when a tile of an
+  approved, enabled plugin is on the bar and its installed files are still what was approved. It talks to the bar through two pipes;
+  every message is checked on both ends. **The process has the user's own rights**: what a plugin does outside the contract is not
+  limited, and that is what an approval means.
+- **When one fails:** it does not answer for 10 seconds, its process ends, or it holds more than 280 MB for a minute (400 MB is
+  Windows' limit for each of its processes). It is started again after 1, 5 and 20 seconds, at most 3 times in 10 minutes, then stopped.
+  The bar goes on in each case. What a plugin started ends with it.
+- **No plugin runs** while plugins are paused on this PC or the bar runs as administrator.
+- **開發模式:** a plugin runs from a copy of its build folder, once that folder is approved on this PC, and starts again after each build.
+- **Secrets** typed into a tile's form are in `plugin-secrets.json`, DPAPI-protected for this Windows user, as the drives' passwords are
+  (§2.7). Never in the layout, in sync, or in a log.
+- **This PC's alone**, in `this-pc.json`: the plugins turned off, the pause, the folders searched and the build folders.
+- **The log** has each plugin as a source of its own, at most 20 lines a second.
+
+`samples/ClockWords` is a small plugin that uses most of the contract. The tests pack it and run it.
+
 ## 3. Grid interactions
 
 | Action | Result |
@@ -1702,7 +1729,10 @@ src/DesktopIconGrid.Core/      models, ordering/grouping logic, JSON storage, la
 src/DesktopIconGrid/           WPF app: window, grid control, dialogs, shell interop, view models
 src/DesktopIconGrid/Resources/ Styles.xaml and the UI text: Strings.resx (English) with Strings.zh-Hant.resx and Strings.zh-Hans.resx
 src/DesktopIconGrid.Core/Resources/  CoreStrings.resx: names of the ready-made Windows items, in the same three languages
+src/DesktopIconGrid.Plugin.Abstractions/  the contract a plugin is compiled against (§2.8); needs nothing but the framework
+samples/ClockWords/            a sample plugin
 tests/DesktopIconGrid.Core.Tests/   xunit tests for the core library
+tests/DesktopIconGrid.TestPlugin/   a plugin that misbehaves on request, for the host's tests
 ```
 
 Adding a string: add the key to `Strings.resx` and to both translations, add the matching property to

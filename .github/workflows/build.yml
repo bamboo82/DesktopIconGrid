@@ -65,6 +65,22 @@ jobs:
           }
           exit $failed
 
+      # The plugin host (0.21.0 plan 56) as the release ships it: the tests of the real process again, with the exe of each single-file form.
+      - name: The plugin host in both published forms
+        shell: pwsh
+        run: |
+          foreach ($self in "false", "true") {
+            dotnet publish src/DesktopIconGrid -c Release -r win-x64 --self-contained $self -p:PublishSingleFile=true -p:DebugType=embedded -o "host/$self"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $failed = 0
+          foreach ($self in "false", "true") {
+            $env:DIG_PLUGIN_HOST = "${{ github.workspace }}\host\$self\DesktopIconGrid.exe"
+            dotnet test tests/DesktopIconGrid.App.Tests --no-build -c Release --filter "FullyQualifiedName~PluginHostProcessTests" --logger "trx" --results-directory "TestResults/host-$self" | Out-Host
+            if ($LASTEXITCODE) { $failed = 1 }
+          }
+          exit $failed
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -8,6 +8,8 @@ public class PluginMessageTests
 {
     private static readonly Guid Tile = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
+    private static readonly PluginTheme Theme = new(true, "#202020", "#FFFFFF", "#4CC2FF");
+
     private static readonly Dictionary<Guid, string> Tiles = new() { [Tile] = "now" };
 
     private static readonly PluginManifest All = PluginSamples.Manifest with { Uses = [PluginUse.BarRead, PluginUse.BarLaunch, PluginUse.Notices] };
@@ -52,7 +54,7 @@ public class PluginMessageTests
         Array.Clear(buffer);
         Assert.Equal(pixels, kept.Face.Pixels.ToArray());
 
-        foreach (var message in new HostMessage[] { new HostReady(1), new HostPong(7, true), new HostNotice("Rain", "soon"), new HostReadBar(1), new HostLaunch(2, Tile), new HostLog(true, "x"), new HostFailed("y") })
+        foreach (var message in new HostMessage[] { new HostReady(1), new HostPong(7), new HostDebugged(true), new HostReadSecret(3, Tile, "key"), new HostNotice("Rain", "soon"), new HostReadBar(1), new HostLaunch(2, Tile), new HostLog(true, "x"), new HostFailed("y") })
         {
             Assert.Equal(message, Read(message, out _));
         }
@@ -66,16 +68,16 @@ public class PluginMessageTests
     [Fact]
     public void Every_message_of_the_bar_comes_as_it_was_sent()
     {
-        foreach (var message in new BarMessage[] { new BarStart(1, "zh-TW", @"C:\d"), new BarTileGone(Tile), new BarClick(Tile, Ctrl: true), new BarWheel(Tile, -2), new BarMenuLine(Tile, "again"), new BarPing(5), new BarAnswer(3, false), new BarStop() })
+        foreach (var message in new BarMessage[] { new BarStart(1, @"C:\p", @"C:\d", "zh-TW", Theme, 48), new BarLook("en", Theme, 64), new BarDropText(Tile, "text"), new BarSecret(4), new BarSecret(5, "x"), new BarTileGone(Tile), new BarClick(Tile, Ctrl: true), new BarWheel(Tile, -2), new BarMenuLine(Tile, "again"), new BarPing(5), new BarAnswer(3, false), new BarStop() })
         {
             Assert.Equal(message, PluginMessages.FromBar(PluginMessages.Write(message)));
         }
 
-        var tile = Assert.IsType<BarTile>(PluginMessages.FromBar(PluginMessages.Write(new BarTile(Tile, "now", new Dictionary<string, string> { ["Place"] = "台北" }))));
+        var tile = Assert.IsType<BarTile>(PluginMessages.FromBar(PluginMessages.Write(new BarTile(Tile, "now", "Here", new Dictionary<string, string> { ["Place"] = "台北" }))));
         Assert.Equal("台北", tile.Settings["Place"]);
         Assert.Equal(["a", "b"], Assert.IsType<BarDrop>(PluginMessages.FromBar(PluginMessages.Write(new BarDrop(Tile, ["a", "b"])))).Paths);
         Assert.Equal(new BarItem(Tile, "Word", "shortcut"), Assert.Single(Assert.IsType<BarItems>(PluginMessages.FromBar(PluginMessages.Write(new BarItems(1, [new(Tile, "Word", "shortcut")])))).Items));
-        Assert.Throws<ArgumentException>(() => PluginMessages.Write(new BarTile(Tile, "now", new Dictionary<string, string> { ["a"] = new('x', PluginTile.MaxSettingsBytes) })));
+        Assert.Throws<ArgumentException>(() => PluginMessages.Write(new BarTile(Tile, "now", "Here", new Dictionary<string, string> { ["a"] = new('x', PluginTile.MaxSettingsBytes) })));
         Assert.Throws<ArgumentException>(() => PluginMessages.Write(new BarDrop(Tile, [new string('x', PluginMessages.MaxBytes)])));
         Assert.Null(PluginMessages.FromBar(PluginMessages.Write(new HostReady(1)))); // one side's words are not the other's
     }

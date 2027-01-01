@@ -1,3 +1,4 @@
+using System.IO; // for the App tests, which share this file
 using System.Text;
 using System.Text.Json.Nodes;
 using DesktopIconGrid.Core.Plugins;

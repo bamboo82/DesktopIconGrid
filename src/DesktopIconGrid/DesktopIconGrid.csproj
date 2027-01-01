@@ -8,6 +8,8 @@
     <AssemblyName>DesktopIconGrid</AssemblyName>
     <AssemblyTitle>Desktop Icon Grid</AssemblyTitle>
     <Description>A compact launcher bar that shows programs, folders and links as a grid of icons.</Description>
+    <!-- A Main of our own (plan 56): the exe is also the host of a plugin, which must touch nothing of WPF. -->
+    <StartupObject>DesktopIconGrid.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- The program's icon in Explorer, on the taskbar and in Alt+Tab (0.14.0 WP7). -->
     <ApplicationIcon>../../assets/icons/app.ico</ApplicationIcon>
@@ -58,5 +60,17 @@
       <DependentUpon>Strings.resx</DependentUpon>
     </Compile>
   </ItemGroup>
+
+  <!-- The names of the framework's assemblies, as the compiler sees them: what a plugin may take from its host besides the contract
+       (Core's PluginLoadContext). Everything else in the host is the bar's own. -->
+  <Target Name="WriteFrameworkNames" AfterTargets="ResolveAssemblyReferences" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <FrameworkName Include="@(ReferencePath->'%(Filename)')" Condition="'%(ReferencePath.FrameworkReferenceName)' != ''" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)framework.txt" Lines="@(FrameworkName)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)framework.txt" LogicalName="framework.txt" Type="Non-Resx" WithCulture="false" />
+    </ItemGroup>
+  </Target>
 
 </Project>

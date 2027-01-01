@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A plugin of Desktop Icon Grid: the time in words, and a tile that starts an item of the bar. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Private=false: the bar has the contract, and a plugin does not bring it. -->
+    <ProjectReference Include="../../src/DesktopIconGrid.Plugin.Abstractions/DesktopIconGrid.Plugin.Abstractions.csproj" Private="false" />
+  </ItemGroup>
+
+  <Import Project="../Plugin.targets" />
+
+</Project>

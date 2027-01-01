@@ -5,7 +5,11 @@
     <Project Path="src/DesktopIconGrid.Plugin.Abstractions/DesktopIconGrid.Plugin.Abstractions.csproj" />
     <Project Path="src/DesktopIconGrid.ElevatedDrives/DesktopIconGrid.ElevatedDrives.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/ClockWords/ClockWords.csproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DesktopIconGrid.TestPlugin/DesktopIconGrid.TestPlugin.csproj" />
     <Project Path="tests/DesktopIconGrid.Core.Tests/DesktopIconGrid.Core.Tests.csproj" />
     <Project Path="tests/DesktopIconGrid.App.Tests/DesktopIconGrid.App.Tests.csproj" />
   </Folder>

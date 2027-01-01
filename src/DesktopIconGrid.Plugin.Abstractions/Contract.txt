@@ -1,0 +1,109 @@
+BarEntry
+BarEntry: DesktopIconGrid.Plugin.BarEntryKind Kind
+BarEntry: System.Guid Id
+BarEntry: System.String Name
+BarEntry: Void .ctor(System.Guid, System.String, DesktopIconGrid.Plugin.BarEntryKind)
+BarEntryKind
+BarEntryKind: DesktopIconGrid.Plugin.BarEntryKind Group
+BarEntryKind: DesktopIconGrid.Plugin.BarEntryKind Shortcut
+BarEntryKind: DesktopIconGrid.Plugin.BarEntryKind Tile
+BarTheme
+BarTheme: Boolean IsDark
+BarTheme: System.String Accent
+BarTheme: System.String Background
+BarTheme: System.String Text
+BarTheme: Void .ctor(Boolean, System.String, System.String, System.String)
+ChoiceField
+ChoiceField: System.Collections.Generic.IReadOnlyList`1[DesktopIconGrid.Plugin.ChoiceOption] Options
+ChoiceField: System.String Default
+ChoiceField: Void .ctor(System.String, System.String, System.Collections.Generic.IReadOnlyList`1[DesktopIconGrid.Plugin.ChoiceOption], System.String)
+ChoiceOption
+ChoiceOption: System.String Text
+ChoiceOption: System.String Value
+ChoiceOption: Void .ctor(System.String, System.String)
+ClickKeys
+ClickKeys: DesktopIconGrid.Plugin.ClickKeys Alt
+ClickKeys: DesktopIconGrid.Plugin.ClickKeys Ctrl
+ClickKeys: DesktopIconGrid.Plugin.ClickKeys None
+ClickKeys: DesktopIconGrid.Plugin.ClickKeys Shift
+ColorField
+ColorField: System.String Default
+ColorField: Void .ctor(System.String, System.String, System.String)
+FormField
+FormField: System.String Hint
+FormField: System.String Label
+FormField: System.String Name
+IBar
+IBar: System.Threading.Tasks.Task`1[System.Boolean] LaunchAsync(System.Guid, System.Threading.CancellationToken)
+IBar: System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[DesktopIconGrid.Plugin.BarEntry]] GetItemsAsync(System.Threading.CancellationToken)
+IBarPlugin
+IBarPlugin: DesktopIconGrid.Plugin.ITileFactory GetTiles(System.String)
+IBarPlugin: Void Start(DesktopIconGrid.Plugin.IPluginHost)
+IBarPlugin: Void Stop()
+IPluginHost
+IPluginHost: DesktopIconGrid.Plugin.BarTheme Theme
+IPluginHost: DesktopIconGrid.Plugin.IBar Bar
+IPluginHost: System.EventHandler LookChanged
+IPluginHost: System.Globalization.CultureInfo Language
+IPluginHost: System.String DataFolder
+IPluginHost: Void Log(System.String)
+IPluginHost: Void LogProblem(System.String, System.Exception)
+IPluginHost: Void Notify(System.String, System.String)
+ITile
+ITile: Void Clicked(DesktopIconGrid.Plugin.ClickKeys)
+ITile: Void Dropped(System.Collections.Generic.IReadOnlyList`1[System.String])
+ITile: Void DroppedText(System.String)
+ITile: Void MenuChosen(System.String)
+ITile: Void SettingsChanged()
+ITile: Void Wheel(Int32)
+ITileFactory
+ITileFactory: DesktopIconGrid.Plugin.ITile Create(DesktopIconGrid.Plugin.ITileSite)
+ITileFactory: System.Collections.Generic.IReadOnlyList`1[DesktopIconGrid.Plugin.FormField] Form
+ITileSite
+ITileSite: Int32 PictureSize
+ITileSite: System.Collections.Generic.IReadOnlyDictionary`2[System.String,System.String] Settings
+ITileSite: System.Guid Id
+ITileSite: System.String Name
+ITileSite: System.Threading.Tasks.Task`1[System.String] GetSecretAsync(System.String, System.Threading.CancellationToken)
+ITileSite: Void SetMenu(System.Collections.Generic.IReadOnlyList`1[DesktopIconGrid.Plugin.MenuEntry])
+ITileSite: Void Show(DesktopIconGrid.Plugin.TileFace)
+MenuEntry
+MenuEntry: Boolean IsEnabled
+MenuEntry: Boolean IsTicked
+MenuEntry: System.String Id
+MenuEntry: System.String Text
+MenuEntry: Void .ctor(System.String, System.String, Boolean, Boolean)
+NumberField
+NumberField: System.Nullable`1[System.Double] Default
+NumberField: System.Nullable`1[System.Double] Max
+NumberField: System.Nullable`1[System.Double] Min
+NumberField: Void .ctor(System.String, System.String, System.Nullable`1[System.Double], System.Nullable`1[System.Double], System.Nullable`1[System.Double])
+PluginApi
+PluginApi: Int32 Version
+SecretField
+SecretField: Void .ctor(System.String, System.String)
+TextField
+TextField: System.String Default
+TextField: Void .ctor(System.String, System.String, System.String)
+TickField
+TickField: Boolean Default
+TickField: Void .ctor(System.String, System.String, Boolean)
+TileFace
+TileFace: DesktopIconGrid.Plugin.TilePicture Picture
+TileFace: DesktopIconGrid.Plugin.TileTone Tone
+TileFace: System.Nullable`1[System.Double] Gauge
+TileFace: System.String Caption
+TileFace: System.String Glyph
+TileFace: System.String Text
+TileFace: System.String ToolTip
+TileFace: Void .ctor()
+TilePicture
+TilePicture: Int32 Height
+TilePicture: Int32 Width
+TilePicture: System.ReadOnlyMemory`1[System.Byte] Pixels
+TilePicture: Void .ctor(Int32, Int32, System.ReadOnlyMemory`1[System.Byte])
+TileTone
+TileTone: DesktopIconGrid.Plugin.TileTone Critical
+TileTone: DesktopIconGrid.Plugin.TileTone Good
+TileTone: DesktopIconGrid.Plugin.TileTone Normal
+TileTone: DesktopIconGrid.Plugin.TileTone Warning

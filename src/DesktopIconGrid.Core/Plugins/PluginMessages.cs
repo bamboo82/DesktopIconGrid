@@ -60,12 +60,14 @@ public sealed record PluginField(
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "is")]
 [JsonDerivedType(typeof(HostReady), "ready")]
 [JsonDerivedType(typeof(HostPong), "pong")]
+[JsonDerivedType(typeof(HostDebugged), "debugged")]
 [JsonDerivedType(typeof(HostFace), "face")]
 [JsonDerivedType(typeof(HostMenu), "menu")]
 [JsonDerivedType(typeof(HostForm), "form")]
 [JsonDerivedType(typeof(HostNotice), "notice")]
 [JsonDerivedType(typeof(HostReadBar), "read-bar")]
 [JsonDerivedType(typeof(HostLaunch), "launch")]
+[JsonDerivedType(typeof(HostReadSecret), "read-secret")]
 [JsonDerivedType(typeof(HostLog), "log")]
 [JsonDerivedType(typeof(HostFailed), "failed")]
 public abstract record HostMessage;
@@ -73,8 +75,11 @@ public abstract record HostMessage;
 /// <summary>The plugin was loaded and its start returned.</summary>
 public sealed record HostReady(int Api) : HostMessage;
 
-/// <param name="IsDebugged">A debugger holds the host: an answer that does not come is no hang then.</param>
-public sealed record HostPong(int Number, bool IsDebugged = false) : HostMessage;
+/// <summary>The answer to <see cref="BarPing"/>, from the thread the plugin is called on: one that hangs gives none.</summary>
+public sealed record HostPong(int Number) : HostMessage;
+
+/// <summary>A debugger holds the host, or no longer: an answer that does not come is no hang then. Said at once, as a breakpoint stops the next answer.</summary>
+public sealed record HostDebugged(bool IsDebugged) : HostMessage;
 
 public sealed record HostFace(Guid Tile, PluginFace Face) : HostMessage;
 
@@ -93,33 +98,47 @@ public sealed record HostReadBar(int Number) : HostMessage;
 /// <summary>Asks to start an item of the bar as a click does (<c>bar-launch</c>). Only an item's id: no path, no command line.</summary>
 public sealed record HostLaunch(int Number, Guid Item) : HostMessage;
 
+/// <summary>Asks for what the user typed into a secret field of a tile's form.</summary>
+public sealed record HostReadSecret(int Number, Guid Tile, string Name) : HostMessage;
+
 /// <summary>A line for the plugin's log.</summary>
 public sealed record HostLog(bool IsProblem, string Text) : HostMessage;
 
-/// <summary>The plugin threw where the host could catch it.</summary>
+/// <summary>The plugin could not be loaded, or threw in its start: nothing works, and the host is ended.</summary>
 public sealed record HostFailed(string Text) : HostMessage;
 
 /// <summary>A message from the bar to a plugin's host.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "is")]
 [JsonDerivedType(typeof(BarStart), "start")]
+[JsonDerivedType(typeof(BarLook), "look")]
 [JsonDerivedType(typeof(BarTile), "tile")]
 [JsonDerivedType(typeof(BarTileGone), "tile-gone")]
 [JsonDerivedType(typeof(BarClick), "click")]
 [JsonDerivedType(typeof(BarWheel), "wheel")]
 [JsonDerivedType(typeof(BarDrop), "drop")]
+[JsonDerivedType(typeof(BarDropText), "drop-text")]
 [JsonDerivedType(typeof(BarMenuLine), "menu-line")]
 [JsonDerivedType(typeof(BarPing), "ping")]
 [JsonDerivedType(typeof(BarItems), "items")]
 [JsonDerivedType(typeof(BarAnswer), "answer")]
+[JsonDerivedType(typeof(BarSecret), "secret")]
 [JsonDerivedType(typeof(BarStop), "stop")]
 public abstract record BarMessage;
 
-/// <param name="Language">The bar's, as a culture's name.</param>
-/// <param name="DataFolder">The plugin's own folder on this PC.</param>
-public sealed record BarStart(int Api, string Language, string DataFolder) : BarMessage;
+/// <summary>The bar's colours, each as <c>#RRGGBB</c>.</summary>
+public sealed record PluginTheme(bool IsDark, string Background, string Text, string Accent);
 
-/// <summary>A tile the plugin has to fill, or its settings after a change.</summary>
-public sealed record BarTile(Guid Tile, string Kind, IReadOnlyDictionary<string, string> Settings) : BarMessage;
+/// <param name="Folder">Where the plugin's files lie, as they were checked just before.</param>
+/// <param name="DataFolder">The plugin's own folder on this PC.</param>
+/// <param name="Language">The bar's, as a culture's name.</param>
+/// <param name="PictureSize">The pixels a picture is drawn at.</param>
+public sealed record BarStart(int Api, string Folder, string DataFolder, string Language, PluginTheme Theme, int PictureSize) : BarMessage;
+
+/// <summary>The bar's language, colours or icon size changed.</summary>
+public sealed record BarLook(string Language, PluginTheme Theme, int PictureSize) : BarMessage;
+
+/// <summary>A tile the plugin has to fill, or its name and settings after a change.</summary>
+public sealed record BarTile(Guid Tile, string Kind, string Name, IReadOnlyDictionary<string, string> Settings) : BarMessage;
 
 public sealed record BarTileGone(Guid Tile) : BarMessage;
 
@@ -129,6 +148,12 @@ public sealed record BarClick(Guid Tile, bool Ctrl = false, bool Shift = false, 
 public sealed record BarWheel(Guid Tile, int Steps) : BarMessage;
 
 public sealed record BarDrop(Guid Tile, IReadOnlyList<string> Paths) : BarMessage;
+
+/// <param name="Text">At most <see cref="MaxLength"/> characters, as a text sent to another PC has.</param>
+public sealed record BarDropText(Guid Tile, string Text) : BarMessage
+{
+    public const int MaxLength = Sync.Direct.FileMessages.MaxTextLength;
+}
 
 public sealed record BarMenuLine(Guid Tile, string Line) : BarMessage;
 
@@ -142,6 +167,12 @@ public sealed record BarItems(int Number, IReadOnlyList<BarItem> Items) : BarMes
 
 /// <summary>The answer to <see cref="HostLaunch"/>, and to a question the plugin may not ask.</summary>
 public sealed record BarAnswer(int Number, bool IsDone) : BarMessage;
+
+/// <summary>The answer to <see cref="HostReadSecret"/>. Its text never holds the secret, so it cannot reach a log line by accident.</summary>
+public sealed record BarSecret(int Number, string? Value = null) : BarMessage
+{
+    public override string ToString() => nameof(BarSecret);
+}
 
 public sealed record BarStop : BarMessage;
 

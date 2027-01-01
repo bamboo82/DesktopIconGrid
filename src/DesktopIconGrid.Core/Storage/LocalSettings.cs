@@ -18,7 +18,7 @@ public sealed class LocalSettings
     public const string FileName = "this-pc.json";
 
     /// <summary>A file larger than this is no file of this app's and is not read.</summary>
-    public const long MaxFileBytes = 64 * 1024;
+    public const long MaxFileBytes = 1024 * 1024;
 
     /// <summary>The voice hotkey (<c>Ctrl+Alt+V</c>); <see langword="null"/> for none, the default.</summary>
     public string? VoiceHotkey { get; set; }
@@ -36,6 +36,18 @@ public sealed class LocalSettings
     /// <summary>The chosen microphone's name when it was chosen, shown while it is not connected (0.17.0 WP3).</summary>
     public string? VoiceMicrophoneName { get; set; }
 
+    /// <summary>The plugins that are not to run on this PC, by their ids (0.21.0 plan 56). Like the next three, a choice for this PC alone: what runs here is decided here.</summary>
+    public List<string>? DisabledPlugins { get; set; }
+
+    /// <summary>暫停所有插件: no plugin runs on this PC.</summary>
+    public bool? PluginsPaused { get; set; }
+
+    /// <summary>The folders looked into for plugins besides the sync place and the receive folder.</summary>
+    public List<string>? PluginFolders { get; set; }
+
+    /// <summary>The build folders plugins run from in 開發模式; each runs only while it is approved (<see cref="Plugins.PluginTrust"/>).</summary>
+    public List<string>? PluginBuildFolders { get; set; }
+
     /// <summary>Properties written by a newer version, kept through a save.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
@@ -46,15 +58,23 @@ public sealed class LocalSettings
         VoiceLanguage = VoiceLanguage,
         VoiceMicrophone = VoiceMicrophone,
         VoiceMicrophoneName = VoiceMicrophoneName,
+        DisabledPlugins = DisabledPlugins is null ? null : [.. DisabledPlugins],
+        PluginsPaused = PluginsPaused,
+        PluginFolders = PluginFolders is null ? null : [.. PluginFolders],
+        PluginBuildFolders = PluginBuildFolders is null ? null : [.. PluginBuildFolders],
         ExtensionData = ExtensionData is null ? null : new Dictionary<string, JsonElement>(ExtensionData),
     };
+
+    /// <summary>Whether both would be written the same.</summary>
+    public bool IsSameAs(LocalSettings other) => JsonSerializer.Serialize(this) == JsonSerializer.Serialize(other);
 
     /// <summary>The longest microphone id or name kept; Windows' endpoint ids are about 55 characters.</summary>
     public const int MaxMicrophoneLength = 200;
 
     /// <summary>
     /// Trims, and drops what no version writes: a hotkey over 100 characters, a language over 20, a microphone id or name
-    /// over <see cref="MaxMicrophoneLength"/> (both go together, and a name without an id).
+    /// over <see cref="MaxMicrophoneLength"/> (both go together, and a name without an id), what is no plugin's id or no full
+    /// path, and more of them than are used.
     /// </summary>
     public void Normalize()
     {
@@ -70,7 +90,18 @@ public sealed class LocalSettings
 
         VoiceMicrophone = microphone;
         VoiceMicrophoneName = string.IsNullOrEmpty(name) ? null : name;
+        DisabledPlugins = Kept(DisabledPlugins?.Where(Plugins.PluginManifest.IsId).Distinct(StringComparer.Ordinal), Plugins.PluginTrust.MaxEntries);
+        PluginsPaused = PluginsPaused is true ? true : null;
+        PluginFolders = Folders(PluginFolders);
+        PluginBuildFolders = Folders(PluginBuildFolders);
     }
+
+    private static List<string>? Folders(List<string>? folders) =>
+        Kept(folders?.Where(folder => folder is { Length: <= MaxFolderLength } && Path.IsPathFullyQualified(folder)).Distinct(StringComparer.OrdinalIgnoreCase), Plugins.PluginScan.MaxPlaces);
+
+    private static List<string>? Kept(IEnumerable<string>? entries, int most) => entries?.Take(most).ToList() is { Count: > 0 } kept ? kept : null;
+
+    private const int MaxFolderLength = 1000;
 }
 
 /// <summary>

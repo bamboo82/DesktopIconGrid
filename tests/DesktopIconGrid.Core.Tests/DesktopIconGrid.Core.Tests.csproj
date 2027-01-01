@@ -25,4 +25,10 @@
     <EmbeddedResource Include="Remote.QrCodes.txt" LogicalName="Remote.QrCodes.txt" />
   </ItemGroup>
 
+  <!-- Plugins for the host's tests: built, not referenced. -->
+  <ItemGroup>
+    <ProjectReference Include="../../samples/ClockWords/ClockWords.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../DesktopIconGrid.TestPlugin/DesktopIconGrid.TestPlugin.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
 </Project>

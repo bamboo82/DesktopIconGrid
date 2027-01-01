@@ -44,6 +44,7 @@ public partial class App : Application
     private ProcessTracker? _tracker;
     private SystemMonitor? _monitor;
     private SyncCoordinator? _sync;
+    private PluginHosts? _plugins;
     private WindowSwitcher? _windows;
     private Func<bool>? _fluentDialogsSetting;
 
@@ -584,6 +585,10 @@ public partial class App : Application
             await drives.StartAsync(); // after the bar shows
             await drives.ForAdministrators.BeginAsync(); // the same ones for programs run as administrator, when that is on
         });
+
+        // 0.21.0 plan 56: the plugins whose tiles are on the bar, each in a process of its own, once the bar shows. In work: no tile is drawn yet.
+        _plugins = new PluginHosts(viewModel, syncService, trust, (title, text) => dialogs.Inform(title, text), Dispatcher, AppPaths.DataDirectory, Environment.ProcessPath!, Elevation.IsElevated());
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, _plugins.Begin);
         ListenForShowRequests(window);
         _inbox.Start();
         _neighbors.Start();
@@ -653,6 +658,7 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.TimeChanged -= OnTimeChanged;
         _commandPipe?.Dispose();
+        _plugins?.Dispose();
         _inbox?.Dispose();
         _transfers?.Dispose();
         _direct?.Dispose(); // the connections close before the cards' service goes

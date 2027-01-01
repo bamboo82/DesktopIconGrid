@@ -39,4 +39,17 @@
     <None Update="Assets/DigTestCjk-Light.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The world of the host's tests, with a real process in it here. -->
+  <ItemGroup>
+    <Compile Include="../DesktopIconGrid.Core.Tests/Plugins/PluginSamples.cs" Link="Plugins/PluginSamples.cs" />
+    <Compile Include="../DesktopIconGrid.Core.Tests/Plugins/Hosting/HostWorld.cs" Link="Plugins/HostWorld.cs" />
+    <Compile Include="../DesktopIconGrid.Core.Tests/Plugins/Hosting/ManualTime.cs" Link="Plugins/ManualTime.cs" />
+  </ItemGroup>
+
+  <!-- Plugins for the host's tests: built, not referenced. -->
+  <ItemGroup>
+    <ProjectReference Include="../../samples/ClockWords/ClockWords.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../DesktopIconGrid.TestPlugin/DesktopIconGrid.TestPlugin.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
 </Project>

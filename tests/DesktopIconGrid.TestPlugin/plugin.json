@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "com.example.test",
+  "version": "1.0.0",
+  "api": 1,
+  "minApp": "0.21.0",
+  "name": { "en": "Test" },
+  "author": "Tests",
+  "assembly": "TestPlugin.dll",
+  "type": "TestPlugin.Plugin",
+  "uses": [ "bar-read", "bar-launch", "notices" ],
+  "tiles": [
+    { "kind": "shows", "name": { "en": "Shows" }, "settings": "display" },
+    { "kind": "acts", "name": { "en": "Acts" }, "settings": "acts" }
+  ]
+}

@@ -17,7 +17,7 @@ public interface ITileFactory
 /// <summary>A plugin's tile. <see cref="IDisposable.Dispose"/> is called when it leaves the bar. There is no double click: a click acts at once.</summary>
 public interface ITile : IDisposable
 {
-    /// <summary>The user changed the settings; <see cref="ITileSite.Settings"/> has the new ones.</summary>
+    /// <summary>The user changed the settings or the tile's name; <see cref="ITileSite.Settings"/> and <see cref="ITileSite.Name"/> have the new ones.</summary>
     void SettingsChanged()
     {
     }
@@ -37,6 +37,12 @@ public interface ITile : IDisposable
     /// <summary>Files or folders were dropped on the tile.</summary>
     /// <param name="paths">Their full paths.</param>
     void Dropped(IReadOnlyList<string> paths)
+    {
+    }
+
+    /// <summary>A text was dropped on the tile, one from a web page or an editor.</summary>
+    /// <param name="text">At most 32768 characters, as the bar sends a text to another PC; a longer one is not told.</param>
+    void DroppedText(string text)
     {
     }
 
@@ -69,6 +75,18 @@ public interface ITileSite
 {
     /// <summary>The tile's own id, the same after a restart.</summary>
     Guid Id { get; }
+
+    /// <summary>
+    /// The name the user gave the tile on the bar, for a tooltip, say; <see cref="ITile.SettingsChanged"/> tells of a new one. It is no
+    /// part of what the user approves for a kind that acts, so what the tile does must not follow it.
+    /// </summary>
+    string Name { get; }
+
+    /// <summary>
+    /// The side in pixels a picture is drawn at on this bar now: the icon size times the screen's scale, 256 at most. A larger
+    /// picture is scaled down. It changes with <see cref="IPluginHost.LookChanged"/>.
+    /// </summary>
+    int PictureSize { get; }
 
     /// <summary>
     /// The settings by the names of the form's fields, whatever their capitals. Always texts: a number as <c>1.5</c>, a tick as

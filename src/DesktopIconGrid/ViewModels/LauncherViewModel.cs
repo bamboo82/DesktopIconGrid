@@ -230,6 +230,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
             var before = IconSourceSize;
             _iconScale = scale;
+            OnPropertyChanged(nameof(IconScale));
             if (IconSourceSize != before)
             {
                 AppLog.Default.Debug("Icons", $"Icons asked at {IconSourceSize} px now (scale {scale:0.##})");
@@ -442,6 +443,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     public event EventHandler? ExitRequested;
 
     public event EventHandler? SettingsChanged;
+
+    /// <summary>Raised after this PC's own settings (<see cref="Local"/>) changed.</summary>
+    public event EventHandler? LocalChanged;
 
     /// <summary>Raised after settings or items changed and were written to disk (window moves do not count).</summary>
     public event EventHandler? LayoutChanged;
@@ -1709,6 +1713,18 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         return true;
     }
 
+    /// <summary>Starts the shortcut with this id as a click does, for a plugin that may (plan 56); false when there is none.</summary>
+    public bool LaunchById(Guid id)
+    {
+        if (Model.Find(id) is not ShortcutItem shortcut)
+        {
+            return false;
+        }
+
+        Activate(GetOrCreateViewModel(shortcut), anchor: null);
+        return true;
+    }
+
     /// <summary>Reorders within a list or moves between the root and a group. Returns false when the move is not allowed.</summary>
     public bool MoveItem(Guid id, ItemListViewModel targetList, int insertBeforeIndex)
     {
@@ -2676,12 +2692,16 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     {
         ArgumentNullException.ThrowIfNull(local);
         local.Normalize();
-        var changed = local.VoiceHotkey != Local.VoiceHotkey || local.VoiceLanguage != Local.VoiceLanguage
-            || local.VoiceMicrophone != Local.VoiceMicrophone || local.VoiceMicrophoneName != Local.VoiceMicrophoneName;
+        var changed = !local.IsSameAs(Local);
         Local = local;
         if (changed && _localStore?.Save(local) == false)
         {
             _dialogs.Notify(Strings.Settings_Title, Strings.Settings_LocalNotSaved);
+        }
+
+        if (changed)
+        {
+            LocalChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 

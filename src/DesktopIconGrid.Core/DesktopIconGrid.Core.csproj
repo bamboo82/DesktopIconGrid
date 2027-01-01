@@ -7,7 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The contract for plugins: the host's side implements it (Plugins/Hosting). -->
+    <ProjectReference Include="../DesktopIconGrid.Plugin.Abstractions/DesktopIconGrid.Plugin.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="DesktopIconGrid.Core.Tests" />
+    <InternalsVisibleTo Include="DesktopIconGrid.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>

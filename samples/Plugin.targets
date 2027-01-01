@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    What makes a class library a plugin's build folder: bin\plugin\<configuration> has a package's shape, plugin.json and everything
+    the build makes in lib\, so it can be packed, and used in 開發模式, as it is. Import it at the end of the project.
+  -->
+  <PropertyGroup>
+    <!-- Puts the packages a plugin uses into its folder, and its .deps.json. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <PluginFolder>$(MSBuildProjectDirectory)/bin/plugin/$(Configuration)/</PluginFolder>
+    <OutDir>$(PluginFolder)lib/</OutDir>
+  </PropertyGroup>
+
+  <Target Name="LayOutPlugin" AfterTargets="Build" Inputs="$(MSBuildProjectDirectory)/plugin.json" Outputs="$(PluginFolder)plugin.json">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/plugin.json" DestinationFolder="$(PluginFolder)" />
+  </Target>
+</Project>

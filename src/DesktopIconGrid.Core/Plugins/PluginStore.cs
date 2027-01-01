@@ -16,17 +16,18 @@ public sealed class PluginStore
 
     private const string Temporary = ".tmp-";
 
-    private readonly PluginVersion _app;
-
     /// <param name="app">This bar: a package for a later one is not installed.</param>
     public PluginStore(string dataDirectory, PluginVersion app)
     {
-        _app = app;
+        App = app;
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
         Root = Path.Combine(dataDirectory, FolderName);
     }
 
     public string Root { get; }
+
+    /// <summary>The bar whose plugins these are.</summary>
+    public PluginVersion App { get; }
 
     /// <summary>How much of a package's hash its place's name has. Fewer only in tests, where two packages must share a place.</summary>
     internal int HashDigits { get; init; } = 16;
@@ -60,7 +61,7 @@ public sealed class PluginStore
                     throw new PluginException(PluginProblem.Changed, "the package changed while it was copied");
                 }
 
-                if (!own.Manifest.RunsOn(_app))
+                if (!own.Manifest.RunsOn(App))
                 {
                     throw new PluginException(PluginProblem.NeedsNewerBar, $"api {own.Manifest.Api}, minApp {own.Manifest.MinApp}");
                 }

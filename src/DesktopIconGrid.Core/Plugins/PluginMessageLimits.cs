@@ -22,7 +22,7 @@ internal static partial class PluginMessageLimits
     public static string? Refusal(HostMessage message, PluginManifest manifest, IReadOnlyDictionary<Guid, string> tiles) => message switch
     {
         HostReady ready => ready.Api is >= 1 and <= PluginManifest.CurrentApi ? null : "ready: api",
-        HostPong or HostLog or HostFailed => null,
+        HostPong or HostDebugged or HostLog or HostFailed => null,
         HostFace face => !tiles.ContainsKey(face.Tile) ? "face: no tile of this plugin" : OfFace(face.Face),
         HostMenu menu => !tiles.ContainsKey(menu.Tile) ? "menu: no tile of this plugin" : OfMenu(menu.Lines),
         HostForm form => !manifest.Tiles.Any(tile => tile.Kind == form.Kind) ? "form: no kind of this plugin" : OfForm(form.Fields),
@@ -30,8 +30,11 @@ internal static partial class PluginMessageLimits
             : IsLine(notice.Title, MaxNoticeTitle) && IsText(notice.Text, MaxNotice, 4) ? null : "notice: text",
         HostReadBar => manifest.Uses.Contains(PluginUse.BarRead) ? null : "read-bar: not in uses",
         HostLaunch => manifest.Uses.Contains(PluginUse.BarLaunch) ? null : "launch: not in uses",
+        HostReadSecret secret => !tiles.ContainsKey(secret.Tile) ? "read-secret: no tile of this plugin" : IsName(secret.Name) ? null : "read-secret: name",
         _ => "unknown",
     };
+
+    private static bool IsName(string name) => name.Length <= MaxFieldName && NameForm().IsMatch(name);
 
     /// <summary>A log line as the log can show it: cut, line by line, and with a mark where a character would hide or mislead.</summary>
     public static string LogText(string text)
@@ -48,6 +51,7 @@ internal static partial class PluginMessageLimits
             : face.Glyph is not null && !IsGlyph(face.Glyph) ? "face: glyph"
             : face.ToolTip is not null && !IsText(face.ToolTip, PluginFace.MaxToolTip, PluginFace.MaxToolTipLines) ? "face: toolTip"
             : face.Gauge is { } gauge && !(gauge is >= 0 and <= 1) ? "face: gauge"
+            : !Enum.IsDefined(face.Tone) ? "face: tone"
             : face.Width == 0 && face.Height == 0 ? pixels == 0 ? null : "face: pixels without a size"
             : face.Width is < 1 or > PluginFace.MaxSide || face.Height is < 1 or > PluginFace.MaxSide ? "face: size"
             : pixels != face.Width * face.Height * 4 ? "face: pixels"
@@ -70,7 +74,7 @@ internal static partial class PluginMessageLimits
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // as the layout's settings take them
         foreach (var field in fields)
         {
-            if (field is null || field.Name.Length > MaxFieldName || !NameForm().IsMatch(field.Name) || !names.Add(field.Name))
+            if (field is null || !IsName(field.Name) || !names.Add(field.Name))
             {
                 return "form: name";
             }

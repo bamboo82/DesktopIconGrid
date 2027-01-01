@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "com.example.clock-words",
+  "version": "1.0.0",
+  "api": 1,
+  "minApp": "0.21.0",
+  "name": { "en": "Clock in words", "zh-Hant": "文字時鐘", "zh-Hans": "文字时钟" },
+  "description": { "en": "Tells the time in words, and starts an item of the bar at a time.", "zh-Hant": "用文字報時，並在指定時間啟動列上的項目。", "zh-Hans": "用文字报时，并在指定时间启动栏上的项目。" },
+  "author": "Desktop Icon Grid",
+  "assembly": "ClockWords.dll",
+  "type": "ClockWords.ClockWordsPlugin",
+  "uses": [ "bar-read", "bar-launch", "notices" ],
+  "tiles": [
+    {
+      "kind": "words",
+      "name": { "en": "Time in words", "zh-Hant": "文字時間", "zh-Hans": "文字时间" },
+      "settings": "display"
+    },
+    {
+      "kind": "starter",
+      "name": { "en": "Start at a click", "zh-Hant": "按一下啟動", "zh-Hans": "单击启动" },
+      "description": { "en": "Starts the item whose name is set, and says so.", "zh-Hant": "啟動設定名稱的項目，並顯示通知。", "zh-Hans": "启动设置名称的项目，并显示通知。" },
+      "settings": "acts"
+    }
+  ]
+}

@@ -10,8 +10,11 @@ public static class PluginApi
 }
 
 /// <summary>
-/// A plugin: the class <c>plugin.json</c> names as <c>type</c>, public and with a constructor without parameters. It runs in a process
-/// of its own. <b>Everything in this contract is called on one thread</b>, one call after another, and an <c>await</c> goes on there.
+/// A plugin: the class <c>plugin.json</c> names as <c>type</c>, public and with a constructor without parameters.
+/// <para>
+/// <b>It runs with the user's own rights in a process of its own, and the bar does not limit what it does outside this contract.</b>
+/// </para>
+/// <b>Everything in this contract is called on one thread</b>, one call after another, and an <c>await</c> goes on there.
 /// A call that takes long holds up the others; one that takes longer than 10 seconds ends the process, and the bar starts it again.
 /// What a call throws is written to the plugin's log, and the plugin runs on. What is thrown on a thread of the plugin's own ends
 /// the process.
@@ -45,7 +48,7 @@ public interface IPluginHost
     /// <summary>The bar's colours now, for a picture the plugin draws itself. The bar draws everything else in them by itself.</summary>
     BarTheme Theme { get; }
 
-    /// <summary><see cref="Language"/> or <see cref="Theme"/> changed. The forms are asked for again after it.</summary>
+    /// <summary><see cref="Language"/>, <see cref="Theme"/> or <see cref="ITileSite.PictureSize"/> changed. The forms are asked for again after it.</summary>
     event EventHandler? LookChanged;
 
     /// <summary>The bar's items.</summary>

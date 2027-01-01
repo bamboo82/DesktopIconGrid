@@ -85,7 +85,7 @@ internal static class SyncWindowStates
     }
 
     /// <summary>A Drive with no copies and one account.</summary>
-    private sealed class EmptyDrive : IDriveClient
+    internal sealed class EmptyDrive : IDriveClient
     {
         public Task<DriveUser> GetUserAsync(CancellationToken cancellationToken) => Task.FromResult(new DriveUser("someone@example.com", "Someone"));
 
