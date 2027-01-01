@@ -1,0 +1,225 @@
+using System.Collections.Concurrent;
+
+namespace DesktopIconGrid.Core.Plugins;
+
+public enum PluginPlaceKind
+{
+    /// <summary><c>plugins\</c> in the sync place: a file's name must say what it is.</summary>
+    Sync,
+
+    /// <summary>The receive folder.</summary>
+    Received,
+
+    /// <summary>A folder the user named.</summary>
+    Folder,
+}
+
+public sealed record PluginPlace(string Folder, PluginPlaceKind Kind);
+
+public enum PluginPlaceState
+{
+    Looked,
+
+    /// <summary>The folder is not there or cannot be read.</summary>
+    NotReachable,
+
+    /// <summary>It did not answer in time; what was found until then is given.</summary>
+    TooSlow,
+
+    /// <summary>More folders than are looked into.</summary>
+    NotLooked,
+}
+
+/// <summary>A package that could be installed here.</summary>
+public sealed record FoundPlugin(PluginPlace Place, string FilePath, long Size, string Hash, PluginManifest Manifest);
+
+/// <summary>A file with a package's ending that could not, and why.</summary>
+public sealed record RefusedPluginFile(PluginPlace Place, string FilePath, PluginProblem Problem, string Detail);
+
+/// <param name="IsCut">There were more files than are looked at.</param>
+public sealed record PluginPlaceResult(PluginPlace Place, PluginPlaceState State, IReadOnlyList<FoundPlugin> Found, IReadOnlyList<RefusedPluginFile> Refused, bool IsCut);
+
+/// <summary>
+/// Looks for packages in folders, when the window asks. Each folder's own level only, files with the package's ending only, and
+/// each folder on a thread of its own that is given up after a time: a share that does not answer holds no one. Nothing is
+/// installed, moved or changed, and a file kept online only is not read. What a file held is remembered by its size and date;
+/// installing reads it anew.
+/// </summary>
+public sealed class PluginScan(PluginVersion app)
+{
+    public const int MaxPlaces = 8;
+    public const int MaxPackages = 200;
+
+    /// <summary>FILE_ATTRIBUTE_OFFLINE, RECALL_ON_OPEN and RECALL_ON_DATA_ACCESS: reading the file would fetch it.</summary>
+    private const FileAttributes OnlineOnly = (FileAttributes)0x441000;
+
+    private readonly ConcurrentDictionary<string, Remembered> _remembered = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How many packages were opened so far (tests: what is remembered is not read again).</summary>
+    internal int Opened => _opened;
+
+    private int _opened;
+
+    /// <summary>For tests: called on the folder's thread before it is looked into.</summary>
+    internal Action<PluginPlace>? Before { get; set; }
+
+    /// <param name="each">How long one folder may take.</param>
+    public async Task<IReadOnlyList<PluginPlaceResult>> LookAsync(IReadOnlyList<PluginPlace> places, TimeSpan each, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(places);
+        var looks = await Task.WhenAll(places.Take(MaxPlaces).Select(place => LookIntoAsync(place, each, cancellationToken))).ConfigureAwait(false);
+        var results = new List<PluginPlaceResult>();
+        var left = MaxPackages;
+        foreach (var look in looks) // the limit for all in the places' order, whichever was quicker
+        {
+            var found = look.Found.Take(left).ToList();
+            left -= found.Count;
+            var refused = look.Refused.Take(left).ToList();
+            left -= refused.Count;
+            results.Add(look with { Found = found, Refused = refused, IsCut = look.IsCut || found.Count < look.Found.Count || refused.Count < look.Refused.Count });
+        }
+
+        results.AddRange(places.Skip(MaxPlaces).Select(place => new PluginPlaceResult(place, PluginPlaceState.NotLooked, [], [], false)));
+        return results;
+    }
+
+    private async Task<PluginPlaceResult> LookIntoAsync(PluginPlace place, TimeSpan each, CancellationToken cancellationToken)
+    {
+        var look = new Look(place);
+        using var given = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var token = given.Token; // the look outlives `given` when it is given up
+        var work = Task.Factory.StartNew(() => LookInto(look, token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var state = await Task.WhenAny(work, Task.Delay(each, cancellationToken)).ConfigureAwait(false) == work
+            ? await work.ConfigureAwait(false)
+            : PluginPlaceState.TooSlow;
+        await given.CancelAsync().ConfigureAwait(false); // it stops at its next file; one that hangs in Windows is left alone
+        cancellationToken.ThrowIfCancellationRequested();
+        return look.Result(state);
+    }
+
+    private PluginPlaceState LookInto(Look look, CancellationToken cancellationToken)
+    {
+        try
+        {
+            Before?.Invoke(look.Place);
+            var count = 0;
+            foreach (var file in new DirectoryInfo(look.Place.Folder).EnumerateFiles("*" + PluginPackage.Extension, new EnumerationOptions { AttributesToSkip = 0, MatchCasing = MatchCasing.CaseInsensitive })
+                .OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return PluginPlaceState.TooSlow;
+                }
+
+                if (++count > MaxPackages)
+                {
+                    look.Cut();
+                    break;
+                }
+
+                LookAt(look, file);
+            }
+
+            return PluginPlaceState.Looked;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return PluginPlaceState.NotReachable;
+        }
+    }
+
+    private void LookAt(Look look, FileInfo file)
+    {
+        if ((file.Attributes & OnlineOnly) != 0)
+        {
+            look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.OnlineOnly, file.Name));
+            return;
+        }
+
+        if (!_remembered.TryGetValue(file.FullName, out var known) || known.Size != file.Length || known.Written != file.LastWriteTimeUtc)
+        {
+            known = Read(file);
+            if (known.Problem is not PluginProblem.NotReadable)
+            {
+                _remembered[file.FullName] = known; // one that is being written is looked at again
+            }
+        }
+
+        if (known.Manifest is not { } manifest)
+        {
+            look.Add(new RefusedPluginFile(look.Place, file.FullName, known.Problem!.Value, known.Detail));
+        }
+        else if (!PluginPackage.IsNameOf(file.Name, manifest, known.Hash, look.Place.Kind == PluginPlaceKind.Sync))
+        {
+            look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.NameIsNotContent, known.Hash));
+        }
+        else if (!manifest.RunsOn(app))
+        {
+            look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.NeedsNewerBar, $"api {manifest.Api}, minApp {manifest.MinApp}"));
+        }
+        else
+        {
+            look.Add(new FoundPlugin(look.Place, file.FullName, known.Size, known.Hash, manifest));
+        }
+    }
+
+    private Remembered Read(FileInfo file)
+    {
+        var (size, written) = (file.Length, file.LastWriteTimeUtc);
+        Interlocked.Increment(ref _opened);
+        try
+        {
+            using var package = PluginPackage.Open(file.FullName);
+            return new Remembered(size, written, package.Hash, package.Manifest, null, string.Empty);
+        }
+        catch (PluginException ex)
+        {
+            return new Remembered(size, written, string.Empty, null, ex.Problem, ex.Detail);
+        }
+    }
+
+    private sealed record Remembered(long Size, DateTime Written, string Hash, PluginManifest? Manifest, PluginProblem? Problem, string Detail);
+
+    /// <summary>What one folder gave so far; its thread may still be adding when the result is taken.</summary>
+    private sealed class Look(PluginPlace place)
+    {
+        private readonly Lock _gate = new();
+        private readonly List<FoundPlugin> _found = [];
+        private readonly List<RefusedPluginFile> _refused = [];
+        private bool _isCut;
+
+        public PluginPlace Place => place;
+
+        public void Add(FoundPlugin found)
+        {
+            lock (_gate)
+            {
+                _found.Add(found);
+            }
+        }
+
+        public void Add(RefusedPluginFile refused)
+        {
+            lock (_gate)
+            {
+                _refused.Add(refused);
+            }
+        }
+
+        public void Cut()
+        {
+            lock (_gate)
+            {
+                _isCut = true;
+            }
+        }
+
+        public PluginPlaceResult Result(PluginPlaceState state)
+        {
+            lock (_gate)
+            {
+                return new PluginPlaceResult(place, state, [.. _found], [.. _refused], _isCut);
+            }
+        }
+    }
+}

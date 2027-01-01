@@ -7,7 +7,7 @@ namespace DesktopIconGrid.Core.SpecialIcons;
 
 /// <summary>
 /// The command tiles approved to run on this PC, by <see cref="CommandTileSettings.Hash"/> and <see cref="ThisDevice.Id"/>
-/// (health checks, voice phrases and, since 0.21.0, the phone remote's pad buttons too, each by a hash of its own form).
+/// (health checks, voice phrases and, since 0.21.0, the phone remote's pad buttons and plugins' tiles too, each by a hash of its own form).
 /// Kept in a file of the local data folder that sync never uploads, so a tile that arrives with a copy from another PC
 /// (or from a restored or imported layout) stays paused until someone approves it here. Saving the tile's properties
 /// on this PC approves what was saved.
@@ -26,6 +26,9 @@ public sealed class CommandTrust
     public const int MaxPadEntries = 1500;
 
     private const string PadKind = "pad";
+
+    /// <summary>A plugin's tile (<see cref="Plugins.PluginTile.HashOf"/>); counted with all but the pads.</summary>
+    private const string PluginTileKind = "plugin-tile";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -74,6 +77,13 @@ public sealed class CommandTrust
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hash);
         return Change([hash], kind: null, keep: null);
+    }
+
+    /// <summary>As <see cref="Approve"/> for the settings of a plugin's tile that decide what it does (0.21.0 plan 56).</summary>
+    public bool ApprovePluginTile(string hash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hash);
+        return Change([hash], PluginTileKind, keep: null);
     }
 
     /// <summary>
@@ -212,7 +222,7 @@ public sealed class CommandTrust
         }
     }
 
-    /// <param name="Kind"><see cref="PadKind"/>, or nothing for all others, as every version before 0.21.0 wrote them.</param>
+    /// <param name="Kind"><see cref="PadKind"/> or <see cref="PluginTileKind"/>, or nothing for all others, as every version before 0.21.0 wrote them.</param>
     private sealed record Entry(string Device, string Hash, DateTimeOffset Approved, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null);
 
     private sealed record TrustFile(int Version, List<Entry> Approved);
