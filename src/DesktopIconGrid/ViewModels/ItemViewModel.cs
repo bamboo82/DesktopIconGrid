@@ -395,9 +395,9 @@ public sealed class ItemViewModel : ObservableObject
                 return $"{Name}\n{detail}";
             }
 
-            if (IsUnknown)
+            if (Model is UnknownItem unknown)
             {
-                return string.Format(Strings.Item_NewerVersionToolTip, Name).TrimStart('\n'); // it may have no name
+                return string.Format(unknown.IsUnreadable ? Strings.Item_UnreadableToolTip : Strings.Item_NewerVersionToolTip, Name).TrimStart('\n'); // it may have no name
             }
 
             var location = string.IsNullOrEmpty(Parameters) ? Location : $"{Location} {Parameters}";

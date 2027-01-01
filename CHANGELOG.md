@@ -12,6 +12,9 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   left out, and the rest is read. The same holds for a settings copy from sync and for an import.
 - Two settings of one special icon whose names differ only in capitals no longer keep the bar from starting: the later
   one counts.
+- An item of the layout file that cannot be read (a number where a name should be, half a character) no longer makes the
+  whole layout unreadable, or ends the program at the next save: it is a placeholder on the bar, can be moved or removed,
+  and stays in the file as it is. A group that cannot be read keeps its items inside it.
 
 ## [0.20.1] – unreleased
 

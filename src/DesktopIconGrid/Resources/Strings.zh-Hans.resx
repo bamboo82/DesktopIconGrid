@@ -3739,4 +3739,11 @@ SHA-256：{3}
   <data name="Drives_Saved" xml:space="preserve">
     <value>已保存。</value>
   </data>
+  <data name="Item_UnreadableToolTip" xml:space="preserve">
+    <value>{0}
+无法从布局文件读取；按文件中的样子保留。</value>
+  </data>
+  <data name="Launch_UnreadableItem" xml:space="preserve">
+    <value>此项目无法从布局文件读取，因此无法打开或编辑。它按文件中的样子保留，可以移动或移除。</value>
+  </data>
 </root>

@@ -3739,4 +3739,11 @@ SHA-256：{3}
   <data name="Drives_Saved" xml:space="preserve">
     <value>已儲存。</value>
   </data>
+  <data name="Item_UnreadableToolTip" xml:space="preserve">
+    <value>{0}
+無法從版面配置檔讀取；照檔案裡的樣子保留。</value>
+  </data>
+  <data name="Launch_UnreadableItem" xml:space="preserve">
+    <value>這個項目無法從版面配置檔讀取，因此無法開啟或編輯。它照檔案裡的樣子保留，可以移動或移除。</value>
+  </data>
 </root>

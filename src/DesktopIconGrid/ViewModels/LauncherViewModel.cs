@@ -1088,9 +1088,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         _lastLaunchedId = item.Id;
         _lastLaunchedAt = now;
 
-        if (item.Model is UnknownItem)
+        if (item.Model is UnknownItem unknown)
         {
-            _dialogs.Notify(item.Name, Strings.Launch_NewerVersionOpen);
+            _dialogs.Notify(item.Name, unknown.IsUnreadable ? Strings.Launch_UnreadableItem : Strings.Launch_NewerVersionOpen);
             return LaunchOutcome.Cancelled;
         }
 
@@ -1745,9 +1745,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     public void EditItem(ItemViewModel item)
     {
-        if (item.Model is UnknownItem)
+        if (item.Model is UnknownItem unknown)
         {
-            _dialogs.Notify(item.Name, Strings.Launch_NewerVersionEdit);
+            _dialogs.Notify(item.Name, unknown.IsUnreadable ? Strings.Launch_UnreadableItem : Strings.Launch_NewerVersionEdit);
             return;
         }
 

@@ -3739,4 +3739,11 @@ The place was not changed; what was copied stays there.</value>
   <data name="Drives_Saved" xml:space="preserve">
     <value>Saved.</value>
   </data>
+  <data name="Item_UnreadableToolTip" xml:space="preserve">
+    <value>{0}
+Could not be read from the layout file; kept as it is there.</value>
+  </data>
+  <data name="Launch_UnreadableItem" xml:space="preserve">
+    <value>This item could not be read from the layout file, so it cannot be opened or edited. It stays in the file as it is, and can be moved or removed.</value>
+  </data>
 </root>

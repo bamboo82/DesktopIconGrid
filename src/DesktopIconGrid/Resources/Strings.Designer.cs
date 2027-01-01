@@ -3345,6 +3345,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} [rest of string was truncated]";.
+        /// </summary>
+        public static string Item_UnreadableToolTip {
+            get {
+                return ResourceManager.GetString("Item_UnreadableToolTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Value:.
         /// </summary>
         public static string Launch_AskValue {
@@ -3593,6 +3602,15 @@ namespace DesktopIconGrid.Resources {
         public static string Launch_SshOptionValue {
             get {
                 return ResourceManager.GetString("Launch_SshOptionValue", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This item could not be read from the layout file, so it cannot be opened or edit [rest of string was truncated]";.
+        /// </summary>
+        public static string Launch_UnreadableItem {
+            get {
+                return ResourceManager.GetString("Launch_UnreadableItem", resourceCulture);
             }
         }
 

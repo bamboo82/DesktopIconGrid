@@ -208,6 +208,11 @@ public partial class App : Application
             AppLog.Default.Error("App", $"Layout file could not be read: {load.Error}");
         }
 
+        foreach (var item in model.Items.Concat(model.Items.OfType<GroupItem>().SelectMany(group => group.Items)).OfType<UnknownItem>().Where(item => item.IsUnreadable))
+        {
+            AppLog.Default.Warning("App", $"The item \"{item.Name}\" ({item.Id}) could not be read from the layout file; it is kept there as it is, with a placeholder on the bar");
+        }
+
         if (load.NewerVersion is { } newer)
         {
             AppLog.Default.Warning("App", $"The layout was written by a newer version (format {newer}); unknown items are kept as placeholders");

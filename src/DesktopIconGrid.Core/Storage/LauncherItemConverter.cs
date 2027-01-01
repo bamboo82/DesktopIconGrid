@@ -8,7 +8,8 @@ namespace DesktopIconGrid.Core.Storage;
 /// <summary>
 /// Reads and writes <see cref="LauncherItem"/> with a <c>$type</c> discriminator. Known kinds map to
 /// their classes; anything else becomes an <see cref="UnknownItem"/> that round-trips verbatim, so a
-/// layout written by a newer version is never thrown away.
+/// layout written by a newer version is never thrown away. So does an item of a known kind that cannot be read (0.21.0):
+/// it costs itself only, not the layout.
 /// </summary>
 public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
 {
@@ -35,62 +36,71 @@ public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
 
         using var document = JsonDocument.ParseValue(ref reader);
         var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object)
+        var discriminator = Member(root, Discriminator) is { } kind ? VerbatimJson.TextOf(kind) : null;
+        if (discriminator is null || !KnownKinds.TryGetValue(discriminator, out var type))
         {
-            throw new JsonException("A launcher item must be a JSON object.");
+            // No text as its kind, or no object at all: nothing a newer version writes either.
+            return Unknown(root, discriminator ?? string.Empty, isUnreadable: discriminator is null);
         }
 
-        var discriminator = root.TryGetProperty(Discriminator, out var kind) && kind.ValueKind == JsonValueKind.String
-            ? kind.GetString()
-            : null;
-
-        if (discriminator is not null && KnownKinds.TryGetValue(discriminator, out var type))
+        try
         {
             // Properties of the kind's class are read normally; everything else lands in ExtensionData and is written
             // back by Write. The discriminator itself is written by Write, so it is not kept as an unknown property.
-            var item = (LauncherItem?)JsonSerializer.Deserialize(root.GetRawText(), type, options);
-            if (item?.ExtensionData is { } extra && extra.Remove(Discriminator) && extra.Count == 0)
+            var item = (LauncherItem)JsonSerializer.Deserialize(root.GetRawText(), type, options)!;
+            if (!root.EnumerateObject().All(property => VerbatimJson.NameOf(property) is { } name
+                && ((item is GroupItem && name.Equals("items", StringComparison.OrdinalIgnoreCase)) || VerbatimJson.IsWritable(property.Value))))
+            {
+                return Unknown(root, discriminator, isUnreadable: true); // read here, but no save would get past it; a group's members see to themselves
+            }
+
+            if (item.ExtensionData is { } extra && extra.Remove(Discriminator) && extra.Count == 0)
             {
                 item.ExtensionData = null;
             }
 
+            // A null where the class has a list: the copy made at every start would throw.
+            if (item is GroupItem group)
+            {
+                group.Items ??= [];
+                group.Items.RemoveAll(child => child is null);
+            }
+            else if (item is SpecialIconItem special)
+            {
+                special.Settings ??= [];
+            }
+
             return item;
         }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException or FormatException or ArgumentException)
+        {
+            return Unknown(root, discriminator, isUnreadable: true); // one bad member costs this item, not the bar (0.21.0)
+        }
+    }
 
-        var unknown = new UnknownItem { TypeDiscriminator = discriminator ?? string.Empty, Raw = root.Clone() };
-        if (root.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && Guid.TryParse(id.GetString(), out var parsedId))
+    private static UnknownItem Unknown(JsonElement root, string discriminator, bool isUnreadable)
+    {
+        var unknown = new UnknownItem { TypeDiscriminator = discriminator, Raw = root.Clone(), IsUnreadable = isUnreadable };
+        if (Member(root, "id") is { } id && Guid.TryParse(VerbatimJson.TextOf(id), out var parsedId))
         {
             unknown.Id = parsedId;
         }
 
-        if (root.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String)
-        {
-            unknown.Name = name.GetString() ?? string.Empty;
-        }
-
-        if (root.TryGetProperty("iconPath", out var iconPath) && iconPath.ValueKind == JsonValueKind.String)
-        {
-            unknown.IconPath = iconPath.GetString();
-        }
-
+        unknown.Name = (Member(root, "name") is { } name ? VerbatimJson.TextOf(name) : null) ?? string.Empty;
+        unknown.IconPath = Member(root, "iconPath") is { } iconPath ? VerbatimJson.TextOf(iconPath) : null;
         return unknown;
     }
+
+    /// <summary>The last property of that name, as .NET reads it; its own lookup throws beside a name with half a character.</summary>
+    private static JsonElement? Member(JsonElement root, string name) => root.ValueKind != JsonValueKind.Object
+        ? null
+        : root.EnumerateObject().Where(property => VerbatimJson.NameOf(property) == name).Select(property => (JsonElement?)property.Value).LastOrDefault();
 
     public override void Write(Utf8JsonWriter writer, LauncherItem value, JsonSerializerOptions options)
     {
         if (value is UnknownItem unknown)
         {
-            var original = unknown.Raw.ValueKind == JsonValueKind.Object
-                ? JsonNode.Parse(unknown.Raw.GetRawText()) as JsonObject ?? new JsonObject()
-                : new JsonObject();
-            original["id"] = unknown.Id.ToString();
-            original["name"] = unknown.Name;
-            if (unknown.TypeDiscriminator.Length > 0)
-            {
-                original[Discriminator] = unknown.TypeDiscriminator;
-            }
-
-            original.WriteTo(writer, options);
+            WriteUnknown(writer, unknown);
             return;
         }
 
@@ -116,6 +126,54 @@ public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
             ordered["name"] = savedName; // for 0.6.0, which would name a nameless one "Group" (see SavedName)
         }
 
-        ordered.WriteTo(writer, options);
+        if (value is not GroupItem group || !group.Items.Exists(child => child is UnknownItem))
+        {
+            ordered.WriteTo(writer, options);
+            return;
+        }
+
+        // The group's members one by one: as a part of `ordered` an item kept as it was would be decoded (VerbatimJson).
+        writer.WriteStartObject();
+        foreach (var (key, node) in ordered)
+        {
+            writer.WritePropertyName(key);
+            if (key == "items")
+            {
+                writer.WriteStartArray();
+                group.Items.ForEach(child => Write(writer, child, options));
+                writer.WriteEndArray();
+            }
+            else if (node is null)
+            {
+                writer.WriteNullValue();
+            }
+            else
+            {
+                node.WriteTo(writer, options);
+            }
+        }
+
+        writer.WriteEndObject();
+    }
+
+    /// <summary>
+    /// The item as it was read. Only an id this bar changed (two items had the same) or a name it trimmed is written anew, and an
+    /// item without an id gets one.
+    /// </summary>
+    private static void WriteUnknown(Utf8JsonWriter writer, UnknownItem unknown)
+    {
+        if (unknown.Raw.ValueKind == JsonValueKind.Undefined)
+        {
+            new JsonObject { [Discriminator] = unknown.TypeDiscriminator, ["id"] = unknown.Id.ToString(), ["name"] = unknown.Name }.WriteTo(writer);
+            return;
+        }
+
+        string? Changed(string name, JsonElement value) => VerbatimJson.TextOf(value) is not { } text ? null
+            : name == "id" && Guid.TryParse(text, out var id) && id != unknown.Id ? unknown.Id.ToString()
+            : name == "name" && text != unknown.Name ? unknown.Name
+            : null;
+
+        List<(string, string)> missing = unknown.Raw.ValueKind == JsonValueKind.Object && Member(unknown.Raw, "id") is null ? [("id", unknown.Id.ToString())] : [];
+        writer.WriteRawValue(VerbatimJson.Of(unknown.Raw, Changed, missing));
     }
 }
