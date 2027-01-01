@@ -23,6 +23,16 @@ internal sealed class Launched
 
     public string ExitCode => Native.GetExitCodeProcess(Handle, out var code) ? code < 1000 ? code.ToString(CultureInfo.InvariantCulture) : $"0x{code:X8}" : "?";
 
+    /// <summary>The most memory of its own it ever had; also told of a process that has ended, while its handle is open.</summary>
+    public unsafe long PeakMegabytes
+    {
+        get
+        {
+            var counters = new Native.MemoryCounters { Size = sizeof(Native.MemoryCounters) };
+            return Native.GetProcessMemoryInfo(Handle, &counters, sizeof(Native.MemoryCounters)) ? (long)counters.PeakPrivate >> 20 : -1;
+        }
+    }
+
     public static unsafe Launched Start(string program, string[] arguments, IntPtr[] handles, Job? job, Action<Launched>? look, bool listHandles)
     {
         var line = new StringBuilder(Quoted(program));

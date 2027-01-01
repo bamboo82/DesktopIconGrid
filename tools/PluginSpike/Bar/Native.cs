@@ -75,6 +75,10 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool CompareObjectHandles(IntPtr one, IntPtr other);
 
+    [LibraryImport("kernel32", EntryPoint = "K32GetProcessMemoryInfo", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool GetProcessMemoryInfo(IntPtr process, MemoryCounters* counters, int size);
+
     [LibraryImport("ntdll")]
     public static partial int NtQueryInformationProcess(IntPtr process, int kind, IntPtr buffer, int length, out int needed);
 
@@ -94,6 +98,13 @@ internal static partial class Native
     {
         public IntPtr Process, Thread;
         public int ProcessId, ThreadId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MemoryCounters
+    {
+        public int Size, PageFaults;
+        public nuint PeakWorkingSet, WorkingSet, PeakPagedPool, PagedPool, PeakNonPagedPool, NonPagedPool, Private, PeakPrivate;
     }
 
     [StructLayout(LayoutKind.Sequential)]

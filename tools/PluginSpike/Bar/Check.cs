@@ -115,6 +115,8 @@ internal sealed class Check(Action<string> write)
             Must("S0", about.Contains("WPF: none", StringComparison.Ordinal), $"the host holds {about}");
             var own = host.Ask("call", "bars-own:PluginSpike");
             Must("S0", own.StartsWith("refused", StringComparison.Ordinal), $"the plugin asks for the bar's own assembly: {own}");
+            Thread.Sleep(3000);
+            Say("S0", $"one idle host alone: {Memory(host.Process.Id)}");
         }
 
         var hosts = Enumerable.Range(0, 4).Select(_ => new HostProcess(job, MainIn(_plugin), [])).ToList();
@@ -203,10 +205,11 @@ internal sealed class Check(Action<string> write)
             host.Ask("start");
             var watch = Stopwatch.StartNew();
             var answer = host.Ask("call", what, 60_000);
+            var answered = watch.ElapsedMilliseconds;
             var ended = ends == false ? host.Closed.Wait(1000) : host.Closed.Wait(5000);
             var at = watch.ElapsedMilliseconds;
             var code = ended && host.Process.HasEnded(5000) ? $"the pipe ended and the process with {host.Process.ExitCode}, after {at} ms" : $"the host lives, a ping gives {host.Ask("ping", "", 2000)}";
-            Must("S2", ends is null || ended == ends, $"{name}: answer \"{answer}\"; {code}");
+            Must("S2", ends is null || ended == ends, $"{name}: answer \"{answer}\" after {answered} ms; {code}; its memory at most {host.Process.PeakMegabytes} MB");
         }
     }
 
