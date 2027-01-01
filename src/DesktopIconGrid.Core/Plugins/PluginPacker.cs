@@ -17,15 +17,21 @@ public static class PluginPacker
 
     private static readonly uint[] CrcTable = MakeCrcTable();
 
+    public const string IconName = "icon.png";
+
+    /// <summary>
+    /// Packs <c>plugin.json</c>, <c>icon.png</c> and <c>lib\</c>, and nothing else that lies there: a source, a key, an editor's
+    /// folder. In <c>lib\</c> no name that begins with a dot, and the <c>.pdb</c> files only when asked.
+    /// </summary>
     /// <exception cref="PluginException">What it would make is no package the bar would take.</exception>
     /// <exception cref="IOException">The folder cannot be read, or the target not written.</exception>
-    public static void Pack(string folder, string target)
+    public static void Pack(string folder, string target, bool withSymbols = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
         var files = new List<(string Path, byte[] Bytes)>();
         var left = PluginPackage.MaxBytes;
-        foreach (var (path, file) in PluginFolder.Files(folder))
+        foreach (var (path, file) in PluginFolder.Files(folder, path => IsPacked(path, withSymbols)))
         {
             if (files.Count == PluginPackage.MaxEntries)
             {
@@ -53,6 +59,11 @@ public static class PluginPacker
             File.Delete(temporary);
         }
     }
+
+    private static bool IsPacked(string path, bool withSymbols) =>
+        path is PluginManifest.FileName or IconName or PluginPackage.LibraryFolder
+        || (path.StartsWith(PluginPackage.LibraryFolder, StringComparison.Ordinal) && !path.Contains("/.", StringComparison.Ordinal)
+            && (withSymbols || !path.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)));
 
     internal static byte[] Pack(IEnumerable<(string Path, byte[] Bytes)> files)
     {

@@ -35,6 +35,14 @@ internal static class PluginSamples
         return Encoding.UTF8.GetBytes(changes.Aggregate(manifest.ToJsonString(), (json, change) => json.Replace($"\"@{change.Name}@\"", change.Value)));
     }
 
+    /// <summary>Every path is on a drive of this kind.</summary>
+    public sealed class FakeDrives(DriveType type = DriveType.Fixed) : IPluginDrives
+    {
+        public DriveType TypeOf(string path) => type;
+    }
+
+    public static readonly PluginFolderRules Anywhere = new(new FakeDrives(), []);
+
     public static byte[] Package(byte[]? manifest = null, params (string Path, byte[] Bytes)[] more) =>
         PluginPacker.Pack([("plugin.json", manifest ?? Encoding.UTF8.GetBytes(Json)), ("lib/Weather.dll", "not really"u8.ToArray()), .. more]);
 

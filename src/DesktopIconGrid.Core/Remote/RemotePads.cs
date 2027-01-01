@@ -205,8 +205,8 @@ public static class RemotePads
     /// <summary>A name or a label on one line, without what is not seen, cut to its length.</summary>
     private static string Shown(string? text, int max)
     {
-        var kept = string.Concat((text ?? string.Empty).EnumerateRunes().Where(rune => ShowableText.Is(rune.ToString()) && rune != System.Text.Rune.ReplacementChar)).Trim();
-        return kept.Length <= max ? kept : kept[..(char.IsHighSurrogate(kept[max - 1]) ? max - 1 : max)].TrimEnd(); // the same at the next read
+        var kept = ShowableText.Mend(text ?? string.Empty, string.Empty).Replace("\uFFFD", string.Empty).Trim();
+        return kept.Length <= max ? kept : ShowableText.Mend(kept[..(char.IsHighSurrogate(kept[max - 1]) ? max - 1 : max)], string.Empty).TrimEnd(); // the same at the next read
     }
 
     // ---- which pad, and whether a button may act ----

@@ -32,8 +32,8 @@ public enum PluginState
 /// <param name="Hash">The whole SHA-256 of its package.</param>
 public sealed record KnownPlugin(InstalledPlugin Place, PluginManifest Manifest, string Hash, bool IsApproved);
 
-/// <summary>A plugin that runs from a build folder (開發模式).</summary>
-public sealed record BuildFolderPlugin(string Folder, PluginManifest Manifest);
+/// <summary>A plugin in a build folder (開發模式), and what <see cref="PluginTrust.IsFolderApproved"/> says of it now.</summary>
+public sealed record BuildFolderPlugin(string Folder, PluginManifest Manifest, bool IsApproved);
 
 /// <summary>What the bar knows and Core does not.</summary>
 public sealed record PluginSituation(bool IsPaused, IReadOnlySet<string> Disabled, IReadOnlyDictionary<string, PluginRun> Runs);
@@ -52,6 +52,9 @@ public enum PluginRelation
 
     /// <summary>The same version with another content: someone packed it again without a new number.</summary>
     SameVersion,
+
+    /// <summary>The same version, and not read whole yet, so it may be the very one that is installed.</summary>
+    NotKnownYet,
 }
 
 /// <param name="FromPc">The PC that sent it, when its arrival was noted.</param>
@@ -60,8 +63,12 @@ public sealed record AvailablePlugin(FoundPlugin Found, PluginRelation Relation,
 /// <summary>The two lists of the window 插件, made from what the store, the trust and the last look into the folders say. It reads and changes nothing.</summary>
 public sealed record PluginCatalog(IReadOnlyList<PluginEntry> Installed, IReadOnlyList<AvailablePlugin> Available)
 {
-    /// <summary>Reads what is installed: each package's manifest, and the whole package's hash where no approval has it.</summary>
-    public static IReadOnlyList<KnownPlugin> Known(PluginStore store, PluginTrust trust)
+    /// <summary>
+    /// Reads what is installed. What an approved plugin says of itself is taken only from what was approved: the manifest in its folder
+    /// with the approved hash, else the kept package when its whole hash is the approved one (review 85 P2).
+    /// </summary>
+    /// <param name="broken">Takes those of which neither is there as approved or as named: nothing can be said of them but their place.</param>
+    public static IReadOnlyList<KnownPlugin> Known(PluginStore store, PluginTrust trust, ICollection<InstalledPlugin>? broken = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(trust);
@@ -71,25 +78,46 @@ public sealed record PluginCatalog(IReadOnlyList<PluginEntry> Installed, IReadOn
         {
             try
             {
-                var approval = approvals.FirstOrDefault(approval => approval.Id == place.Id && approval.Version == place.Version.ToString() && approval.Hash.StartsWith(place.Hash8, StringComparison.Ordinal));
-                if (approval is not null)
+                var here = approvals.Where(approval => approval.Id == place.Id && approval.Version == place.Version.ToString() && approval.Hash.StartsWith(place.HashStart, StringComparison.Ordinal)).ToList();
+                if (here.Select(approval => (Approval: approval, Manifest: ManifestOf(place.Folder, approval))).FirstOrDefault(pair => pair.Manifest is not null) is { Manifest: { } manifest } approved)
                 {
-                    using var package = PluginPackage.Open(place.PackageFile);
-                    known.Add(new KnownPlugin(place, package.Manifest, approval.Hash, IsApproved: true));
+                    known.Add(new KnownPlugin(place, manifest, approved.Approval.Hash, IsApproved: true));
+                    continue;
                 }
-                else
-                {
-                    using var package = PluginStore.OpenPackage(place);
-                    known.Add(new KnownPlugin(place, package.Manifest, package.Hash, IsApproved: false));
-                }
+
+                using var package = PluginStore.OpenPackage(place, hash: null);
+                known.Add(new KnownPlugin(place, package.Manifest, package.Hash, IsApproved: trust.ApprovalOf(package.Hash) is not null));
             }
             catch (PluginException ex)
             {
-                Diagnostics.AppLog.Default.Warning("Plugins", $"{place.PackageFile} is not listed: {ex.Message}");
+                Diagnostics.AppLog.Default.Warning("Plugins", $"{place.Folder} cannot be read: {ex.Message}");
+                broken?.Add(place);
             }
         }
 
         return known;
+    }
+
+    /// <summary>The manifest lying in a folder, when it is the approved one to the byte.</summary>
+    private static PluginManifest? ManifestOf(string folder, PluginApproval approval)
+    {
+        try
+        {
+            var file = new FileInfo(Path.Combine(folder, PluginManifest.FileName));
+            if (file.LinkTarget is not null || file.Length > PluginManifest.MaxBytes)
+            {
+                return null;
+            }
+
+            var bytes = File.ReadAllBytes(file.FullName);
+            return approval.Files.GetValueOrDefault(PluginManifest.FileName) is { } hash && hash.Equals(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), StringComparison.OrdinalIgnoreCase)
+                ? PluginManifest.Parse(bytes)
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PluginException)
+        {
+            return null;
+        }
     }
 
     public static PluginCatalog Make(
@@ -104,22 +132,26 @@ public sealed record PluginCatalog(IReadOnlyList<PluginEntry> Installed, IReadOn
         // One line for an id: the approved version where there is one, and of several the latest.
         var current = known.GroupBy(plugin => plugin.Place.Id)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(plugin => plugin.IsApproved).ThenByDescending(plugin => plugin.Place.Version).First());
-        var packages = found.Where(package => !known.Any(plugin => plugin.Hash == package.Hash)).DistinctBy(package => package.Hash).ToList();
+        var all = found.ToList();
+        var read = all.Where(package => package.Hash is not null).DistinctBy(package => package.Hash).ToList();
+        var packages = read.Concat(all.Where(package => package.Hash is null && !read.Exists(other => package.IsOrSaysItIs(other.Hash!))).DistinctBy(package => package.ClaimedHash ?? package.FilePath))
+            .Where(package => !known.Any(plugin => package.IsOrSaysItIs(plugin.Hash))).ToList();
 
         var installed = new List<PluginEntry>();
-        foreach (var plugin in current.Values.Where(plugin => !buildFolders.Any(folder => folder.Manifest.Id == plugin.Place.Id)))
+        foreach (var plugin in current.Values.Where(plugin => !buildFolders.Any(folder => folder.IsApproved && folder.Manifest.Id == plugin.Place.Id)))
         {
             installed.Add(new PluginEntry(plugin.Manifest, StateOf(plugin.Place.Id, plugin.IsApproved), plugin, null, UpdateOf(plugin.Place.Id, plugin.Place.Version)));
         }
 
-        foreach (var folder in buildFolders.DistinctBy(folder => folder.Manifest.Id))
+        // An approved one stands in for the installed one; one that is not has a line of its own and takes nothing's place.
+        foreach (var folder in buildFolders.Where(folder => !folder.IsApproved).Concat(buildFolders.Where(folder => folder.IsApproved).DistinctBy(folder => folder.Manifest.Id)))
         {
-            installed.Add(new PluginEntry(folder.Manifest, StateOf(folder.Manifest.Id, isApproved: true), current.GetValueOrDefault(folder.Manifest.Id), folder.Folder, null));
+            installed.Add(new PluginEntry(folder.Manifest, StateOf(folder.Manifest.Id, folder.IsApproved), !folder.IsApproved ? null : current.GetValueOrDefault(folder.Manifest.Id), folder.Folder, null));
         }
 
         return new PluginCatalog(
             [.. installed.OrderBy(entry => entry.Manifest.Name.En, StringComparer.OrdinalIgnoreCase).ThenBy(entry => entry.Manifest.Id, StringComparer.Ordinal)],
-            [.. packages.Select(package => new AvailablePlugin(package, RelationOf(package), arrivals.Of(package.Hash)?.Pc))
+            [.. packages.Select(package => new AvailablePlugin(package, RelationOf(package), package.Hash is null ? null : arrivals.Of(package.Hash)?.Pc))
                 .OrderBy(entry => entry.Found.Manifest.Name.En, StringComparer.OrdinalIgnoreCase).ThenBy(entry => entry.Found.Manifest.Id, StringComparer.Ordinal).ThenByDescending(entry => entry.Found.Manifest.Version)]);
 
         PluginState StateOf(string id, bool isApproved) =>
@@ -142,7 +174,7 @@ public sealed record PluginCatalog(IReadOnlyList<PluginEntry> Installed, IReadOn
             {
                 > 0 => PluginRelation.Update,
                 < 0 => PluginRelation.Older,
-                _ => PluginRelation.SameVersion,
+                _ => package.Hash is null ? PluginRelation.NotKnownYet : PluginRelation.SameVersion,
             };
     }
 }

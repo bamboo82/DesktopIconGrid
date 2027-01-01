@@ -41,14 +41,22 @@ public sealed partial class PluginPackage : IDisposable
     public IReadOnlyList<PluginFile> Files { get; }
 
     /// <summary>The package's identity: the SHA-256 of the whole file, in small letters. Reads it all the first time.</summary>
+    /// <exception cref="PluginException">It could not be read to its end.</exception>
     public string Hash
     {
         get
         {
             if (_hash is null)
             {
-                _file.Position = 0;
-                _hash = Convert.ToHexStringLower(SHA256.HashData(_file));
+                try
+                {
+                    _file.Position = 0;
+                    _hash = Convert.ToHexStringLower(SHA256.HashData(_file));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    throw new PluginException(PluginProblem.NotReadable, ex.Message);
+                }
             }
 
             return _hash;
@@ -83,6 +91,7 @@ public sealed partial class PluginPackage : IDisposable
             zip = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: true);
             var all = zip.Entries; // at most MaxEntries: counted above
             var entries = new List<ZipArchiveEntry>();
+            var left = MaxUnpackedBytes;
             foreach (var entry in all)
             {
                 var isFolder = entry.FullName.EndsWith('/');
@@ -91,6 +100,13 @@ public sealed partial class PluginPackage : IDisposable
                     throw new PluginException(PluginProblem.BadPath, entry.FullName);
                 }
 
+                // It says so itself; one that lies is stopped while unpacking. One by one: a zip64 size can be any number (review 85 P1).
+                if (entry.Length < 0 || entry.Length > left)
+                {
+                    throw new PluginException(PluginProblem.TooLarge, entry.FullName);
+                }
+
+                left -= entry.Length;
                 if (!isFolder)
                 {
                     entries.Add(entry); // a folder by itself, as some tools write one, has nothing to say
@@ -100,11 +116,6 @@ public sealed partial class PluginPackage : IDisposable
             if (PluginPaths.FirstClash(entries.Select(entry => entry.FullName)) is { } clash)
             {
                 throw new PluginException(PluginProblem.BadPath, clash);
-            }
-
-            if (entries.Sum(entry => entry.Length) > MaxUnpackedBytes)
-            {
-                throw new PluginException(PluginProblem.TooLarge, "unpacked"); // it says so itself; one that lies is stopped while unpacking
             }
 
             var manifest = ReadManifest(entries.Find(entry => entry.FullName == PluginManifest.FileName));
@@ -122,9 +133,8 @@ public sealed partial class PluginPackage : IDisposable
             throw ex switch
             {
                 PluginException => ex,
-                InvalidDataException or NotSupportedException or ArgumentException => new PluginException(PluginProblem.NoZip, ex.Message),
                 IOException or UnauthorizedAccessException => new PluginException(PluginProblem.NotReadable, ex.Message),
-                _ => ex,
+                _ => new PluginException(PluginProblem.NoZip, ex.Message), // whatever .NET's reader makes of a stranger's bytes
             };
         }
     }
@@ -179,11 +189,37 @@ public sealed partial class PluginPackage : IDisposable
     }
 
     /// <summary>Copies the whole file, from its beginning.</summary>
+    /// <exception cref="PluginException">It grew over the limit meanwhile, or could not be read.</exception>
     public void CopyTo(Stream target)
     {
         ArgumentNullException.ThrowIfNull(target);
+        var buffer = new byte[81920];
+        var left = MaxBytes;
         _file.Position = 0;
-        _file.CopyTo(target);
+        while (true)
+        {
+            int read;
+            try
+            {
+                read = _file.Read(buffer);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new PluginException(PluginProblem.NotReadable, ex.Message);
+            }
+
+            if (read == 0)
+            {
+                return;
+            }
+
+            if ((left -= read) < 0)
+            {
+                throw new PluginException(PluginProblem.TooLarge, "copy");
+            }
+
+            target.Write(buffer, 0, read);
+        }
     }
 
     public void Dispose()
@@ -212,10 +248,12 @@ public sealed partial class PluginPackage : IDisposable
         ArgumentNullException.ThrowIfNull(fileName);
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(hash);
-        return SharedForm().Match(fileName) is { Success: true } match
-            ? hash.StartsWith(match.Groups["hash"].Value, StringComparison.OrdinalIgnoreCase) && match.Groups["version"].Value == manifest.Version.ToString()
-            : !isShared;
+        return ClaimOf(fileName) is { } claim ? hash.StartsWith(claim.Hash, StringComparison.Ordinal) && claim.Version == manifest.Version.ToString() : !isShared;
     }
+
+    /// <summary>What a name of the shared form says of its file, the first 16 of the hash in small letters; <see langword="null"/> for any other name.</summary>
+    public static (string Version, string Hash)? ClaimOf(string fileName) =>
+        SharedForm().Match(fileName) is { Success: true } match ? (match.Groups["version"].Value, match.Groups["hash"].Value.ToLowerInvariant()) : null;
 
     /// <summary>
     /// Walks the zip's own list before .NET's reader does, which takes as many entries as there are: one list, at the very end,

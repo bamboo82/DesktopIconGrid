@@ -18,6 +18,7 @@ internal static class PluginPaths
         path.Length is > 0 and <= MaxLength
         && path.AsSpan().IndexOfAny(Refused) < 0
         && ShowableText.Is(path)
+        && !path.EnumerateRunes().Any(rune => rune.Value is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF)) // two names that look alike
         && path.Split('/').All(part => part.Length > 0 && part[0] != ' ' && part[^1] is not (' ' or '.') && !FileNames.IsDeviceName(part));
 
     /// <summary>

@@ -46,6 +46,12 @@ public class PluginMessageTests
             (face.Face.Text, face.Face.Caption, face.Face.Glyph, face.Face.Gauge, face.Face.Tone, face.Face.ToolTip, face.Face.Width, face.Face.Height));
         Assert.Equal(pixels, face.Face.Pixels.ToArray());
 
+        // The pipe's buffer is used again: the face keeps its own pixels (review 85 P13).
+        var buffer = PluginMessages.Write(face);
+        var kept = Assert.IsType<HostFace>(PluginMessages.FromHost(buffer, All, Tiles, out _));
+        Array.Clear(buffer);
+        Assert.Equal(pixels, kept.Face.Pixels.ToArray());
+
         foreach (var message in new HostMessage[] { new HostReady(1), new HostPong(7, true), new HostNotice("Rain", "soon"), new HostReadBar(1), new HostLaunch(2, Tile), new HostLog(true, "x"), new HostFailed("y") })
         {
             Assert.Equal(message, Read(message, out _));
@@ -184,6 +190,8 @@ public class PluginMessageTests
     [InlineData("{\"is\":\"face\",\"tile\":\"11111111-1111-1111-1111-111111111111\",\"face\":null}")]
     [InlineData("{\"is\":\"face\",\"tile\":\"11111111-1111-1111-1111-111111111111\",\"face\":{\"tone\":\"loud\"}}")]
     [InlineData("{\"is\":\"face\",\"tile\":\"11111111-1111-1111-1111-111111111111\",\"face\":{\"gauge\":1e999}}")]
+    [InlineData("{\"is\":\"form\",\"kind\":\"now\",\"fields\":[{\"name\":\"a\",\"type\":\"number\",\"label\":\"a\",\"min\":-1e999}]}")]
+    [InlineData("{\"is\":\"form\",\"kind\":\"now\",\"fields\":[{\"name\":\"a\",\"type\":\"number\",\"label\":\"a\",\"max\":1e999}]}")]
     [InlineData("[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]")]
     public void Anything_that_is_no_message_is_refused(string json) => Assert.Null(ReadRaw(Raw(json)));
 

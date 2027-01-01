@@ -37,8 +37,7 @@ internal static partial class PluginMessageLimits
     public static string LogText(string text)
     {
         var cut = text.Length <= MaxLog ? text : text[..(char.IsHighSurrogate(text[MaxLog - 1]) ? MaxLog - 1 : MaxLog)] + "…";
-        return string.Join('\n', cut.ReplaceLineEndings("\n").Replace("\t", "    ").Split('\n')
-            .Select(line => string.Concat(line.Select(c => c == ' ' || ShowableText.Is(c.ToString()) ? c : '\uFFFD'))));
+        return string.Join('\n', cut.ReplaceLineEndings("\n").Replace("\t", "    ").Split('\n').Select(line => ShowableText.Mend(line, "\uFFFD")));
     }
 
     private static string? OfFace(PluginFace face)
@@ -89,7 +88,7 @@ internal static partial class PluginMessageLimits
                 return $"form: {field.Name}: choices";
             }
 
-            if ((field.Min is not null || field.Max is not null) && (field.Type != PluginFieldType.Number || field.Min > field.Max))
+            if ((field.Min is not null || field.Max is not null) && (field.Type != PluginFieldType.Number || !double.IsFinite(field.Min ?? 0) || !double.IsFinite(field.Max ?? 0) || field.Min > field.Max))
             {
                 return $"form: {field.Name}: range";
             }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.SpecialIcons;
+using DesktopIconGrid.Core.Sync.Direct;
 
 namespace DesktopIconGrid.Core.Plugins;
 
@@ -40,12 +41,12 @@ public sealed class PluginArrivals
         }
     }
 
-    /// <summary>Notes an arrival; true when the package had not come before (the notice is shown once for each). A name that cannot be shown is not noted.</summary>
+    /// <summary>Notes an arrival; true when the package had not come before (the notice is shown once for each). A name is noted as it can be shown.</summary>
     public bool Add(string hash, string pc, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(hash);
         ArgumentNullException.ThrowIfNull(pc);
-        var entry = new PluginArrival(hash.ToLowerInvariant(), pc.Trim(), now);
+        var entry = new PluginArrival(hash.ToLowerInvariant(), Shown(pc), now);
         lock (_gate)
         {
             var isNew = Of(hash) is null;
@@ -57,6 +58,12 @@ public sealed class PluginArrivals
 
             return isNew;
         }
+    }
+
+    private static string Shown(string pc)
+    {
+        var name = ShowableText.Mend(DirectStory.Printable(pc, MaxPcName), string.Empty).Trim();
+        return name.Length == 0 || !ShowableText.Is(name) ? "?" : name;
     }
 
     private static bool IsWhole(PluginArrival? entry) =>

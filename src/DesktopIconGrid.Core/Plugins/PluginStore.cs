@@ -1,51 +1,81 @@
-using System.Text.RegularExpressions;
-
 namespace DesktopIconGrid.Core.Plugins;
 
-/// <param name="Hash8">The first 8 of the package's SHA-256, as its folder's name has them; the whole is the trust's, or the package's own.</param>
+/// <param name="HashStart">The first 16 of the package's SHA-256, as its folder's name has them; the whole is the trust's, or the package's own, and only the whole stands for a package.</param>
 /// <param name="Folder">The unpacked files.</param>
 /// <param name="PackageFile">The package itself, kept beside the folder: what is approved on another PC, sent and put into the sync place.</param>
-public sealed record InstalledPlugin(string Id, PluginVersion Version, string Hash8, string Folder, string PackageFile);
+public sealed record InstalledPlugin(string Id, PluginVersion Version, string HashStart, string Folder, string PackageFile);
 
 /// <summary>
-/// The installed plugins of a data folder: <c>plugins\&lt;id&gt;\&lt;version&gt;-&lt;hash8&gt;\</c> and beside each the package it came
+/// The installed plugins of a data folder: <c>plugins\&lt;id&gt;\&lt;version&gt;-&lt;first 16 of its hash&gt;\</c> and beside each the package it came
 /// from. Installing approves nothing: that is <see cref="PluginTrust"/>'s, and what it approved is compared with what lies here
 /// before every start (<see cref="FirstChange"/>). A folder is never changed once it is there.
 /// </summary>
-public sealed partial class PluginStore
+public sealed class PluginStore
 {
     public const string FolderName = "plugins";
 
     private const string Temporary = ".tmp-";
 
-    public PluginStore(string dataDirectory)
+    private readonly PluginVersion _app;
+
+    /// <param name="app">This bar: a package for a later one is not installed.</param>
+    public PluginStore(string dataDirectory, PluginVersion app)
     {
+        _app = app;
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
         Root = Path.Combine(dataDirectory, FolderName);
     }
 
     public string Root { get; }
 
-    /// <summary>Unpacks a package to its place and gives each file's SHA-256 as written, for the approval.</summary>
+    /// <summary>How much of a package's hash its place's name has. Fewer only in tests, where two packages must share a place.</summary>
+    internal int HashDigits { get; init; } = 16;
+
+    /// <summary>
+    /// Installs a package and gives what an approval of it holds: made from a copy on this PC's own drive, so that what is hashed,
+    /// unpacked and kept is one content, on a share without locks too (review 85 P11).
+    /// </summary>
+    /// <param name="package">As it was shown to the user: a copy with another hash is refused.</param>
     /// <exception cref="PluginException">The package is refused; nothing of it is left.</exception>
     /// <exception cref="IOException">It could not be written, or the same version is in use.</exception>
-    public (InstalledPlugin Plugin, IReadOnlyDictionary<string, string> Files) Install(PluginPackage package, CancellationToken cancellationToken = default)
+    public (InstalledPlugin Plugin, PluginApproval Approval) Install(PluginPackage package, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(package);
-        var plugin = PlaceOf(package.Manifest.Id, package.Manifest.Version, package.Hash[..8]);
         var temporary = NewTemporary();
         try
         {
-            var unpacked = Path.Combine(temporary, "files");
-            var files = package.UnpackTo(unpacked, cancellationToken);
             var copy = Path.Combine(temporary, "package");
             using (var to = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 package.CopyTo(to);
             }
 
+            var unpacked = Path.Combine(temporary, "files");
+            InstalledPlugin plugin;
+            PluginApproval approval;
+            using (var own = PluginPackage.Open(copy))
+            {
+                if (own.Hash != package.Hash)
+                {
+                    throw new PluginException(PluginProblem.Changed, "the package changed while it was copied");
+                }
+
+                if (!own.Manifest.RunsOn(_app))
+                {
+                    throw new PluginException(PluginProblem.NeedsNewerBar, $"api {own.Manifest.Api}, minApp {own.Manifest.MinApp}");
+                }
+
+                plugin = PlaceOf(own.Manifest.Id, own.Manifest.Version, own.Hash[..HashDigits]);
+                if (IsAnothers(plugin, own.Hash))
+                {
+                    throw new PluginException(PluginProblem.PlaceTaken, plugin.Folder);
+                }
+
+                approval = new PluginApproval(own.Manifest.Id, own.Manifest.Version.ToString(), own.Hash, own.UnpackTo(unpacked, cancellationToken));
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(plugin.Folder)!);
-            if (Directory.Exists(plugin.Folder) && FirstChange(plugin.Folder, files) is not null)
+            if (Directory.Exists(plugin.Folder) && FirstChange(plugin.Folder, approval.Files) is not null)
             {
                 Directory.Move(plugin.Folder, Path.Combine(temporary, "before")); // someone changed it: this one is as the package has it
             }
@@ -55,12 +85,30 @@ public sealed partial class PluginStore
                 Directory.Move(unpacked, plugin.Folder);
             }
 
+            BetweenMoves?.Invoke();
             File.Move(copy, plugin.PackageFile, overwrite: true);
-            return (plugin, files);
+            return (plugin, approval);
         }
         finally
         {
             Discard(temporary);
+        }
+    }
+
+    /// <summary>For tests: where a program that ends leaves a folder without its package.</summary>
+    internal Action? BetweenMoves { get; set; }
+
+    /// <summary>Whether the package kept at a place is whole, belongs there, and is another one than <paramref name="hash"/> (review 85 P3).</summary>
+    private static bool IsAnothers(InstalledPlugin place, string hash)
+    {
+        try
+        {
+            using var kept = OpenPackage(place, hash: null);
+            return kept.Hash != hash;
+        }
+        catch (PluginException)
+        {
+            return false; // none, or a damaged one, which installing mends
         }
     }
 
@@ -72,40 +120,59 @@ public sealed partial class PluginStore
         {
             foreach (var name in Folders(Path.Combine(Root, id)))
             {
-                if (FolderForm().Match(name) is { Success: true } match && PluginVersion.Parse(match.Groups[1].Value) is { } version)
+                if (Read(id, name) is { } place)
                 {
-                    found.Add(PlaceOf(id, version, match.Groups[2].Value));
+                    found.Add(place);
                 }
             }
         }
 
-        return [.. found.OrderBy(plugin => plugin.Id, StringComparer.Ordinal).ThenBy(plugin => plugin.Version).ThenBy(plugin => plugin.Hash8, StringComparer.Ordinal)];
+        return [.. found.OrderBy(plugin => plugin.Id, StringComparer.Ordinal).ThenBy(plugin => plugin.Version).ThenBy(plugin => plugin.HashStart, StringComparer.Ordinal)];
+    }
 
-        static IEnumerable<string> Folders(string folder)
+    private static IReadOnlyList<string> Folders(string folder)
+    {
+        try
         {
-            try
-            {
-                return [.. new DirectoryInfo(folder).EnumerateDirectories().Where(entry => entry.LinkTarget is null).Select(entry => entry.Name)];
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                return []; // no plugins yet
-            }
+            return [.. new DirectoryInfo(folder).EnumerateDirectories().Where(entry => entry.LinkTarget is null).Select(entry => entry.Name)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return []; // no plugins yet
         }
     }
 
-    /// <summary>The package an installed plugin came from, read anew and compared with its place's name.</summary>
+    /// <summary>The place a folder's name says, or <see langword="null"/> when it is none of ours.</summary>
+    private InstalledPlugin? Read(string id, string name) =>
+        name.Split('-') is [var number, var hash] && PluginVersion.Parse(number) is { } version && IsHashStart(hash) && PluginManifest.IsId(id) ? PlaceOf(id, version, hash) : null;
+
+    private bool IsHashStart(string text) => text.Length == HashDigits && text.All(char.IsAsciiHexDigitLower);
+
+    /// <summary>The package an installed plugin came from, read anew and compared with its place's name and <paramref name="hash"/>.</summary>
+    /// <param name="hash">The whole hash it must have, where one is approved; <see langword="null"/> only where none is.</param>
     /// <exception cref="PluginException">It is not there, or is another one now.</exception>
-    public static PluginPackage OpenPackage(InstalledPlugin plugin)
+    public static PluginPackage OpenPackage(InstalledPlugin plugin, string? hash)
     {
         ArgumentNullException.ThrowIfNull(plugin);
         var package = PluginPackage.Open(plugin.PackageFile);
-        if (package.Manifest.Id == plugin.Id && package.Manifest.Version == plugin.Version && package.Hash.StartsWith(plugin.Hash8, StringComparison.Ordinal))
+        var isIt = false;
+        try
         {
-            return package;
+            isIt = package.Manifest.Id == plugin.Id && package.Manifest.Version == plugin.Version && package.Hash.StartsWith(plugin.HashStart, StringComparison.Ordinal)
+                && (hash is null || string.Equals(package.Hash, hash, StringComparison.OrdinalIgnoreCase));
+            if (isIt)
+            {
+                return package;
+            }
+        }
+        finally
+        {
+            if (!isIt)
+            {
+                package.Dispose();
+            }
         }
 
-        package.Dispose();
         throw new PluginException(PluginProblem.Changed, plugin.PackageFile);
     }
 
@@ -161,38 +228,63 @@ public sealed partial class PluginStore
     public bool Remove(InstalledPlugin plugin)
     {
         ArgumentNullException.ThrowIfNull(plugin);
-        var place = PlaceOf(plugin.Id, plugin.Version, plugin.Hash8);
+        var place = Read(plugin.Id, $"{plugin.Version}-{plugin.HashStart}") ?? throw new ArgumentException("no installed plugin", nameof(plugin)); // paths are made here, not taken
         return MoveAway([place.Folder, place.PackageFile]);
     }
 
-    /// <summary>Deletes what an install or a removal that was cut short left behind.</summary>
+    /// <summary>
+    /// Deletes what an install or a removal that was cut short left behind: temporary folders, and of a plugin's folder and its
+    /// package the one without the other. Before any host starts.
+    /// </summary>
     public void CleanUp()
     {
-        if (Directory.Exists(Root))
+        if (!Directory.Exists(Root))
         {
-            foreach (var folder in Directory.GetDirectories(Root, Temporary + "*"))
+            return;
+        }
+
+        foreach (var name in Folders(Root).Where(name => name.StartsWith(Temporary, StringComparison.Ordinal)))
+        {
+            Discard(Path.Combine(Root, name));
+        }
+
+        foreach (var id in Folders(Root).Where(PluginManifest.IsId))
+        {
+            var folder = Path.Combine(Root, id);
+            try
             {
-                Discard(folder);
+                var halves = Folders(folder).Select(name => Read(id, name)).OfType<InstalledPlugin>().Where(place => !File.Exists(place.PackageFile))
+                    .Concat(Directory.GetFiles(folder, "*" + PluginPackage.Extension).Select(file => Read(id, Path.GetFileNameWithoutExtension(file))).OfType<InstalledPlugin>().Where(place => !Directory.Exists(place.Folder)))
+                    .ToList();
+                foreach (var half in halves)
+                {
+                    Diagnostics.AppLog.Default.Info("Plugins", $"{half.Folder} was half installed and is removed");
+                    Remove(half);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Diagnostics.AppLog.Default.Warning("Plugins", $"{folder} could not be tidied up: {ex.Message}");
             }
         }
     }
 
-    /// <summary>A folder is moved first and deleted then: Windows refuses the move while a file in it is in use, so none is left half deleted.</summary>
+    /// <summary>
+    /// A folder is moved first and deleted then: Windows refuses the move while a file in it is in use, so none is left half deleted.
+    /// When one cannot be moved, those before it go back.
+    /// </summary>
     private bool MoveAway(string[] paths)
     {
         var temporary = NewTemporary();
+        var moved = new Stack<(string From, string To)>();
         try
         {
-            for (var i = 0; i < paths.Length; i++)
+            foreach (var path in paths)
             {
-                var to = Path.Combine(temporary, $"{i}");
-                if (Directory.Exists(paths[i]))
+                var to = Path.Combine(temporary, $"{moved.Count}");
+                if (Move(path, to))
                 {
-                    Directory.Move(paths[i], to);
-                }
-                else if (File.Exists(paths[i]))
-                {
-                    File.Move(paths[i], to);
+                    moved.Push((path, to));
                 }
             }
 
@@ -200,11 +292,40 @@ public sealed partial class PluginStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            try
+            {
+                while (moved.TryPop(out var last))
+                {
+                    Move(last.To, last.From);
+                }
+            }
+            catch (Exception back) when (back is IOException or UnauthorizedAccessException)
+            {
+                Diagnostics.AppLog.Default.Warning("Plugins", $"A plugin was removed only in part: {back.Message}"); // CleanUp does the rest
+            }
+
             return false;
         }
         finally
         {
             Discard(temporary);
+        }
+
+        static bool Move(string from, string to)
+        {
+            if (Directory.Exists(from))
+            {
+                Directory.Move(from, to);
+                return true;
+            }
+
+            if (File.Exists(from))
+            {
+                File.Move(from, to);
+                return true;
+            }
+
+            return false;
         }
     }
 
@@ -227,12 +348,9 @@ public sealed partial class PluginStore
         }
     }
 
-    private InstalledPlugin PlaceOf(string id, PluginVersion version, string hash8)
+    private InstalledPlugin PlaceOf(string id, PluginVersion version, string hashStart)
     {
-        var folder = Path.Combine(Root, id, $"{version}-{hash8}");
-        return new InstalledPlugin(id, version, hash8, folder, folder + PluginPackage.Extension);
+        var folder = Path.Combine(Root, id, $"{version}-{hashStart}");
+        return new InstalledPlugin(id, version, hashStart, folder, folder + PluginPackage.Extension);
     }
-
-    [GeneratedRegex(@"\A([0-9.]+)-([0-9a-f]{8})\z")]
-    private static partial Regex FolderForm();
 }

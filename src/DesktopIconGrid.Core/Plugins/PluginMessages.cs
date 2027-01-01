@@ -191,6 +191,7 @@ public static class PluginMessages
     /// and not shown elsewhere.
     /// </summary>
     /// <param name="manifest">What the plugin is approved as: its kinds and what it uses of the bar.</param>
+    /// <param name="bytes">May be used again afterwards: a face has a copy of its pixels.</param>
     /// <param name="tiles">The tiles it has on the bar now, each with its kind.</param>
     public static HostMessage? FromHost(ReadOnlyMemory<byte> bytes, PluginManifest manifest, IReadOnlyDictionary<Guid, string> tiles, out string? refusal)
     {
@@ -203,7 +204,7 @@ public static class PluginMessages
 
         if (message is HostFace face)
         {
-            message = face with { Face = face.Face with { Pixels = pixels } };
+            message = face with { Face = face.Face with { Pixels = pixels.ToArray() } };
         }
         else if (!pixels.IsEmpty)
         {

@@ -8,17 +8,32 @@ namespace DesktopIconGrid.Core.Plugins;
 /// <summary>A package approved on this PC: its SHA-256 and that of every file as it was unpacked.</summary>
 public sealed record PluginApproval(string Id, string Version, string Hash, IReadOnlyDictionary<string, string> Files);
 
+/// <summary>What became of an approval.</summary>
+public enum PluginApproved
+{
+    Kept,
+
+    /// <summary>It holds until the program ends: it could not be written, or this PC's own key is not known.</summary>
+    UntilExit,
+
+    /// <summary>Nothing was approved: this PC has <see cref="PluginTrust.MaxEntries"/> already, and none goes without a word.</summary>
+    Full,
+}
+
 /// <summary>
 /// The plugins approved on this PC (plan 56), kept as <see cref="SpecialIcons.CommandTrust"/> keeps its approvals: in a file of the
 /// local data folder that is never synced and never imported, by <see cref="ThisDevice.Id"/>; without a key of this PC's own an
-/// approval lasts until the program ends. A package is approved by what it is, a build folder (開發模式) by where it is.
+/// approval lasts until the program ends. A package is approved by what it is, a build folder (開發模式) by where it is and the id it had.
 /// </summary>
 public sealed class PluginTrust
 {
     public const string FileName = "plugin-trust.json";
 
-    /// <summary>The most approvals kept; the oldest go first.</summary>
+    /// <summary>The most approvals of one PC; the next is refused.</summary>
     public const int MaxEntries = 64;
+
+    /// <summary>The most PCs a file says something about, as one on a stick does; those with the newest approvals.</summary>
+    private const int MaxDevices = 16;
 
     /// <summary>64 packages of 500 files fit; a longer file is none of ours.</summary>
     private const long MaxFileBytes = 16L << 20;
@@ -52,10 +67,22 @@ public sealed class PluginTrust
     /// <summary>Every package approved on this PC.</summary>
     public IReadOnlyList<PluginApproval> Approvals => [.. Mine().Select(entry => entry.Package).OfType<PluginApproval>()];
 
-    public bool IsFolderApproved(string folder) => Mine().Exists(entry => Same(entry.Folder, Normal(folder)));
+    /// <summary>Whether a build folder is approved for the plugin it now says it is, and may still be one (<see cref="PluginBuildFolder.Check"/>).</summary>
+    public bool IsFolderApproved(string folder, string id, PluginFolderRules rules)
+    {
+        try
+        {
+            PluginBuildFolder.Check(folder, rules); // the sync place or the receive folder may have been moved there since
+            var path = PluginBuildFolder.Normal(folder);
+            return Mine().Exists(entry => Same(entry.Folder, path) && entry.FolderId == id);
+        }
+        catch (PluginException)
+        {
+            return false;
+        }
+    }
 
-    /// <summary>Approves and saves; false when it holds only until the program ends.</summary>
-    public bool Approve(PluginApproval approval)
+    public PluginApproved Approve(PluginApproval approval)
     {
         ArgumentNullException.ThrowIfNull(approval);
         if (!IsWhole(approval))
@@ -63,21 +90,32 @@ public sealed class PluginTrust
             throw new ArgumentException("no whole approval", nameof(approval));
         }
 
-        return Add(new Entry(Device, _clock(), approval with { Hash = approval.Hash.ToLowerInvariant() }, null), entry => Same(entry.Package?.Hash, approval.Hash));
+        return Add(new Entry(Device, _clock(), approval with { Hash = approval.Hash.ToLowerInvariant() }, null, null), entry => Same(entry.Package?.Hash, approval.Hash));
     }
 
-    /// <summary>Approves a build folder, whatever lies in it from now on; false when it holds only until the program ends.</summary>
-    public bool ApproveFolder(string folder)
+    /// <summary>Approves a build folder for the plugin with this id, whatever lies in it from now on.</summary>
+    /// <exception cref="PluginException">It may not be one (<see cref="PluginBuildFolder.Check"/>).</exception>
+    public PluginApproved ApproveFolder(string folder, string id, PluginFolderRules rules)
     {
-        var path = Normal(folder);
-        return Add(new Entry(Device, _clock(), null, path), entry => Same(entry.Folder, path));
+        PluginBuildFolder.Check(folder, rules);
+        if (!PluginManifest.IsId(id))
+        {
+            throw new ArgumentException("no plugin id", nameof(id));
+        }
+
+        var path = PluginBuildFolder.Normal(folder);
+        return Add(new Entry(Device, _clock(), null, path, id), entry => Same(entry.Folder, path));
     }
 
-    /// <summary>A removed plugin's approvals go with it, every PC's: its files were theirs too. False when the file could not be written.</summary>
-    public bool RemovePlugin(string id)
+    /// <summary>
+    /// A removed plugin's approvals go with it, its packages' and its build folders', every PC's: its files were theirs too. What was
+    /// approved of its tiles goes too; else a later package of the same id would have it. False when the file could not be written.
+    /// </summary>
+    public bool RemovePlugin(string id, SpecialIcons.CommandTrust tiles)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        return RemoveAll(entry => entry.Package?.Id == id);
+        ArgumentNullException.ThrowIfNull(tiles);
+        return RemoveAll(entry => entry.Package?.Id == id || entry.FolderId == id) & tiles.RevokePluginTiles(id);
     }
 
     /// <summary>One version's approval, after an update took its place.</summary>
@@ -89,7 +127,7 @@ public sealed class PluginTrust
 
     public bool RemoveFolder(string folder)
     {
-        var path = Normal(folder);
+        var path = PluginBuildFolder.Normal(folder);
         return RemoveAll(entry => entry.Device == Device && Same(entry.Folder, path));
     }
 
@@ -97,15 +135,12 @@ public sealed class PluginTrust
 
     private static bool Same(string? one, string? other) => one is not null && string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 
-    private static string Normal(string folder)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-        return Path.IsPathFullyQualified(folder) ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) : throw new ArgumentException("no full path", nameof(folder));
-    }
-
     private static bool IsWhole(PluginApproval? approval) =>
         approval is { Files: { Count: > 0 and <= PluginPackage.MaxEntries } files } && PluginManifest.IsId(approval.Id) && PluginVersion.Parse(approval.Version) is not null
         && IsHash(approval.Hash) && files.All(file => file.Key is not null && PluginPaths.IsPlain(file.Key) && IsHash(file.Value));
+
+    private static bool IsWhole(Entry? entry) => entry is { Device: not null }
+        && (entry.Folder is not null ? entry.Package is null && PluginManifest.IsId(entry.FolderId) : entry.FolderId is null && IsWhole(entry.Package));
 
     private static bool IsHash(string? text) => text is { Length: 64 } && text.All(char.IsAsciiHexDigit);
 
@@ -118,24 +153,22 @@ public sealed class PluginTrust
         }
     }
 
-    private bool Add(Entry entry, Predicate<Entry> isSame)
+    private PluginApproved Add(Entry entry, Predicate<Entry> isSame)
     {
-        bool isKept;
+        PluginApproved result;
         lock (_gate)
         {
-            isKept = ThisDevice.IsOfThisMachine;
-            if (isKept)
+            var isMine = ThisDevice.IsOfThisMachine;
+            var entries = isMine ? _entries : _session;
+            bool IsReplaced(Entry other) => other.Device == entry.Device && isSame(other);
+            if (entries.Count(other => other.Device == entry.Device && !IsReplaced(other)) >= MaxEntries)
             {
-                _entries.RemoveAll(other => other.Device == entry.Device && isSame(other));
-                _entries.Add(entry);
-                _entries = [.. _entries.OrderByDescending(other => other.Approved).Take(MaxEntries)];
-                isKept = Save();
+                return PluginApproved.Full;
             }
-            else
-            {
-                _session.RemoveAll(isSame);
-                _session.Add(entry);
-            }
+
+            entries.RemoveAll(IsReplaced);
+            entries.Add(entry);
+            result = isMine && Save() ? PluginApproved.Kept : PluginApproved.UntilExit;
         }
 
         if (!ThisDevice.IsOfThisMachine)
@@ -144,7 +177,7 @@ public sealed class PluginTrust
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
-        return isKept;
+        return result;
     }
 
     private bool RemoveAll(Predicate<Entry> isGone)
@@ -180,10 +213,11 @@ public sealed class PluginTrust
 
             var file = JsonSerializer.Deserialize<TrustFile>(File.ReadAllBytes(filePath), Json);
             return file is { Version: 1, Approved: { } approved }
-                ? [.. approved.Where(entry => entry is { Device: not null } && (entry.Folder is not null ? entry.Package is null && Path.IsPathFullyQualified(entry.Folder) : IsWhole(entry.Package))).Take(MaxEntries)]
+                ? [.. approved.Where(IsWhole).GroupBy(entry => entry.Device).Select(pc => pc.OrderByDescending(entry => entry.Approved).Take(MaxEntries).ToList())
+                    .OrderByDescending(pc => pc[0].Approved).Take(MaxDevices).SelectMany(pc => pc)]
                 : [];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException or NotSupportedException)
         {
             // Nothing approved: plugins wait, which is the safe way to be wrong.
             AppLog.Default.Warning("Plugins", $"The approved plugins could not be read: {ex.Message}");
@@ -213,7 +247,7 @@ public sealed class PluginTrust
         }
     }
 
-    private sealed record Entry(string Device, DateTimeOffset Approved, PluginApproval? Package, string? Folder);
+    private sealed record Entry(string Device, DateTimeOffset Approved, PluginApproval? Package, string? Folder, string? FolderId);
 
     private sealed record TrustFile(int Version, List<Entry> Approved);
 }

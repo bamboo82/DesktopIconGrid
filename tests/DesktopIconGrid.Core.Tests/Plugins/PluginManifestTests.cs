@@ -85,6 +85,11 @@ public class PluginManifestTests
     [InlineData("format", "0")]
     [InlineData("format", null)]
     [InlineData("asks", "[]")]
+    [InlineData("x", "5")]
+    [InlineData("x", "[]")]
+    [InlineData("x", "{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{}}}}}}}}")]
+    [InlineData("api", "99999999999999999999")]
+    [InlineData("version", "\"1.2.99999999999999999999\"")]
     public void Anything_else_is_refused(string name, string? value) =>
         Assert.Equal(PluginProblem.BadManifest, ProblemOf(() => PluginManifest.Parse(With((name, value)))));
 
@@ -111,11 +116,55 @@ public class PluginManifestTests
     }
 
     [Theory]
+    [InlineData("name", 40)]
+    [InlineData("zh-Hant", 40)]
+    [InlineData("zh-Hans", 40)]
+    [InlineData("description", 200)]
+    [InlineData("author", 80)]
+    [InlineData("assembly", 100)]
+    [InlineData("type", 200)]
+    [InlineData("tile", 40)]
+    [InlineData("tile description", 200)]
+    [InlineData("kind", 32)]
+    public void Every_length_has_its_limit(string what, int most)
+    {
+        byte[] Of(int length)
+        {
+            var text = new string('x', length);
+            return what switch
+            {
+                "name" => With(("name", $$"""{"en":"{{text}}"}""")),
+                "zh-Hant" or "zh-Hans" => With(("name", $$"""{"en":"a","{{what}}":"{{text}}"}""")),
+                "description" => With(("description", $$"""{"en":"{{text}}"}""")),
+                "author" or "type" => With((what, $"\"{text}\"")),
+                "assembly" => With(("assembly", $"\"{text[4..]}.dll\"")),
+                "tile" => With(("tiles", $$$"""[{"kind":"a","name":{"en":"{{{text}}}"}}]""")),
+                "tile description" => With(("tiles", $$$"""[{"kind":"a","name":{"en":"a"},"description":{"en":"{{{text}}}"}}]""")),
+                _ => With(("tiles", $$$"""[{"kind":"{{{text}}}","name":{"en":"a"}}]""")),
+            };
+        }
+
+        _ = PluginManifest.Parse(Of(most));
+        Assert.Equal(PluginProblem.BadManifest, ProblemOf(() => PluginManifest.Parse(Of(most + 1))));
+    }
+
+    [Fact]
+    public void The_authors_own_member_is_not_looked_at()
+    {
+        _ = PluginManifest.Parse(With(("x", """{"note":"a\nb","list":[1,null]}""")));
+        Assert.False(PluginManifest.Parse(With(("api", "2147483647"))).RunsOn(new(99, 0, 0)));
+        Assert.Equal(PluginProblem.BadManifest, ProblemOf(() => PluginManifest.Parse([.. Encoding.UTF8.GetBytes(Json), .. "{}"u8]))); // something after it
+        Assert.Equal(PluginProblem.BadManifest, ProblemOf(() => PluginManifest.Parse(Encoding.UTF8.GetBytes(new string('[', 60_000)))));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("{\"format\":1,\"format\":1}")]
     [InlineData("{\"format\":1,}")]
+    [InlineData("{\"format\":1,\"format\":2}")] // not "needs a newer bar"
+    [InlineData("{\"format\":2,\"format\":1}")]
     [InlineData("// c\n{\"format\":1}")]
     public void Something_that_is_no_manifest_is_refused(string json) =>
         Assert.Equal(PluginProblem.BadManifest, ProblemOf(() => PluginManifest.Parse(Encoding.UTF8.GetBytes(json))));

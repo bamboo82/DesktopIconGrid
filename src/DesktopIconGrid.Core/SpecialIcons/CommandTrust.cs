@@ -40,6 +40,9 @@ public sealed class CommandTrust
     /// <summary>Approved while the device id is not this PC's own (<see cref="ThisDevice.IsOfThisMachine"/>): kept until the program ends.</summary>
     private readonly HashSet<string> _session = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The same for plugins' tiles, each with its plugin.</summary>
+    private readonly Dictionary<string, string> _sessionPlugins = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly HashSet<string> _sessionPads = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="filePath">The file; <see langword="null"/> keeps approvals in memory only (tests).</param>
@@ -62,7 +65,7 @@ public sealed class CommandTrust
             if (!ThisDevice.IsOfThisMachine)
             {
                 // The id travels with the data folder, so the file says nothing about this PC (review 21).
-                return _session.Contains(hash) || _sessionPads.Contains(hash);
+                return _session.Contains(hash) || _sessionPads.Contains(hash) || _sessionPlugins.ContainsKey(hash);
             }
 
             return _entries.Any(e => e.Device == device && string.Equals(e.Hash, hash, StringComparison.OrdinalIgnoreCase));
@@ -80,10 +83,44 @@ public sealed class CommandTrust
     }
 
     /// <summary>As <see cref="Approve"/> for the settings of a plugin's tile that decide what it does (0.21.0 plan 56).</summary>
-    public bool ApprovePluginTile(string hash)
+    /// <param name="plugin">The plugin's id, with which the approval goes (<see cref="RevokePluginTiles"/>).</param>
+    public bool ApprovePluginTile(string hash, string plugin)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hash);
-        return Change([hash], PluginTileKind, keep: null);
+        ArgumentException.ThrowIfNullOrWhiteSpace(plugin);
+        return Change([hash], PluginTileKind, keep: null, plugin);
+    }
+
+    /// <summary>
+    /// Takes back every approval of a plugin's tiles, every PC's, as the plugin is removed: a later package with the same id must not
+    /// have them (review 85 P7). False when the file could not be written.
+    /// </summary>
+    public bool RevokePluginTiles(string plugin)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(plugin);
+        bool changed;
+        var saved = true;
+        lock (_gate)
+        {
+            changed = false;
+            foreach (var hash in _sessionPlugins.Where(pair => pair.Value == plugin).Select(pair => pair.Key).ToList())
+            {
+                changed |= _sessionPlugins.Remove(hash);
+            }
+
+            if (_entries.RemoveAll(e => e.Kind == PluginTileKind && e.Plugin == plugin) > 0)
+            {
+                changed = true;
+                saved = Save();
+            }
+        }
+
+        if (changed)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return saved;
     }
 
     /// <summary>
@@ -103,7 +140,7 @@ public sealed class CommandTrust
         return Change(once, PadKind, keep?.ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
-    private bool Change(HashSet<string> hashes, string? kind, HashSet<string>? keep)
+    private bool Change(HashSet<string> hashes, string? kind, HashSet<string>? keep, string? plugin = null)
     {
         var device = Device;
         var isKept = ThisDevice.IsOfThisMachine;
@@ -114,7 +151,17 @@ public sealed class CommandTrust
             if (!isKept)
             {
                 changed = _sessionPads.RemoveWhere(IsGone) > 0 | hashes.Count > 0;
-                (kind == PadKind ? _sessionPads : _session).UnionWith(hashes);
+                if (plugin is not null)
+                {
+                    foreach (var hash in hashes)
+                    {
+                        _sessionPlugins[hash] = plugin;
+                    }
+                }
+                else
+                {
+                    (kind == PadKind ? _sessionPads : _session).UnionWith(hashes);
+                }
             }
             else
             {
@@ -123,7 +170,7 @@ public sealed class CommandTrust
                 {
                     var now = _clock();
                     _entries.RemoveAll(e => e.Device == device && hashes.Contains(e.Hash));
-                    _entries.AddRange(hashes.Select(hash => new Entry(device, hash.ToLowerInvariant(), now, kind)));
+                    _entries.AddRange(hashes.Select(hash => new Entry(device, hash.ToLowerInvariant(), now, kind, plugin)));
                     if (_entries.Count(e => e.Kind != PadKind) > MaxEntries || _entries.Count(e => e.Kind == PadKind) > MaxPadEntries)
                     {
                         _entries = [.. _entries.GroupBy(e => e.Kind == PadKind).SelectMany(group => group.OrderByDescending(e => e.Approved).Take(group.Key ? MaxPadEntries : MaxEntries))];
@@ -160,7 +207,7 @@ public sealed class CommandTrust
         var saved = true;
         lock (_gate)
         {
-            changed = _session.Remove(hash) | _sessionPads.Remove(hash);
+            changed = _session.Remove(hash) | _sessionPads.Remove(hash) | _sessionPlugins.Remove(hash);
             if (ThisDevice.IsOfThisMachine && _entries.RemoveAll(e => e.Device == device && string.Equals(e.Hash, hash, StringComparison.OrdinalIgnoreCase)) > 0)
             {
                 changed = true;
@@ -223,7 +270,8 @@ public sealed class CommandTrust
     }
 
     /// <param name="Kind"><see cref="PadKind"/> or <see cref="PluginTileKind"/>, or nothing for all others, as every version before 0.21.0 wrote them.</param>
-    private sealed record Entry(string Device, string Hash, DateTimeOffset Approved, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null);
+    private sealed record Entry(string Device, string Hash, DateTimeOffset Approved, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Plugin = null);
 
     private sealed record TrustFile(int Version, List<Entry> Approved);
 }

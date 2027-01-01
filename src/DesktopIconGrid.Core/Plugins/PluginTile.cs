@@ -43,15 +43,31 @@ public sealed record PluginTile(string Id, string Kind)
 
     /// <summary>
     /// What <see cref="SpecialIcons.CommandTrust"/> approves of a tile whose kind acts: the plugin, the kind and every setting it is
-    /// given, each text with its length so that none can run into the next. Looks and the name are no part of it.
+    /// given, each text with its length so that none can run into the next. Looks and the name are no part of it. None for settings
+    /// over the limit, wherever they came from: such a tile can be neither approved nor sent.
     /// </summary>
-    public string HashOf(IEnumerable<KeyValuePair<string, string>> settings)
+    /// <param name="buildFolder">
+    /// Where the plugin runs from in 開發模式. It is part of the hash: a folder that says it is an installed plugin has nothing of what
+    /// was approved for that one, nor the other way round (review 85 P4).
+    /// </param>
+    public string? HashOf(IEnumerable<KeyValuePair<string, string>> settings, string? buildFolder)
     {
+        var sent = Sent(settings);
+        if (!Fits(sent))
+        {
+            return null;
+        }
+
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        Add("plugin-tile-1");
+        Add(buildFolder is null ? "plugin-tile-1" : "plugin-tile-build-1");
+        if (buildFolder is not null)
+        {
+            Add(PluginBuildFolder.Normal(buildFolder).ToUpperInvariant());
+        }
+
         Add(Id);
         Add(Kind);
-        foreach (var (name, value) in Sent(settings).OrderBy(setting => setting.Key, StringComparer.Ordinal))
+        foreach (var (name, value) in sent.OrderBy(setting => setting.Key, StringComparer.Ordinal))
         {
             Add(name);
             Add(value);

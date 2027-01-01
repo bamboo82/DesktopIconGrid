@@ -31,7 +31,13 @@ public enum PluginPlaceState
 }
 
 /// <summary>A package that could be installed here.</summary>
-public sealed record FoundPlugin(PluginPlace Place, string FilePath, long Size, string Hash, PluginManifest Manifest);
+/// <param name="Hash">Its SHA-256 once it was read whole (<see cref="PluginScan.ReadWholeAsync"/>); until then <see langword="null"/>.</param>
+/// <param name="ClaimedHash">The first 16 of it as the file's name says, or <see langword="null"/>; not looked into before <paramref name="Hash"/> is there.</param>
+public sealed record FoundPlugin(PluginPlace Place, string FilePath, long Size, string? Hash, string? ClaimedHash, PluginManifest Manifest)
+{
+    /// <summary>Whether it is, or says it is, the package with this hash.</summary>
+    public bool IsOrSaysItIs(string hash) => Hash is not null ? Hash == hash : ClaimedHash is not null && hash.StartsWith(ClaimedHash, StringComparison.Ordinal);
+}
 
 /// <summary>A file with a package's ending that could not, and why.</summary>
 public sealed record RefusedPluginFile(PluginPlace Place, string FilePath, PluginProblem Problem, string Detail);
@@ -42,13 +48,21 @@ public sealed record PluginPlaceResult(PluginPlace Place, PluginPlaceState State
 /// <summary>
 /// Looks for packages in folders, when the window asks. Each folder's own level only, files with the package's ending only, and
 /// each folder on a thread of its own that is given up after a time: a share that does not answer holds no one. Nothing is
-/// installed, moved or changed, and a file kept online only is not read. What a file held is remembered by its size and date;
-/// installing reads it anew.
+/// installed, moved or changed, a link is not followed, and a file kept online only is not read.
+/// <para>
+/// A look reads each package's list and manifest only; the whole is read, and its hash known, one at a time when the window asks
+/// (<see cref="ReadWholeAsync"/>). What a file held is remembered by its path, size and date, which a file can keep while its content
+/// changes: so what is remembered is for the list and nothing else. An approval is of the hash of the file as
+/// <see cref="PluginStore.Install"/> reads it then, never of one from here (review 85 P10).
+/// </para>
 /// </summary>
 public sealed class PluginScan(PluginVersion app)
 {
     public const int MaxPlaces = 8;
     public const int MaxPackages = 200;
+
+    /// <summary>When more files than this are remembered, they are forgotten: a user may go through many folders.</summary>
+    private const int MaxRemembered = MaxPlaces * MaxPackages;
 
     /// <summary>FILE_ATTRIBUTE_OFFLINE, RECALL_ON_OPEN and RECALL_ON_DATA_ACCESS: reading the file would fetch it.</summary>
     private const FileAttributes OnlineOnly = (FileAttributes)0x441000;
@@ -63,10 +77,18 @@ public sealed class PluginScan(PluginVersion app)
     /// <summary>For tests: called on the folder's thread before it is looked into.</summary>
     internal Action<PluginPlace>? Before { get; set; }
 
+    /// <summary>For tests: the attributes of a file, which only a sync program sets, and a fault in the middle of one.</summary>
+    internal Func<FileInfo, FileAttributes> AttributesOf { get; set; } = file => file.Attributes;
+
     /// <param name="each">How long one folder may take.</param>
     public async Task<IReadOnlyList<PluginPlaceResult>> LookAsync(IReadOnlyList<PluginPlace> places, TimeSpan each, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(places);
+        if (_remembered.Count > MaxRemembered)
+        {
+            _remembered.Clear();
+        }
+
         var looks = await Task.WhenAll(places.Take(MaxPlaces).Select(place => LookIntoAsync(place, each, cancellationToken))).ConfigureAwait(false);
         var results = new List<PluginPlaceResult>();
         var left = MaxPackages;
@@ -81,6 +103,49 @@ public sealed class PluginScan(PluginVersion app)
 
         results.AddRange(places.Skip(MaxPlaces).Select(place => new PluginPlaceResult(place, PluginPlaceState.NotLooked, [], [], false)));
         return results;
+    }
+
+    /// <summary>
+    /// Reads a found package whole: the same with its <see cref="FoundPlugin.Hash"/>, or why it is refused after all. For the one the
+    /// user chose, and in the background one after another for those that say nothing of themselves.
+    /// </summary>
+    public Task<(FoundPlugin? Found, RefusedPluginFile? Refused)> ReadWholeAsync(FoundPlugin found, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        return Task.Run<(FoundPlugin?, RefusedPluginFile?)>(() =>
+        {
+            try
+            {
+                var file = new FileInfo(found.FilePath);
+                if (!file.Exists || file.LinkTarget is not null)
+                {
+                    throw new PluginException(PluginProblem.NotReadable, file.Name); // gone since the look, or a link now
+                }
+
+                if ((AttributesOf(file) & OnlineOnly) != 0)
+                {
+                    throw new PluginException(PluginProblem.OnlineOnly, file.Name);
+                }
+
+                var (size, written) = (file.Length, file.LastWriteTimeUtc);
+                using var package = PluginPackage.Open(found.FilePath);
+                if (!PluginPackage.IsNameOf(file.Name, package.Manifest, package.Hash, found.Place.Kind == PluginPlaceKind.Sync))
+                {
+                    throw new PluginException(PluginProblem.NameIsNotContent, package.Hash);
+                }
+
+                _remembered[found.FilePath] = new Remembered(size, written, package.Hash, package.Manifest, null, string.Empty);
+                return (found with { Size = size, Hash = package.Hash, Manifest = package.Manifest }, null);
+            }
+            catch (PluginException ex)
+            {
+                return (null, new RefusedPluginFile(found.Place, found.FilePath, ex.Problem, ex.Detail));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return (null, new RefusedPluginFile(found.Place, found.FilePath, PluginProblem.NotReadable, new PluginException(PluginProblem.NotReadable, ex.Message).Detail));
+            }
+        }, cancellationToken);
     }
 
     private async Task<PluginPlaceResult> LookIntoAsync(PluginPlace place, TimeSpan each, CancellationToken cancellationToken)
@@ -102,22 +167,39 @@ public sealed class PluginScan(PluginVersion app)
         try
         {
             Before?.Invoke(look.Place);
-            var count = 0;
-            foreach (var file in new DirectoryInfo(look.Place.Folder).EnumerateFiles("*" + PluginPackage.Extension, new EnumerationOptions { AttributesToSkip = 0, MatchCasing = MatchCasing.CaseInsensitive })
-                .OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase))
+            var files = new List<FileInfo>();
+            foreach (var file in new DirectoryInfo(look.Place.Folder).EnumerateFiles("*" + PluginPackage.Extension, new EnumerationOptions { AttributesToSkip = 0, MatchCasing = MatchCasing.CaseInsensitive }))
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
                     return PluginPlaceState.TooSlow;
                 }
 
-                if (++count > MaxPackages)
+                if (files.Count == MaxPackages)
                 {
-                    look.Cut();
+                    look.Cut(); // whichever the folder gave first: a folder is not read to its end for an order
                     break;
                 }
 
-                LookAt(look, file);
+                files.Add(file);
+            }
+
+            foreach (var file in files.OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return PluginPlaceState.TooSlow;
+                }
+
+                try
+                {
+                    LookAt(look, file);
+                }
+                catch (Exception ex)
+                {
+                    // Whatever one file does, the others are listed (review 85 P1).
+                    look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.NotReadable, new PluginException(PluginProblem.NotReadable, ex.Message).Detail));
+                }
             }
 
             return PluginPlaceState.Looked;
@@ -130,7 +212,13 @@ public sealed class PluginScan(PluginVersion app)
 
     private void LookAt(Look look, FileInfo file)
     {
-        if ((file.Attributes & OnlineOnly) != 0)
+        var attributes = AttributesOf(file);
+        if ((attributes & FileAttributes.ReparsePoint) != 0 && file.LinkTarget is not null)
+        {
+            return; // a link to somewhere else; a sync program's own files are marked so too and are none
+        }
+
+        if ((attributes & OnlineOnly) != 0)
         {
             look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.OnlineOnly, file.Name));
             return;
@@ -145,13 +233,15 @@ public sealed class PluginScan(PluginVersion app)
             }
         }
 
+        var isShared = look.Place.Kind == PluginPlaceKind.Sync;
         if (known.Manifest is not { } manifest)
         {
             look.Add(new RefusedPluginFile(look.Place, file.FullName, known.Problem!.Value, known.Detail));
         }
-        else if (!PluginPackage.IsNameOf(file.Name, manifest, known.Hash, look.Place.Kind == PluginPlaceKind.Sync))
+        else if (known.Hash is { } hash ? !PluginPackage.IsNameOf(file.Name, manifest, hash, isShared)
+            : PluginPackage.ClaimOf(file.Name) is { } claim ? claim.Version != manifest.Version.ToString() : isShared)
         {
-            look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.NameIsNotContent, known.Hash));
+            look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.NameIsNotContent, known.Hash ?? file.Name));
         }
         else if (!manifest.RunsOn(app))
         {
@@ -159,7 +249,7 @@ public sealed class PluginScan(PluginVersion app)
         }
         else
         {
-            look.Add(new FoundPlugin(look.Place, file.FullName, known.Size, known.Hash, manifest));
+            look.Add(new FoundPlugin(look.Place, file.FullName, known.Size, known.Hash, PluginPackage.ClaimOf(file.Name)?.Hash, manifest));
         }
     }
 
@@ -170,15 +260,15 @@ public sealed class PluginScan(PluginVersion app)
         try
         {
             using var package = PluginPackage.Open(file.FullName);
-            return new Remembered(size, written, package.Hash, package.Manifest, null, string.Empty);
+            return new Remembered(size, written, null, package.Manifest, null, string.Empty);
         }
         catch (PluginException ex)
         {
-            return new Remembered(size, written, string.Empty, null, ex.Problem, ex.Detail);
+            return new Remembered(size, written, null, null, ex.Problem, ex.Detail);
         }
     }
 
-    private sealed record Remembered(long Size, DateTime Written, string Hash, PluginManifest? Manifest, PluginProblem? Problem, string Detail);
+    private sealed record Remembered(long Size, DateTime Written, string? Hash, PluginManifest? Manifest, PluginProblem? Problem, string Detail);
 
     /// <summary>What one folder gave so far; its thread may still be adding when the result is taken.</summary>
     private sealed class Look(PluginPlace place)

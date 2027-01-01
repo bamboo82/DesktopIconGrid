@@ -29,7 +29,8 @@ public sealed record PluginTileKind(string Kind, PluginText Name, PluginText? De
 
 /// <summary>
 /// <c>plugin.json</c>: what a package says of itself. Read strictly: a member this version does not know, a doubled one or a
-/// text that could mislead in the approval window refuses the package. Something new needs a new <c>format</c>.
+/// text that could mislead in the approval window refuses the package. Something new needs a new <c>format</c>; only <c>x</c>, an
+/// object, is the author's own and not looked at.
 /// </summary>
 public sealed partial record PluginManifest(
     string Id, PluginVersion Version, int Api, PluginVersion MinApp, PluginText Name, PluginText? Description, string Author,
@@ -49,6 +50,8 @@ public sealed partial record PluginManifest(
     public const int MaxType = 200;
     public const int MaxTiles = 8;
     public const int MaxKind = 32;
+
+    private static readonly JsonSerializerOptions Once = new() { AllowDuplicateProperties = false };
 
     private static readonly JsonSerializerOptions Strict = new()
     {
@@ -79,7 +82,7 @@ public sealed partial record PluginManifest(
         File file;
         try
         {
-            if (JsonSerializer.Deserialize<AnyFormat>(json)?.Format is > Format and var later)
+            if (JsonSerializer.Deserialize<AnyFormat>(json, Once)?.Format is > Format and var later)
             {
                 throw new PluginException(PluginProblem.NeedsNewerBar, $"format {later}"); // before the strict look, which would call its news a mistake
             }
@@ -92,6 +95,7 @@ public sealed partial record PluginManifest(
         }
 
         Check(file.Format == Format, "format");
+        Check(file.X is null or { ValueKind: JsonValueKind.Object }, "x");
         Check(IsId(file.Id), "id");
         var version = PluginVersion.Parse(file.Version) ?? throw Bad("version");
         var minApp = PluginVersion.Parse(file.MinApp) ?? throw Bad("minApp");
@@ -172,7 +176,7 @@ public sealed partial record PluginManifest(
 
     private sealed record File(
         int Format, string Id, string Version, int Api, string MinApp, TextFile Name, string Author, string Assembly, string Type, List<TileFile> Tiles,
-        TextFile? Description = null, List<string>? Uses = null);
+        TextFile? Description = null, List<string>? Uses = null, JsonElement? X = null);
 
     private sealed record TileFile(string Kind, TextFile Name, TextFile? Description = null, string? Settings = null);
 

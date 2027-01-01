@@ -1,3 +1,5 @@
+using DesktopIconGrid.Core.Sync.Direct;
+
 namespace DesktopIconGrid.Core.Plugins;
 
 /// <summary>Why a package, an installed plugin or a folder is refused; the window gives each its words.</summary>
@@ -32,14 +34,23 @@ public enum PluginProblem
     /// <summary>In a shared place: the name does not say what the content is, or says something else.</summary>
     NameIsNotContent,
 
+    /// <summary>Another package is installed in the place this one's name gives it.</summary>
+    PlaceTaken,
+
+    /// <summary>A build folder that something from elsewhere could be written into, or that is not on a drive fixed in this PC.</summary>
+    FolderNotAllowed,
+
     /// <summary>A file changed, is missing or was added since the approval.</summary>
     Changed,
 }
 
 /// <summary>A refusal: why, and for the log which part.</summary>
-public sealed class PluginException(PluginProblem problem, string detail) : Exception($"{problem}: {detail}")
+/// <param name="detail">May be a stranger's text: it is kept without what would mislead in a log, and cut.</param>
+public sealed class PluginException(PluginProblem problem, string detail) : Exception($"{problem}: {DirectStory.Printable(detail, MaxDetail)}")
 {
+    public const int MaxDetail = 200;
+
     public PluginProblem Problem { get; } = problem;
 
-    public string Detail { get; } = detail;
+    public string Detail { get; } = DirectStory.Printable(detail, MaxDetail);
 }
