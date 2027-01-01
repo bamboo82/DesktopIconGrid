@@ -9,6 +9,95 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (265) — Plan 56 插件: answers to the questions (read only, no code)
+
+Nothing was built and the trial is not started. I have the owner's words through the review session only. "Seen" is what I read in the code or ran against Core here; "I expect" is not tried.
+
+### Q1 The start, and one exe or two
+
+- **Seen:** today nothing can come before the WPF application. `Main` is generated from `App.xaml` (`new App()`, `InitializeComponent`, `Run`), and `App` has a static `HttpClient`, so touching the type already makes one. The single-instance claim, the data folder and the log come later, in `OnStartup` → `Start`.
+- **Yes, it can be split cleanly:** a `Program.Main` of our own (`StartupObject`), which looks at the arguments first and for `--plugin-host` goes into a class that names neither `App` nor anything of WPF; the bar's way then does the three generated lines. That is the earliest point of ours. Before it only the runtime itself has run.
+- **It must log nowhere and read no data folder:** `AppLog`, `DataLocation` and `ThisDevice` stay untouched in the host; what it has to say goes over the pipe. `--plugin-host` must also not reach `BarCommands.Parse`, and a wrong one ends with an exit code, no message box.
+- **ElevatedDrives today:** Native AOT, so it carries no runtime and needs none; 0 packages; published by itself and copied beside the program in both zips. **That cannot be the host:** an AOT program cannot load a C# assembly.
+- **A second exe** would need the runtime: fine in the framework-dependent zip, but in the self-contained one it is a second copy of .NET, or the release stops being a single file. So **the bar's exe in a mode, as you propose.**
+- **Its price:** the host contains all of the bar's assemblies. The load context must give a plugin only the contract assembly and the framework, and its own `lib\` for everything else; else a plugin binds to our Core or SIPSorcery and breaks when we change them.
+- For S0: `AssemblyDependencyResolver` inside a self-contained single-file exe, and the memory of one host. I do not know either.
+
+### Q2 What a TileFace can reuse
+
+| TileFace | Today | Missing |
+| --- | --- | --- |
+| Gauge 0..1 as ring, bar or number | `GaugeState` with its template, whole | The style is fixed when the state is made: a face that changes it needs a new state |
+| Text | `LabelText` in all three styles; the number style makes a long text smaller and then cuts it | Two lines, except the PC-name form |
+| Caption | `Caption`, live | – |
+| Tone | `CommandLevel` through `Level`, with the see-through edges | A tone beyond its values is not wanted |
+| TextLook, NameLook | Both, as for the clock, with `HasTextLook` | – |
+| ToolTip | `Update(percent, detail)` | – |
+| Glyph | `TextIconTile`, but from the item or one for the **kind** (`DefaultTextIcon`) | One for the **item** that changes while it runs |
+| Picture | `GetIcon(item)` when the gauge is not visible | A way to say "the picture changed"; a limit on how often; a picture **with** text over it for a live face |
+
+- **The registry is made once at the start** (`SpecialIconRegistry`): installing or approving while the bar runs needs one that can change, and every tile of that kind made again. This is the largest change on the bar's side.
+- A handler has a click with its modifiers, the wheel, files dropped, paste, press and hold, and extra menu lines. **It has no double click.** I would leave it out: one click could then only act after the double-click time.
+
+### Q3 A kind nobody knows
+
+- **Seen, by running it:** `plugin:com.example.weather/now` stays whole through load, model, save, sync profile and data import: settings (names with capitals, empty values, Chinese), `textLook` and `nameLook` with an unknown member in them, the text icon, and unknown members of the item, nested ones too. History keeps the layout file itself.
+- It is **not** `UnknownItem` that does it: that is for an unknown `$type`. The item is a `SpecialIconItem` whose kind has no handler, which `UnknownSpecialIconHandler` draws as the placeholder. Versions before this do the same, so a PC with an old version loses nothing.
+- **"Known form, plugin missing" can use the same path:** a handler for `plugin:` kinds without a running plugin, with its own text (not installed, not approved here, stopped). Only Properties must then show the settings read-only or not at all.
+- **A trap, seen by running it:** the settings are a dictionary of texts. **One value that is a number, a tick or an object, and the whole layout cannot be read** (run with this version; I expect the released ones to do the same). So every plugin setting is written as text, by the bar and never by the host. That one bad value costs the whole layout is so today for any special icon; I suggest a fix of its own, outside this plan.
+- **A `secret` must not be in that dictionary:** it would go into the sync place, the history and every export as plain text. It belongs in a local DPAPI file with plan 52's rules; the layout then only says that there is one.
+
+### Q4 `plugins\` in the sync place
+
+- **Listing:** the copies are not disturbed. The folder client takes only `*.json` at the top, Drive asks for `application/json` only. A `plugins` folder costs one more listing, made only when the window opens.
+- **Folder:** a manifest needs only the package's end and one small entry. But in OneDrive or Drive for desktop, **opening a file kept online only downloads all of it**: up to 50 MB each because a window opened. So show name and size first, and open such a file when it is chosen.
+- **Drive, the main limit:** the app's permission is `drive.file`: **it sees only files it put there itself.** A package the owner drops into that folder in the browser will not be listed. Packages must go up through the window. A wider permission is a question for the owner that I would not ask.
+- **Drive, manifest:** without a download only what we wrote beside the file at upload is there (`appProperties`: id, version, name). It is good for the list and for nothing else; what is installed comes from the file after its own SHA-256.
+- **Upload and download:** the resumable upload to a stream exists (`UploadAsync`, over 5 MB in pieces of 8 MB). `PictureSync` is the model to follow for the rest (name from the content, size checked twice, `.partial`, then moved), but it holds the whole file in memory; 50 MB should go to a file.
+- **Quota:** it is the owner's 15 GB. The name should hold the hash, `name-1.2.0-<first 16 of the SHA-256>.digplugin`, so the same file is there once.
+- **Clean-up: never by itself.** A picture is deleted when no copy names it; for packages no PC knows what the others still want. Delete in the window, by a person.
+- **A folder others can write to is not trusted**, as today. So no automatic install and **no automatic update** from it, ever: a new version is a new hash and a new approval.
+
+### Q5 An arrived `.digplugin`
+
+Two places, both on the UI thread, both with the final path after the move and the mark of a download:
+- `InboxService`'s look, where `take.Received` becomes notices (folder inbox and Drive inbox);
+- `IDirectInbox.Delivered` (direct connection).
+
+Both build their notice in `ReceivedNotice`. One function called from the two, "is this a package", is enough; no watcher. The notice gets a new `NoticeTarget` that opens the window 插件 at that file. A package **inside a received folder** is not looked for. The list in the window should come from looking into the receive folder when it opens, so a file moved or deleted meanwhile is not offered.
+
+### Q6 What I would refuse or change
+
+1. **Say plainly what approval means. This is the one for the owner.** A process of its own protects the bar from a crash, not the owner from the plugin. Without a working AppContainer a plugin is a program with all of the owner's rights: it can read their files, unprotect this PC's remembered drive passwords and Google sign-in (DPAPI is per user, not per program), and write
+   `plugin-trust.json` and `command-trust.json` itself. So the approval window must say "this plugin can do everything you can do", and **`asks[]` must not look like permissions** unless S4 shows a cage that holds. It is then the author's own statement.
+2. **No names and tokens: two anonymous pipes** whose handles only the host inherits. Nothing to guess or to take first, no token on a command line that other programs can read. And `CurrentUserOnly` lets in only the user, so I expect a host in an AppContainer to be refused on a named pipe made that way.
+3. **CreateProcess of our own** (handle list, job at the start, AppContainer): `Process.Start` can do none of the three, and a job added after the start leaves a gap.
+4. **AppContainer, what I expect S4 to meet:** the container must be able to read the bar's folder and the plugin's. Under Program Files it can; a portable bar in the user's own folder needs a right added to that folder. Changing rights on a folder of the owner's is a decision, not a detail.
+5. **Run as administrator: no plugins.** The hosts would be administrators too.
+6. **Hash check before every start: of all files, in a folder that is not changed meanwhile.** It stops a package exchanged by sync or by mistake, not a program running as the owner (see 1).
+7. **Pictures:** decoded by Windows' decoder in the bar, from a source we do not trust, several times a second. I would take only raw pixels of the tile's size (at most 256 × 256) from the host, which lets nothing be decoded in the bar at all.
+8. **The contract assembly is a promise:** small, versioned, and never Core. An author needs it as a file: a third thing in the release.
+9. **Hosts start late:** after the bar shows, one after another, and only for kinds that are on the bar.
+
+**Size, by what similar parts took** (code with tests, in lines; each is its own commit or more):
+
+| Part | Lines | Compare |
+| --- | --- | --- |
+| Core: manifest, package reader, trust, scan, protocol | 2500–3500 | the paired phones, pads and input plan together |
+| Host: own `Main`, load context, CreateProcess, job, pipes, ping and restarts | 1500–2000, and the trial before it | most of it only testable on Windows |
+| The same with AppContainer | +500–1000 | not known before S4 |
+| Tiles: changeable registry, face, form for the settings, secrets | 1500–2000 | |
+| Window, approval window, menu, three languages | 1500–2000 | the drive window and its approval |
+| Exchange: `plugins\` on a folder and Drive, notices, Send to PC | 800–1200 | the background picture through sync |
+
+Together that is more than 0.19.0's direct connection or 0.20.0's transfers. **A smaller first step that stands by itself:** Core, host and tiles, with packages installed from a file only; then the exchange. I would also not build it beside plan 55: both need the start, Settings and the security rules.
+
+**For the owner to decide:** whether a plugin may have all of their rights if the cage does not work (1, 4); whose plugins these will be (only their own, or other people's too), because the answer changes how much of the cage is worth it; and which of plan 55 and plan 56 comes first.
+
+**I wait.** Nothing of plan 55 changed.
+
+---
+
 ## 2027-01-01 (264) — Design 55, section 5, as received from the review session (no code)
 
 Entry 263's run, 391: green (2028 and 965); accepted by the review session. This section belongs to design 55 in entry 252 and replaces the parts of it that it names. It is for WP1 and WP5.
