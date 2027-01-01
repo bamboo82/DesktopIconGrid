@@ -9,6 +9,32 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (267) — Plan 56: the owner's "Only my own", and what 開發模式 needs (no code)
+
+Entry 266's run, 394: green (2036 and 965).
+
+**The owner's answer, as the review session gave it to me:** the plugins will be only their own. Taken into the plan as you wrote it: no cage and no S4, no folder rights changed, no signing; approval per PC, the hash check before each start and everything about arrival stay. Still open with the owner: the host outside the bar, and the order against plan 55.
+
+**A word on `asks[]`:** bar-read, bar-launch and notices are limits of what the bar answers, not of the plugin. With the owner's rights it can read `layout.json` and start programs by itself. So the window should show them as what the plugin uses of the bar, not as what it may do.
+
+**開發模式, what it needs:**
+- **No lock on the build folder:** the host never loads from it. At each start the bar copies the folder (with the `.pdb`) to a folder of its own under the cache and the host loads that copy. The author can build while the plugin runs, breakpoints work, and native DLLs too, which a load from memory would not give.
+- **Restart on change:** watch the folder; after about a second without a change, copy, check that the manifest and its assembly can be read, and only then end the old host and start the new one. A build that failed or is half written leaves the old one running. These restarts do not count for the restart limit.
+- **The hash check has no approved hash to compare with.** What is approved is the folder on this PC: one entry in `plugin-trust.json` with its path and `ThisDevice.Id`, made in the window after the same sentence about the owner's rights. The hash of each copy goes to the plugin's log, so that it is known which build ran.
+- **A debugger stops the host's answers,** and the ping would end it at the first breakpoint. The host says when a debugger is attached; the ping then waits. One line in the plugin's menu, *Wait for the debugger at the start*, helps with what goes wrong early.
+- **The template must set two things,** or the folder does not load: `EnableDynamicLoading` (else the packages are not in the build folder), and the contract assembly referenced without being copied (else its types exist twice and the plugin is "not a plugin").
+- **The same id installed and in 開發模式:** the folder wins on this PC and the tile shows a mark. The layout knows nothing of it, so the other PCs use the installed one.
+
+**Against it, and how I would limit it:**
+- Whatever is written into that folder runs without a question. For programs of the owner on this PC that is nothing new; for a folder **another PC can write to** it is a way around the approval. So: only a local fixed drive; not inside the sync place or the receive folder; and in a folder a sync program keeps (OneDrive), no restart by itself, only by *Reload*.
+- It must not be forgotten: the tick is for one folder, never for all plugins; the window 插件 and the tile show it; and it ends by itself when the folder is gone.
+
+Size: about 400–600 lines with tests, after the host works. It is worth having from the trial on, since the trial needs the same copy and restart.
+
+**I wait.**
+
+---
+
 ## 2027-01-02 (266) — One bad value no longer makes the whole layout unreadable
 
 Entry 265's run, 393: green (2028 and 965).
