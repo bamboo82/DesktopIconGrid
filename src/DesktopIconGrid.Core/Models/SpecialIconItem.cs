@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using DesktopIconGrid.Core.Storage;
+
 namespace DesktopIconGrid.Core.Models;
 
 /// <summary>
@@ -9,6 +12,7 @@ public sealed class SpecialIconItem : LauncherItem
 {
     public string Kind { get; set; } = string.Empty;
 
+    [JsonConverter(typeof(TextDictionaryConverter))]
     public Dictionary<string, string> Settings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

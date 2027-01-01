@@ -5,6 +5,12 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [0.21.0] – in progress
 
+### Fixed
+
+- One setting of a special icon, one place of a shortcut or one window key that is a number, a tick or something else in
+  the layout file no longer makes the whole layout unreadable: a number or a tick is taken as its text, anything else is
+  left out, and the rest is read. The same holds for a settings copy from sync and for an import.
+
 ## [0.20.1] – unreleased
 
 ### Added

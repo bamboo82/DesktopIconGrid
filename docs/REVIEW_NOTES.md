@@ -9,6 +9,40 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (266) — One bad value no longer makes the whole layout unreadable
+
+Entry 265's run, 393: green (2028 and 965).
+
+**What an unreadable layout can cost today, and still can for the values listed at the end** (read in the code, not tried in the app):
+1. **The copy in the sync place.** When `layout.json` and `layout.json.bak` are both unreadable, the bar starts empty. The first change on it is saved and, with automatic upload on, goes up over the linked copy a few seconds later: nothing asks whether this bar came from a failed load. Only a copy another PC saved since is not written over. The other
+   PCs are then offered the nearly empty bar. With a readable `.bak` the same happens with a bar one save old.
+2. **The background picture.** At the start, pictures no setting names are deleted from `backgrounds\`. An empty bar names none, so the picture is gone from this PC before anyone could restore the layout.
+3. **A file that is only locked** at the start counts as unreadable too. It cannot be moved aside, the `.bak` is loaded, and the next save puts the older bar in its place; the real one is then `.bak`, and in the history when that took a copy.
+
+**What is kept:** the unreadable file as `layout.json.corrupt-<date>`, never deleted by the bar; the history folder as it was. **What the user sees:** "The saved layout was unreadable and the bar starts empty", or "Layout restored from backup", each with the kept file's place. The history gets no copy of the unreadable file, and its list leaves out entries that cannot be read.
+
+**Sync and import:** the same reader and options. A copy with such a value could not be loaded (an error, the bar stays as it was). The import copied an unreadable layout as it was, so the new place would not have read it either.
+
+**The fix.** `TextDictionaryConverter` on the three dictionaries of texts there are in the layout: a special icon's `settings`, a shortcut's `locations`, and `windowKeys` in the settings. A number or a tick is its text as the JSON has it (`1.50` stays `1.50`), null stays no value, an object or an array drops that entry. I added one thing: the whole dictionary being something
+else (`"settings": 5`) is one without entries. Writing stays texts only. A dropped entry is gone from the file at the next save; the history has the file before it.
+
+**Approval does not change for what read before:** the test holds the hashes of a command tile and of a health check, taken with the version before the fix, with capitals, Chinese, a null, an empty and a doubled name; reading and writing are compared with .NET's own. A tile that could not be read before hashes as what it runs: `"interval": 60` as `"60"`, a dropped `arguments` as none.
+
+**Tests:** 8 new; the Core tests are 2036, all passing here.
+
+**Not changed, listed as you asked. Each of these still costs the whole layout:**
+- **Worse than unreadable: two settings of one icon whose names differ only in capitals** (`"a"` and `"A"`). The layout is read, then `SpecialIconItem.Clone` throws, outside every check: the bar does not start at all, says so, and does the same the next time, since the file is not moved aside. Tried against Core. A sync copy with it would fail while it is being put on the bar. The bar never writes this; a file
+  edited by hand or a plugin's settings could.
+- A known member of the wrong kind: a tick as `1` or `"true"`, a text as a number (`theme`, `location`, `name`), an `id` that is none, `backgroundImage` as a number, a list with a number in it (`workspaces`), a look's size as an object, an item that is no object, a window place as a text. Numbers written as texts are read (.NET's own rule).
+- Half a character (`\uD800`) in any text, in `settings` too.
+- Outside the layout, the same kind: `clientSecretsByPc` in `sync.json`, and `appProperties` in Google Drive's own answers.
+
+**What I would do next, if you want it:** (a) the two capitals, two lines; (b) an item that cannot be read becomes an `UnknownItem` with its JSON kept, so that one item costs itself only; (c) after a failed load, no upload until the user said so, and no pictures deleted in that start. (c) is what protects the owner's data whatever else is wrong.
+
+**I wait.** Nothing of plan 55 or 56 changed.
+
+---
+
 ## 2027-01-02 (265) — Plan 56 插件: answers to the questions (read only, no code)
 
 Nothing was built and the trial is not started. I have the owner's words through the review session only. "Seen" is what I read in the code or ran against Core here; "I expect" is not tried.

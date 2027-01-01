@@ -233,6 +233,7 @@ public sealed partial class LauncherSettings
     /// The bar window's keys that differ from their defaults (<see cref="Models.WindowKeys"/>), by action name; an empty
     /// text turns a key off. <see langword="null"/> when every key is its default.
     /// </summary>
+    [JsonConverter(typeof(TextDictionaryConverter))]
     public Dictionary<string, string>? WindowKeys { get; set; }
 
     /// <summary>UI language: <see cref="LanguageSystem"/> or a culture name from <see cref="Languages"/>. Read once at startup.</summary>

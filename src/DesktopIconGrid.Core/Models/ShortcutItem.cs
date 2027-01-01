@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using DesktopIconGrid.Core.Storage;
 
 namespace DesktopIconGrid.Core.Models;
 
@@ -28,6 +29,7 @@ public sealed class ShortcutItem : LauncherItem
     /// <see cref="Location"/>: set by Repair… or by Properties with "only on this PC". It travels with a sync copy, so
     /// every PC finds its own path; <see langword="null"/> when there are none.
     /// </summary>
+    [JsonConverter(typeof(TextDictionaryConverter))]
     public Dictionary<string, string>? Locations { get; set; }
 
     /// <summary>The location on this PC: its own (<see cref="Locations"/>) when it has one, otherwise <see cref="Location"/>.</summary>
