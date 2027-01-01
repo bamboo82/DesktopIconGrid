@@ -9,6 +9,68 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (269) — The layout's safety (a), (b), (c), and plan 56's Core
+
+Runs: 398 (entry 268) and 399 (`810ba41`, the layout's three commits): green, 2064 and 966. Run 400 (`a6add2e`, plan 56's Core): green, 2216 and 966.
+
+**The trial on the owner's PC, your numbers beside mine:** Windows 11 (22631), 64 processors, .NET 10.0.14, self-contained: `Main` after 68–78 ms, the plugin started after 130–146 ms, four at once 204 ms; one idle host private 10.9 MB, working set 33 MB; of four 8.0–8.5 and 29 MB each; a hang seen after 2100 ms; three gone 16 ms after the bar; the flood 0–1.9 % of one processor, a drawn one 0.3–1.3 ms, at worst 13 ms. The framework-dependent form was not run there.
+
+Your decisions on entry 267 and design 56 are taken as written.
+
+## (1) The layout's safety
+
+**(a) `7e15a33`, two settings whose names differ only in capitals.** The reader keeps the later one, with its name and value. Only for a special icon's settings: a shortcut's places and the window's keys tell capitals apart today and read well, so both stay as they were.
+
+**(b) `f576047`, an item that cannot be read** is an `UnknownItem` with `IsUnreadable`, and is saved as it was: each value and escape as in the file, on one line, without comments. Changed are only an id two items share and a name someone changed; an item without an id gets one.
+- **Worse than we knew, found while testing:** some items were *read* and then ended the program **at the next save**: half a character in a member this version does not know, a comment or a doubled name in an item of a newer version. And `"settings": null` or a group's `"items": null` kept the bar from starting, as (a) did. All fixed here.
+- **A group:** an unreadable member costs itself only. If the group itself is unreadable (its name a number, its `items` no list), the whole group is one placeholder with its items inside it, kept but not on the bar.
+- **Sync, import, history:** the same reader, so they carry the item on. **A limit:** versions before 0.21.0 cannot load a copy that holds such an item, as they never could. Before, such a bar did not go up; now it does.
+- **The user sees** the placeholder; its tooltip and a click say that it could not be read and stays in the file. The log names each one at the start.
+- **The test** puts nine odd values in turn into every member of a full layout's items: the bar loads, saves, the other four items stay the same to the letter, and a second save gives the same file.
+
+**(c) `810ba41`, after a load that failed.**
+- **Held:** no automatic upload and no clean-up of pictures, until the user says so. One addition: **it holds over restarts,** by a small file `layout.json.unconfirmed`. Without it, closing the empty bar once and starting again made it the right one: the next start reads it well, or, with nothing saved, took it for a first start.
+- **Where the user says so:** the message at the start is now a question, *No* by default, asked again at each start; or by restoring an earlier layout; or by loading or saving a copy by hand in the Sync window; or by an import. The first change while it is held gives one notice that leads to the Sync window.
+- **The question:** en "Until you say so, this bar is not uploaded to your synced copy and no background picture is deleted. To get your earlier bar back, choose No, then Restore an earlier layout… in the bar's menu, or load your copy in the Sync window. Is this bar right, and do you want to go on with it?" · zh-Hant 「在您確認之前，這個工具列不會上傳到同步的設定備份，也不會刪除任何背景圖片。要找回先前的工具列，請選「否」，再用工具列選單的「還原較早的版面…」，或在同步視窗載入您的設定備份。這個工具列正確，要繼續使用它嗎？」 · zh-Hans the same in its words.
+- **A held file:** tried for 2 seconds, then a question "Try again?" with the reason and the path. *No* ends the program. I chose that over a bar that is shown but not saved: every change on it would be lost. The same when the backup that is needed is held, or when an unreadable file cannot be moved aside, since the next save would put it in the good backup's place. **The price:** someone whose file stays unreadable for good (rights) has no bar until that is mended.
+- **Also changed:** a start from the backup because `layout.json` is missing is held too, and a backup that is alone and unreadable is no first start any more.
+
+**Does anything that read well read differently? No,** with one thing to know: of two settings that differ in capitals the earlier is gone; that bar did not start before. What is *written* differs for items of a newer version: one line instead of several, and no empty name added.
+
+**In the settings (tried one by one, no code).** Any of these being of the wrong kind still costs the whole layout:
+- **Could fall back to their default safely:** every look and size (`iconSize`, `cellPadding`, `showLabels`, `theme`, the colours, `backgroundImage`, `barBackdrop`, fonts and text scales, `opacity`, `language`), `doubleClickToLaunch`, `alwaysOnTop`, `lockGrid`, `closeToTray`, `hideFromTaskbar`, `dockEdge`, `autoHide`, and all of `window`.
+- **Better "none" than the default:** the three hotkeys, as a default could take keys from another program.
+- **Not by themselves:** `startWithWindows` and `startHidden`, which change Windows' own start list (then: leave that list as it is); `version`, since a wrong guess makes a newer file ours; `items` and `settings` when they are no list and no object.
+- **Already safe:** `pointerAnchor`, `barSize`, `windowKeys`, `pads`.
+- **One more that ends the program at a save:** half a character in a setting, or a member of the layout's top, that this version does not know. `Save` catches only file errors.
+
+**Not tested:** the question and the "Try again?" box on a screen; App tests cover the held upload and the save by hand.
+
+## (2) Plan 56, Core only
+
+In `DesktopIconGrid.Core/Plugins/`, with 152 tests; Core's tests are now 2216, all passing, on Windows too. No UI, no host, nothing in the app project, no package added. Not in CHANGELOG or FEATURES, as nothing of it can be seen yet.
+
+As you wrote it. What I decided or did otherwise:
+1. **The packer does not compress.** One compression setting is not enough: the compressed bytes are zlib's, which changes with .NET and may differ by processor, and .NET's `ZipArchive` also writes down the system it ran on. So it writes the zip itself, files stored. The same bytes from a separate Python script give the same hash, which a test holds. **The price:** a package is as large as its files, so the 50 MB limit is 50 MB of files. Other programs' compressed zips are still read.
+2. **The package is kept beside the installed folder** (`plugins\<id>\<version>-<hash8>.digplugin`). 傳送到電腦, the sync place, and an approval on another PC the data folder travels to all need the file itself. It doubles the space.
+3. **The manifest is strict:** an unknown or doubled member refuses it, so something new needs `format` 2, which then says "needs a newer bar". An id Windows would take for a device (`con.example`) is refused. `assembly` is the file's name without `lib\`. Author at most 80 characters.
+4. **The zip's list is counted before .NET reads it,** and must be one list at the very end with nothing before, between or after. A path that is a file and a folder at once, or holds characters the approval list cannot show, is refused.
+5. **A name in the sync place must have our form** and match; elsewhere a free name is fine and only a wrong hash in it is refused. A sync program's second copy (`… (1).digplugin`) is listed with that reason.
+6. **A file kept online only is not read** in a scan; it is listed with that reason.
+7. **`SameVersion`,** a relation you did not name: the same id and version with another content. I would say 「相同版本，內容不同」 and let it be installed like an update.
+8. **`Changed`,** a state you did not name: the files are not the approved ones, so it was not started. I would show it as 已停止 with that reason and *Install again*, which unpacks the kept package.
+9. **The build folder has a package's shape** (`plugin.json`, `lib\`), so packing, 開發模式 and the host use one layout; the template must make it so.
+10. **Messages:** the host's are refused whole when one part is over a limit; only a log line is cut and mended. Text may have 2 lines, a tooltip 12. Menu lines and labels are at most 60 characters. What `bar-read` answers has ids, names and kinds, no paths.
+11. **The tile's approval hash covers the settings in the layout.** A `secret` is not in the layout, so a changed password asks for no new approval.
+
+**Open for you:** where the disabled plugins, the searched folders and 暫停所有插件 are kept. I suggest `this-pc.json`, as this PC's own. And the limit of 4 faces a second a tile: it belongs to the host and the bar, so it is not in Core.
+
+**Seen in CI on Windows:** the packer's fixed hash; a plugin whose file is in use is not half removed; an open package cannot be written to. **Not tested:** a real share that does not answer; OneDrive's online-only files (the check is by their attributes).
+
+Nothing went into CLAUDE.md. **I wait for the review.**
+
+---
+
 ## 2027-01-02 (268) — Plan 56: the trial's S lines, and design 56 received
 
 Entry 267's run, 395: green. The trial: `c5fd6ad`, `tools/PluginSpike`, runs 396 and 397: green (2036 and 965). Nothing in `src` changed, no package added to the app; CI publishes the trial in both single-file forms and runs `--check` in each.
