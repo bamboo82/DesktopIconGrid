@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Plan 56's trial (docs/REVIEW_NOTES.md, entries 265 to 268): what a plugin and its host have in common. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Version>0.0.1</Version>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Plan 56's trial: a small WPF program that stands for the bar, with the start split the real one would get
+       (Program.Main looks for plugin-host before WPF is touched). Not part of the app, its solution or its release.
+       README.md says how to publish and run it. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <StartupObject>PluginSpike.Program</StartupObject>
+    <AssemblyName>PluginSpike</AssemblyName>
+    <RootNamespace>PluginSpike</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <Version>0.0.1</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Contract/PluginSpike.Contract.csproj" />
+    <!-- The version the app has through SIPSorcery; the sample plugin brings another. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <!-- The names of the framework's assemblies, as the compiler sees them: what a plugin may take from the host. Everything
+       else in the host is the bar's own. -->
+  <Target Name="WriteFrameworkNames" AfterTargets="ResolveAssemblyReferences" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <FrameworkName Include="@(ReferencePath->'%(Filename)')" Condition="'%(ReferencePath.FrameworkReferenceName)' != ''" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)framework.txt" Lines="@(FrameworkName)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)framework.txt" LogicalName="framework.txt" Type="Non-Resx" WithCulture="false" />
+    </ItemGroup>
+  </Target>
+
+</Project>

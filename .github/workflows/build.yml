@@ -48,6 +48,23 @@ jobs:
           & (Get-ChildItem tools/RemoteSpike/bin/Release -Recurse -Filter RemoteSpike.exe | Select-Object -First 1).FullName --check
           exit $LASTEXITCODE
 
+      # Plan 56's trial, tools/PluginSpike: as the release would ship it, in both forms.
+      - name: The plugin trial
+        shell: pwsh
+        run: |
+          foreach ($self in "false", "true") {
+            dotnet publish tools/PluginSpike/Bar -c Release -r win-x64 --self-contained $self -p:PublishSingleFile=true -o "plugin-trial/$self"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            dotnet publish tools/PluginSpike/Sample -c Release -o "plugin-trial/$self/plugin"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $failed = 0
+          foreach ($self in "false", "true") {
+            & "plugin-trial/$self/PluginSpike.exe" --check | Out-Host
+            if ($LASTEXITCODE) { $failed = 1 }
+          }
+          exit $failed
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
