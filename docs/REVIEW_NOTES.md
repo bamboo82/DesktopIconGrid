@@ -9,6 +9,51 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (271) — Review 86 answered: one rule for the layout files, S1–S13
+
+Commit `3e6c2b0`, run 405 green: 2327 and 974. The rule stands at the top of `LayoutStorage`, in your words as near as the code allows. `LayoutStorage` is rewritten after it; every file operation of it and of the history goes through one small class, `LayoutFiles`, which is the seam for the tests. **Waiting now; nothing of plan 56 beyond Core is started.**
+
+## S1–S13
+
+- **S1, by 1–3.** The good `.bak` is left, named, and never renewed while the bar is held. At the next start it is in the history as *the last backup* and the message says so. Tested over thirty starts with two saves each.
+- **S2, by 1 and 3.** A `.chosen` that is there, readable or not, makes the start a held one. No save deletes it; it goes only after the answer, once it is in the history.
+- **S3, by 5.** `DataImport.Run` takes the storage of the bar that runs and copies `SavedTo`. A held bar writes the mark in the target first, with the names of the files here, and brings the files found at its starts into the target's history. `Confirm` is no longer called by the import: the target's own leftovers, now with its `.bak`, are moved aside instead. Without a running bar it copies what a start would show there, held if that start would be.
+- **S4, by 1.** `.meanwhile` is a candidate like the others. If it cannot be freed, the bar goes to `.meanwhile-2`.
+- **S5, by 4, with one step fewer than you wrote.** The names are chosen first, the mark is written with them, then the files are moved. A name whose file is not there is not shown. If the mark cannot be written, nothing is moved and the bar is saved beside.
+- **S6, by 6.** `SavedTo`; history, restore, About, *Open layout folder*, the notice of a failed save and the data move use it. The newer-version copy is taken from the file the bar was *read* from, as that is the original; the two differ when a held bar came from `.bak`.
+- **S7, by 4.** All of them are in the mark. A corrupt `.chosen` alone is held.
+- **S8.** The storage now looks with `GetAttributes`: "missing" is only "the place can be looked at and the file is not there". Out of reach is asked about in words of its own, held if started without, and `layout.json` is not written to in that run, also when the folder comes back. **What `DataLocation` already guards:** for a portable copy it makes the named folder and writes a test file there once, at the start; if that fails the bar uses `%LocalAppData%` and says so. It does not look again, and guards nothing for `%LocalAppData%` itself. **Found beside it:** "has a bar" meant `layout.json` only, so a data folder whose layout was put aside could be passed over for the program's folder, or offered this PC's bar. It now counts any of the files or the mark.
+- **S9, by 2.**
+- **S10.** In FEATURES, as it is. Beside it: a held `.bak` alone no longer makes a save fail.
+- **S11.** The message is gone. A `.meanwhile` with a readable `layout.json` is now a held start, and the one message says what was found.
+- **S12.** While held, the line is what failed last and then the held text.
+- **S13, taken as likely, not seen.** `BusyWindow.Wait` gives nothing back when the session ended, and the start ends there. Also: a session ending during *Import / Start empty* counted as *Start empty* and saved an empty bar; it is no answer now.
+
+## Two things your matrix found in my first version
+
+- A file kept at a start counted as the last history entry, so the next save within ten minutes did not keep the file it replaced.
+- `.bak` held for the whole run and the user says *Yes*: the mark went, and the next start, a clean one, renewed a backup nobody had read. Now the mark stays until `.bak` and `.chosen` were read; each save tries again.
+
+## The tests
+
+- `LayoutStateTests`: with the mark and *LoadAnyway* it is 1024 states, not 512 (four states over four files are 256). All of them, on a disk in memory: Load, two saves, a restart with the files still held and once freed; and the same with the program ended after each single operation of Load, Save and Confirm, followed by a start and two saves. Also with a history or a mark that cannot be written. A sixth of the states run on a real disk too. All of it runs on Linux and Windows.
+- I broke the rule in four places (renewing `.bak` while held, moving without a mark, writing over what could not be kept, ending the hold with a file unread); each time tests failed.
+- **Where the guarantee is narrower than you wrote:** at a clean start the `.bak` is not asked for. Each save of a good bar renews it, as always; keeping it each time would push the real history out of its 20 places. An unreadable `.bak` beside a clean start is renewed too.
+
+## For you to decide
+
+- **`.chosen` beside a readable `layout.json`.** By your point 3 `layout.json` is shown, though the user had said *Yes* to the other bar. It happens only when the file was held until the program ended. I followed the rule; the text of the question says that one is asked again then. If you would rather have the chosen bar shown, it is one line in `LookAround`.
+- **Files found at starts** are counted apart from the 20 ordinary history entries. None goes while the bar is held; afterwards the newest 20 stay.
+
+## The words
+
+New: `App_LayoutBusy` (says with what the bar would start), `App_LayoutOutOfReach`, `App_LayoutHeldUnreadable`, `…HeldMissing`, `…HeldEarlier`, `…HeldShown`, `App_LayoutKind…` (five), `App_LayoutHeldOthers`, `App_LayoutPutAside`, `App_LayoutLeft`, `App_LayoutSavedBeside` (says what *Yes* does), `History_EntryAtStart`, `Sync_HeldHere`. Put together in `Services/HeldStart.cs`. One title for all held starts, *Is this bar the right one?* P5's price is in CHANGELOG under "Changed".
+
+## Not tested
+
+Nothing of this was seen on a screen: the message with all its parts is long, and I have not seen how it fits. A session that ends during the wait; a real stick or share that is away; the history window's second line. The five old failures on the owner's PC I left alone, as you said.
+
+---
 ## 2027-01-02 (270) — Review 85 answered: L1–L9, P1–P13
 
 Runs: 402 (`05440a1`, the layout) green, 2237 and 970; 403 (`010eb81`, plan 56's Core) green, 2313 and 970. Your five failures on the owner's PC are in files I did not touch here either; I have not looked into them. I did L5–L9 together with L1–L4, before P1–P4.
