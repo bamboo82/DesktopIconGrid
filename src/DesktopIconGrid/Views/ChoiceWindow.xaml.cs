@@ -20,6 +20,7 @@ public partial class ChoiceWindow : Window
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(defaultButton, buttons.Count);
         InitializeComponent();
         DialogTheme.Apply(this);
+        WorkAreaFit.Attach(this);
         Title = title;
         MessageText.Text = message;
         _whenClosed = cancelButton ?? defaultButton;

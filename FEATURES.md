@@ -1513,24 +1513,32 @@ replaced while they were open, and a notice says so: it was made on the bar befo
     the default, which saves the empty bar so the question does not come again), and from *Import this PC's data…*
     in Settings ▸ Portable, shown in a portable copy whose data is not `%LocalAppData%`'s when this PC has a bar
     there: that one restarts the bar, which brings it in before it reads its bar.
-- A start is clean when `layout.json` can be read and no earlier question is open. A start with no layout file at all, in a
+- A start is clean when `layout.json` can be read, no earlier question is open and no bar is saved beside it; then the backup
+  is not even opened. JSON with neither `version` nor `items` is no layout and counts as unreadable. A start with no layout file at all, in a
   folder that can be looked at, is a first start. At every other start one rule holds (0.21.0):
-  - *Which bar is shown:* `layout.json` if it can be read, else `.chosen`, else the later written of `.bak` and `.meanwhile`,
+  - *Which bar is shown:* `.chosen` if it can be read, as the user said *Yes* to it, else `layout.json`, else the later written of `.bak` and `.meanwhile`,
     else an empty one. The message says which it is.
   - *Nothing is lost:* before anything is written, every one of these files that can be read is in the history, listed under
     *Restore an earlier layout…* with a line that says which file it was; while the bar is held none of these entries goes,
     afterwards the newest 20 stay. Every one that cannot be read is moved to `<name>.corrupt-<timestamp>`, and the message
-    names it, at later starts too. One that can be neither copied nor moved is left and not written to in that run.
+    names it, at later starts too, also after the folder was moved. Files that held the same are one entry that says both. The
+    message lists at most five files and says how many more there are. One that can be neither copied nor moved is left and not written to in that run.
   - *The bar is held:* it is not uploaded by itself and no background picture is deleted until the user says it is right:
     *Yes* to the question at the start, which defaults to *No* and comes again at each start (`layout.json.unconfirmed` stands
     for it, and is written before any file is moved), an earlier layout restored, or a copy loaded or saved by hand in the
     Sync window. While it is held no save renews `layout.json.bak`. The hold ends once the bar is saved as `layout.json` and
     the backup has been read.
   - *Saved beside:* while `layout.json` has to be left alone, the bar is saved as `layout.json.meanwhile`. After *Yes* the file
-    is put aside as `layout.json.replaced-<timestamp>` and the bar takes its place; while that is not possible the bar is
+    is put aside as `layout.json.replaced-<timestamp>`, and is in the history if it can be read, and the bar takes its place; what is
+    put aside after the answer is told of once, then or at the next start; while that is not possible the bar is
     `layout.json.chosen`, and if the program ends before it is, the question comes again. Every path the app shows, and the
     history, go by where the bar is saved now.
-  - A copy of the data to another folder takes the bar that runs, and its hold with it.
+  - A copy of the data to another folder takes the bar that runs, and its hold with it: the files put aside and the bars found
+    at its starts too. An import is prepared in a folder of its own in the target first; when a step fails, the target's files
+    get their names back and nothing is copied.
+  - Someone who answers *No* at every start and goes on working has one more entry in the history for each such start.
+  - A portable copy whose named folder cannot be reached starts with this PC's folder instead and says so, as since 0.13.0;
+    the question about a folder out of reach is for one that goes away after that look, and for this PC's own.
 - A file another program holds (a sharing or lock violation), or a folder that cannot be reached (a stick that is not in, a
   share that does not answer), is asked about when that file could be the better bar: tried for two seconds, then *Try again*,
   *Start without it*, which says with what, or *Close the program*. Any other trouble (a bad sector, rights) is a file that

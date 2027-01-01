@@ -41,9 +41,24 @@ public sealed class HeldStartTests : IDisposable
         Assert.Contains(string.Format(Strings.App_LayoutLeft, @"C:\layout.json"), text, StringComparison.Ordinal);
         Assert.Contains(string.Format(Strings.App_LayoutSavedBeside, @"C:\layout.json.meanwhile"), text, StringComparison.Ordinal);
 
-        var missing = HeldStart.Describe(Load());
-        Assert.Equal($"{Strings.App_LayoutHeldMissing} {string.Format(Strings.App_LayoutHeldShown, Strings.App_LayoutKindEmpty)}", missing);
-        Assert.StartsWith(Strings.App_LayoutHeldEarlier, HeldStart.Describe(Load() with { Shown = LayoutFileKind.Main }), StringComparison.Ordinal);
+        Assert.Equal($"{Strings.App_LayoutHeldMissing}\n{string.Format(Strings.App_LayoutHeldShown, Strings.App_LayoutKindEmpty)}", HeldStart.Describe(Load() with { IsMainMissing = true }));
+        foreach (var kind in new[] { LayoutFileKind.Main, LayoutFileKind.Chosen })
+        {
+            Assert.StartsWith(Strings.App_LayoutHeldEarlier, HeldStart.Describe(Load() with { Shown = kind }), StringComparison.Ordinal);
+        }
+
+        Assert.StartsWith(string.Format(Strings.App_LayoutNotReached, "no drive"), HeldStart.Describe(Load("no drive") with { IsOutOfReach = true }), StringComparison.Ordinal);
+    }
+
+    /// <summary>Review 87 C7: no list makes the question longer than a screen.</summary>
+    [Fact]
+    public void A_long_list_ends_with_how_many_more_there_are()
+    {
+        var files = Enumerable.Range(1, 12).Select(i => Path.Combine(_folder, $"file {i}")).ToArray();
+        var text = HeldStart.PutAside(string.Join('\n', files));
+        Assert.Contains(files[4], text, StringComparison.Ordinal);
+        Assert.DoesNotContain(files[5], text, StringComparison.Ordinal);
+        Assert.Contains(string.Format(Strings.App_LayoutAndMore, 7, _folder), text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -62,6 +77,7 @@ public sealed class HeldStartTests : IDisposable
         var entry = new LayoutHistoryEntry("x", DateTimeOffset.UnixEpoch, 2, 1);
         Assert.DoesNotContain(Strings.App_LayoutKindBackup, LayoutHistoryWindow.What(entry), StringComparison.Ordinal);
         Assert.Contains(Strings.App_LayoutKindBackup, LayoutHistoryWindow.What(entry with { Kind = LayoutFileKind.Backup }), StringComparison.Ordinal);
+        Assert.Contains($"{Strings.App_LayoutKindMain} / {Strings.App_LayoutKindBackup}", LayoutHistoryWindow.What(entry with { Kind = LayoutFileKind.Main | LayoutFileKind.Backup }), StringComparison.Ordinal);
     }
 
     /// <summary>Review 86 S6 and S3: a restore keeps the bar that is saved beside, and a move of the data takes that one and its hold.</summary>

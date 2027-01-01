@@ -1,19 +1,23 @@
 namespace DesktopIconGrid.Core.Storage;
 
-/// <summary>Which of the layout's files one is: what the user is told about a bar that came from it, and what its copy in the history is called.</summary>
+/// <summary>
+/// Which of the layout's files one is: what the user is told about a bar that came from it, and what its copy in the history is
+/// called. A copy can have been several, when they held the same.
+/// </summary>
+[Flags]
 public enum LayoutFileKind
 {
     /// <summary><c>layout.json</c>.</summary>
-    Main,
+    Main = 1,
 
     /// <summary><c>layout.json.bak</c>: the layout before the last save.</summary>
-    Backup,
+    Backup = 2,
 
     /// <summary><c>layout.json.meanwhile</c>: the bar saved while <c>layout.json</c> had to be left alone.</summary>
-    Meanwhile,
+    Meanwhile = 4,
 
     /// <summary><c>layout.json.chosen</c>: such a bar after the user chose it, until it can take the file's place.</summary>
-    Chosen,
+    Chosen = 8,
 }
 
 /// <summary>
@@ -61,6 +65,9 @@ internal class LayoutFiles
         stream.Flush(flushToDisk: true);
     }
 
+    /// <summary>A copy at a name no file has.</summary>
+    public virtual void Copy(string from, string to) => File.Copy(from, to);
+
     public virtual void Move(string from, string to, bool overwrite) => File.Move(from, to, overwrite);
 
     /// <summary>Puts <paramref name="from"/> in <paramref name="to"/>'s place, which becomes <paramref name="backup"/>.</summary>
@@ -73,6 +80,11 @@ internal class LayoutFiles
     /// <summary>The files of a folder whose names fit; none when there is no such folder.</summary>
     public virtual IReadOnlyList<string> List(string folder, string pattern) =>
         System.IO.Directory.Exists(folder) ? System.IO.Directory.GetFiles(folder, pattern) : [];
+
+    public virtual IReadOnlyList<string> ListFolders(string folder, string pattern) =>
+        System.IO.Directory.Exists(folder) ? System.IO.Directory.GetDirectories(folder, pattern) : [];
+
+    public virtual void DeleteFolder(string folder) => System.IO.Directory.Delete(folder, recursive: true);
 
     /// <summary>A sharing or lock violation, which only another program's open file gives.</summary>
     public static bool IsHeldByAnother(Exception ex) =>

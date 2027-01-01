@@ -62,4 +62,33 @@ public sealed class LayoutHistoryTests : IDisposable
 
         Assert.Single(storage.History.List());
     }
+
+    /// <summary>Review 87 C4: with a clock set back the newest entry looks the oldest; it stays all the same, and so does every other of its kind.</summary>
+    [Fact]
+    public void An_entry_just_made_is_not_the_one_that_goes_with_a_clock_set_back()
+    {
+        var storage = Storage();
+        storage.Save(Layout("a"));
+        for (var i = 0; i < 25; i++)
+        {
+            _now += TimeSpan.FromMinutes(1);
+            File.WriteAllText(storage.FilePath + ".bak", $$"""{ "version": 1, "n": {{i}} }""");
+            Assert.True(storage.History.Keep(storage.BackupPath, LayoutFileKind.Backup));
+            storage.History.Record(storage.BackupPath, force: true);
+        }
+
+        _now -= TimeSpan.FromDays(1);
+        storage.History.Record(storage.FilePath, force: true);
+        Assert.Contains(storage.History.List(), entry => entry.SavedAt == _now && entry.Kind is null);
+        var starts = storage.History.List().Where(entry => entry.Kind is not null).Select(entry => entry.FilePath).ToList();
+        Assert.True(storage.History.Keep(storage.FilePath, LayoutFileKind.Main));
+        var after = storage.History.List().Where(entry => entry.Kind is not null).ToList();
+        Assert.Contains(after, entry => entry.Kind == LayoutFileKind.Main);
+        Assert.All(starts, path => Assert.Contains(after, entry => entry.FilePath == path));
+
+        _now += TimeSpan.FromDays(2); // and with the clock right again, one more lets none go either: that is for a later save
+        File.WriteAllText(storage.BackupPath, """{ "version": 1, "n": "last" }""");
+        Assert.True(storage.History.Keep(storage.BackupPath, LayoutFileKind.Backup));
+        Assert.All(starts, path => Assert.True(File.Exists(path)));
+    }
 }

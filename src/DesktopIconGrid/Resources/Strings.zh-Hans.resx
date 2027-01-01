@@ -3739,9 +3739,6 @@ SHA-256：{3}
 
 要从现在起使用这个工具栏吗？</value>
   </data>
-  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
-    <value>未上传：布局文件无法读取，而您还没有确认这就是正确的工具栏。请在“跨电脑同步”加载您的设置备份，或将这个工具栏保存为您的设置备份。</value>
-  </data>
   <data name="Item_UnreadableToolTip" xml:space="preserve">
     <value>{0}
 无法从布局文件读取；在文件中原样保留。</value>
@@ -3765,9 +3762,6 @@ SHA-256：{3}
   </data>
   <data name="App_LayoutHeldMissing" xml:space="preserve">
     <value>布局文件不在原来的位置。</value>
-  </data>
-  <data name="App_LayoutHeldEarlier" xml:space="preserve">
-    <value>先前启动时有布局文件无法读取，而您还没有确认哪一个才是正确的工具栏。</value>
   </data>
   <data name="App_LayoutHeldShown" xml:space="preserve">
     <value>现在的工具栏是{0}。</value>
@@ -3799,16 +3793,47 @@ SHA-256：{3}
     <value>无法复制也无法移动，因此留在原处：
 {0}</value>
   </data>
-  <data name="App_LayoutSavedBeside" xml:space="preserve">
-    <value>因此您的更改会保存在：
-{0}
-如果选“是”，布局文件会改用别的名称移到一旁，由这个工具栏取代它的位置。如果在程序结束之前都无法这样做，下次启动时会再问您一次。</value>
-  </data>
   <data name="History_EntryAtStart" xml:space="preserve">
     <value>{0}
 启动时找到：{1}</value>
   </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="App_LayoutHeldEarlier" xml:space="preserve">
+    <value>还没有确定您保存的工具栏之中，哪一个才是正确的。</value>
+  </data>
+  <data name="App_LayoutNotReached" xml:space="preserve">
+    <value>无法连上布局文件所在的文件夹，因此不知道里面有什么：
+{0}</value>
+  </data>
+  <data name="App_LayoutAndMore" xml:space="preserve">
+    <value>以及 {1} 里的另外 {0} 个</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>您的更改会保存在：
+{0}
+如果选“是”，这个工具栏就会成为布局文件；原来的位置如果已有文件，会先改用别的名称移到一旁。如果在程序结束之前都无法这样做，下次启动时会再问您一次。</value>
+  </data>
+  <data name="App_LayoutPutAsideTitle" xml:space="preserve">
+    <value>移到一旁的布局文件</value>
+  </data>
+  <data name="App_LayoutPutAsideLater" xml:space="preserve">
+    <value>您的工具栏已成为布局文件。下列文件占用了位置，已原封不动移到一旁：
+{0}
+
+其中能够读取的工具栏，也可以用工具栏菜单的“还原较早的布局…”取回。</value>
+  </data>
+  <data name="Data_Bringing" xml:space="preserve">
+    <value>正在复制工具栏的数据…</value>
+  </data>
+  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
+    <value>未上传：启动时布局文件有问题，而您还没有确认这就是正确的工具栏。请在“跨电脑同步”加载您的设置备份，或将这个工具栏保存为您的设置备份。</value>
+  </data>
   <data name="Sync_HeldHere" xml:space="preserve">
-    <value>未上传：有布局文件无法读取，而您还没有确认这就是正确的工具栏。请加载您的设置备份，或将这个工具栏保存为您的设置备份。</value>
+    <value>未上传：启动时布局文件有问题，而您还没有确认这就是正确的工具栏。请加载您的设置备份，或将这个工具栏保存为您的设置备份。</value>
   </data>
 </root>

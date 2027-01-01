@@ -595,16 +595,30 @@ public partial class App : Application
             Dispatcher.BeginInvoke(() => window.Run(commands), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 
+        void TellPutAside(string files)
+        {
+            dialogs.Choose(Strings.App_LayoutPutAsideTitle, HeldStart.PutAside(files), [Strings.Common_OK], defaultButton: 0, cancelButton: 0);
+            storage.Told();
+        }
+
+        storage.PutAsideLater = files => Dispatcher.BeginInvoke(() => TellPutAside(files), DispatcherPriority.ApplicationIdle); // not within the save that did it
         if (isUnconfirmed)
         {
-            if (dialogs.ConfirmDefaultNo(Strings.App_LayoutStillHeldTitle, $"{HeldStart.Describe(load)}\n\n{Strings.App_LayoutHeldQuestion}"))
+            var answer = dialogs.Choose(Strings.App_LayoutStillHeldTitle, $"{HeldStart.Describe(load)}\n\n{Strings.App_LayoutHeldQuestion}", [Strings.Common_Yes, Strings.Common_No], defaultButton: 1, cancelButton: 1);
+            storage.Told(); // of what was put aside until now; what the answer puts aside is told of on its own
+            if (answer == 0)
             {
                 ConfirmBar();
                 viewModel.SaveNow(); // the repairs, and a bar that was saved beside its file (review 85 L4)
                 _sync.ScheduleUpload(); // what was changed while it was held
             }
         }
-        else if (model.RepairCount > 0)
+        else if (load.UnreadableKeptAt is { } putAside)
+        {
+            TellPutAside(putAside); // the hold ended in the run before, and the program before this was said
+        }
+
+        if (!load.IsUnconfirmed && model.RepairCount > 0)
         {
             // Persist the repaired structure so the next start is clean.
             viewModel.SaveNow();
@@ -737,7 +751,12 @@ public partial class App : Application
             }
         }
 
-        var result = DataImport.Run(thisPc, data, DataLocation.StorageDrive(DataLocation.ProgramDirectory, Environment.GetEnvironmentVariable("SystemDrive")), DateTimeOffset.Now, ThisDevice.Id);
+        var drive = DataLocation.StorageDrive(DataLocation.ProgramDirectory, Environment.GetEnvironmentVariable("SystemDrive"));
+        if (AskBeforeTheBar(() => BusyWindow.Wait(Strings.App_Name, Strings.Data_Bringing, () => DataImport.Run(thisPc, data, drive, DateTimeOffset.Now, ThisDevice.Id))) is not { } result)
+        {
+            return; // Windows ended the session
+        }
+
         AppLog.Default.Info("App", $"This PC's bar brought from {thisPc}: {string.Join(", ", result.Copied)}{(result.KeptAside.Count > 0 ? $"; kept aside: {string.Join(", ", result.KeptAside)}" : string.Empty)}");
         if (result.Problem is not null)
         {

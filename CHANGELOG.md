@@ -34,6 +34,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - A data folder that cannot be reached at the start (a stick that is not in, a share that does not answer) is asked about in
   the same way. Before, it counted as a first start with an empty bar, which was saved over the good one once the folder was back.
 - Moving the data to another folder while that question is open keeps it open there, and takes the bar that is on the screen.
+- An import of the bar's data, or a move of it, that fails half way leaves the target folder as it was. Before, the folder
+  could be left without a bar.
+- A layout file that holds JSON but no layout (`{}`) is an unreadable file now. Before, it was an empty bar, which replaced
+  the good backup and the synced copy.
 - The Sync window shows an error again while the bar waits for that answer.
 - A setting of the wrong kind in the layout file (a text where a number should be) no longer makes the whole layout
   unreadable: that setting has its default, a shortcut key none, and the log names it.

@@ -10,7 +10,9 @@ namespace DesktopIconGrid.Services;
 internal static class HeldStart
 {
     /// <summary>A bar by the file it came from, as it fits into a sentence; none is an empty one.</summary>
-    public static string Name(LayoutFileKind? kind) => kind switch
+    public static string Name(LayoutFileKind? kind) => kind is { } kinds && !Enum.IsDefined(kinds)
+        ? string.Join(" / ", Enum.GetValues<LayoutFileKind>().Where(one => kinds.HasFlag(one)).Select(one => Name(one))) // it held the same as another
+        : kind switch
     {
         LayoutFileKind.Main => Strings.App_LayoutKindMain,
         LayoutFileKind.Backup => Strings.App_LayoutKindBackup,
@@ -23,15 +25,29 @@ internal static class HeldStart
     public static string Busy(LoadResult load) =>
         string.Format(load.IsOutOfReach ? Strings.App_LayoutOutOfReach : Strings.App_LayoutBusy, load.BusyFile, Name(load.Shown), load.Error);
 
+    private const int MostPlaces = 5;
+
+    /// <summary>Files one a line, the first five of them: the rest are in the same folder.</summary>
+    private static string Places(string files)
+    {
+        var all = files.Split('\n');
+        return all.Length <= MostPlaces ? files
+            : string.Join('\n', all.Take(MostPlaces).Append(string.Format(Strings.App_LayoutAndMore, all.Length - MostPlaces, System.IO.Path.GetDirectoryName(all[0]))));
+    }
+
+    /// <summary>What is said once the hold has ended, of files no message has named yet.</summary>
+    public static string PutAside(string files) => string.Format(Strings.App_LayoutPutAsideLater, Places(files));
+
     /// <summary>The start's message, without the question at its end.</summary>
     public static string Describe(LoadResult load)
     {
         var parts = new List<string>
         {
-            (load.Error is not null ? string.Format(Strings.App_LayoutHeldUnreadable, load.Error)
-                : load.Shown == LayoutFileKind.Main ? Strings.App_LayoutHeldEarlier
-                : Strings.App_LayoutHeldMissing)
-            + " " + string.Format(Strings.App_LayoutHeldShown, Name(load.Shown)),
+            (load.IsOutOfReach ? string.Format(Strings.App_LayoutNotReached, load.Error)
+                : load.Error is not null ? string.Format(Strings.App_LayoutHeldUnreadable, load.Error)
+                : load.IsMainMissing ? Strings.App_LayoutHeldMissing
+                : Strings.App_LayoutHeldEarlier)
+            + "\n" + string.Format(Strings.App_LayoutHeldShown, Name(load.Shown)),
         };
         if (load.AlsoKept.Count > 0)
         {
@@ -40,12 +56,12 @@ internal static class HeldStart
 
         if (load.UnreadableKeptAt is { } aside)
         {
-            parts.Add(string.Format(Strings.App_LayoutPutAside, aside));
+            parts.Add(string.Format(Strings.App_LayoutPutAside, Places(aside)));
         }
 
         if (load.LeftAsTheyAre is { } left)
         {
-            parts.Add(string.Format(Strings.App_LayoutLeft, left));
+            parts.Add(string.Format(Strings.App_LayoutLeft, Places(left)));
         }
 
         if (load.SavedBeside is { } beside)

@@ -492,6 +492,15 @@ namespace DesktopIconGrid.Core.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The file holds no layout..
+        /// </summary>
+        public static string Layout_NotOne {
+            get {
+                return ResourceManager.GetString("Layout_NotOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Desktop.
         /// </summary>
         public static string Section_Desktop {

@@ -3739,9 +3739,6 @@ The place was not changed; what was copied stays there.</value>
 
 Use this bar from now on?</value>
   </data>
-  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
-    <value>Not uploaded: the layout file could not be read, and you have not yet said that this bar is the right one. In Sync across PCs, load your settings copy, or save this bar as your settings copy.</value>
-  </data>
   <data name="Item_UnreadableToolTip" xml:space="preserve">
     <value>{0}
 Could not be read from the layout file; kept in the file unchanged.</value>
@@ -3765,9 +3762,6 @@ Connect its drive or wait for the network and try again, or start without it: th
   </data>
   <data name="App_LayoutHeldMissing" xml:space="preserve">
     <value>There is no layout file at its place.</value>
-  </data>
-  <data name="App_LayoutHeldEarlier" xml:space="preserve">
-    <value>A layout file could not be read at an earlier start, and you have not yet said which bar is the right one.</value>
   </data>
   <data name="App_LayoutHeldShown" xml:space="preserve">
     <value>This bar is {0}.</value>
@@ -3799,16 +3793,47 @@ Connect its drive or wait for the network and try again, or start without it: th
     <value>Left where it is, as it could be neither copied nor moved:
 {0}</value>
   </data>
-  <data name="App_LayoutSavedBeside" xml:space="preserve">
-    <value>So your changes are saved in:
-{0}
-If you choose Yes, the layout file is put aside under another name and this bar takes its place. If that is not possible before the program ends, you are asked again at the next start.</value>
-  </data>
   <data name="History_EntryAtStart" xml:space="preserve">
     <value>{0}
 Found at a start: {1}</value>
   </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="App_LayoutHeldEarlier" xml:space="preserve">
+    <value>It is not settled yet which of your saved bars is the right one.</value>
+  </data>
+  <data name="App_LayoutNotReached" xml:space="preserve">
+    <value>The folder of the layout file could not be reached, so it is not known what is in it:
+{0}</value>
+  </data>
+  <data name="App_LayoutAndMore" xml:space="preserve">
+    <value>and {0} more in {1}</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>Your changes are saved in:
+{0}
+If you choose Yes, this bar becomes the layout file; a file already there is put aside under another name first. If that is not possible before the program ends, you are asked again at the next start.</value>
+  </data>
+  <data name="App_LayoutPutAsideTitle" xml:space="preserve">
+    <value>Layout files put aside</value>
+  </data>
+  <data name="App_LayoutPutAsideLater" xml:space="preserve">
+    <value>Your bar has become the layout file. These files were in the way and were put aside, unchanged:
+{0}
+
+A bar that could be read from them is also under Restore an earlier layout… in the bar's menu.</value>
+  </data>
+  <data name="Data_Bringing" xml:space="preserve">
+    <value>Copying the bar's data…</value>
+  </data>
+  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
+    <value>Not uploaded: something was wrong with the layout file at a start, and you have not yet said that this bar is the right one. In Sync across PCs, load your settings copy, or save this bar as your settings copy.</value>
+  </data>
   <data name="Sync_HeldHere" xml:space="preserve">
-    <value>Not uploaded: a layout file could not be read, and you have not yet said that this bar is the right one. Load your settings copy, or save this bar as your settings copy.</value>
+    <value>Not uploaded: something was wrong with the layout file at a start, and you have not yet said that this bar is the right one. Load your settings copy, or save this bar as your settings copy.</value>
   </data>
 </root>

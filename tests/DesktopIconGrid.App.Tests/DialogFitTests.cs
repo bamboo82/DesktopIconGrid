@@ -78,6 +78,33 @@ public sealed class DialogFitTests(WpfThread wpf)
         }
     }
 
+    /// <summary>Review 87 C7: the question at a start that was not clean can be long; its buttons stay in sight.</summary>
+    [Fact]
+    public void A_long_question_scrolls_with_its_buttons_in_sight()
+    {
+        wpf.Invoke(() =>
+        {
+            var window = new ChoiceWindow("Is this bar the right one?", string.Join('\n', Enumerable.Repeat(@"C:\Users\somebody\AppData\Local\DesktopIconGrid\layout.json.corrupt-20270102-030405", 60)), ["Yes", "No"], defaultButton: 1, cancelButton: 1);
+            try
+            {
+                window.MaxHeight = 400;
+                window.Show();
+                window.MaxHeight = 400; // shorter than this screen
+                window.UpdateLayout();
+                Assert.True(window.Body.ExtentHeight > window.Body.ViewportHeight);
+                var root = (FrameworkElement)window.Content;
+                foreach (Button button in window.Buttons.Children)
+                {
+                    Assert.True(button.TranslatePoint(new Point(0, button.ActualHeight), root).Y <= root.ActualHeight + 0.5);
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void Settings_scroll_on_a_short_screen_with_Save_and_Cancel_in_sight()
     {

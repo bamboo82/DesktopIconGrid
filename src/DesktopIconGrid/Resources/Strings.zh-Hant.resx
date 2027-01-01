@@ -3739,9 +3739,6 @@ SHA-256：{3}
 
 要從現在起使用這個工具列嗎？</value>
   </data>
-  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
-    <value>未上傳：版面配置檔無法讀取，而您還沒有確認這就是正確的工具列。請在「跨電腦同步」載入您的設定備份，或將這個工具列儲存為您的設定備份。</value>
-  </data>
   <data name="Item_UnreadableToolTip" xml:space="preserve">
     <value>{0}
 無法從版面配置檔讀取；在檔案裡原樣保留。</value>
@@ -3765,9 +3762,6 @@ SHA-256：{3}
   </data>
   <data name="App_LayoutHeldMissing" xml:space="preserve">
     <value>版面配置檔不在原來的位置。</value>
-  </data>
-  <data name="App_LayoutHeldEarlier" xml:space="preserve">
-    <value>先前啟動時有版面配置檔無法讀取，而您還沒有確認哪一個才是正確的工具列。</value>
   </data>
   <data name="App_LayoutHeldShown" xml:space="preserve">
     <value>現在的工具列是{0}。</value>
@@ -3799,16 +3793,47 @@ SHA-256：{3}
     <value>無法複製也無法移動，因此留在原處：
 {0}</value>
   </data>
-  <data name="App_LayoutSavedBeside" xml:space="preserve">
-    <value>因此您的變更會儲存在：
-{0}
-如果選「是」，版面配置檔會改用別的名稱移到一旁，由這個工具列取代它的位置。如果在程式結束之前都無法這樣做，下次啟動時會再問您一次。</value>
-  </data>
   <data name="History_EntryAtStart" xml:space="preserve">
     <value>{0}
 啟動時找到：{1}</value>
   </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="App_LayoutHeldEarlier" xml:space="preserve">
+    <value>還沒有確定您儲存的工具列之中，哪一個才是正確的。</value>
+  </data>
+  <data name="App_LayoutNotReached" xml:space="preserve">
+    <value>無法連上版面配置檔所在的資料夾，因此不知道裡面有什麼：
+{0}</value>
+  </data>
+  <data name="App_LayoutAndMore" xml:space="preserve">
+    <value>以及 {1} 裡的另外 {0} 個</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>您的變更會儲存在：
+{0}
+如果選「是」，這個工具列就會成為版面配置檔；原來的位置如果已有檔案，會先改用別的名稱移到一旁。如果在程式結束之前都無法這樣做，下次啟動時會再問您一次。</value>
+  </data>
+  <data name="App_LayoutPutAsideTitle" xml:space="preserve">
+    <value>移到一旁的版面配置檔</value>
+  </data>
+  <data name="App_LayoutPutAsideLater" xml:space="preserve">
+    <value>您的工具列已成為版面配置檔。下列檔案占用了位置，已原封不動移到一旁：
+{0}
+
+其中能夠讀取的工具列，也可以用工具列選單的「還原較早的版面…」取回。</value>
+  </data>
+  <data name="Data_Bringing" xml:space="preserve">
+    <value>正在複製工具列的資料…</value>
+  </data>
+  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
+    <value>未上傳：啟動時版面配置檔有問題，而您還沒有確認這就是正確的工具列。請在「跨電腦同步」載入您的設定備份，或將這個工具列儲存為您的設定備份。</value>
+  </data>
   <data name="Sync_HeldHere" xml:space="preserve">
-    <value>未上傳：有版面配置檔無法讀取，而您還沒有確認這就是正確的工具列。請載入您的設定備份，或將這個工具列儲存為您的設定備份。</value>
+    <value>未上傳：啟動時版面配置檔有問題，而您還沒有確認這就是正確的工具列。請載入您的設定備份，或將這個工具列儲存為您的設定備份。</value>
   </data>
 </root>

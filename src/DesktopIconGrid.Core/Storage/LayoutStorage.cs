@@ -11,7 +11,7 @@ namespace DesktopIconGrid.Core.Storage;
 /// in while the previous file becomes <c>layout.json.bak</c>); loading falls back to the other files there are.
 /// <para>
 /// A start is clean when <c>layout.json</c> reads and there is neither a mark (<see cref="UnconfirmedPath"/>) nor a
-/// <see cref="ChosenPath"/>, or when there is nothing at all in a folder that can be looked at, which is a first start. For every
+/// <see cref="ChosenPath"/> nor a <see cref="MeanwhilePath"/>, or when there is nothing at all in a folder that can be looked at, which is a first start. For every
 /// other start there is one rule (review 86), which <c>LayoutStateTests</c> holds this class to in every state the files can be in:
 /// </para>
 /// <list type="number">
@@ -20,11 +20,12 @@ namespace DesktopIconGrid.Core.Storage;
 /// be done is left, and is not written to in this run.</item>
 /// <item>While the bar is held, no save moves or replaces <c>.bak</c>; the bar is saved as <c>layout.json</c> when that is free by
 /// 1, else beside it.</item>
-/// <item>The bar shown is layout.json when it reads, else .chosen, else the later written of .bak and .meanwhile; always held, and the
-/// result says which it is and which others there were.</item>
-/// <item>The mark is on the disk before anything is moved, and names every file put aside, then and later. Without a mark nothing is
-/// moved, and the bar is saved beside.</item>
-/// <item>The hold belongs to the data: a copy of the bar for another folder takes it along (<see cref="CopyHoldTo"/>).</item>
+/// <item>The bar shown is .chosen when it reads, as the user said yes to it, else layout.json, else the later written of .bak and
+/// .meanwhile; always held, and the result says which it is and which others there were.</item>
+/// <item>The mark is on the disk before anything is moved, and names every file put aside, then and later, by its name in this
+/// folder. Without a mark nothing is moved, and the bar is saved beside. A name the user has not been shown outlives the mark
+/// (<see cref="PutAsidePath"/>).</item>
+/// <item>The hold belongs to the data: a copy of the bar for another folder takes it along (<see cref="Hold"/>).</item>
 /// <item><see cref="SavedTo"/> is where the bar is saved now, and the one place that knows.</item>
 /// </list>
 /// The hold ends with <see cref="Confirm"/>, once the bar is in <c>layout.json</c>.
@@ -59,6 +60,9 @@ public sealed class LayoutStorage
 
     /// <summary>The last load ended with a question (<see cref="LoadResult.IsBusy"/>): there is no bar to confirm.</summary>
     private bool _isAsking;
+
+    /// <summary>The names of files put aside that no message has said yet.</summary>
+    private readonly List<string> _untold = [];
 
     /// <summary>The user has said that the bar is right, and it is not in its place yet: another program still holds the file, or nothing was saved.</summary>
     private bool _isChosen;
@@ -112,6 +116,15 @@ public sealed class LayoutStorage
     /// <summary>The same after the user has chosen that bar (<see cref="Confirm"/>): it takes the file's place as soon as that can be moved in this run.</summary>
     public string ChosenPath => FilePath + ".chosen";
 
+    /// <summary>The names of files put aside after the user was last shown any, when the hold has ended since; until <see cref="Told"/>.</summary>
+    public string PutAsidePath => FilePath + ".put-aside";
+
+    /// <summary>
+    /// Called when a hold has ended for which files were put aside that no message named yet, with where they are; on the thread
+    /// of the save or the answer that ended it.
+    /// </summary>
+    public Action<string>? PutAsideLater { get; set; }
+
     /// <summary>The bar that runs is held: nothing is uploaded or tidied up for it.</summary>
     public bool IsUnconfirmed => _isHeld && !_isChosen;
 
@@ -149,15 +162,25 @@ public sealed class LayoutStorage
     {
         public Found Main => Files[0];
 
-        public bool IsClean => Main.Outcome == Outcome.Read && !Mark.IsThere && Files.All(file => file.Kind != LayoutFileKind.Chosen || file.Outcome == Outcome.Missing);
+        public bool IsClean { get; init; }
 
         public bool IsFirst => !Mark.IsThere && Files.All(file => file.Outcome == Outcome.Missing);
 
         /// <summary>The file that may be a better bar than the one shown, and can perhaps be read in a moment.</summary>
-        public Found? WorthWaitingFor => Main.Outcome == Outcome.Read
-            ? null
-            : Files.FirstOrDefault(file => file.Outcome is Outcome.Busy or Outcome.OutOfReach
-                && (Shown?.Kind != LayoutFileKind.Chosen || file.Kind is LayoutFileKind.Main));
+        public Found? WorthWaitingFor
+        {
+            get
+            {
+                if (Shown?.Kind == LayoutFileKind.Chosen)
+                {
+                    return null;
+                }
+
+                var waits = Files.Where(file => file.Outcome is Outcome.Busy or Outcome.OutOfReach);
+                return waits.FirstOrDefault(file => file.Kind == LayoutFileKind.Chosen && file.Outcome == Outcome.Busy)
+                    ?? waits.FirstOrDefault(file => Shown?.Kind != LayoutFileKind.Main || file.Kind == LayoutFileKind.Chosen);
+            }
+        }
     }
 
     private Situation LookAround(TimeSpan patience)
@@ -178,11 +201,18 @@ public sealed class LayoutStorage
         }
 
         var mark = ReadMark();
-        var files = new List<Found> { Look(LayoutFileKind.Main, FilePath), Look(LayoutFileKind.Chosen, ChosenPath), Look(LayoutFileKind.Backup, BackupPath) };
-        files.AddRange(Meanwhiles().Select(path => Look(LayoutFileKind.Meanwhile, path)));
+        var files = new List<Found> { Look(LayoutFileKind.Main, FilePath), Look(LayoutFileKind.Chosen, ChosenPath) };
+        var meanwhiles = Meanwhiles();
+        if (files[0].Outcome == Outcome.Read && !mark.IsThere && files[1].Outcome == Outcome.Missing && meanwhiles.Count == 0)
+        {
+            return new Situation(mark, files, files[0]) { IsClean = true }; // every usual start: the backup is not even opened
+        }
+
+        files.Add(Look(LayoutFileKind.Backup, BackupPath));
+        files.AddRange(meanwhiles.Select(path => Look(LayoutFileKind.Meanwhile, path)));
         var readable = files.Where(file => file.Outcome == Outcome.Read).ToList();
-        var shown = readable.FirstOrDefault(file => file.Kind is LayoutFileKind.Main)
-            ?? readable.FirstOrDefault(file => file.Kind is LayoutFileKind.Chosen)
+        var shown = readable.FirstOrDefault(file => file.Kind is LayoutFileKind.Chosen)
+            ?? readable.FirstOrDefault(file => file.Kind is LayoutFileKind.Main)
             ?? readable.OrderByDescending(file => WrittenAt(file.Path)).ThenByDescending(file => file.Kind).FirstOrDefault(); // what the user last did
         return new Situation(mark, files, shown);
     }
@@ -195,6 +225,7 @@ public sealed class LayoutStorage
         _isKnown = true;
         _isHeld = _isChosen = _isSaved = _isAsking = History.KeepsAllStarts = false;
         _readFrom = null;
+        _untold.Clear();
         SavedTo = FilePath;
 
         var found = LookAround(isAnyway ? TimeSpan.Zero : Patience);
@@ -205,23 +236,8 @@ public sealed class LayoutStorage
 
         if (found.IsClean)
         {
-            // A bar saved beside without a mark (the question was not answered, or the mark could not be written): all there is is
-            // kept as at any other start, and that one is then out of the way of a later start that is not clean.
-            if (found.Files.Any(file => file is { Kind: LayoutFileKind.Meanwhile, Outcome: Outcome.Read }))
-            {
-                foreach (var file in found.Files.Where(file => file.Outcome == Outcome.Read))
-                {
-                    if (!History.Keep(file.Path, file.Kind))
-                    {
-                        _left.Add(file.Path);
-                    }
-                    else if (file.Kind == LayoutFileKind.Meanwhile)
-                    {
-                        TryDelete(file.Path);
-                    }
-                }
-            }
-
+            Sweep();
+            _untold.AddRange(ReadNames(PutAsidePath));
             return Finish(found.Shown, null, [], []);
         }
 
@@ -232,7 +248,7 @@ public sealed class LayoutStorage
             _isAsking = true;
             _left.UnionWith(there.Select(file => file.Path)); // nothing was done for them; a save before the answer goes beside
             _left.Add(FilePath);
-            SavedTo = FreeBeside(found.Shown);
+            SavedTo = FreeBeside();
             return new LoadResult(new LauncherLayout(), IsFirstRun: false, CorruptFileBackupPath: null, busy.Error)
             {
                 IsBusy = true,
@@ -243,6 +259,8 @@ public sealed class LayoutStorage
                 Shown = found.Shown?.Kind,
             };
         }
+
+        _untold.AddRange(ReadNames(PutAsidePath)); // an earlier hold's, not shown yet
 
         // The mark first, with the names the files are about to get; then the files; only then may anything be written.
         var aside = there.Where(file => file.Outcome == Outcome.Unreadable).ToDictionary(file => file.Path, file => FreeName(file.Path, "corrupt"));
@@ -271,22 +289,22 @@ public sealed class LayoutStorage
             _left.Add(FilePath); // a bar saved there would be a clean start the next time
         }
 
-        SavedTo = _left.Contains(FilePath) ? FreeBeside(found.Shown) : FilePath;
+        // The chosen bar is shown before layout.json, so what is done with it goes on there until it takes that one's place.
+        SavedTo = found.Shown?.Kind == LayoutFileKind.Chosen && !_left.Contains(ChosenPath) ? ChosenPath
+            : _left.Contains(FilePath) ? FreeBeside()
+            : FilePath;
         var error = found.Main.Error ?? (found.Shown is null ? there.Select(file => file.Error).FirstOrDefault(text => text is not null) : null);
-        return Finish(found.Shown, error, kept.Distinct().ToArray(), there.Select(file => file.Path).Where(_left.Contains).ToArray()) with
+        return Finish(found.Shown, error, kept.Distinct().ToArray(), there.Where(file => file.Outcome != Outcome.OutOfReach).Select(file => file.Path).Where(_left.Contains).ToArray()) with
         {
+            IsMainMissing = found.Main.Outcome == Outcome.Missing,
+            IsOutOfReach = there.Any(file => file.Outcome == Outcome.OutOfReach),
             CorruptFileBackupPath = aside.TryGetValue(FilePath, out var corrupt) && !_left.Contains(FilePath) ? corrupt : null,
         };
     }
 
-    /// <summary>A file beside <see cref="FilePath"/> the bar may be saved to: a chosen one stays the chosen one.</summary>
-    private string FreeBeside(Found? shown)
+    /// <summary>A file beside <see cref="FilePath"/> the bar may be saved to.</summary>
+    private string FreeBeside()
     {
-        if (shown?.Kind == LayoutFileKind.Chosen && !_left.Contains(ChosenPath))
-        {
-            return ChosenPath;
-        }
-
         var path = MeanwhilePath;
         for (var i = 2; _left.Contains(path); i++)
         {
@@ -355,8 +373,14 @@ public sealed class LayoutStorage
         {
             if (_files.IsThere(FilePath))
             {
-                var aside = FreeName(FilePath, "replaced");
-                if (!WriteMark(ReadMark(), [aside]) || !TryMove(FilePath, aside))
+                // It may well be the good bar, which another program held when the program started: into the history too, where it
+                // is found without a look into the folder (review 87 C1).
+                if (Read(LayoutFileKind.Main, FilePath, out _).Outcome == Outcome.Read)
+                {
+                    History.Keep(FilePath, LayoutFileKind.Main);
+                }
+
+                if (!PutAside(FilePath, "replaced"))
                 {
                     return false;
                 }
@@ -377,10 +401,24 @@ public sealed class LayoutStorage
         return true;
     }
 
+    /// <summary>Moves a file to a name of its own, which the mark says first; the user is told of it once the hold ends.</summary>
+    private bool PutAside(string path, string why)
+    {
+        var aside = FreeName(path, why);
+        if (!WriteMark(ReadMark(), [aside]) || !TryMove(path, aside))
+        {
+            return false;
+        }
+
+        _untold.Add(Path.GetFileName(aside));
+        Diagnostics.AppLog.Default.Warning("Layout", $"{path} was put aside as {aside}");
+        return true;
+    }
+
     /// <summary>
     /// The bar is in its place: the files beside it go, each once it is in the history or aside, and the mark last. While another
-    /// program still holds the backup or a chosen bar nobody has seen, the mark stays and the next save tries again: without it
-    /// a later start would be a clean one, and would renew that backup.
+    /// program holds one of them, the mark stays and the next save tries again: without it a later start would be a clean one, and
+    /// would renew a backup nobody has seen.
     /// </summary>
     private void EndHold()
     {
@@ -392,29 +430,90 @@ public sealed class LayoutStorage
             {
                 case Outcome.Read when History.Keep(path, kind):
                     _left.Remove(path);
-                    if (kind != LayoutFileKind.Backup)
-                    {
-                        TryDelete(path);
-                    }
-
+                    isSeen &= kind == LayoutFileKind.Backup || TryDelete(path);
                     break;
                 case Outcome.Unreadable:
-                    TryMove(path, FreeName(path, "corrupt"));
+                    isSeen &= PutAside(path, "corrupt");
                     break;
                 case Outcome.Missing:
                     break;
                 default:
-                    isSeen &= kind == LayoutFileKind.Meanwhile;
+                    isSeen = false;
                     break;
             }
         }
 
-        if (isSeen)
+        if (!isSeen || !WriteUntold())
         {
-            TryDelete(UnconfirmedPath);
-            _isHeld = _isChosen = History.KeepsAllStarts = false;
+            return;
+        }
+
+        TryDelete(UnconfirmedPath);
+        _isHeld = _isChosen = History.KeepsAllStarts = false;
+        if (Shown(_untold) is { } untold)
+        {
+            PutAsideLater?.Invoke(untold);
         }
     }
+
+    /// <summary>The names no message has said yet, on the disk before the mark that says them goes.</summary>
+    private bool WriteUntold()
+    {
+        if (_untold.Count == 0)
+        {
+            return true;
+        }
+
+        try
+        {
+            PutInPlace(PutAsidePath, new UTF8Encoding(false).GetBytes(string.Join('\n', _untold.Distinct())));
+            return true;
+        }
+        catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
+        {
+            Diagnostics.AppLog.Default.Warning("Layout", $"{PutAsidePath} could not be written: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>The user has been shown every file put aside so far (<see cref="LoadResult.UnreadableKeptAt"/>, <see cref="PutAsideLater"/>).</summary>
+    public void Told()
+    {
+        _untold.Clear();
+        try
+        {
+            if (_files.IsThere(PutAsidePath))
+            {
+                _files.Delete(PutAsidePath);
+            }
+        }
+        catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
+        {
+            Diagnostics.AppLog.Default.Warning("Layout", $"{PutAsidePath} could not be deleted: {ex.Message}"); // told once more at the next start
+        }
+    }
+
+    private IReadOnlyList<string> ReadNames(string path)
+    {
+        try
+        {
+            return _files.IsThere(path) ? NamesIn(path) : [];
+        }
+        catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The names a file lists, one a line, each without a folder: the folder may have been copied or have another letter since.</summary>
+    private string[] NamesIn(string path) =>
+        [.. TextOf(_files.Read(path)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(NameOf).Where(name => name.Length > 0)];
+
+    private static string NameOf(string path) => path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
+
+    /// <summary>Where files are, one a line, those that are there; <see langword="null"/> for none.</summary>
+    private string? Shown(IEnumerable<string> names) =>
+        ThoseThere(names.Distinct()) is { Length: > 0 } there ? string.Join('\n', there.Select(name => Path.Combine(Directory, name))) : null;
 
     /// <summary>For a storage that has not loaded: whether the bar on the disk is held.</summary>
     private void Know()
@@ -427,7 +526,7 @@ public sealed class LayoutStorage
         _isKnown = true;
         try
         {
-            _isHeld = History.KeepsAllStarts = _files.IsThere(UnconfirmedPath) || _files.IsThere(ChosenPath);
+            _isHeld = History.KeepsAllStarts = _files.IsThere(UnconfirmedPath) || _files.IsThere(ChosenPath) || Meanwhiles().Count > 0;
             _isSaved = _files.IsThere(FilePath);
         }
         catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
@@ -454,27 +553,25 @@ public sealed class LayoutStorage
         return found.Shown?.Path ?? (found.Main.Outcome == Outcome.Missing ? null : FilePath); // one that does not read is copied as it is
     }
 
-    /// <summary>
-    /// Makes the bar that is about to be copied into <paramref name="target"/>'s folder a held one there too: the mark, with the
-    /// names of the files put aside or left here, and every file found at this bar's starts in the history there.
-    /// </summary>
-    internal void CopyHoldTo(LayoutStorage target)
-    {
-        var mark = ReadMark();
-        var found = LookAround(TimeSpan.Zero);
-        var unread = found.Files.Where(file => file.Outcome is not (Outcome.Read or Outcome.Missing)).Select(file => file.Path);
-        target._files.MakeFolder(target.Directory);
-        if (!target.WriteMark(new Mark(false, [], true), ThoseThere(mark.Names).Concat(unread)))
-        {
-            throw new IOException(target.UnconfirmedPath);
-        }
+    /// <summary>What goes with a held bar into another folder; nothing is changed.</summary>
+    /// <param name="Aside">The files put aside here, which the mark there is to name, and those a start here would put aside.</param>
+    /// <param name="Starts">The bars found at this one's starts, for the history there.</param>
+    internal sealed record Held(IReadOnlyList<(string From, string Name)> Aside, IReadOnlyList<(string From, LayoutFileKind Kind)> Starts);
 
-        target.History.KeepsAllStarts = true;
-        foreach (var (path, kind) in History.Starts().Concat(found.Files.Where(file => file.Outcome == Outcome.Read).Select(file => (file.Path, file.Kind))).ToList())
-        {
-            target.History.Keep(path, kind);
-        }
+    /// <param name="copied">The file that is copied as the bar.</param>
+    internal Held Hold(string copied)
+    {
+        var found = LookAround(TimeSpan.Zero);
+        return new Held(
+            [
+                .. ThoseThere(found.Mark.Names).Select(name => (Path.Combine(Directory, name), name)),
+                .. found.Files.Where(file => file.Outcome == Outcome.Unreadable && file.Path != copied).Select(file => (file.Path, NameOf(FreeName(file.Path, "corrupt")))),
+            ],
+            [.. History.Starts(), .. found.Files.Where(file => file.Outcome == Outcome.Read).Select(file => (file.Path, file.Kind))]);
     }
+
+    /// <summary>Puts a mark here with <paramref name="names"/> only, for a bar that is being brought in.</summary>
+    internal bool MarkWith(IEnumerable<string> names) => WriteMark(new Mark(false, [], true), names);
 
     /// <summary>
     /// Has <paramref name="more"/> in the mark beside what it says already: the first file put aside is the user's own, and a later
@@ -483,7 +580,7 @@ public sealed class LayoutStorage
     /// <returns>Whether the mark is on the disk with them.</returns>
     private bool WriteMark(Mark mark, IEnumerable<string> more)
     {
-        var names = ThoseThere(mark.Names).Union(more).ToArray();
+        var names = ThoseThere(mark.Names).Union(more.Select(NameOf)).ToArray();
         if (mark is { IsThere: true, IsReadable: true } && names.SequenceEqual(mark.Names))
         {
             return true;
@@ -512,7 +609,7 @@ public sealed class LayoutStorage
         try
         {
             return _files.IsThere(UnconfirmedPath)
-                ? new Mark(true, TextOf(_files.Read(UnconfirmedPath)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), true)
+                ? new Mark(true, NamesIn(UnconfirmedPath), true)
                 : new Mark(false, [], true);
         }
         catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
@@ -522,7 +619,9 @@ public sealed class LayoutStorage
     }
 
     /// <summary>Without the names a start that was cut short gave no file, and those of files the user has removed since.</summary>
-    private string[] ThoseThere(IEnumerable<string> paths) => [.. paths.Where(path =>
+    private string[] ThoseThere(IEnumerable<string> names) => [.. names.Where(name => MayBeThere(Path.Combine(Directory, name)))];
+
+    private bool MayBeThere(string path)
     {
         try
         {
@@ -532,7 +631,7 @@ public sealed class LayoutStorage
         {
             return true; // on a drive that is away
         }
-    })];
+    }
 
     public void Save(LauncherLayout layout)
     {
@@ -552,7 +651,16 @@ public sealed class LayoutStorage
         }
 
         History.Record(SavedTo);
-        PutInPlace(SavedTo, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json), keepsBackup: SavedTo == FilePath && !_isHeld && !_left.Contains(BackupPath));
+        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
+        if (_isHeld)
+        {
+            SaveHeld(bytes);
+        }
+        else
+        {
+            PutInPlace(FilePath, bytes, keepsBackup: !_left.Contains(BackupPath));
+        }
+
         _isSaved = true;
         if (_isChosen)
         {
@@ -560,11 +668,70 @@ public sealed class LayoutStorage
         }
     }
 
+    /// <summary>
+    /// A file that could be read at the start can still be one nobody may write to, as under a virus scanner: then the bar goes
+    /// beside it, like one that could not be read. When that fails too, it is the disk, and the caller says so.
+    /// </summary>
+    private void SaveHeld(byte[] bytes)
+    {
+        var place = SavedTo;
+        var tried = new List<string>();
+        while (true)
+        {
+            try
+            {
+                PutInPlace(SavedTo, bytes);
+                if (tried.Count > 0)
+                {
+                    Diagnostics.AppLog.Default.Warning("Layout", $"{string.Join(", ", tried)} could not be written, so the bar is saved in {SavedTo}");
+                }
+
+                return;
+            }
+            catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
+            {
+                if (tried.Count == 9 || !(MayBeThere(SavedTo) && _left.Add(SavedTo)))
+                {
+                    _left.ExceptWith(tried);
+                    SavedTo = place;
+                    throw;
+                }
+
+                tried.Add(SavedTo);
+                SavedTo = FreeBeside();
+            }
+        }
+    }
+
+    /// <summary>What a save or an import that was cut short left here. Only at a clean start: nothing of it is a bar then.</summary>
+    private void Sweep()
+    {
+        try
+        {
+            foreach (var temporary in _files.List(Directory, Path.GetFileName(FilePath) + ".*.tmp"))
+            {
+                TryDelete(temporary);
+            }
+
+            foreach (var folder in _files.ListFolders(Directory, StagingPrefix + "*"))
+            {
+                _files.DeleteFolder(folder);
+            }
+        }
+        catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
+        {
+            Diagnostics.AppLog.Default.Warning("Layout", $"What an earlier run left in {Directory} could not be removed: {ex.Message}");
+        }
+    }
+
+    /// <summary>The start of the name of the folder an import prepares everything in (<see cref="DataImport"/>).</summary>
+    internal const string StagingPrefix = FileName + ".import-";
+
     /// <summary>Writes a file in full under a passing name and then gives it its own, in one step.</summary>
     /// <param name="keepsBackup">What was there becomes <see cref="BackupPath"/>.</param>
     private void PutInPlace(string path, byte[] bytes, bool keepsBackup = false)
     {
-        var tempPath = Path.Combine(Directory, Path.GetRandomFileName() + ".tmp");
+        var tempPath = $"{FilePath}.{Path.GetRandomFileName()}.tmp";
         try
         {
             _files.WriteNew(tempPath, bytes);
@@ -600,14 +767,13 @@ public sealed class LayoutStorage
         _readFrom = shown?.Path;
         _isSaved = shown is not null && shown.Path == SavedTo;
         _loadedNewerVersion = layout.Version > LauncherLayout.CurrentVersion ? layout.Version : null;
-        var aside = _isHeld ? ThoseThere(ReadMark().Names) : [];
         return new LoadResult(layout, IsFirstRun: false, CorruptFileBackupPath: null, error)
         {
             NewerVersion = _loadedNewerVersion,
             IsUnconfirmed = _isHeld,
             Shown = shown?.Kind,
             AlsoKept = kept,
-            UnreadableKeptAt = aside.Length == 0 ? null : string.Join('\n', aside),
+            UnreadableKeptAt = Shown(_isHeld ? ReadMark().Names.Concat(_untold) : _untold),
             LeftAsTheyAre = left.Count == 0 ? null : string.Join('\n', left),
             SavedBeside = SavedTo == FilePath ? null : SavedTo,
         };
@@ -700,6 +866,11 @@ public sealed class LayoutStorage
         try
         {
             var layout = JsonSerializer.Deserialize<LauncherLayout>(json, JsonOptions);
+            if (layout is { Items: null or { Count: 0 } } && !HasLayoutMembers(json))
+            {
+                throw new JsonException(CoreStrings.Layout_NotOne);
+            }
+
             UnknownProperties.Mend(layout?.ExtensionData);
             return layout;
         }
@@ -707,6 +878,16 @@ public sealed class LayoutStorage
         {
             throw new JsonException(ex.Message, ex);
         }
+    }
+
+    /// <summary>
+    /// Whether an object with no item says at least what a bar the program wrote always says: <c>{}</c> is JSON and no bar, and
+    /// taken for an empty one it would be saved over the good backup and uploaded (review 87 C5).
+    /// </summary>
+    private static bool HasLayoutMembers(string json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        return document.RootElement.EnumerateObject().Any(member => member.Name.Equals("version", StringComparison.OrdinalIgnoreCase) || member.Name.Equals("items", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Before the first save of a layout written by a newer version, keep the file it came from next to the layout file.</summary>
@@ -736,7 +917,7 @@ public sealed class LayoutStorage
     {
         var free = $"{path}.{why}-{DateTime.Now:yyyyMMdd-HHmmss}";
         var candidate = free;
-        for (var i = 2; ThoseThere([candidate]).Length > 0 && i < 1000; i++)
+        for (var i = 2; MayBeThere(candidate) && i < 1000; i++)
         {
             candidate = $"{free}-{i}";
         }
@@ -758,15 +939,17 @@ public sealed class LayoutStorage
         }
     }
 
-    private void TryDelete(string path)
+    private bool TryDelete(string path)
     {
         try
         {
             _files.Delete(path);
+            return true;
         }
         catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
         {
             Diagnostics.AppLog.Default.Warning("Layout", $"{path} could not be deleted: {ex.Message}");
+            return false;
         }
     }
 }
@@ -792,8 +975,11 @@ public sealed record LoadResult(LauncherLayout Layout, bool IsFirstRun, string? 
     /// </summary>
     public bool IsBusy { get; init; }
 
-    /// <summary>With <see cref="IsBusy"/>: not another program, but the folder cannot be reached.</summary>
+    /// <summary>The folder could not be reached, so what is in it is not known; with <see cref="IsBusy"/>, that is the trouble.</summary>
     public bool IsOutOfReach { get; init; }
+
+    /// <summary>There is no <c>layout.json</c>.</summary>
+    public bool IsMainMissing { get; init; }
 
     public string? BusyFile { get; init; }
 
@@ -805,7 +991,10 @@ public sealed record LoadResult(LauncherLayout Layout, bool IsFirstRun, string? 
     /// </summary>
     public bool IsUnconfirmed { get; init; }
 
-    /// <summary>Where the files put aside at this and earlier starts are, as the mark says, one a line; <see langword="null"/> when there are none.</summary>
+    /// <summary>
+    /// Where the files put aside at this and earlier starts are, as the mark says, one a line; <see langword="null"/> when there are
+    /// none. At a clean start, those put aside when the hold ended, if nobody was told (<see cref="LayoutStorage.Told"/>).
+    /// </summary>
     public string? UnreadableKeptAt { get; init; }
 
     /// <summary>The files that could neither be kept among the earlier layouts nor moved, one a line: they are where they were.</summary>

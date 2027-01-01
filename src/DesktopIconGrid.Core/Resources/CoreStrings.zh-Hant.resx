@@ -103,6 +103,9 @@
   <data name="Layout_Missing" xml:space="preserve">
     <value>檔案不存在。</value>
   </data>
+  <data name="Layout_NotOne" xml:space="preserve">
+    <value>這個檔案不是版面配置檔。</value>
+  </data>
   <data name="Sync_FolderMissing" xml:space="preserve">
     <value>找不到同步資料夾 {0}。它所在的磁碟已連接嗎？</value>
   </data>

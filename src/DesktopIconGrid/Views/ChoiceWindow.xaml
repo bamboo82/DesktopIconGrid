@@ -8,8 +8,11 @@
         ShowInTaskbar="False"
         Icon="{StaticResource AppIconImage}">
   <!-- A question whose buttons say what they do (0.13.0 WP1): "Import" and "Start empty", not Yes and No. -->
-  <StackPanel Margin="14">
-    <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
-    <WrapPanel x:Name="Buttons" HorizontalAlignment="Right" Margin="0,14,0,0" />
-  </StackPanel>
+  <DockPanel Margin="14">
+    <WrapPanel x:Name="Buttons" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,14,0,0" />
+    <!-- A long text scrolls, with the buttons in sight (review 87 C7). -->
+    <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+    </ScrollViewer>
+  </DockPanel>
 </Window>

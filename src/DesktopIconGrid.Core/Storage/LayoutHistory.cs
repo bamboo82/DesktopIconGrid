@@ -5,7 +5,7 @@ using DesktopIconGrid.Core.Models;
 namespace DesktopIconGrid.Core.Storage;
 
 /// <summary>One kept copy of the layout: when it was saved, and what it holds.</summary>
-/// <param name="Kind">Which file it was, for one kept at a start that did not read <c>layout.json</c> cleanly; none for one kept before a save.</param>
+/// <param name="Kind">Which file it was, or files when they held the same, for one kept at a start that did not read <c>layout.json</c> cleanly; none for one kept before a save.</param>
 public sealed record LayoutHistoryEntry(string FilePath, DateTimeOffset SavedAt, int Shortcuts, int Groups, LayoutFileKind? Kind = null);
 
 /// <summary>
@@ -24,13 +24,13 @@ public sealed class LayoutHistory
     private const string Prefix = "layout-";
     private const string Format = "yyyyMMdd-HHmmss-fff";
 
-    private static readonly IReadOnlyDictionary<LayoutFileKind, string> Names = new Dictionary<LayoutFileKind, string>
-    {
-        [LayoutFileKind.Main] = "-layout",
-        [LayoutFileKind.Backup] = "-bak",
-        [LayoutFileKind.Meanwhile] = "-meanwhile",
-        [LayoutFileKind.Chosen] = "-chosen",
-    };
+    private static readonly IReadOnlyList<KeyValuePair<LayoutFileKind, string>> Names =
+    [
+        new(LayoutFileKind.Main, "-layout"),
+        new(LayoutFileKind.Backup, "-bak"),
+        new(LayoutFileKind.Meanwhile, "-meanwhile"),
+        new(LayoutFileKind.Chosen, "-chosen"),
+    ];
 
     private readonly Func<DateTimeOffset> _clock;
     private readonly LayoutFiles _files;
@@ -89,17 +89,26 @@ public sealed class LayoutHistory
     /// only, when the same bytes are kept so already.
     /// </summary>
     /// <returns>Whether its bytes are here now: only then may something else be written in its place.</returns>
-    internal bool Keep(string layoutFile, LayoutFileKind kind)
+    internal bool Keep(string layoutFile, LayoutFileKind kind) => Keep(layoutFile, kind, out _);
+
+    /// <param name="added">The new entry, when one was made.</param>
+    internal bool Keep(string layoutFile, LayoutFileKind kind, out string? added)
     {
+        added = null;
         try
         {
             var bytes = _files.Read(layoutFile);
-            if (!Starts().Any(kept => _files.Read(kept.Path).AsSpan().SequenceEqual(bytes)))
+            foreach (var kept in Starts())
             {
-                Add(bytes, kind);
+                if (_files.Read(kept.Path).AsSpan().SequenceEqual(bytes))
+                {
+                    AlsoCalled(kept.Path, kept.Kind, kind);
+                    return true;
+                }
             }
 
-            return true;
+            added = Add(bytes, kind);
+            return _files.IsThere(added);
         }
         catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
         {
@@ -112,14 +121,39 @@ public sealed class LayoutHistory
     internal IEnumerable<(string Path, LayoutFileKind Kind)> Starts() =>
         Files().Where(file => file.Kind is not null).Reverse().Select(file => (file.Path, file.Kind!.Value));
 
-    private void Add(byte[] bytes, LayoutFileKind? kind)
+    /// <summary>Gives an entry the name of another file that held the same: the list then says both.</summary>
+    private void AlsoCalled(string path, LayoutFileKind had, LayoutFileKind kind)
+    {
+        if ((had | kind) == had)
+        {
+            return;
+        }
+
+        try
+        {
+            var name = Path.GetFileNameWithoutExtension(path)[..(Prefix.Length + Format.Length)];
+            _files.Move(path, Path.Combine(Directory, name + Suffix(had | kind) + ".json"), overwrite: false);
+        }
+        catch (Exception ex) when (LayoutFiles.IsTrouble(ex))
+        {
+            Diagnostics.AppLog.Default.Warning("Layout", $"{path} could not be renamed: {ex.Message}"); // what it holds is there all the same
+        }
+    }
+
+    private static string Suffix(LayoutFileKind kinds) => string.Concat(Names.Where(pair => kinds.HasFlag(pair.Key)).Select(pair => pair.Value));
+
+    /// <summary>
+    /// Writes an entry and lets the oldest go beyond <see cref="MaxEntries"/>; never the one just written, which a clock set back
+    /// makes the oldest, nor any found at a start when it is such a one or the bar is held.
+    /// </summary>
+    private string Add(byte[] bytes, LayoutFileKind? kind)
     {
         _files.MakeFolder(Directory);
         string target;
         var now = _clock();
         do
         {
-            target = Path.Combine(Directory, Prefix + now.UtcDateTime.ToString(Format, CultureInfo.InvariantCulture) + (kind is { } which ? Names[which] : string.Empty) + ".json");
+            target = Path.Combine(Directory, Prefix + now.UtcDateTime.ToString(Format, CultureInfo.InvariantCulture) + (kind is { } which ? Suffix(which) : string.Empty) + ".json");
             now += TimeSpan.FromMilliseconds(1); // two in one moment are two
         }
         while (_files.IsThere(target));
@@ -127,7 +161,8 @@ public sealed class LayoutHistory
         _files.WriteNew(target, bytes);
         var files = Files();
         foreach (var old in files.Where(file => file.Kind is null).Skip(MaxEntries)
-            .Concat(KeepsAllStarts ? [] : files.Where(file => file.Kind is not null).Skip(MaxEntries)))
+            .Concat(KeepsAllStarts || kind is not null ? [] : files.Where(file => file.Kind is not null).Skip(MaxEntries))
+            .Where(file => file.Path != target))
         {
             try
             {
@@ -138,6 +173,8 @@ public sealed class LayoutHistory
                 Diagnostics.AppLog.Default.Warning("Layout", $"{old.Path} could not be deleted: {ex.Message}"); // the new one is kept all the same
             }
         }
+
+        return target;
     }
 
     /// <summary>The kept layouts, newest first, with what each holds; one that cannot be read is left out.</summary>
@@ -189,8 +226,17 @@ public sealed class LayoutHistory
             var name = Path.GetFileNameWithoutExtension(path)[Prefix.Length..];
             var stamp = name.Length > Format.Length ? name[..Format.Length] : name;
             var which = name[stamp.Length..];
-            LayoutFileKind? kind = Names.Where(pair => pair.Value == which).Select(pair => (LayoutFileKind?)pair.Key).FirstOrDefault();
-            if ((which.Length == 0 || kind is not null)
+            LayoutFileKind? kind = null;
+            foreach (var (one, suffix) in Names)
+            {
+                if (which.StartsWith(suffix, StringComparison.Ordinal))
+                {
+                    kind = (kind ?? 0) | one;
+                    which = which[suffix.Length..];
+                }
+            }
+
+            if (which.Length == 0
                 && DateTime.TryParseExact(stamp, Format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var savedAt))
             {
                 files.Add(new Kept(path, new DateTimeOffset(savedAt, TimeSpan.Zero), kind));

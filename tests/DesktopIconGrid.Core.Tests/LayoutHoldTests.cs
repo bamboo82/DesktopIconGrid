@@ -338,7 +338,8 @@ public sealed class LayoutHoldTests : IDisposable
         var load = there.Load();
         Assert.True(load is { IsUnconfirmed: true, Shown: LayoutFileKind.Main });
         Assert.Equal(isRunning ? "mine" : "older", NameOf(load));
-        Assert.Equal(kept, load.UnreadableKeptAt);
+        Assert.Equal(Path.Combine(there.Directory, Path.GetFileName(kept!)), load.UnreadableKeptAt); // the copy's own, not the source's
+        Assert.Equal("{ no json", File.ReadAllText(load.UnreadableKeptAt!));
         Assert.Contains(there.History.List(), entry => Assert.Single(LayoutHistory.Read(entry.FilePath)!.Items).Name == "older");
 
         storage.Confirm();
@@ -369,5 +370,55 @@ public sealed class LayoutHoldTests : IDisposable
         File.Delete(File_);
         Assert.True(DataImport.HasBar(_folder));
         Assert.False(DataImport.HasBar(Portable().Directory));
+    }
+
+    /// <summary>Review 87 C3: the mark's names are this folder's, wherever it is now.</summary>
+    [Fact]
+    public void A_folder_that_moved_still_names_what_was_put_aside()
+    {
+        var old = Path.Combine(_folder, "old");
+        Directory.CreateDirectory(old);
+        File.WriteAllText(Path.Combine(old, "layout.json"), "{ no json");
+        new LayoutStorage(Path.Combine(old, "layout.json")).Load();
+        var now = Path.Combine(_folder, "new");
+        Directory.Move(old, now);
+        for (var i = 0; i < 2; i++)
+        {
+            var storage = new LayoutStorage(Path.Combine(now, "layout.json"));
+            var load = storage.Load();
+            Assert.Equal("{ no json", File.ReadAllText(load.UnreadableKeptAt!.Split('\n')[0]));
+            Assert.StartsWith(now, load.UnreadableKeptAt, StringComparison.Ordinal);
+            storage.Save(Bar("a"));
+            File.WriteAllText(storage.FilePath, "{ again"); // and the mark is written anew
+        }
+    }
+
+    /// <summary>Review 87 C5: JSON that says nothing a bar says is no empty bar; one the program wrote is.</summary>
+    [Theory]
+    [InlineData("{}", false)]
+    [InlineData("{\"name\":1}", false)]
+    [InlineData("{\"settings\":{}}", false)]
+    [InlineData("{\"version\":1}", true)]
+    [InlineData("{\"Items\":[]}", true)]
+    public void A_file_that_is_not_ours_is_unreadable(string json, bool isBar)
+    {
+        File.WriteAllText(File_, json);
+        File.WriteAllText(File_ + ".bak", LayoutText("good"));
+        var load = Storage().Load();
+        Assert.Equal(!isBar, load.IsUnconfirmed);
+        Assert.Equal(isBar ? LayoutFileKind.Main : LayoutFileKind.Backup, load.Shown);
+        Storage().Save(new LauncherLayout()); // an empty bar of ours
+        Assert.False(new LayoutStorage(File_).Load() is { Shown: not LayoutFileKind.Main });
+    }
+
+    [Fact]
+    public void A_clean_start_removes_what_a_save_or_an_import_cut_short_left()
+    {
+        TwoSaves();
+        File.WriteAllText(File_ + ".abc.tmp", "half");
+        File.WriteAllText(Path.Combine(_folder, "mine.tmp"), "not ours");
+        Directory.CreateDirectory(File_ + ".import-1");
+        Storage().Load();
+        Assert.Equal(["history", "layout.json", "layout.json.bak", "mine.tmp"], Directory.GetFileSystemEntries(_folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 }

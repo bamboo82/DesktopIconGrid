@@ -213,6 +213,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to and {0} more in {1}.
+        /// </summary>
+        public static string App_LayoutAndMore {
+            get {
+                return ResourceManager.GetString("App_LayoutAndMore", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Another program has this file open, so it cannot be read now: [rest of string was truncated]";.
         /// </summary>
         public static string App_LayoutBusy {
@@ -249,7 +258,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to A layout file could not be read at an earlier start, and you have not yet said w [rest of string was truncated]";.
+        ///   Looks up a localized string similar to It is not settled yet which of your saved bars is the right one..
         /// </summary>
         public static string App_LayoutHeldEarlier {
             get {
@@ -375,6 +384,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The folder of the layout file could not be reached, so it is not known what is i [rest of string was truncated]";.
+        /// </summary>
+        public static string App_LayoutNotReached {
+            get {
+                return ResourceManager.GetString("App_LayoutNotReached", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The folder of this file cannot be reached now: [rest of string was truncated]";.
         /// </summary>
         public static string App_LayoutOutOfReach {
@@ -393,6 +411,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Your bar has become the layout file. These files were in the way and were put as [rest of string was truncated]";.
+        /// </summary>
+        public static string App_LayoutPutAsideLater {
+            get {
+                return ResourceManager.GetString("App_LayoutPutAsideLater", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Layout files put aside.
+        /// </summary>
+        public static string App_LayoutPutAsideTitle {
+            get {
+                return ResourceManager.GetString("App_LayoutPutAsideTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Reading the layout file….
         /// </summary>
         public static string App_LayoutReading {
@@ -402,7 +438,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to So your changes are saved in: [rest of string was truncated]";.
+        ///   Looks up a localized string similar to Your changes are saved in: [rest of string was truncated]";.
         /// </summary>
         public static string App_LayoutSavedBeside {
             get {
@@ -1734,6 +1770,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No.
+        /// </summary>
+        public static string Common_No {
+            get {
+                return ResourceManager.GetString("Common_No", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to OK.
         /// </summary>
         public static string Common_OK {
@@ -1829,6 +1874,15 @@ namespace DesktopIconGrid.Resources {
         public static string Common_UnknownError {
             get {
                 return ResourceManager.GetString("Common_UnknownError", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Yes.
+        /// </summary>
+        public static string Common_Yes {
+            get {
+                return ResourceManager.GetString("Common_Yes", resourceCulture);
             }
         }
 
@@ -2063,6 +2117,15 @@ namespace DesktopIconGrid.Resources {
         public static string Computer_ThisPc {
             get {
                 return ResourceManager.GetString("Computer_ThisPc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Copying the bar's data….
+        /// </summary>
+        public static string Data_Bringing {
+            get {
+                return ResourceManager.GetString("Data_Bringing", resourceCulture);
             }
         }
 
@@ -9393,7 +9456,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Not uploaded: the layout file could not be read, and you have not yet said that [rest of string was truncated]";.
+        ///   Looks up a localized string similar to Not uploaded: something was wrong with the layout file at a start, and you have [rest of string was truncated]";.
         /// </summary>
         public static string Sync_HeldAfterFailedLoad {
             get {
@@ -9402,7 +9465,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Not uploaded: a layout file could not be read, and you have not yet said that th [rest of string was truncated]";.
+        ///   Looks up a localized string similar to Not uploaded: something was wrong with the layout file at a start, and you have [rest of string was truncated]";.
         /// </summary>
         public static string Sync_HeldHere {
             get {
