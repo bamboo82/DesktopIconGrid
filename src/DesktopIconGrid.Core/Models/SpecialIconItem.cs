@@ -12,7 +12,7 @@ public sealed class SpecialIconItem : LauncherItem
 {
     public string Kind { get; set; } = string.Empty;
 
-    [JsonConverter(typeof(TextDictionaryConverter))]
+    [JsonConverter(typeof(SettingsDictionaryConverter))]
     public Dictionary<string, string> Settings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

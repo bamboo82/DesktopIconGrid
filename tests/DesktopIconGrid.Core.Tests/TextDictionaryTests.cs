@@ -108,6 +108,26 @@ public sealed class TextDictionaryTests : IDisposable
     }
 
     [Fact]
+    public void Of_two_settings_whose_names_differ_only_in_capitals_the_later_one_is_kept_and_the_bar_starts()
+    {
+        const string Twice = """{"program":"a","x":"1","Program":"b","PROGRAM":5,"program":{"dropped":1},"X":null,"é":"e","É":"E"}""";
+        var layout = Load(Layout(Twice, Twice, Twice));
+        Assert.Equal(new Dictionary<string, string> { ["PROGRAM"] = "5", ["X"] = null!, ["É"] = "E" }, SettingsOf(layout));
+        var model = LauncherModel.FromLayout(layout); // threw before
+        Assert.Equal("5", ((SpecialIconItem)model.Items[0]).GetSetting("program"));
+        Assert.Equal(SettingsOf(layout), SettingsOf(model.ToLayout()));
+
+        // The other two tell capitals apart, as before.
+        Assert.Equal(["a", "1", "b", "5", null, "e", "E"], ShortcutOf(layout).Locations!.Values);
+        Assert.Equal(6, model.Settings.WindowKeys!.Count); // without the one that has no value, as Normalize always did
+
+        var profile = SyncProfile.FromJson($$"""{"name":"Home","savedBy":"PC","layout":{{Layout(Twice)}}}""");
+        Assert.Equal("5", ((SpecialIconItem)LauncherModel.FromLayout(profile.Layout).Items[0]).GetSetting("program"));
+        Assert.Null(DataImport.Run(_folder, Path.Combine(_folder, "copy"), "E:", DateTimeOffset.UnixEpoch).Problem);
+        _ = LauncherModel.FromLayout(new LayoutStorage(Path.Combine(_folder, "copy", "layout.json")).Load().Layout);
+    }
+
+    [Fact]
     public void A_command_tile_runs_what_its_hash_covers_also_when_a_setting_was_dropped()
     {
         string HashOf(string settings) => CommandTileSettings.From(Load(Layout(settings)).Items.OfType<SpecialIconItem>().Single()).Hash();

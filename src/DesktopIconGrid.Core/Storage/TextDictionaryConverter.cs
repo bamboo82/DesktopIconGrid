@@ -9,8 +9,11 @@ namespace DesktopIconGrid.Core.Storage;
 /// it, an object or an array drops that one entry, and something that is no object at all is a dictionary without entries.
 /// Everything else is read, and all is written, as .NET does it: texts only.
 /// </summary>
-public sealed class TextDictionaryConverter : JsonConverter<Dictionary<string, string>>
+public class TextDictionaryConverter : JsonConverter<Dictionary<string, string>>
 {
+    /// <summary>Whether two names that differ only in capitals are one: the later one is kept, as .NET keeps the later of two same names.</summary>
+    protected virtual bool IgnoresCase => false;
+
     public override Dictionary<string, string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         var texts = new Dictionary<string, string>();
@@ -20,6 +23,7 @@ public sealed class TextDictionaryConverter : JsonConverter<Dictionary<string, s
             return texts;
         }
 
+        var written = IgnoresCase ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) : null;
         while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
         {
             var name = reader.GetString()!;
@@ -27,9 +31,11 @@ public sealed class TextDictionaryConverter : JsonConverter<Dictionary<string, s
             switch (reader.TokenType)
             {
                 case JsonTokenType.String or JsonTokenType.Null:
+                    DropOther(name);
                     texts[name] = reader.GetString()!; // null stays "no value"
                     break;
                 case JsonTokenType.Number or JsonTokenType.True or JsonTokenType.False:
+                    DropOther(name);
                     texts[name] = JsonElement.ParseValue(ref reader).GetRawText();
                     break;
                 default:
@@ -39,6 +45,19 @@ public sealed class TextDictionaryConverter : JsonConverter<Dictionary<string, s
         }
 
         return texts;
+
+        void DropOther(string name)
+        {
+            if (written is not null)
+            {
+                if (written.TryGetValue(name, out var before) && before != name)
+                {
+                    texts.Remove(before);
+                }
+
+                written[name] = name;
+            }
+        }
     }
 
     public override void Write(Utf8JsonWriter writer, Dictionary<string, string> value, JsonSerializerOptions options)
@@ -53,4 +72,14 @@ public sealed class TextDictionaryConverter : JsonConverter<Dictionary<string, s
 
         writer.WriteEndObject();
     }
+}
+
+/// <summary>
+/// The same for a special icon's settings, whose names are one whatever their capitals: two such names were read, and the copy
+/// every start makes of them failed, so the bar did not start (0.21.0). A shortcut's places and the window's keys tell capitals
+/// apart and keep both, as before.
+/// </summary>
+public sealed class SettingsDictionaryConverter : TextDictionaryConverter
+{
+    protected override bool IgnoresCase => true;
 }
