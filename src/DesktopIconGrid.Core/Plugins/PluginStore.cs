@@ -271,8 +271,8 @@ public sealed class PluginStore
     }
 
     /// <summary>
-    /// A folder is moved first and deleted then: Windows refuses the move while a file in it is in use, so none is left half deleted.
-    /// When one cannot be moved, those before it go back.
+    /// A folder is moved first and deleted then: Windows refuses the move while a file in it is open, so none is left half deleted. It
+    /// does not refuse for an assembly that is only loaded, which cannot be deleted either: that is asked before. When one cannot be moved, those before it go back.
     /// </summary>
     private bool MoveAway(string[] paths)
     {
@@ -280,6 +280,11 @@ public sealed class PluginStore
         var moved = new Stack<(string From, string To)>();
         try
         {
+            foreach (var file in paths.SelectMany(path => Directory.Exists(path) ? Directory.GetFiles(path, "*", SearchOption.AllDirectories) : File.Exists(path) ? [path] : []))
+            {
+                new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); // Windows refuses to have a loaded one written to
+            }
+
             foreach (var path in paths)
             {
                 var to = Path.Combine(temporary, $"{moved.Count}");

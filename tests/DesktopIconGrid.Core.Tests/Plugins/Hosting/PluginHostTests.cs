@@ -86,9 +86,12 @@ public sealed class PluginHostTests : IDisposable
         _world.Until(() => _world.Launched.Count == 2, () => "not started with Ctrl");
 
         // Other settings that arrive are not approved: the tile is taken from the plugin, and its face goes.
+        // A click at that very moment does not overtake them.
         _world.Set(tile, Starter, ("item", "Excel"));
+        _world.Runner.Click(tile, ctrl: true);
         _world.UntilState(tile, PluginTileState.WaitsForSettings);
         Assert.Null(_world.Runner.ViewOf(tile).Face);
+        Assert.Equal(2, _world.Launched.Count);
     }
 
     [Fact]

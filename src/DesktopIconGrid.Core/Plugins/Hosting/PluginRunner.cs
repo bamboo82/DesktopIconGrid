@@ -869,7 +869,22 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         }
     }
 
-    private bool Tell(Guid tile, BarMessage message) => _shown.TryGetValue(tile, out var shown) && shown is { State: PluginTileState.Running, Link: { } link } && link.Send(message);
+    /// <summary>
+    /// Tells a running tile what the user did with it. In its turn: after a change of the tile's settings that came before it, so that
+    /// a click never acts on the settings of a moment ago, nor on new ones nobody approved.
+    /// </summary>
+    private bool Tell(Guid tile, BarMessage message)
+    {
+        if (LinkOf(tile) is null)
+        {
+            return false;
+        }
+
+        Post(() => LinkOf(tile)?.Send(message), isNeeded: false);
+        return true;
+    }
+
+    private PluginLink? LinkOf(Guid tile) => _shown.TryGetValue(tile, out var shown) && shown.State == PluginTileState.Running ? shown.Link : null;
 
     private void Publish()
     {

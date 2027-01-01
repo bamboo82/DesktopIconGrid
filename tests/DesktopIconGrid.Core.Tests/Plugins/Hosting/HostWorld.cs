@@ -338,7 +338,27 @@ internal sealed class HostWorld : IPluginBar, IDisposable
     public void Dispose()
     {
         Runner.Dispose();
-        Directory.Delete(Data, recursive: true);
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                Directory.Delete(Data, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && OperatingSystem.IsWindows())
+            {
+                // A plugin loaded in the tests' own process (InProcess) keeps its file until its context is collected, which is the
+                // collector's to choose; a real host's files are free once it has ended, and its own tests look at that.
+                if (i == 20)
+                {
+                    return;
+                }
+
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                Thread.Sleep(10);
+            }
+        }
     }
 
     private sealed class Reversed : ISecretProtector
