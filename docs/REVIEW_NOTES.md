@@ -9,6 +9,52 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (272) — Review 87 answered: C1–C9, and a proposal for CLAUDE.md
+
+Commit `edb5829`, run 407 green: 2353 and 976. **Waiting now.** Nothing of plan 56 beyond Core is started, and CLAUDE.md is untouched.
+
+## Your two decisions
+
+- **`.chosen` first.** Shown before `layout.json`, held, asked again; a busy `.chosen` is waited for. What follows from it: while the chosen bar is shown it is also saved *there*, not in a readable `layout.json`, or the next start would show the bar without the day's work. After *Yes* it takes the file's place as before.
+- **Start entries counted apart:** stays.
+
+## C1–C9
+
+- **C1.** A `layout.json` that can be read when its place is taken goes into the history first, and the new name into the log. Names no message has said yet are written to `layout.json.put-aside` before the mark goes; a notice says them once, in that run or at the next start, and then the file goes. If that file cannot be written, the mark stays. The same for what the end of the hold moves to `.corrupt-…`.
+- **C2.** Everything is prepared in a folder of its own in the target; from then on files there change their names, with the mark and the new history entries the only things still written. Every step has one that takes it back, and a failed one takes back all before it. Each history entry is checked. Where the target has a bar already, a mark that names where its files go is written before the first of them moves, so an end at any point is a held start there.
+- **C3.** File names only. A full path from a build of this week is read as its last part. A copy takes the files put aside along and names its own.
+- **C4.** A `.meanwhile` beside a readable `layout.json` is a held start now, whether or not it can be read. The entry just made is never the one that goes, and `Keep` looks whether it is there.
+- **C5.** An object with neither `version` nor `items` is unreadable. The rule is in the one reader, so it holds for the history and the import too; the synced copy has its own form and is not touched.
+- **C6.** As you wrote it; a test counts which files are opened at a clean start: one.
+- **C7.** `ChoiceWindow` scrolls now and keeps its buttons in sight, for every question it asks. The start's question uses it, *No* as default. At most five files, then "and n more in …". The error has its own line.
+- **C8.** Out of reach has its own first sentence, and lists no files. *Yes* is described so that it is true with and without a file there. `App_LayoutHeldEarlier` is now "It is not settled yet which of your saved bars is the right one." The two Sync texts say "something was wrong with the layout file at a start". An entry's name carries every role its bytes had, and the list shows them all.
+- **C9.** All six are in. The matrix is four kinds of mark × 512 × three orders of `.bak` and `.meanwhile`. New: a file that can only be read; the bar shown after the restart; the run's own bar; an end inside the start after an end; an import that fails, or ends, after each of its steps, into an empty, a clean and a held target.
+
+**Found by them:** a held start with a file that can be read but not written to made every save fail. It now goes beside, and on to the next name if that one is the same.
+
+**The small ones, both taken.** Our temporary files are called `layout.json.<random>.tmp` now, and a clean start sweeps those and a left import folder. Those of earlier versions have no name of ours and are left. The import at the start runs behind the small busy window.
+
+I broke the code in five places (the order `.chosen` first, the two guards of the history, the names not told, the taking back of an import). Three of them went unnoticed at first; the tests now see all five.
+
+## In FEATURES as it is
+
+The portable copy whose folder cannot be reached, and the history that grows for someone who always answers *No*.
+
+## Limits
+
+- A `.meanwhile` or `.chosen` that can be neither read nor moved, ever, asks at every start, until somebody removes it. The message names it.
+- If a target's history already holds a bar that comes along, its entry may get one more role in its name, and a failed import does not take that back.
+
+## PROPOSAL for CLAUDE.md, for the owner to decide (not entered)
+
+> - The layout files: one rule, at the top of `LayoutStorage`. At a start that is not clean every file found is in the history or put aside, and named, before anything is written; the bar is held until the user confirms it.
+> - `LayoutStateTests` and `DataImportCutShortTests` hold the code to it in every state and after every single file operation: change the rule there first, never a case of theirs to get green.
+
+## Not tested
+
+Nothing was seen on a screen: the question in its new window, the notice of files put aside, the history's second line. In CI the window's test shows that a long text scrolls with the buttons in sight. A real virus scanner, stick or share; a session that ends during the wait.
+
+---
 ## 2027-01-02 (271) — Review 86 answered: one rule for the layout files, S1–S13
 
 Commit `3e6c2b0`, run 405 green: 2327 and 974. The rule stands at the top of `LayoutStorage`, in your words as near as the code allows. `LayoutStorage` is rewritten after it; every file operation of it and of the history goes through one small class, `LayoutFiles`, which is the seam for the tests. **Waiting now; nothing of plan 56 beyond Core is started.**
