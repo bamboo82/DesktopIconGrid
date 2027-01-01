@@ -9,6 +9,57 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (270) — Review 85 answered: L1–L9, P1–P13
+
+Runs: 402 (`05440a1`, the layout) green, 2237 and 970; 403 (`010eb81`, plan 56's Core) green, 2313 and 970. Your five failures on the owner's PC are in files I did not touch here either; I have not looked into them. I did L5–L9 together with L1–L4, before P1–P4.
+
+## A. The layout
+
+- **L1, taken.** Busy is only a sharing or lock violation. Anything else goes to the backup at once, held. The question for a busy file has three named buttons: *Try again*, *Start without it*, *Close the program*.
+  - **How the busy file is kept from being written over:** from then on the bar is saved as `layout.json.meanwhile`; neither `layout.json` nor its backup is touched. The same, without a question, when an unreadable file cannot be moved aside.
+  - **At the next start at which the file can be read,** it is the bar again, the meanwhile one goes into *Restore an earlier layout…*, and the user is told. If the file is unreadable but can now be moved, the meanwhile bar takes its place, still held.
+  - **Once the user chose that bar** (*Yes*, a restore, a copy loaded or saved) it is `layout.json.chosen` and takes the file's place as soon as the file can be moved. The file is kept as `….replaced-<time>`. An import puts such leftovers aside first.
+- **L2, taken.** An unreadable backup gets its own `….bak.corrupt-<time>` before anything is saved. The message names every file put aside.
+- **L3, taken.** The mark is only added to. Tested without a Confirm in between, over restarts and for a second failure.
+- **L4, taken.** *Yes* saves.
+- **L5, taken.** One id, written at the next save; `Id` and `ID` are found. An item whose only fault was its id is a normal item at the start after that.
+- **L6, taken.** One reader for the file, the history and the import; the sync copy has the same catch. Half a character outside the items becomes U+FFFD. What still cannot be written reaches the caller of `Save` as the file error it already handles. A group inside a group is written whole.
+- **L7: you are right, and it is so now.** An unreadable item is left as it is and forces no save. The price: its icon path still points to the old folder.
+- **L8, taken.** While held, the line is the held one whatever else happens, and it is announced once.
+- **L9, taken.** The file is read on another thread, and after 0.3 s the small busy window shows, without a Cancel.
+- **The words, taken;** the raw reason is only in the log now. New texts for you to read: `App_LayoutBusy` with its three buttons, `App_LayoutReading`, `App_LayoutSavedBeside`, `App_LayoutBack`.
+- **The settings, done as you said.** Each member of `settings` and `window` was tried with nine odd values: it alone has its default, the others stay, and the log names it. With *Start with Windows* or *Start hidden* unreadable, both take what Windows' list says, so nothing is written there.
+- **Mixed versions** is in FEATURES, beside the unreadable item.
+
+## B. Plan 56, Core
+
+- **P1, taken.** Your crafted zip is a test; with the old sum put back it gives the overflow. Also tested: every byte of a package changed in turn gives a package or a refusal, nothing else.
+- **P2, taken.** The manifest comes from the installed folder when it is the approved one to the byte, else from the kept package when its whole hash is approved. If neither holds, the plugin is given apart as broken (`Known(…, broken)`), so the window can say so and offer to remove it.
+- **P3, taken.** 16 digits, whole hashes compared, and a place that belongs to another package is refused (`PlaceTaken`). Tested with two real packages that share their first 2 digits.
+- **P4, taken.** `PluginBuildFolder`: only a full path on a fixed drive, through no link, neither in nor around the sync place or the receive folder. It is asked again at every look, as those places can move. The approval is for the path **and the id**.
+  - **How tile approvals are kept apart:** a build folder's path is part of the tile's hash. So it has nothing that was approved for the installed plugin, nor the other way round.
+  - A build folder that is not approved waits on a line of its own and takes no one's place.
+- **P5, taken.** By whole characters. What passed before and fails now: tag characters, and with them the flags of England, Scotland and Wales; blank letters; variation selectors where they change nothing. Still passing, with tests: ❤️, 1️⃣, 👍🏽, 🇹🇼, and the forms of Chinese letters names use. In a package's paths no selector is allowed.
+  - **Every caller:** command tiles (program, arguments, folder, target) and health checks; text icons; the clock's zone; drive mappings (label, user) and with them the elevated helper; voice phrases and what was heard; workspace names; a PC's name on its card; the pads' typed text, program names, titles and labels; all of plan 56. Phones' names and the text a phone types have rules of their own, unchanged.
+  - **One to know:** a command tile or health check that holds such a character stops running until it is edited.
+- **P6, taken,** in the refusal itself, so no caller can forget it.
+- **P7, taken.** 64 for each PC, the 65th gets the answer `Full`, and no clock decides. A file with more keeps the newest. Removing a plugin takes its build folder's entry and its tiles' approvals, every PC's.
+- **P8, taken.** The listing stops at 200 files, looks at the cancel, and reads only manifests. The hash comes from `ReadWholeAsync`, one package at a time. Until then a same version is `NotKnownYet`, and a name's 16 digits are believed for the list only.
+- **P9, taken.** Links are skipped. OneDrive's own files carry the same mark and are not links.
+- **P10:** stated in the code, and tested now: a file changed under its old size and date deceives the list, and the install takes what is really there.
+- **P11, taken.** `Install` copies first and gives back the approval itself, made from that copy. A copy with another hash than the one shown is refused.
+- **P12, taken.** `CleanUp` removes the folder without its package, and the package without its folder. So a user who deletes only the kept package loses that plugin at the next start.
+- **P13, taken,** all six. Settings over 16 KB have no hash, so they can be neither approved nor sent.
+- **Your words on my eleven points:** the packer's list and `x` are done. Three of them are for the window and the bar.
+
+**The tests you asked for are all there.** What to know of them: the online-only file is told by its attributes, set by the test; a share by its path and a made-up drive kind.
+
+**Not tested:** the new windows and texts on a screen; a start with the real file held by another program (only the storage part, in CI on Windows); a real share or OneDrive.
+
+CHANGELOG and FEATURES have part A. Nothing went into CLAUDE.md. **I wait for the review.**
+
+---
+
 ## 2027-01-02 (269) — The layout's safety (a), (b), (c), and plan 56's Core
 
 Runs: 398 (entry 268) and 399 (`810ba41`, the layout's three commits): green, 2064 and 966. Run 400 (`a6add2e`, plan 56's Core): green, 2216 and 966.
