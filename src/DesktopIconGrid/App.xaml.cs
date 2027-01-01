@@ -587,7 +587,7 @@ public partial class App : Application
         });
 
         // 0.21.0 plan 56: the plugins whose tiles are on the bar, each in a process of its own, once the bar shows. In work: no tile is drawn yet.
-        _plugins = new PluginHosts(viewModel, syncService, trust, (title, text) => dialogs.Inform(title, text), Dispatcher, AppPaths.DataDirectory, Environment.ProcessPath!, Elevation.IsElevated());
+        _plugins = new PluginHosts(viewModel, syncService, trust, (title, text) => dialogs.Inform(title, text), Dispatcher, AppPaths.DataDirectory, PluginHosts.HostProgram(Environment.ProcessPath), Elevation.IsElevated());
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, _plugins.Begin);
         ListenForShowRequests(window);
         _inbox.Start();
@@ -689,7 +689,7 @@ public partial class App : Application
         try
         {
             var program = Environment.ProcessPath ?? throw new InvalidOperationException("The program's path is not known.");
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory })?.Dispose();
+            Core.Launching.ProcessLauncher.StartNow(new System.Diagnostics.ProcessStartInfo(program) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory })?.Dispose();
             AppLog.Default.Info("App", "Started again");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)

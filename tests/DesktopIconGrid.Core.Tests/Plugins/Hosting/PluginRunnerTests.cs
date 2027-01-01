@@ -258,7 +258,7 @@ public sealed class PluginRunnerTests : IDisposable
         Advance(3600);
         NoneStarts();
         Assert.Equal(PluginRun.Stopped, _world.Runner.Runs[TestId]);
-        Assert.Contains("last words 2", _world.Runner.LastLinesOf(TestId));
+        Assert.Contains("plugin> last words 2", _world.Runner.LastLinesOf(TestId));
 
         _world.Runner.TryAgain(TestId);
         ReadyAgain(tile).Crash(); // and has its three again
@@ -374,6 +374,284 @@ public sealed class PluginRunnerTests : IDisposable
         _world.Runner.Dispose();
         process.Hear<BarStop>();
         Assert.True(process.WasEnded);
+    }
+
+    // ----- a host that is none of ours, and a bar in trouble (review 89) ------------------------------------
+
+    [Fact]
+    public void A_flood_of_questions_about_the_bar_is_answered_thirty_times_a_minute_and_each_one_is_answered()
+    {
+        _world.Items.Add(new BarItem(Guid.NewGuid(), "Word", "shortcut"));
+        var (process, tile) = Running();
+        for (var i = 1; i <= 200; i++)
+        {
+            process.Say(new HostReadBar(i));
+        }
+
+        for (var i = 1; i <= 200; i++)
+        {
+            if (i <= PluginQuotas.ReadsAMinute)
+            {
+                Assert.Equal((i, "Word"), process.Hear<BarItems>() is { } items ? (items.Number, items.Items[0].Name) : default);
+            }
+            else
+            {
+                Assert.Equal(new BarAnswer(i, false), process.Hear<BarAnswer>());
+            }
+        }
+
+        Assert.Equal(PluginTileState.Running, _world.StateOf(tile));
+        _time.Advance(TimeSpan.FromMinutes(1));
+        process.Say(new HostReadBar(201));
+        Assert.Equal(201, process.Hear<BarItems>().Number);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_flood_of_messages_ends_the_host(bool isOfBytes)
+    {
+        var (process, tile) = Running();
+        HostMessage message = isOfBytes ? new HostFace(tile, new PluginFace(Width: 256, Height: 256) { Pixels = new byte[256 * 256 * 4] }) : new HostPong(0);
+        try
+        {
+            for (var i = 0; i < 2000; i++)
+            {
+                process.Say(message);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            // Nobody reads any more.
+        }
+
+        _world.UntilLogged("Failed, and is started again: it sends more than a host ever does");
+        Assert.True(process.WasEnded);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(BarDropText.MaxLength)]
+    public void A_host_that_never_reads_is_ended_and_nobody_waits_for_it(int length)
+    {
+        var (process, tile) = Running();
+        process.IsDeaf = true;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 4000 && _world.Runner.DropText(tile, new string('x', length)); i++)
+        {
+            if (i % 100 == 0)
+            {
+                _world.Idle();
+            }
+        }
+
+        _world.UntilLogged("Failed, and is started again: it does not take what it is told");
+        Assert.True(process.WasEnded);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
+    }
+
+    [Fact]
+    public void Whatever_the_bar_throws_the_plugin_is_answered_and_both_run_on()
+    {
+        var (process, tile) = Running();
+        _world.Failure = new NotSupportedException("of a kind nobody thought of");
+        process.Say(new HostReadBar(1));
+        Assert.Equal(new BarAnswer(1, false), process.Hear<BarAnswer>());
+        process.Say(new HostLaunch(2, Guid.NewGuid()));
+        Assert.Equal(new BarAnswer(2, false), process.Hear<BarAnswer>());
+        process.Say(new HostOpen(3, "https://example.com/"));
+        Assert.Equal(new BarAnswer(3, false), process.Hear<BarAnswer>());
+        Assert.Equal(3, _world.Log.Snapshot().Count(entry => entry.Message.Contains("NotSupportedException: of a kind nobody thought of", StringComparison.Ordinal)));
+        Assert.Equal(PluginTileState.Running, _world.StateOf(tile));
+    }
+
+    [Fact]
+    public void Ten_things_are_opened_in_a_minute_and_each_is_in_the_log()
+    {
+        var (process, _) = Running();
+        for (var i = 1; i <= 12; i++)
+        {
+            process.Say(new HostOpen(i, $"https://example.com/{i}"));
+            Assert.Equal(new BarAnswer(i, i <= 10), process.Hear<BarAnswer>());
+        }
+
+        Assert.Equal(10, _world.Opened.Count);
+        Assert.Equal(10, _world.Log.Snapshot().Count(entry => entry.Message.StartsWith("It had this opened: https://example.com/", StringComparison.Ordinal)));
+        process.Say(new HostOpen(13, "ms-settings:"));
+        _world.UntilLogged("A message was refused: open: ");
+        Assert.Equal(10, _world.Opened.Count);
+    }
+
+    [Fact]
+    public void A_bar_with_more_items_than_a_message_holds_says_the_first_and_that_there_are_more()
+    {
+        _world.Items.AddRange(Enumerable.Range(0, 5000).Select(i => new BarItem(Guid.NewGuid(), new string('字', 300), "shortcut")));
+        var (process, _) = Running();
+        process.Say(new HostReadBar(1));
+        var items = process.Hear<BarItems>();
+        Assert.True(items.IsCut);
+        Assert.InRange(items.Items.Count, 300, 4999);
+        Assert.Equal(200, items.Items[0].Name.Length);
+    }
+
+    [Fact]
+    public void A_start_that_throws_anything_is_a_failure_and_no_start_for_ever()
+    {
+        var isBroken = true;
+        using var world = new HostWorld(_time, _ => isBroken ? throw new NotSupportedException("no such thing") : new ScriptedProcess());
+        world.Install(BuiltPlugins.Test);
+        world.Runner.Begin();
+        var tile = world.AddTest("x");
+        world.UntilLogged("Failed, and is started again: it could not be started: NotSupportedException: no such thing");
+        isBroken = false;
+        for (var i = 0; i < 3; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(1));
+            world.Idle();
+        }
+
+        ((ScriptedProcess)Assert.Single(world.Processes)).Say(new HostReady(1));
+        world.UntilState(tile, PluginTileState.Running);
+    }
+
+    [Fact]
+    public void A_face_of_a_tile_that_was_taken_is_shown_nowhere_nor_when_it_comes_back()
+    {
+        var (process, tile) = Running();
+        var other = _world.AddTest("y");
+        process.Say(new HostFace(tile, new PluginFace("one")));
+        process.Say(new HostFace(tile, new PluginFace("two"))); // waits for its time
+        process.Say(new HostLog(false, "all said"));
+        _world.UntilLogged("all said");
+        _world.Remove(tile);
+        _world.UntilState(tile, PluginTileState.NotInstalled);
+        process.Say(new HostFace(tile, new PluginFace("three"))); // on its way when it was taken
+        process.Say(new HostLog(false, "that too"));
+        _world.UntilLogged("that too");
+        _world.Set(tile, "plugin:com.example.test/shows", ("do", "x"));
+        _world.UntilState(tile, PluginTileState.Running);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null(_world.Runner.ViewOf(tile).Face);
+        Assert.Equal(PluginTileState.Running, _world.StateOf(other));
+        Assert.DoesNotContain(_world.Lines(), line => line.Contains("refused", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("starting")]
+    [InlineData("asked")]
+    [InlineData("near its limit")]
+    public void A_night_asleep_is_held_against_no_host(string phase)
+    {
+        ScriptedProcess process;
+        if (phase == "starting")
+        {
+            _world.Install(BuiltPlugins.Test);
+            _world.Runner.Begin();
+            _world.AddTest("x");
+            process = Next();
+            Advance(15);
+        }
+        else
+        {
+            (process, _) = Running();
+            process.AnswersPings = phase != "asked";
+            process.PrivateBytes = phase == "asked" ? 0 : PluginRunner.NearLimit;
+            Advance(phase == "asked" ? 14 : 50); // asked after 10
+        }
+
+        _time.Sleep(TimeSpan.FromHours(8));
+        _world.Idle();
+        Assert.False(process.WasEnded);
+        Advance(phase switch { "starting" => 15, "asked" => 7, _ => 50 });
+        Assert.False(process.WasEnded);
+        Advance(12); // its time began anew, and ends
+        Assert.True(process.WasEnded);
+    }
+
+    [Fact]
+    public void Hosts_that_take_their_time_to_stop_take_it_together()
+    {
+        _world.Install(BuiltPlugins.Test);
+        _world.Install(BuiltPlugins.Sample);
+        _world.Runner.Begin();
+        _world.AddTest("x");
+        _world.AddTile("plugin:com.example.clock-words/words");
+        var both = new[] { Next(), default! };
+        both[0].Say(new HostReady(1));
+        both[1] = Next();
+        both[1].Say(new HostReady(1));
+        _world.Until(() => _world.Runner.Runs.Values.All(run => run == PluginRun.Running), () => "not both run");
+        Array.ForEach(both, process => process.IsSlowToStop = true);
+        _world.Choices = _world.Choices with { IsPaused = true };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        _world.Runner.Refresh();
+        _world.Idle();
+        Assert.InRange(watch.Elapsed.TotalSeconds, 1.5, 3.5);
+        Assert.All(both, process => Assert.True(process.WasEnded));
+    }
+
+    [Fact]
+    public async Task The_bars_end_waits_half_a_second_at_most_also_in_the_middle_of_a_start()
+    {
+        using var mayGoOn = new ManualResetEventSlim();
+        using var isStarting = new ManualResetEventSlim();
+        var process = new ScriptedProcess { IsSlowToStop = true };
+        using var world = new HostWorld(_time, _ =>
+        {
+            isStarting.Set();
+            mayGoOn.Wait();
+            return process;
+        });
+        world.Install(BuiltPlugins.Test);
+        world.Runner.Begin();
+        world.AddTest("x");
+        isStarting.Wait();
+        var held = world.Runner.HoldAsync(TestId); // waits for the start, and for nothing once the bar has gone
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        world.Runner.Dispose();
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 1.5);
+        mayGoOn.Set();
+        (await held.WaitAsync(TimeSpan.FromSeconds(10))).Dispose();
+        world.Until(() => process.WasEnded, () => "the host that was being started is left");
+    }
+
+    [Fact]
+    public async Task Where_no_plugin_runs_a_hold_makes_no_thread_and_holds_all_the_same()
+    {
+        _world.Install(BuiltPlugins.Test);
+        _world.Runner.Begin();
+        var hold = await _world.Runner.HoldAsync(TestId);
+        Assert.False(_world.Runner.HasThread);
+        _world.AddTest("x");
+        NoneStarts();
+        hold.Dispose();
+        Next();
+    }
+
+    [Fact]
+    public void A_bar_that_is_no_exe_of_its_own_starts_no_plugin_and_says_so_once()
+    {
+        using var world = new HostWorld(_time, hasHost: false);
+        world.Install(BuiltPlugins.Test);
+        world.Runner.Begin();
+        Assert.Equal(PluginTileState.NoHost, world.StateOf(world.AddTest("x")));
+        world.Runner.Refresh();
+        world.Idle();
+        Assert.Single(world.Lines(), line => line.Contains("not started from its own exe", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void What_is_installed_is_read_again_only_when_it_may_have_changed()
+    {
+        var place = _world.Install(BuiltPlugins.Test, isApproved: false);
+        _world.Runner.Begin();
+        var tile = _world.AddTest("x");
+        Assert.Equal(PluginTileState.WaitsForPlugin, _world.StateOf(tile));
+        File.WriteAllText(place.PackageFile, "no package");
+        _world.AddTest("y"); // a change of the layout: nothing is hashed for it
+        Assert.Equal(PluginTileState.WaitsForPlugin, _world.StateOf(tile));
+        _world.Runner.Refresh();
+        Assert.Equal(PluginTileState.NotInstalled, _world.StateOf(tile));
     }
 
     // ----- 開發模式 ------------------------------------------------------------------------------------------
@@ -555,6 +833,24 @@ public sealed class PluginRunnerTests : IDisposable
         Debug(false);
         Advance(12);
         Assert.True(process.WasEnded);
+    }
+
+    [Fact]
+    public void The_others_do_not_wait_for_one_that_a_debugger_holds_at_its_start()
+    {
+        BuildFolder();
+        _world.Install(BuiltPlugins.Sample);
+        _world.AddTest("x");
+        var other = _world.AddTile("plugin:com.example.clock-words/words");
+        _world.Runner.Begin();
+        var held = Next();
+        NoneStarts();
+        held.IsDebugged = true;
+        Advance(1);
+        Next().Say(new HostReady(1));
+        _world.UntilState(other, PluginTileState.Running);
+        Advance(60);
+        Assert.False(held.WasEnded);
     }
 
     [Fact]

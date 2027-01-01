@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Threading;
 using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Sync;
@@ -296,6 +297,57 @@ public sealed class ConnectionLogTests(WpfThread wpf)
             var gathered = Assert.Single(steps, step => step.Kind == PeerLinkStepKind.Gathered);
             Assert.Equal(0, gathered.FromStun);
             Assert.Contains(steps, step => step.Kind == PeerLinkStepKind.StunNoAnswer);
+        }
+    }
+
+    /// <summary>A plugin's lines are in a log of their own (0.21.0 plan 56): shown with the others, and pushing out none of them.</summary>
+    [Fact]
+    public void A_log_beside_the_bars_is_shown_with_it_and_has_room_of_its_own()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var folder = Directory.CreateTempSubdirectory("dig-log-").FullName;
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                var log = new AppLog(20);
+                log.AttachFile(Path.Combine(folder, "app.log"));
+                var early = new AppLog(10);
+                log.AddBeside(early);
+                early.Info("Plugin a", "plugin> first");
+                log.Info("Sync", "the bar's own");
+                using var view = new AppLogViewModel(log, Dispatcher.CurrentDispatcher);
+                Assert.Equal(["plugin> first", "the bar's own"], view.Visible.Select(row => row.Message));
+
+                var late = new AppLog(10);
+                late.AttachFile(Path.Combine(folder, "plugins", "b", "plugin.log"));
+                log.AddBeside(late);
+                for (var i = 0; i < 50; i++)
+                {
+                    late.Warning("Plugin b", $"plugin> {i}");
+                }
+
+                log.Warning("Plugin b", "what the bar says of it");
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.Equal(13, view.Visible.Count); // of the late one the last ten, each once
+                Assert.Contains("the bar's own", view.Visible.Select(row => row.Message));
+                Assert.Equal(log.FilePath, view.FilePath);
+
+                view.Category = "Plugin b";
+                Assert.Equal(11, view.Visible.Count);
+                Assert.Equal(late.FilePath, view.FilePath);
+                view.ClearCommand.Execute(null);
+                Assert.Empty(view.Visible);
+                Assert.Empty(late.Snapshot());
+            });
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 }

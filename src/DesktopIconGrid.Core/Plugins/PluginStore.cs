@@ -272,17 +272,52 @@ public sealed class PluginStore
 
     /// <summary>
     /// A folder is moved first and deleted then: Windows refuses the move while a file in it is open, so none is left half deleted. It
-    /// does not refuse for an assembly that is only loaded, which cannot be deleted either: that is asked before. When one cannot be moved, those before it go back.
+    /// does not refuse for an assembly that is only loaded, which cannot be deleted either: that is asked before. A file that a scanner
+    /// has for a moment is waited for. When one cannot be moved, those before it go back.
     /// </summary>
     private bool MoveAway(string[] paths)
+    {
+        for (var i = 1; ; i++)
+        {
+            if (TryMoveAway(paths) is not { } problem)
+            {
+                return true;
+            }
+
+            if (i == Tries)
+            {
+                Diagnostics.AppLog.Default.Warning("Plugins", $"Not removed: {problem}");
+                return false;
+            }
+
+            Thread.Sleep(100);
+        }
+    }
+
+    private const int Tries = 5;
+
+    /// <returns>What stood in the way, with the file's name, or <see langword="null"/>.</returns>
+    private string? TryMoveAway(string[] paths)
     {
         var temporary = NewTemporary();
         var moved = new Stack<(string From, string To)>();
         try
         {
-            foreach (var file in paths.SelectMany(path => Directory.Exists(path) ? Directory.GetFiles(path, "*", SearchOption.AllDirectories) : File.Exists(path) ? [path] : []))
+            foreach (var file in paths.SelectMany(FilesOf))
             {
-                new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); // Windows refuses to have a loaded one written to
+                try
+                {
+                    if (File.GetAttributes(file) is var attributes && attributes.HasFlag(FileAttributes.ReadOnly))
+                    {
+                        File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly); // it could not be deleted so either
+                    }
+
+                    new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); // Windows refuses to have a loaded one written to
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return $"{file}: {ex.Message}";
+                }
             }
 
             foreach (var path in paths)
@@ -294,7 +329,7 @@ public sealed class PluginStore
                 }
             }
 
-            return true;
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -310,12 +345,17 @@ public sealed class PluginStore
                 Diagnostics.AppLog.Default.Warning("Plugins", $"A plugin was removed only in part: {back.Message}"); // CleanUp does the rest
             }
 
-            return false;
+            return ex.Message;
         }
         finally
         {
             Discard(temporary);
         }
+
+        // Not through a link: what it points to is not ours.
+        static IEnumerable<string> FilesOf(string path) => Directory.Exists(path)
+            ? Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint })
+            : File.Exists(path) ? [path] : [];
 
         static bool Move(string from, string to)
         {

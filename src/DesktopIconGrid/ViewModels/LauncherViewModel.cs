@@ -2962,6 +2962,11 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         OnPropertyChanged(nameof(HasMultiLaunchMembers));
     }
 
+    private bool _isSaved = true;
+
+    /// <summary>The layout file has the bar as it is, it is not held for the user's answer, and no removal can be undone any more.</summary>
+    internal bool IsLayoutSettled => _isSaved && !_storage.IsUnconfirmed && !CanUndoRemove;
+
     private void Save(bool contentChanged = true)
     {
         if (Model.Settings.BarSize is null && PresentBarSize?.Invoke() is { } present)
@@ -2974,9 +2979,11 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         try
         {
             _storage.Save(Model.ToLayout());
+            _isSaved = true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            _isSaved = false;
             _dialogs.Notify(Strings.Launch_SaveFailed, $"{ex.Message}\n{LayoutFilePath}");
         }
 

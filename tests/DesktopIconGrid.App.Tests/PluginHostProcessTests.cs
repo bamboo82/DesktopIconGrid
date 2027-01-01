@@ -74,7 +74,7 @@ public sealed class PluginHostProcessTests(Xunit.Abstractions.ITestOutputHelper 
         Assert.Equal(0, host.MainWindowHandle);
         world.Runner.Dispose();
         Assert.True(host.WaitForExit(1000));
-        Assert.Contains("Plugin com.example.clock-words: Goodbye", world.Lines());
+        Assert.Contains("Plugin com.example.clock-words: plugin> Goodbye", world.Lines());
     }
 
     [Fact]
@@ -241,6 +241,113 @@ public sealed class PluginHostProcessTests(Xunit.Abstractions.ITestOutputHelper 
         using var process = Process.Start(new ProcessStartInfo(Program, $"{PluginHostMain.Argument} {arguments}") { UseShellExecute = false })!;
         Assert.True(process.WaitForExit(15_000));
         Assert.Equal(PluginHostMain.WrongArguments, process.ExitCode);
+    }
+
+    [Fact]
+    public void An_exe_in_a_folder_with_a_space_and_chinese_characters_is_a_host_too()
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrEmpty(Published))
+        {
+            return; // the single file is easily copied
+        }
+
+        var folder = Directory.CreateTempSubdirectory("dig 圖示 格線 ").FullName;
+        try
+        {
+            var program = Path.Combine(folder, "圖示 格線.exe");
+            File.Copy(Published, program);
+            using var world = new HostWorld(null, working => new PluginProcess(program, working));
+            world.UntilText(Run(world, "keys"), "None");
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                output.WriteLine(ex.Message);
+            }
+        }
+    }
+
+    private static ProcessStartInfo Ping(bool isByShell) => new("ping.exe", "-n 60 127.0.0.1") { UseShellExecute = isByShell, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
+
+    /// <summary>Whether a pipe ends when its one writer here lets go, while a program runs that was started when its end could be inherited.</summary>
+    private static async Task<bool> EndsDespite(Func<ProcessStartInfo, Process?> start, bool isByShell)
+    {
+        using var pipe = new System.IO.Pipes.AnonymousPipeServerStream(System.IO.Pipes.PipeDirection.In, HandleInheritability.Inheritable);
+        using var program = start(Ping(isByShell))!;
+        try
+        {
+            pipe.DisposeLocalCopyOfClientHandle();
+            return await Task.WhenAny(Task.Run(() => pipe.ReadByte()), Task.Delay(1500)) is Task<int>;
+        }
+        finally
+        {
+            program.Kill();
+            program.WaitForExit();
+        }
+    }
+
+    /// <summary>What <see cref="Core.Launching.ProcessLauncher"/> believes of Windows: only a start without the shell inherits.</summary>
+    [Fact]
+    public async Task A_start_by_the_shell_inherits_nothing_and_one_without_it_does()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Assert.True(await EndsDespite(Process.Start, isByShell: true));
+        Assert.False(await EndsDespite(Process.Start, isByShell: false));
+    }
+
+    [Fact]
+    public async Task Programs_started_beside_hosts_hold_none_of_their_pipes()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var stop = new CancellationTokenSource();
+        var others = new System.Collections.Concurrent.ConcurrentBag<Process>();
+        var starting = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested && others.Count < 150)
+            {
+                others.Add(Core.Launching.ProcessLauncher.StartNow(Ping(isByShell: false))!);
+            }
+        });
+        try
+        {
+            var hosts = Enumerable.Range(0, 20).Select(_ => new PluginProcess(Program, Path.GetTempPath())).ToList();
+            await stop.CancelAsync();
+            await starting;
+            output.WriteLine($"{others.Count} programs beside {hosts.Count} hosts");
+            Assert.NotEmpty(others);
+            foreach (var host in hosts)
+            {
+                host.End();
+                Assert.True(host.HasEnded(TimeSpan.FromSeconds(5)));
+                var read = Task.Run(() => host.FromHost.ReadByte());
+                Assert.True(await Task.WhenAny(read, Task.Delay(3000)) == read, "its pipe is held open by another program");
+                Assert.Equal(-1, await read);
+                host.Dispose();
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await starting;
+            foreach (var other in others)
+            {
+                other.Kill();
+                other.Dispose();
+            }
+        }
     }
 
     /// <summary>The start has a Main of our own now: the bar's way through it still gives a bar.</summary>

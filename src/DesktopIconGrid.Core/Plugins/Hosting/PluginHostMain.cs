@@ -11,7 +11,7 @@ namespace DesktopIconGrid.Core.Plugins.Hosting;
 /// none of the bar's data and opens no folder but the plugin's; what it has to say goes to the bar. It ends when its pipe does.
 /// <para>
 /// The bar's exe runs it before anything of the bar is touched, so this file and those it uses name no <c>AppLog</c>, no data
-/// location, no device and no command line (<c>PluginHostSourceTests</c> holds them to it).
+/// location, no device and no command line (a test reads them for it).
 /// </para>
 /// </summary>
 public sealed class PluginHostMain : IPluginHost, IBar
@@ -43,6 +43,11 @@ public sealed class PluginHostMain : IPluginHost, IBar
     private PluginManifest? _manifest;
     private PluginLoadContext? _context;
     private IBarPlugin? _plugin;
+    private readonly PluginQuotas _quotas = new(TimeProvider.System);
+    private readonly Lock _logGate = new();
+    private long _logSecond = TimeProvider.System.GetTimestamp();
+    private int _logged;
+    private int _leftOut;
     private int _number;
     private bool _isDebugged;
 
@@ -89,11 +94,11 @@ public sealed class PluginHostMain : IPluginHost, IBar
         if (isOwnProcess)
         {
             // The last words of a plugin that throws on a thread of its own; the process ends after them.
-            AppDomain.CurrentDomain.UnhandledException += (_, e) => host.LogProblem("The plugin ends: an exception on a thread of its own", e.ExceptionObject as Exception);
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => host.LastWords(e.ExceptionObject as Exception);
             TaskScheduler.UnobservedTaskException += (_, e) => host.LogProblem("A task failed and nobody looked", e.Exception);
         }
 
-        using var watch = new Timer(_ => host.LookForDebugger(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(200));
+        using var watch = new Timer(_ => host.Look(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(200));
         host._thread.Do(host.Begin);
         while (Next(input) is { } message and not BarStop)
         {
@@ -110,35 +115,107 @@ public sealed class PluginHostMain : IPluginHost, IBar
     public void Log(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        Say(new HostLog(false, PluginMessageLimits.LogText(text)));
+        SayLine(false, text);
     }
 
     public void LogProblem(string text, Exception? exception = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        Say(new HostLog(true, PluginMessageLimits.LogText(exception is null ? text : $"{text}: {exception}")));
+        SayLine(true, exception is null ? text : $"{text}: {exception}");
     }
+
+    /// <summary>As many in a second as the log takes: a plugin that writes in a loop costs the pipe no more than that.</summary>
+    private void SayLine(bool isProblem, string text)
+    {
+        int leftOut;
+        lock (_logGate)
+        {
+            BeginLogSecond();
+            if (_logged == PluginLog.PerSecond)
+            {
+                _leftOut = Math.Min(_leftOut + 1, PluginMessageLimits.MaxLeftOut);
+                return;
+            }
+
+            _logged++;
+            (leftOut, _leftOut) = (_leftOut, 0);
+        }
+
+        Say(new HostLog(isProblem, PluginMessageLimits.LogText(text), leftOut));
+    }
+
+    private bool BeginLogSecond()
+    {
+        if (TimeProvider.System.GetElapsedTime(_logSecond) < TimeSpan.FromSeconds(1))
+        {
+            return false;
+        }
+
+        (_logSecond, _logged) = (TimeProvider.System.GetTimestamp(), 0);
+        return true;
+    }
+
+    /// <summary>Whatever was written before: the process ends after this.</summary>
+    private void LastWords(Exception? exception) => Say(new HostLog(true, PluginMessageLimits.LogText($"The plugin ends: an exception on a thread of its own: {exception}")));
 
     public void Notify(string title, string text)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(text);
         Uses(PluginUse.Notices, "notices");
-        SayChecked(new HostNotice(Lines(title), Lines(text)));
+        if (_quotas.Notices.Take())
+        {
+            SayChecked(new HostNotice(Lines(title), Lines(text)));
+        }
+        else
+        {
+            LogProblem($"{PluginRunner.TooManyNotices}: {title}");
+        }
     }
 
     public async Task<IReadOnlyList<BarEntry>> GetItemsAsync(CancellationToken cancellationToken = default)
     {
         Uses(PluginUse.BarRead, "bar-read");
-        return await Ask(number => new HostReadBar(number), cancellationToken).ConfigureAwait(false) is BarItems { Items: var items }
-            ? [.. items.Select(item => new BarEntry(item.Id, item.Name, item.Kind switch { "shortcut" => BarEntryKind.Shortcut, "group" => BarEntryKind.Group, _ => BarEntryKind.Tile }))]
-            : [];
+        if (!_quotas.Reads.Take() || await Ask(number => new HostReadBar(number), cancellationToken).ConfigureAwait(false) is not BarItems answer)
+        {
+            throw new InvalidOperationException($"The bar does not say its items now; it does so at most {PluginQuotas.ReadsAMinute} times a minute");
+        }
+
+        if (answer.IsCut)
+        {
+            LogProblem($"The bar has more items than it says at once; these are the first {answer.Items.Count}");
+        }
+
+        return [.. answer.Items.Select(item => new BarEntry(item.Id, item.Name, item.Kind switch { "shortcut" => BarEntryKind.Shortcut, "group" => BarEntryKind.Group, _ => BarEntryKind.Tile }))];
     }
 
     public async Task<bool> LaunchAsync(Guid item, CancellationToken cancellationToken = default)
     {
         Uses(PluginUse.BarLaunch, "bar-launch");
-        return await Ask(number => new HostLaunch(number, item), cancellationToken).ConfigureAwait(false) is BarAnswer { IsDone: true };
+        if (_quotas.Launches.Take())
+        {
+            return await Ask(number => new HostLaunch(number, item), cancellationToken).ConfigureAwait(false) is BarAnswer { IsDone: true };
+        }
+
+        LogProblem("Too many starts in a minute; not started");
+        return false;
+    }
+
+    public async Task<bool> OpenAsync(string target, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (PluginOpenTarget.Of(target) is null)
+        {
+            throw new ArgumentException("neither an http or https address nor the full path of a file or folder", nameof(target));
+        }
+
+        if (_quotas.Opens.Take())
+        {
+            return await Ask(number => new HostOpen(number, target), cancellationToken).ConfigureAwait(false) is BarAnswer { IsDone: true };
+        }
+
+        LogProblem("Too many things to open in a minute; not opened");
+        return false;
     }
 
     private static BarMessage? Next(Stream input)
@@ -427,8 +504,23 @@ public sealed class PluginHostMain : IPluginHost, IBar
         }
     }
 
-    private void LookForDebugger()
+    /// <summary>Five times a second.</summary>
+    private void Look()
     {
+        var leftOut = 0;
+        lock (_logGate)
+        {
+            if (_leftOut > 0 && BeginLogSecond())
+            {
+                (leftOut, _leftOut) = (_leftOut, 0);
+            }
+        }
+
+        if (leftOut > 0)
+        {
+            Say(new HostLog(true, string.Empty, leftOut)); // nothing follows that would say it
+        }
+
         if (Debugger.IsAttached != _isDebugged)
         {
             _isDebugged = !_isDebugged;
@@ -455,7 +547,14 @@ public sealed class PluginHostMain : IPluginHost, IBar
         public async Task<string?> GetSecretAsync(string name, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(name);
-            return IsOnBar && await host.Ask(number => new HostReadSecret(number, id, name), cancellationToken).ConfigureAwait(false) is BarSecret secret ? secret.Value : null;
+            if (!IsOnBar)
+            {
+                return null;
+            }
+
+            return host._quotas.Secrets.Take() && await host.Ask(number => new HostReadSecret(number, id, name), cancellationToken).ConfigureAwait(false) is BarSecret secret
+                ? secret.Value
+                : throw new InvalidOperationException($"The bar does not say the secret now; it does so at most {PluginQuotas.SecretsAMinute} times a minute");
         }
 
         public void Show(TileFace face)

@@ -141,6 +141,10 @@ internal sealed class ScriptedProcess : IPluginProcess
                 }
 
                 _heard.Add(message);
+                while (IsDeaf && !IsEnded)
+                {
+                    Thread.Sleep(20);
+                }
             }
 
             _heard.CompleteAdding();
@@ -158,6 +162,12 @@ internal sealed class ScriptedProcess : IPluginProcess
     public string Ending => "code 7";
 
     public bool AnswersPings { get; set; }
+
+    /// <summary>It uses all the time it is given to stop.</summary>
+    public bool IsSlowToStop { get; set; }
+
+    /// <summary>It reads nothing from now on.</summary>
+    public bool IsDeaf { get; set; }
 
     public bool IsEnded { get; private set; }
 
@@ -193,11 +203,31 @@ internal sealed class ScriptedProcess : IPluginProcess
     }
 
     /// <summary>Takes its time to stop: it hears that it should, and is ended all the same.</summary>
-    public bool HasEnded(TimeSpan wait) => IsEnded || (_wasToldToStop.Wait(wait) && IsEnded);
+    public bool HasEnded(TimeSpan wait)
+    {
+        if (IsSlowToStop && !IsEnded)
+        {
+            Thread.Sleep(wait);
+        }
+
+        return IsEnded || (_wasToldToStop.Wait(wait) && IsEnded);
+    }
 
     public void End()
     {
         WasEnded = true;
+        new Thread(() =>
+        {
+            // A process that is ended stops in the middle of a write. The test's thread cannot: what it still writes is taken.
+            try
+            {
+                _from.CopyTo(Stream.Null);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // Gone.
+            }
+        }) { IsBackground = true }.Start();
         Crash();
     }
 
@@ -209,12 +239,12 @@ internal sealed class HostWorld : IPluginBar, IDisposable
 {
     private readonly List<PluginBarTile> _tiles = [];
 
-    public HostWorld(TimeProvider? time = null, Func<string, IPluginProcess>? start = null)
+    public HostWorld(TimeProvider? time = null, Func<string, IPluginProcess>? start = null, bool hasHost = true)
     {
         Data = Directory.CreateTempSubdirectory("dig-host-").FullName;
         Store = new PluginStore(Data, PluginSamples.App);
         Secrets = new PluginSecrets(Memory = new ProtectedAccountMemory(Path.Combine(Data, PluginSecrets.FileName), new Reversed()));
-        Runner = new PluginRunner(new PluginRunnerParts(Store, Trust, TileTrust, Secrets, () => Rules, () => Choices, this, folder =>
+        Runner = new PluginRunner(new PluginRunnerParts(Store, Trust, TileTrust, Secrets, () => Rules, () => Choices, this, !hasHost ? null : folder =>
         {
             WorkingFolders.Enqueue(folder);
             var process = start?.Invoke(folder) ?? new InProcess(Sent);
@@ -267,12 +297,23 @@ internal sealed class HostWorld : IPluginBar, IDisposable
     /// <summary>The name the next tile gets.</summary>
     public string TileName { get; set; } = "A tile";
 
-    public Task<IReadOnlyList<BarItem>> ItemsAsync() => Task.FromResult<IReadOnlyList<BarItem>>(Items);
+    /// <summary>What the bar throws whatever it is asked, when it does.</summary>
+    public Exception? Failure { get; set; }
+
+    IReadOnlyList<BarItem> IPluginBar.Items => Failure is null ? Items : throw Failure;
+
+    public ConcurrentQueue<string> Opened { get; } = [];
+
+    public Task<bool> OpenAsync(string target)
+    {
+        Opened.Enqueue(target);
+        return Failure is null ? Task.FromResult(true) : Task.FromException<bool>(Failure);
+    }
 
     public Task<bool> LaunchAsync(Guid item)
     {
         Launched.Enqueue(item);
-        return Task.FromResult(Items.Exists(other => other.Id == item && other.Kind == "shortcut"));
+        return Failure is not null ? Task.FromException<bool>(Failure) : Task.FromResult(Items.Exists(other => other.Id == item && other.Kind == "shortcut"));
     }
 
     public void Notify(PluginManifest plugin, string title, string text) => Notices.Enqueue($"{plugin.Name.En}|{title}|{text}");
@@ -311,6 +352,8 @@ internal sealed class HostWorld : IPluginBar, IDisposable
         Runner.SetTiles([.. _tiles]);
     }
 
+    public void Idle() => Runner.IdleAsync().GetAwaiter().GetResult();
+
     public PluginTileState StateOf(Guid tile)
     {
         Runner.IdleAsync().GetAwaiter().GetResult();
@@ -323,7 +366,8 @@ internal sealed class HostWorld : IPluginBar, IDisposable
 
     public void UntilLogged(string text) => Until(() => Lines().Any(line => line.Contains(text, StringComparison.Ordinal)), () => $"no \"{text}\"");
 
-    public IReadOnlyList<string> Lines() => [.. Log.Snapshot().Select(entry => $"{entry.Category}: {entry.Message}")];
+    /// <summary>The lines of the bar's log and of each plugin's own.</summary>
+    public IReadOnlyList<string> Lines() => [.. Log.Beside.Prepend(Log).SelectMany(log => log.Snapshot()).Select(entry => $"{entry.Category}: {entry.Message}")];
 
     public void Until(Func<bool> isSo, Func<string> what)
     {

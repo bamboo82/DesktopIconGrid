@@ -17,12 +17,14 @@ internal static partial class PluginMessageLimits
     public const int MaxNoticeTitle = 60;
     public const int MaxNotice = 200;
     public const int MaxLog = 2000;
+    public const int MaxLeftOut = 1_000_000;
 
     /// <summary>Why it is refused, or <see langword="null"/>.</summary>
     public static string? Refusal(HostMessage message, PluginManifest manifest, IReadOnlyDictionary<Guid, string> tiles) => message switch
     {
         HostReady ready => ready.Api is >= 1 and <= PluginManifest.CurrentApi ? null : "ready: api",
-        HostPong or HostDebugged or HostLog or HostFailed => null,
+        HostPong or HostDebugged or HostFailed => null,
+        HostLog log => log.LeftOut is >= 0 and <= MaxLeftOut ? null : "log: leftOut",
         HostFace face => !tiles.ContainsKey(face.Tile) ? "face: no tile of this plugin" : OfFace(face.Face),
         HostMenu menu => !tiles.ContainsKey(menu.Tile) ? "menu: no tile of this plugin" : OfMenu(menu.Lines),
         HostForm form => !manifest.Tiles.Any(tile => tile.Kind == form.Kind) ? "form: no kind of this plugin" : OfForm(form.Fields),
@@ -30,6 +32,7 @@ internal static partial class PluginMessageLimits
             : IsLine(notice.Title, MaxNoticeTitle) && IsText(notice.Text, MaxNotice, 4) ? null : "notice: text",
         HostReadBar => manifest.Uses.Contains(PluginUse.BarRead) ? null : "read-bar: not in uses",
         HostLaunch => manifest.Uses.Contains(PluginUse.BarLaunch) ? null : "launch: not in uses",
+        HostOpen open => PluginOpenTarget.Of(open.Target) is null ? "open: neither a page nor a full path" : null,
         HostReadSecret secret => !tiles.ContainsKey(secret.Tile) ? "read-secret: no tile of this plugin" : IsName(secret.Name) ? null : "read-secret: name",
         _ => "unknown",
     };

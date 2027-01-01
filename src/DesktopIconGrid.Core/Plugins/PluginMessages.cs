@@ -67,6 +67,7 @@ public sealed record PluginField(
 [JsonDerivedType(typeof(HostNotice), "notice")]
 [JsonDerivedType(typeof(HostReadBar), "read-bar")]
 [JsonDerivedType(typeof(HostLaunch), "launch")]
+[JsonDerivedType(typeof(HostOpen), "open")]
 [JsonDerivedType(typeof(HostReadSecret), "read-secret")]
 [JsonDerivedType(typeof(HostLog), "log")]
 [JsonDerivedType(typeof(HostFailed), "failed")]
@@ -98,11 +99,15 @@ public sealed record HostReadBar(int Number) : HostMessage;
 /// <summary>Asks to start an item of the bar as a click does (<c>bar-launch</c>). Only an item's id: no path, no command line.</summary>
 public sealed record HostLaunch(int Number, Guid Item) : HostMessage;
 
+/// <summary>Asks the bar to open a page, a file or a folder (<see cref="PluginOpenTarget"/>).</summary>
+public sealed record HostOpen(int Number, string Target) : HostMessage;
+
 /// <summary>Asks for what the user typed into a secret field of a tile's form.</summary>
 public sealed record HostReadSecret(int Number, Guid Tile, string Name) : HostMessage;
 
 /// <summary>A line for the plugin's log.</summary>
-public sealed record HostLog(bool IsProblem, string Text) : HostMessage;
+/// <param name="LeftOut">How many the host left out before it, as they were too many in a second.</param>
+public sealed record HostLog(bool IsProblem, string Text, int LeftOut = 0) : HostMessage;
 
 /// <summary>The plugin could not be loaded, or threw in its start: nothing works, and the host is ended.</summary>
 public sealed record HostFailed(string Text) : HostMessage;
@@ -163,9 +168,10 @@ public sealed record BarPing(int Number) : BarMessage;
 public sealed record BarItem(Guid Id, string Name, string Kind);
 
 /// <summary>The answer to <see cref="HostReadBar"/>: names only, no path, no command line, no setting.</summary>
-public sealed record BarItems(int Number, IReadOnlyList<BarItem> Items) : BarMessage;
+/// <param name="IsCut">There are more than one message holds.</param>
+public sealed record BarItems(int Number, IReadOnlyList<BarItem> Items, bool IsCut = false) : BarMessage;
 
-/// <summary>The answer to <see cref="HostLaunch"/>, and to a question the plugin may not ask.</summary>
+/// <summary>The answer to <see cref="HostLaunch"/> and <see cref="HostOpen"/>; not done, to any question the bar does not answer now.</summary>
 public sealed record BarAnswer(int Number, bool IsDone) : BarMessage;
 
 /// <summary>The answer to <see cref="HostReadSecret"/>. Its text never holds the secret, so it cannot reach a log line by accident.</summary>

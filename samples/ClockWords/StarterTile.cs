@@ -6,8 +6,8 @@ internal sealed class StarterTiles(IPluginHost host) : ITileFactory
 {
     public IReadOnlyList<FormField> Form =>
     [
-        new TextField("item", "Item of the bar") { Hint = "Its name as the bar has it." },
-        new SecretField("code", "Code") { Hint = "With one, a click starts the item only while Ctrl is held." },
+        new TextField("item", Strings.Of("Item")) { Hint = Strings.Of("ItemHint") },
+        new SecretField("code", Strings.Of("Code")) { Hint = Strings.Of("CodeHint") },
     ];
 
     public ITile Create(ITileSite site) => new StarterTile(host, site);
@@ -25,14 +25,14 @@ internal sealed class StarterTile : ITile
         SettingsChanged();
     }
 
-    public void SettingsChanged() => _site.Show(new TileFace { Glyph = "▶", Caption = _site.Settings.GetValueOrDefault("item", "not set") });
+    public void SettingsChanged() => _site.Show(new TileFace { Glyph = "▶", Caption = _site.Settings.GetValueOrDefault("item", Strings.Of("NotSet")) });
 
     // async void is right here: what it throws goes into the plugin's log.
     public async void Clicked(ClickKeys keys)
     {
         if (await _site.GetSecretAsync("code") is not null && !keys.HasFlag(ClickKeys.Ctrl))
         {
-            _site.Show(new TileFace { Glyph = "▶", Caption = "hold Ctrl", Tone = TileTone.Warning });
+            _site.Show(new TileFace { Glyph = "▶", Caption = Strings.Of("HoldCtrl"), Tone = TileTone.Warning });
             return;
         }
 
@@ -40,12 +40,12 @@ internal sealed class StarterTile : ITile
         var item = (await _host.Bar.GetItemsAsync()).FirstOrDefault(item => item.Kind == BarEntryKind.Shortcut && item.Name == name);
         if (item is not null && await _host.Bar.LaunchAsync(item.Id))
         {
-            _host.Notify("Started", item.Name);
+            _host.Notify(Strings.Of("Started"), item.Name);
             _site.Show(new TileFace { Glyph = "▶", Caption = item.Name, Tone = TileTone.Good });
         }
         else
         {
-            _site.Show(new TileFace { Glyph = "▶", Caption = "no such item", Tone = TileTone.Critical });
+            _site.Show(new TileFace { Glyph = "▶", Caption = Strings.Of("NoItem"), Tone = TileTone.Critical });
         }
     }
 

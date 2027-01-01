@@ -38,11 +38,19 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
             return contract;
         }
 
+        if (!string.IsNullOrEmpty(assemblyName.CultureName))
+        {
+            // Texts in one language. None for it is no mistake: the runtime asks for the next one, zh-Hant after zh-TW, and takes the
+            // assembly's own in the end.
+            return (_resolver.ResolveAssemblyToPath(assemblyName) ?? InFolder(Path.Combine(assemblyName.CultureName, name))) is { } texts ? LoadFromAssemblyPath(texts) : null;
+        }
+
         if ((_resolver.ResolveAssemblyToPath(assemblyName) ?? InFolder(name)) is { } path)
         {
             return LoadFromAssemblyPath(path);
         }
 
+        // Not null for what is not found: the runtime would look in the host then, where the bar's own assemblies are.
         return _framework.Contains(name) ? null : throw new FileNotFoundException($"{name} is neither in the plugin's lib folder nor the framework's");
     }
 

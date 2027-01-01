@@ -28,11 +28,19 @@ internal sealed record PluginBuildCopy(string Folder, PluginManifest Manifest, s
 
         CheckAssembly(files.First(file => file.Path.Equals(PluginPackage.LibraryFolder + manifest.Assembly, StringComparison.OrdinalIgnoreCase)).Bytes);
         var folder = Path.Combine(cache, $"{manifest.Id}-{Guid.NewGuid():N}");
-        foreach (var (path, content) in files)
+        try
         {
-            var target = Path.Combine(folder, path);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllBytes(target, content);
+            foreach (var (path, content) in files)
+            {
+                var target = Path.Combine(folder, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllBytes(target, content);
+            }
+        }
+        catch
+        {
+            Delete(folder); // half a copy is of no use
+            throw;
         }
 
         return new PluginBuildCopy(folder, manifest, Convert.ToHexStringLower(SHA256.HashData(bytes)));

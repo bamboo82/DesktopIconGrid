@@ -8,11 +8,11 @@ internal sealed class WordsTiles(IPluginHost host) : ITileFactory
     // One field of each kind but the secret, which the other tile has.
     public IReadOnlyList<FormField> Form =>
     [
-        new ChoiceField("style", "Style", [new("words", "Words"), new("digits", "Digits")], "words"),
-        new NumberField("offset", "Hours from here", 0, -12, 14) { Hint = "0 is this PC's own time." },
-        new TextField("caption", "Caption"),
-        new TickField("gauge", "Show the hour as a gauge"),
-        new ColorField("dot", "Colour of the dot", "#4CC2FF") { Hint = "A small picture, for the style Digits." },
+        new ChoiceField("style", Strings.Of("Style"), [new("words", Strings.Of("Words")), new("digits", Strings.Of("Digits"))], "words"),
+        new NumberField("offset", Strings.Of("Offset"), 0, -12, 14) { Hint = Strings.Of("OffsetHint") },
+        new TextField("caption", Strings.Of("Caption")),
+        new TickField("gauge", Strings.Of("Gauge")),
+        new ColorField("dot", Strings.Of("Dot"), "#4CC2FF") { Hint = Strings.Of("DotHint") },
     ];
 
     public ITile Create(ITileSite site) => new WordsTile(host, site);
@@ -21,8 +21,6 @@ internal sealed class WordsTiles(IPluginHost host) : ITileFactory
 /// <summary>Shows the time and draws it again each minute.</summary>
 internal sealed class WordsTile : ITile
 {
-    private static readonly string[] Numbers = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];
-
     private readonly IPluginHost _host;
     private readonly ITileSite _site;
     private readonly CancellationTokenSource _gone = new();
@@ -32,13 +30,13 @@ internal sealed class WordsTile : ITile
         _host = host;
         _site = site;
         host.LookChanged += OnLookChanged;
-        site.SetMenu([new MenuEntry("say", "Say it as a notice")]);
+        SetMenu();
         _ = RunAsync();
     }
 
     public void SettingsChanged() => Show();
 
-    public void MenuChosen(string id) => _host.Notify("The time", Words(Now));
+    public void MenuChosen(string id) => _host.Notify(Strings.Of("TheTime"), Words(Now));
 
     public void Dispose()
     {
@@ -46,7 +44,14 @@ internal sealed class WordsTile : ITile
         _gone.Cancel();
     }
 
-    private void OnLookChanged(object? sender, EventArgs e) => Show();
+    // Perhaps another language: everything that has a text is made again. The bar asks for the form by itself.
+    private void OnLookChanged(object? sender, EventArgs e)
+    {
+        SetMenu();
+        Show();
+    }
+
+    private void SetMenu() => _site.SetMenu([new MenuEntry("say", Strings.Of("SayIt"))]);
 
     private DateTime Now => DateTime.Now.AddHours(double.Parse(_site.Settings.GetValueOrDefault("offset", "0"), CultureInfo.InvariantCulture));
 
@@ -83,11 +88,14 @@ internal sealed class WordsTile : ITile
 
     private static string Words(DateTime time) => time.Minute switch
     {
-        < 8 or >= 53 => $"{Numbers[(time.Hour + (time.Minute >= 53 ? 1 : 0)) % 12]} o'clock",
-        < 23 => $"quarter past {Numbers[time.Hour % 12]}",
-        < 38 => $"half past {Numbers[time.Hour % 12]}",
-        _ => $"quarter to {Numbers[(time.Hour + 1) % 12]}",
+        < 8 => Strings.Of("Oclock", Hour(time.Hour)),
+        < 23 => Strings.Of("Quarter", Hour(time.Hour)),
+        < 38 => Strings.Of("Half", Hour(time.Hour)),
+        < 53 => Strings.Of("QuarterTo", Hour(time.Hour + 1)),
+        _ => Strings.Of("Oclock", Hour(time.Hour + 1)),
     };
+
+    private static string Hour(int hour) => Strings.Of("Hours").Split(',')[hour % 12];
 
     private static TilePicture Dot(string color, int side)
     {

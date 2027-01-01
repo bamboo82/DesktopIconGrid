@@ -137,6 +137,27 @@ public sealed class PluginStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_read_only_file_is_removed_and_one_that_is_held_for_a_moment_is_waited_for()
+    {
+        var plugin = Install(Package()).Plugin;
+        foreach (var file in new[] { plugin.PackageFile, Path.Combine(plugin.Folder, "plugin.json") })
+        {
+            File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.ReadOnly);
+        }
+
+        Assert.True(_store.Remove("com.example.weather"));
+        Assert.Empty(InRoot);
+
+        if (OperatingSystem.IsWindows())
+        {
+            plugin = Install(Package()).Plugin;
+            var held = new FileStream(Path.Combine(plugin.Folder, "plugin.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var timer = new Timer(_ => held.Dispose(), null, 150, Timeout.Infinite);
+            Assert.True(_store.Remove(plugin));
+        }
+    }
+
+    [Fact]
     public void An_approval_is_this_pcs_alone_and_is_kept()
     {
         var (_, approval) = Install(Package());

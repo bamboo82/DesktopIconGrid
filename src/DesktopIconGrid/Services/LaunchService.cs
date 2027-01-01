@@ -395,7 +395,7 @@ public sealed class LaunchService(ProcessTracker tracker, ILaunchPrompts? prompt
         Process? process;
         try
         {
-            process = Process.Start(startInfo);
+            process = ProcessLauncher.StartNow(startInfo);
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException or DirectoryNotFoundException)
         {

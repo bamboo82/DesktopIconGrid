@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using DesktopIconGrid.Core.Launching;
 using DesktopIconGrid.Core.Plugins.Hosting;
 using Microsoft.Win32.SafeHandles;
 
@@ -15,8 +16,8 @@ namespace DesktopIconGrid.Services;
 /// </summary>
 internal sealed class PluginProcess : IPluginProcess
 {
-    private readonly AnonymousPipeServerStream _to = new(PipeDirection.Out, HandleInheritability.Inheritable, 64 * 1024);
-    private readonly AnonymousPipeServerStream _from = new(PipeDirection.In, HandleInheritability.Inheritable, 64 * 1024);
+    private readonly AnonymousPipeServerStream _to = new(PipeDirection.Out, HandleInheritability.None, 64 * 1024);
+    private readonly AnonymousPipeServerStream _from = new(PipeDirection.In, HandleInheritability.None, 64 * 1024);
     private readonly SafeWaitHandle _job;
     private readonly SafeProcessHandle _process;
 
@@ -29,8 +30,8 @@ internal sealed class PluginProcess : IPluginProcess
         try
         {
             _job = NewJob();
-            (_process, Id) = Start(program, $"\"{program}\" {PluginHostMain.Argument} {_to.GetClientHandleAsString()} {_from.GetClientHandleAsString()}", folder,
-                [_to.ClientSafePipeHandle.DangerousGetHandle(), _from.ClientSafePipeHandle.DangerousGetHandle()], _job.DangerousGetHandle());
+            (_process, Id) = ProcessLauncher.Alone(() => Start(program, $"\"{program}\" {PluginHostMain.Argument} {_to.GetClientHandleAsString()} {_from.GetClientHandleAsString()}", folder,
+                [_to.ClientSafePipeHandle.DangerousGetHandle(), _from.ClientSafePipeHandle.DangerousGetHandle()], _job.DangerousGetHandle()));
         }
         catch
         {
@@ -109,6 +110,16 @@ internal sealed class PluginProcess : IPluginProcess
             try
             {
                 Marshal.Copy(handles, 0, values, handles.Length);
+                foreach (var handle in handles)
+                {
+                    // Only now, and only until this returns: another program started in between would have them too, and hold the pipes
+                    // open when the host is gone.
+                    if (!SetHandleInformation(handle, Inheritable, Inheritable))
+                    {
+                        throw new Win32Exception();
+                    }
+                }
+
                 var jobs = values + (IntPtr.Size * handles.Length);
                 Marshal.WriteIntPtr(jobs, job);
                 if (!UpdateProcThreadAttribute(attributes, 0, HandleList, values, IntPtr.Size * handles.Length, IntPtr.Zero, IntPtr.Zero)
@@ -128,6 +139,11 @@ internal sealed class PluginProcess : IPluginProcess
             }
             finally
             {
+                foreach (var handle in handles)
+                {
+                    SetHandleInformation(handle, Inheritable, 0);
+                }
+
                 DeleteProcThreadAttributeList(attributes);
             }
         }
@@ -145,6 +161,10 @@ internal sealed class PluginProcess : IPluginProcess
     private const uint LimitProcessMemory = 0x100;
     private const uint EndOnClose = 0x2000;
     private const int ExtendedLimits = 9;
+    private const uint Inheritable = 1;
+
+    [DllImport("kernel32", SetLastError = true)]
+    private static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 
     [DllImport("kernel32", SetLastError = true)]
     private static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, int flags, ref nint size);

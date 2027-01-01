@@ -56,7 +56,7 @@ public sealed class PluginHostTests : IDisposable
         Assert.Equal(Path.Combine(_world.Data, PluginRunner.DataName, "com.example.clock-words"), Assert.Single(_world.WorkingFolders));
 
         _world.Runner.Dispose();
-        Assert.Contains("Plugin com.example.clock-words: Goodbye", _world.Lines());
+        Assert.Contains("Plugin com.example.clock-words: plugin> Goodbye", _world.Lines());
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class PluginHostTests : IDisposable
     public void What_a_call_throws_is_in_the_log_and_the_plugin_runs_on()
     {
         var tile = Run("throw");
-        _world.UntilLogged("Plugin com.example.test: A call failed: System.InvalidOperationException: thrown in a call");
+        _world.UntilLogged("Plugin com.example.test: plugin> A call failed: System.InvalidOperationException: thrown in a call");
         _world.Set(tile, "plugin:com.example.test/shows", ("do", "keys"));
         _world.UntilText(tile, "do keys");
         _world.Runner.Click(tile, ctrl: true, alt: true);
@@ -163,7 +163,7 @@ public sealed class PluginHostTests : IDisposable
     {
         Run("log:100");
         _world.UntilLogged("more line(s) in a second were left out");
-        Assert.InRange(_world.Lines().Count(line => line.Contains(": line ", StringComparison.Ordinal)), 1, 2 * PluginLog.PerSecond);
+        Assert.InRange(_world.Lines().Count(line => line.Contains("> line ", StringComparison.Ordinal)), 1, 2 * PluginLog.PerSecond);
     }
 
     [Fact]
@@ -212,7 +212,8 @@ public sealed class PluginHostTests : IDisposable
             _world.Runner.Click(starts);
         }
 
-        _world.UntilText(starts, "launched False");
+        _world.UntilLogged("Too many starts in a minute");
+        _world.Until(() => _world.Launched.Count == 10, () => "not all started");
         _world.UntilLogged("Too many notices in a minute");
         Assert.Equal((5, 10), (_world.Notices.Count, _world.Launched.Count));
     }
@@ -252,12 +253,51 @@ public sealed class PluginHostTests : IDisposable
         var one = Run("keys");
         var two = Run("keys");
         _world.Remove(one);
-        _world.UntilLogged("Plugin com.example.test: disposed");
+        _world.UntilLogged("Plugin com.example.test: plugin> disposed");
         Assert.Equal(PluginTileState.NotInstalled, _world.StateOf(one)); // not on the bar: nothing is known of it
         Assert.Equal(PluginTileState.Running, _world.StateOf(two));
         _world.Remove(two);
         _world.UntilLogged("Ended: no tile of it is left");
         Assert.True(File.Exists(Path.Combine(_world.Data, PluginRunner.DataName, "com.example.test", "stopped.txt")));
+    }
+
+    /// <summary>A plugin's texts in several languages are assemblies of their own, asked for from the nearest language to the farthest.</summary>
+    [Theory]
+    [InlineData("zh-TW", "樣式", "以通知報時")]
+    [InlineData("zh-Hant", "樣式", "以通知報時")]
+    [InlineData("zh-CN", "样式", "用通知报时")]
+    [InlineData("en", "Style", "Say it as a notice")]
+    [InlineData("fr-FR", "Style", "Say it as a notice")]
+    public void The_sample_speaks_the_bars_language(string language, string style, string say)
+    {
+        _world.Language = language;
+        _world.Install(BuiltPlugins.Sample);
+        _world.Runner.Begin();
+        var tile = _world.AddTile(Words);
+        _world.Until(() => _world.Runner.ViewOf(tile) is { Face: not null, Menu.Count: 1 }, () => "no face or menu");
+        Assert.Equal(say, _world.Runner.ViewOf(tile).Menu[0].Text);
+        Assert.Equal(style, _world.Runner.FormOf(PluginTile.Parse(Words)!)[0].Label);
+        Assert.Equal(language.StartsWith("zh", StringComparison.Ordinal), _world.Runner.ViewOf(tile).Face!.Text!.Contains('\u9EDE') || _world.Runner.ViewOf(tile).Face!.Text!.Contains('\u70B9'));
+        _world.Language = language == "en" ? "zh-TW" : "en";
+        _world.Runner.LookChanged();
+        _world.Until(() => _world.Runner.ViewOf(tile).Menu[0].Text == (language == "en" ? "以通知報時" : "Say it as a notice"), () => "the old language");
+    }
+
+    [Fact]
+    public void A_plugin_has_things_opened_and_a_wrong_target_is_its_authors_mistake()
+    {
+        _world.UntilText(Run("open:https://example.com/"), "opened True");
+        Assert.Equal(["https://example.com/"], _world.Opened);
+        _world.UntilText(Run("open:ms-settings"), "ArgumentException");
+        Assert.Single(_world.Opened);
+    }
+
+    /// <summary>What the contract warns of is a wait for the plugin's own; the bar's answers do come.</summary>
+    [Fact]
+    public void A_wait_for_an_answer_of_the_bars_ends()
+    {
+        _world.Items.Add(new BarItem(Guid.NewGuid(), "Word", "shortcut"));
+        _world.UntilText(Run("result"), "1 item");
     }
 
     [Fact]
@@ -270,7 +310,7 @@ public sealed class PluginHostTests : IDisposable
         _world.Runner.Begin();
         var tile = _world.AddTest("keys");
         _world.UntilLogged("Failed, and is started again: it could not start");
-        Assert.Contains("System.InvalidOperationException: thrown in Start", _world.Runner.LastLinesOf("com.example.test"));
+        Assert.Contains("plugin> System.InvalidOperationException: thrown in Start", _world.Runner.LastLinesOf("com.example.test"));
         File.Delete(Path.Combine(data, "start.txt"));
         _world.UntilState(tile, PluginTileState.Running);
         Assert.Equal(2, _world.Processes.Count);

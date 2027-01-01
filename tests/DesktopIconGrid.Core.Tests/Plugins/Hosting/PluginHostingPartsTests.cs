@@ -60,15 +60,25 @@ public sealed class PluginHostingPartsTests
         Assert.False(quota.Take());
     }
 
+    private static (AppLog Bar, PluginLog Plugin, Func<IReadOnlyList<LogEntry>> Own) LogAt(ManualTime time, string? file = null)
+    {
+        var log = new AppLog();
+        if (file is not null)
+        {
+            log.AttachFile(file);
+        }
+
+        return (log, new PluginLog("com.example.a", log, time), () => log.Beside.SelectMany(own => own.Snapshot()).ToList());
+    }
+
     [Fact]
     public void A_plugins_lines_are_printable_one_each_twenty_a_second_and_the_rest_is_said_once()
     {
         var time = new ManualTime();
-        var log = new AppLog();
-        var plugin = new PluginLog("com.example.a", log, time);
+        var (log, plugin, own) = LogAt(time);
         plugin.Plugin(false, "one\n2027-01-02 [Error] App: not the bar's\u202E\u0007\n\n" + new string('x', 600));
-        Assert.Equal(["one", "2027-01-02 [Error] App: not the bar's", new string('x', PluginLog.MaxLine)], log.Snapshot().Select(entry => entry.Message));
-        Assert.All(log.Snapshot(), entry => Assert.Equal(("Plugin com.example.a", null), (entry.Category, entry.Details)));
+        Assert.Equal(["plugin> one", "plugin> 2027-01-02 [Error] App: not the bar's", "plugin> " + new string('x', PluginLog.MaxLine)], own().Select(entry => entry.Message));
+        Assert.All(own(), entry => Assert.Equal(("Plugin com.example.a", null), (entry.Category, entry.Details)));
 
         for (var i = 0; i < 50; i++)
         {
@@ -76,15 +86,188 @@ public sealed class PluginHostingPartsTests
         }
 
         plugin.Bar("the bar's own are not counted");
-        Assert.Equal(PluginLog.PerSecond + 1, log.Snapshot().Count);
+        Assert.Equal(PluginLog.PerSecond, own().Count);
         plugin.Flush();
-        Assert.Equal(PluginLog.PerSecond + 1, log.Snapshot().Count); // its second is not over
+        Assert.Equal(PluginLog.PerSecond, own().Count); // its second is not over
         time.Advance(TimeSpan.FromSeconds(1));
         plugin.Flush();
         plugin.Flush();
-        Assert.Equal("33 more line(s) in a second were left out", log.Snapshot()[^1].Message);
-        Assert.Equal(PluginLog.PerSecond + 2, log.Snapshot().Count);
+        Assert.Equal("33 more line(s) in a second were left out", own()[^1].Message);
+        plugin.Plugin(false, string.Empty, leftOut: 7); // what the host left out itself
+        time.Advance(TimeSpan.FromSeconds(1));
+        plugin.Flush();
+        Assert.Equal("7 more line(s) in a second were left out", own()[^1].Message);
+        Assert.Equal(PluginLog.PerSecond + 2, own().Count);
         Assert.Equal(PluginLog.MaxLast, plugin.Last.Count);
+        Assert.Equal(["the bar's own are not counted"], log.Snapshot().Select(entry => entry.Message));
+    }
+
+    [Theory]
+    [InlineData("Started: version 9.9")]
+    [InlineData("\u202EEnded: no tile of it is left")]
+    [InlineData("harmless\nNot started: its files are not the approved ones")]
+    [InlineData("harmless\rStopped after 3 restarts")]
+    [InlineData("harmless\u2028Failed, and is started again")]
+    public void No_line_of_a_plugins_looks_like_one_of_the_bars(string forged)
+    {
+        var (log, plugin, own) = LogAt(new ManualTime());
+        plugin.Plugin(false, forged);
+        Assert.NotEmpty(own());
+        Assert.All(own().Select(entry => entry.Message).Concat(plugin.Last), line => Assert.StartsWith(PluginLog.Mark, line));
+        plugin.Bar("It had this opened: https://example.com/?a\nplugin> b");
+        Assert.DoesNotContain(log.Snapshot(), entry => entry.Message.StartsWith(PluginLog.Mark, StringComparison.Ordinal) || entry.Message.Contains('\n'));
+    }
+
+    [Fact]
+    public void A_plugin_that_never_stops_writing_leaves_the_bars_log_as_it_was()
+    {
+        var folder = Directory.CreateTempSubdirectory("dig-log-").FullName;
+        try
+        {
+            var time = new ManualTime();
+            var file = Path.Combine(folder, "app.log");
+            var (log, plugin, own) = LogAt(time, file);
+            log.Info("Sync", "the bar's own story");
+            for (var second = 0; second < 1800; second++)
+            {
+                for (var i = 0; i < 25; i++)
+                {
+                    plugin.Plugin(true, $"{second} {i} " + new string('x', PluginLog.MaxLine));
+                }
+
+                time.Advance(TimeSpan.FromSeconds(1));
+            }
+
+            Assert.Equal(["the bar's own story", "It wrote 3000 lines within an hour; what it writes in the rest of that hour is left out"], log.Snapshot().Select(entry => entry.Message));
+            Assert.Equal(2, File.ReadAllLines(file).Length);
+            Assert.StartsWith("plugin> 1799 19 ", plugin.Last[^1], StringComparison.Ordinal); // its last words are kept all the same
+            var files = Directory.GetFiles(Path.Combine(folder, "plugins", "com.example.a"));
+            Assert.Equal(["plugin.log", "plugin.previous.log"], files.Select(Path.GetFileName).Order());
+            Assert.All(files, path => Assert.InRange(new FileInfo(path).Length, 1, PluginLog.MaxFileBytes + 1000));
+
+            time.Advance(TimeSpan.FromMinutes(31)); // the next hour
+            plugin.Plugin(false, "again");
+            Assert.Equal("plugin> again", own()[^1].Message);
+            plugin.Bar("about it");
+            Assert.EndsWith("Plugin com.example.a: about it", File.ReadAllLines(files.Single(path => path.EndsWith("plugin.log", StringComparison.Ordinal)))[^1]); // in both
+            Assert.Equal("about it", log.Snapshot()[^1].Message);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // ----- what may be opened --------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("https://example.com/a?b=c", "https://example.com/a?b=c")]
+    [InlineData("HTTP://example.com", "http://example.com/")]
+    [InlineData("https://", null)]
+    [InlineData("", null)]
+    [InlineData("example.com", null)]
+    [InlineData("file:///etc/passwd", null)]
+    [InlineData("ms-settings:", null)]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("notes.txt", null)]
+    [InlineData("https://example.com/\u202Egpj.exe", null)]
+    [InlineData("https://example.com/a\nb", null)]
+    public void Only_a_page_or_a_full_path_is_opened(string target, string? opened) => Assert.Equal(opened, PluginOpenTarget.Of(target));
+
+    [Fact]
+    public void A_path_to_open_is_plain_and_whole()
+    {
+        var folder = Path.GetTempPath();
+        Assert.Equal(Path.Combine(folder, "a.txt"), PluginOpenTarget.Of(Path.Combine(folder, "b", "..", "a.txt")));
+        Assert.Null(PluginOpenTarget.Of(Path.Combine(folder, new string('x', PluginOpenTarget.MaxLength))));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.All([@"\\?\C:\a.txt", @"\\.\C:\a.txt", "//./C:/a.txt", @"C:\a.txt:hidden", "C:a.txt", @"\a.txt"], path => Assert.Null(PluginOpenTarget.Of(path)));
+            Assert.Equal(@"C:\a.txt", PluginOpenTarget.Of(@"C:/a.txt"));
+            Assert.Equal(@"\\server\share\a.txt", PluginOpenTarget.Of(@"\\server\share\a.txt"));
+        }
+    }
+
+    // ----- the thread and the copies -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Work_sent_to_the_plugins_thread_after_its_end_keeps_nobody_waiting()
+    {
+        var thread = new PluginThread(_ => { });
+        var done = 0;
+        thread.Send(_ => done++, null);
+        Assert.True(thread.Finish(TimeSpan.FromSeconds(5)));
+        await Task.Run(() => thread.Send(_ => done++, null)).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, done);
+
+        var busy = new PluginThread(_ => { });
+        busy.Do(() => Thread.Sleep(300));
+        var sent = Task.Run(() => busy.Send(_ => done++, null));
+        busy.Finish(TimeSpan.Zero);
+        await sent.WaitAsync(TimeSpan.FromSeconds(5)); // it was there before the end, or not: it ends in both cases
+    }
+
+    [Fact]
+    public void A_copy_that_cannot_be_finished_leaves_nothing()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return; // where a path has an end at 4096 characters
+        }
+
+        var folder = Directory.CreateTempSubdirectory("dig-copy-").FullName;
+        try
+        {
+            var cache = folder;
+            while (cache.Length < 4000)
+            {
+                cache = Path.Combine(cache, new string('c', Math.Clamp(4000 - cache.Length - 1, 1, 100)));
+            }
+
+            var source = Path.Combine(folder, "source");
+            foreach (var file in Directory.GetFiles(BuiltPlugins.Test, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(source, Path.GetRelativePath(BuiltPlugins.Test, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+
+            File.WriteAllText(Path.Combine(source, "lib", new string('z', 60)), "the last of them, and too long there");
+            Directory.CreateDirectory(cache);
+            Assert.ThrowsAny<IOException>(() => PluginBuildCopy.Make(source, cache));
+            Assert.Empty(Directory.GetFileSystemEntries(cache));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>The host's files name nothing of the bar: one that did would bring its start into a plugin's process.</summary>
+    [Fact]
+    public void The_hosts_files_name_nothing_of_the_bar()
+    {
+        foreach (var file in new[]
+        {
+            "DesktopIconGrid/PluginHost/HostMode.cs", "DesktopIconGrid.Core/Plugins/Hosting/PluginHostMain.cs", "DesktopIconGrid.Core/Plugins/Hosting/PluginThread.cs",
+            "DesktopIconGrid.Core/Plugins/Hosting/PluginLoadContext.cs", "DesktopIconGrid.Core/Plugins/Hosting/PluginWire.cs", "DesktopIconGrid.Core/Plugins/Hosting/Pace.cs", "DesktopIconGrid.Core/Plugins/Hosting/PluginQuotas.cs",
+        })
+        {
+            var code = string.Join('\n', File.ReadLines(Path.Combine(BuiltPlugins.Root, "src", file)).Select(line => line.Split("//")[0]));
+            foreach (var name in new[] { "AppLog", "DataLocation", "ThisDevice", "BarCommands", "AppPaths", "System.Windows", "LayoutStorage" })
+            {
+                Assert.False(System.Text.RegularExpressions.Regex.IsMatch(code, $@"\b{name}\b"), $"{file}: {name}");
+            }
+        }
+    }
+
+    /// <summary>Every program of the bar's goes through <see cref="DesktopIconGrid.Core.Launching.ProcessLauncher"/>, which waits while a host's pipes can be inherited.</summary>
+    [Fact]
+    public void No_program_is_started_past_the_launcher()
+    {
+        var files = new[] { "DesktopIconGrid", "DesktopIconGrid.Core" }.SelectMany(project => Directory.GetFiles(Path.Combine(BuiltPlugins.Root, "src", project), "*.cs", SearchOption.AllDirectories))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && Path.GetFileName(file) is not ("ProcessLauncher.cs" or "PluginProcess.cs"));
+        Assert.All(files, file => Assert.DoesNotMatch(@"\bProcess\.Start\(|\bCreateProcess\b|new Process\b", string.Join('\n', File.ReadLines(file).Select(line => line.Split("//")[0]))));
     }
 
     [Theory]
@@ -315,6 +498,13 @@ public sealed class PluginHostingPartsTests
         Assert.True(secrets.Keep("com.example.a", One, "key", string.Empty)); // emptied is forgotten
         Assert.Null(secrets.Find("com.example.a", One, "key"));
         Assert.True(secrets.ForgetPlugin("com.example.a"));
+
+        // A tile that left the bar takes its own along, and nobody else's.
+        secrets.Keep("com.example.c", One, "key", "stays");
+        secrets.Keep("com.example.c", Two, "key", "goes");
+        Assert.True(secrets.ForgetAllBut(new HashSet<Guid> { One }));
+        Assert.Equal(("stays", null), (secrets.Find("com.example.c", One, "key"), secrets.Find("com.example.c", Two, "key")));
+        Assert.True(secrets.ForgetPlugin("com.example.c"));
         Assert.Null(secrets.Find("com.example.a", Two, "key"));
         Assert.Equal("hidden-3", secrets.Find("com.example.ab", One, "key"));
         Assert.DoesNotContain("hidden", new BarSecret(1, "hidden").ToString(), StringComparison.Ordinal);

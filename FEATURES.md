@@ -1038,22 +1038,29 @@ no window, no menu line, no drawn tile. What exists:
   (starts something) also needs its settings approved here.
 - **The contract**, `DesktopIconGrid.Plugin.Abstractions`: all a plugin is compiled against. Text, a glyph, a picture or a gauge on a
   tile, a form with six kinds of field, menu lines, a notice, the names on the bar, the start of a shortcut. Files and text can be
-  dropped on a tile (a text of up to 32768 characters).
+  dropped on a tile (a text of up to 32768 characters). The bar opens a page, or a file or folder by its full path, for a plugin, as a
+  double click in Explorer would.
+- **How often a plugin may ask in a minute:** the names on the bar 30 times, a start 10, something to open 10, a notice 5, a secret 120.
+  A host that sends more than one of the bar's own ever would is ended.
 - **The host.** Each plugin runs in a process of its own, which is the bar's exe with `--plugin-host`, started only when a tile of an
   approved, enabled plugin is on the bar and its installed files are still what was approved. It talks to the bar through two pipes;
   every message is checked on both ends. **The process has the user's own rights**: what a plugin does outside the contract is not
-  limited, and that is what an approval means.
+  limited, and that is what an approval means. The installed files are checked at each start, not while the plugin runs: a program of
+  the same user could change them, or the running process, in between.
 - **When one fails:** it does not answer for 10 seconds, its process ends, or it holds more than 280 MB for a minute (400 MB is
-  Windows' limit for each of its processes). It is started again after 1, 5 and 20 seconds, at most 3 times in 10 minutes, then stopped.
-  The bar goes on in each case. What a plugin started ends with it.
-- **No plugin runs** while plugins are paused on this PC or the bar runs as administrator.
+  Windows' limit for each of its processes). The time the PC sleeps does not count. It is started again after 1, 5 and 20 seconds, at most 3 times in 10 minutes, then stopped.
+  The bar goes on in each case. What a plugin started ends with it; what the bar opened for it stays.
+- **No plugin runs** while plugins are paused on this PC, while the bar runs as administrator, or when the bar was started as
+  `dotnet DesktopIconGrid.dll` instead of from its exe.
 - **開發模式:** a plugin runs from a copy of its build folder, once that folder is approved on this PC, and starts again after each build.
 - **Secrets** typed into a tile's form are in `plugin-secrets.json`, DPAPI-protected for this Windows user, as the drives' passwords are
-  (§2.7). Never in the layout, in sync, or in a log.
+  (§2.7). Never in the layout, in sync, or in a log. A tile's go when it has left the bar and can no longer be put back with *Undo*.
 - **This PC's alone**, in `this-pc.json`: the plugins turned off, the pause, the folders searched and the build folders.
-- **The log** has each plugin as a source of its own, at most 20 lines a second.
+- **The log** has each plugin as a source of its own. What the plugin itself wrote begins with `plugin>`; what the bar says about it does
+  not. A plugin's lines are in a file of their own, `logs\plugins\<id>\plugin.log` (1 MB and the one before), at most 20 a second and
+  3000 an hour. The bar's lines about it are in both files.
 
-`samples/ClockWords` is a small plugin that uses most of the contract. The tests pack it and run it.
+`samples/ClockWords` is a small plugin in three languages that uses most of the contract. The tests pack it and run it.
 
 ## 3. Grid interactions
 

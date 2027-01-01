@@ -49,6 +49,20 @@ internal sealed class ManualTime : TimeProvider
         Interlocked.Exchange(ref _now, until);
     }
 
+    /// <summary>The PC sleeps: the time goes on, and each timer that came due meanwhile fires once, afterwards.</summary>
+    public void Sleep(TimeSpan time)
+    {
+        List<Timer> due;
+        lock (_gate)
+        {
+            Interlocked.Add(ref _now, time.Ticks);
+            due = [.. _timers.Where(timer => timer.Due <= _now)];
+            due.ForEach(timer => timer.Due = timer.Period > 0 ? _now + timer.Period : long.MaxValue);
+        }
+
+        due.ForEach(timer => timer.Fire());
+    }
+
     private sealed class Timer(ManualTime time, Action fire) : ITimer
     {
         public long Due = long.MaxValue;

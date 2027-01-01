@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Style" xml:space="preserve">
+    <value>Style</value>
+  </data>
+  <data name="Words" xml:space="preserve">
+    <value>Words</value>
+  </data>
+  <data name="Digits" xml:space="preserve">
+    <value>Digits</value>
+  </data>
+  <data name="Offset" xml:space="preserve">
+    <value>Hours from here</value>
+  </data>
+  <data name="OffsetHint" xml:space="preserve">
+    <value>0 is this PC's own time.</value>
+  </data>
+  <data name="Caption" xml:space="preserve">
+    <value>Caption</value>
+  </data>
+  <data name="Gauge" xml:space="preserve">
+    <value>Show the minutes as a gauge</value>
+  </data>
+  <data name="Dot" xml:space="preserve">
+    <value>Colour of the dot</value>
+  </data>
+  <data name="DotHint" xml:space="preserve">
+    <value>A small picture, for the style Digits.</value>
+  </data>
+  <data name="SayIt" xml:space="preserve">
+    <value>Say it as a notice</value>
+  </data>
+  <data name="TheTime" xml:space="preserve">
+    <value>The time</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Item of the bar</value>
+  </data>
+  <data name="ItemHint" xml:space="preserve">
+    <value>Its name as the bar has it.</value>
+  </data>
+  <data name="Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="CodeHint" xml:space="preserve">
+    <value>With one, a click starts the item only while Ctrl is held.</value>
+  </data>
+  <data name="NotSet" xml:space="preserve">
+    <value>not set</value>
+  </data>
+  <data name="HoldCtrl" xml:space="preserve">
+    <value>hold Ctrl</value>
+  </data>
+  <data name="NoItem" xml:space="preserve">
+    <value>no such item</value>
+  </data>
+  <data name="Started" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="Hours" xml:space="preserve">
+    <value>twelve,one,two,three,four,five,six,seven,eight,nine,ten,eleven</value>
+  </data>
+  <data name="Oclock" xml:space="preserve">
+    <value>{0} o'clock</value>
+  </data>
+  <data name="Quarter" xml:space="preserve">
+    <value>quarter past {0}</value>
+  </data>
+  <data name="Half" xml:space="preserve">
+    <value>half past {0}</value>
+  </data>
+  <data name="QuarterTo" xml:space="preserve">
+    <value>quarter to {0}</value>
+  </data>
+</root>

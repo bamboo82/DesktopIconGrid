@@ -8,6 +8,7 @@ internal sealed class PluginThread : SynchronizationContext
     private readonly BlockingCollection<Action> _work = [];
     private readonly Action<Exception> _failed;
     private readonly Thread _thread;
+    private readonly ManualResetEventSlim _hasEnded = new();
 
     /// <param name="failed">Gets what a call threw; the next one is made all the same.</param>
     public PluginThread(Action<Exception> failed)
@@ -46,7 +47,7 @@ internal sealed class PluginThread : SynchronizationContext
             return;
         }
 
-        using var done = new ManualResetEventSlim();
+        var done = new ManualResetEventSlim(); // not disposed: the work may come to it after this stopped waiting
         Do(() =>
         {
             try
@@ -58,7 +59,7 @@ internal sealed class PluginThread : SynchronizationContext
                 done.Set();
             }
         });
-        done.Wait();
+        WaitHandle.WaitAny([done.WaitHandle, _hasEnded.WaitHandle]); // finished, nothing of it will be done any more
     }
 
     public override SynchronizationContext CreateCopy() => this;
@@ -77,5 +78,7 @@ internal sealed class PluginThread : SynchronizationContext
                 _failed(ex);
             }
         }
+
+        _hasEnded.Set();
     }
 }

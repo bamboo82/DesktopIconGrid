@@ -98,6 +98,7 @@ public interface ITileSite
     /// <summary>What the user typed into a <see cref="SecretField"/> on this PC, or <see langword="null"/>. Ask when it is needed and do not keep it longer.</summary>
     /// <param name="name">The field's name.</param>
     /// <param name="cancellationToken">Ends the wait.</param>
+    /// <exception cref="InvalidOperationException">It was asked more than 120 times in a minute.</exception>
     Task<string?> GetSecretAsync(string name, CancellationToken cancellationToken = default);
 
     /// <summary>

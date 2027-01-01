@@ -55,9 +55,7 @@ public sealed class PluginHostsTests
             bar.ViewModel.ApplyLocalSettings(local);
             Until(() => TextOf(hosts, tile) == "do name");
 
-            var items = hosts.ItemsAsync();
-            Until(() => items.IsCompleted);
-            Assert.Equal(["Editor shortcut", "Second special"], Of(items).Select(item => $"{item.Name} {item.Kind}"));
+            Assert.Equal(["Editor shortcut", "Second special"], hosts.Items.Select(item => $"{item.Name} {item.Kind}"));
             var started = hosts.LaunchAsync(editor.Id);
             var other = hosts.LaunchAsync(tile.Id);
             Until(() => started.IsCompleted && other.IsCompleted);
@@ -85,6 +83,112 @@ public sealed class PluginHostsTests
             hosts.Begin();
             Until(() => hosts.Runner.ViewOf(tile.Id).State == PluginTileState.Administrator);
         });
+    }
+
+    [Fact]
+    public void What_a_plugin_has_opened_is_opened_as_by_a_double_click()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        WithBar(isAdministrator: false, (bar, hosts, _) =>
+        {
+            var folder = Directory.CreateTempSubdirectory("dig open 開啟 ").FullName;
+            try
+            {
+                var script = Path.Combine(folder, "a b.cmd");
+                File.WriteAllText(script, "@echo done>made.txt\r\n@exit");
+                var opened = hosts.OpenAsync(script);
+                var missing = hosts.OpenAsync(Path.Combine(folder, "not there.txt"));
+                Until(() => opened.IsCompleted && missing.IsCompleted);
+                Assert.Equal((true, false), (Of(opened), Of(missing)));
+                Until(() => File.Exists(Path.Combine(folder, "made.txt"))); // and its own folder was the one it began in
+            }
+            finally
+            {
+                Thread.Sleep(300);
+                try
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // the machine is thrown away
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public void A_removed_tiles_secrets_go_when_nothing_brings_it_back()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        WithBar(isAdministrator: false, (bar, hosts, _) =>
+        {
+            var before = ViewModels.LauncherViewModel.UndoWindow;
+            ViewModels.LauncherViewModel.UndoWindow = TimeSpan.FromMilliseconds(700);
+            try
+            {
+                SpecialIconItem Tile(string name) => new() { Name = name, Kind = "plugin:com.example.test/shows", Settings = { ["do"] = "keys" } };
+                var (one, two, group) = (Tile("One"), Tile("Two"), new GroupItem { Name = "Group" });
+                bar.Model.Add(one);
+                bar.Model.Add(two);
+                bar.Model.Add(group);
+                bar.ViewModel.RootItems.Sync();
+                bool Has(SpecialIconItem tile) => hosts.Secrets.Find("com.example.test", tile.Id, "key") is not null;
+                hosts.Secrets.Keep("com.example.test", one.Id, "key", "first");
+                hosts.Secrets.Keep("com.example.test", two.Id, "key", "second");
+                hosts.Secrets.Keep("com.example.test", Guid.NewGuid(), "key", "of a tile that is not here");
+                hosts.Begin();
+                Assert.Equal(2, File.ReadAllText(Path.Combine(hosts.Store.Root, "..", PluginSecrets.FileName)).Split("com.example.test/").Length - 1);
+
+                bar.ViewModel.RemoveItem(bar.ViewModel.RootItems.Items.Single(item => item.Id == one.Id));
+                Pump(200);
+                Assert.True(Has(one)); // it can be undone
+                bar.ViewModel.UndoRemove();
+                Pump(900);
+                Assert.True(Has(one));
+
+                bar.ViewModel.RemoveItem(bar.ViewModel.RootItems.Items.Single(item => item.Id == one.Id));
+                Until(() => !Has(one));
+                Assert.True(Has(two));
+                bar.Model.MoveIntoGroup(two.Id, group);
+                Assert.True(bar.ViewModel.RenameItem(two.Id, "Moved")); // saves it
+                Pump(200);
+                Assert.True(Has(two));
+            }
+            finally
+            {
+                ViewModels.LauncherViewModel.UndoWindow = before;
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files\dotnet\dotnet.exe", false)]
+    [InlineData(@"C:\Tools\DesktopIconGrid.exe", true)]
+    [InlineData(@"C:\Tools\my bar.exe", true)]
+    [InlineData(null, false)]
+    public void Only_the_bars_own_exe_is_a_host(string? process, bool isHost)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Assert.Equal(isHost ? process : null, PluginHosts.HostProgram(process));
+    }
+
+    private static void Pump(int milliseconds)
+    {
+        var end = Environment.TickCount64 + milliseconds;
+        Until(() => Environment.TickCount64 >= end);
     }
 
     private static string? TextOf(PluginHosts hosts, SpecialIconItem tile) => hosts.Runner.ViewOf(tile.Id).Face?.Text;

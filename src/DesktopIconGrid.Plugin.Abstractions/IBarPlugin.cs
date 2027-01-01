@@ -18,6 +18,14 @@ public static class PluginApi
 /// A call that takes long holds up the others; one that takes longer than 10 seconds ends the process, and the bar starts it again.
 /// What a call throws is written to the plugin's log, and the plugin runs on. What is thrown on a thread of the plugin's own ends
 /// the process.
+/// <para>
+/// <b>Never wait with <c>.Result</c> or <c>.Wait()</c>; use <c>await</c>.</b> What is awaited goes on on the one thread, so a wait there for
+/// a method of the plugin's own that awaits something never ends. The bar ends the process then.
+/// </para>
+/// <para>
+/// <b>Everything the plugin starts ends with it</b>, a browser too. For a page, a file or a folder that should stay open there is
+/// <see cref="IPluginHost.OpenAsync"/>.
+/// </para>
 /// </summary>
 public interface IBarPlugin
 {
@@ -31,7 +39,7 @@ public interface IBarPlugin
 
     /// <summary>
     /// The bar closes, or the plugin is updated, disabled or removed. The tiles were disposed before. The process ends when this
-    /// returns, and after 2 seconds at the latest; it may also end without this call.
+    /// returns, after 2 seconds at the latest, and sooner when the bar closes; it may also end without this call.
     /// </summary>
     void Stop();
 }
@@ -54,7 +62,7 @@ public interface IPluginHost
     /// <summary>The bar's items.</summary>
     IBar Bar { get; }
 
-    /// <summary>Writes a line to the plugin's log, which the bar's log window shows. At most 20 a second are kept.</summary>
+    /// <summary>Writes a line to the plugin's log, which the bar's log window shows. At most 20 a second and 3000 an hour are kept.</summary>
     void Log(string text);
 
     /// <summary>As <see cref="Log"/>, marked as a problem.</summary>
@@ -67,14 +75,26 @@ public interface IPluginHost
     /// <param name="text">At most 200 characters in 4 lines.</param>
     /// <exception cref="InvalidOperationException"><c>uses</c> does not have <c>notices</c>.</exception>
     void Notify(string title, string text);
+
+    /// <summary>
+    /// Has the bar open a page, a file or a folder as a double click in Explorer does, so that it stays when the plugin ends. At most 10 a
+    /// minute, and not while a dialog of the bar is open. The plugin's log says what was opened.
+    /// </summary>
+    /// <param name="target">An http or https address, or the full path of a file or folder that is there; at most 2048 characters.</param>
+    /// <param name="cancellationToken">Ends the wait, not the opening.</param>
+    /// <returns>False when it was not opened.</returns>
+    /// <exception cref="ArgumentException">It is neither an address nor a full path.</exception>
+    Task<bool> OpenAsync(string target, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The items of the bar.</summary>
 public interface IBar
 {
-    /// <summary>The items of the bar and of its groups, names only. <c>plugin.json</c> must have <c>bar-read</c> in <c>uses</c>.</summary>
+    /// <summary>
+    /// The items of the bar and of its groups, names only. <c>plugin.json</c> must have <c>bar-read</c> in <c>uses</c>. At most 30 times a minute.
+    /// </summary>
     /// <param name="cancellationToken">Ends the wait.</param>
-    /// <exception cref="InvalidOperationException"><c>uses</c> does not have <c>bar-read</c>.</exception>
+    /// <exception cref="InvalidOperationException"><c>uses</c> does not have <c>bar-read</c>, or it was asked too often.</exception>
     Task<IReadOnlyList<BarEntry>> GetItemsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

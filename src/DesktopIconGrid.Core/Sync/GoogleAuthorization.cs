@@ -355,7 +355,7 @@ public sealed class GoogleAuthorization : IAccessTokenProvider
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            using var process = Launching.ProcessLauncher.StartNow(new ProcessStartInfo(url) { UseShellExecute = true });
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

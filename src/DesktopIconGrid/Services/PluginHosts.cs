@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Drives;
+using DesktopIconGrid.Core.Launching;
 using DesktopIconGrid.Core.Models;
 using DesktopIconGrid.Core.Plugins;
 using DesktopIconGrid.Core.Plugins.Hosting;
@@ -27,10 +29,12 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
     private readonly Dispatcher _dispatcher;
     private volatile Look _look;
     private volatile PluginChoices _choices;
+    private volatile IReadOnlyList<BarItem> _items = [];
+    private HashSet<Guid> _tiles = [];
 
     /// <param name="notify">Shows a notice: its title and its text.</param>
-    /// <param name="program">The exe that is a host when asked; the bar's own.</param>
-    public PluginHosts(LauncherViewModel bar, SyncService sync, CommandTrust tileTrust, Action<string, string> notify, Dispatcher dispatcher, string dataDirectory, string program, bool isAdministrator)
+    /// <param name="program">The exe that is a host when asked, the bar's own; none when that is not what runs (<see cref="HostProgram"/>).</param>
+    public PluginHosts(LauncherViewModel bar, SyncService sync, CommandTrust tileTrust, Action<string, string> notify, Dispatcher dispatcher, string dataDirectory, string? program, bool isAdministrator)
     {
         _bar = bar;
         _sync = sync;
@@ -43,7 +47,7 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         Store = new PluginStore(dataDirectory, new PluginVersion(version.Major, version.Minor, version.Build));
         Trust = new PluginTrust(Path.Combine(dataDirectory, PluginTrust.FileName));
         Secrets = new PluginSecrets(new ProtectedAccountMemory(Path.Combine(dataDirectory, PluginSecrets.FileName), new DpapiSecretProtector(DpapiSecretProtector.PluginSecrets)));
-        Runner = new PluginRunner(new PluginRunnerParts(Store, Trust, tileTrust, Secrets, RulesNow, () => _choices, this, folder => new PluginProcess(program, folder), dataDirectory, AppLog.Default, TimeProvider.System));
+        Runner = new PluginRunner(new PluginRunnerParts(Store, Trust, tileTrust, Secrets, RulesNow, () => _choices, this, program is null ? null : folder => new PluginProcess(program, folder), dataDirectory, AppLog.Default, TimeProvider.System));
         bar.LayoutChanged += OnLayoutChanged;
         bar.LayoutReplaced += OnLayoutChanged;
         bar.SettingsChanged += OnLookChanged;
@@ -67,10 +71,16 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
 
     public int PictureSize => _look.PictureSize;
 
+    public IReadOnlyList<BarItem> Items => _items;
+
+    /// <summary>The bar's exe; <see langword="null"/> when it runs as <c>dotnet DesktopIconGrid.dll</c>, whose process is no host.</summary>
+    internal static string? HostProgram(string? processPath) => Path.GetFileNameWithoutExtension(processPath)?.Equals("dotnet", StringComparison.OrdinalIgnoreCase) == false ? processPath : null;
+
     /// <summary>Once the bar shows.</summary>
     public void Begin()
     {
-        Runner.SetTiles(PluginBarItems.TilesOf(_bar.Model));
+        FollowLayout();
+        ForgetSecrets(); // of a tile removed just before the last end
         _ = Task.Run(() =>
         {
             Store.CleanUp(); // before any host starts
@@ -78,10 +88,23 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         });
     }
 
-    public Task<IReadOnlyList<BarItem>> ItemsAsync() => _dispatcher.InvokeAsync(() => PluginBarItems.Of(_bar.Model)).Task;
-
     /// <summary>As a click, which nobody can make while a dialog is open.</summary>
     public Task<bool> LaunchAsync(Guid item) => _dispatcher.InvokeAsync(() => !ComponentDispatcher.IsThreadModal && _bar.LaunchById(item)).Task;
+
+    /// <summary>As a double click in Explorer, and like <see cref="LaunchAsync"/> not under a dialog. Only that is asked of the bar's thread: a share may take its time.</summary>
+    public async Task<bool> OpenAsync(string target)
+    {
+        var isPage = PluginOpenTarget.IsPage(target);
+        if ((!isPage && !await Task.Run(() => File.Exists(target) || Directory.Exists(target)).ConfigureAwait(false))
+            || await _dispatcher.InvokeAsync(() => ComponentDispatcher.IsThreadModal).Task.ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        var result = await Task.Run(() => ProcessLauncher.Start(new ProcessStartInfo(target) { UseShellExecute = true, WorkingDirectory = (isPage ? null : Path.GetDirectoryName(target)) ?? string.Empty })).ConfigureAwait(false);
+        result.Process?.Dispose();
+        return result.Outcome == LaunchOutcome.Started;
+    }
 
     /// <summary>The plugin's name stands first, so that no notice looks like the bar's own.</summary>
     public void Notify(PluginManifest plugin, string title, string text) =>
@@ -115,7 +138,33 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
     /// <summary>Where files from elsewhere arrive now: Downloads too, which takes the receive folder's place when that fails.</summary>
     private PluginFolderRules RulesNow() => new(new PluginDrives(), [.. new[] { _sync.Settings.SyncFolder, ReceiveFolder.Expand(_sync.Settings.ReceiveFolder), InboxService.DownloadsPath() }.OfType<string>()]);
 
-    private void OnLayoutChanged(object? sender, EventArgs e) => Runner.SetTiles(PluginBarItems.TilesOf(_bar.Model));
+    private void OnLayoutChanged(object? sender, EventArgs e) => FollowLayout();
+
+    private void FollowLayout()
+    {
+        var tiles = PluginBarItems.TilesOf(_bar.Model);
+        _items = tiles.Count > 0 ? PluginBarItems.Of(_bar.Model) : [];
+        Runner.SetTiles(tiles);
+        var now = tiles.Select(tile => tile.Id).ToHashSet();
+        var isOneGone = !_tiles.IsSubsetOf(now);
+        _tiles = now;
+        if (isOneGone)
+        {
+            _dispatcher.BeginInvoke(DispatcherPriority.Background, ForgetSecrets); // when it is known whether the removal can be undone
+        }
+    }
+
+    /// <summary>
+    /// A tile's secrets go when it has gone: the layout without it is saved, is known to be the right one, and no undo brings the tile
+    /// back any more (<see cref="LauncherViewModel.IsLayoutSettled"/>; asked again when the undo ends). A move takes nothing off the bar.
+    /// </summary>
+    private void ForgetSecrets()
+    {
+        if (_bar.IsLayoutSettled)
+        {
+            Secrets.ForgetAllBut(PluginBarItems.TilesOf(_bar.Model).Select(tile => tile.Id).ToHashSet());
+        }
+    }
 
     private void OnChoicesChanged(object? sender, EventArgs e)
     {
@@ -130,6 +179,10 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         if (e.PropertyName is nameof(LauncherViewModel.Palette) or nameof(LauncherViewModel.IconScale))
         {
             FollowLook();
+        }
+        else if (e.PropertyName == nameof(LauncherViewModel.CanUndoRemove) && !_bar.CanUndoRemove)
+        {
+            _dispatcher.BeginInvoke(DispatcherPriority.Background, ForgetSecrets); // after an undo has put the tile back
         }
     }
 

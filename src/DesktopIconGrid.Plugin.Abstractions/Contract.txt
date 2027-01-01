@@ -46,6 +46,7 @@ IPluginHost: DesktopIconGrid.Plugin.IBar Bar
 IPluginHost: System.EventHandler LookChanged
 IPluginHost: System.Globalization.CultureInfo Language
 IPluginHost: System.String DataFolder
+IPluginHost: System.Threading.Tasks.Task`1[System.Boolean] OpenAsync(System.String, System.Threading.CancellationToken)
 IPluginHost: Void Log(System.String)
 IPluginHost: Void LogProblem(System.String, System.Exception)
 IPluginHost: Void Notify(System.String, System.String)

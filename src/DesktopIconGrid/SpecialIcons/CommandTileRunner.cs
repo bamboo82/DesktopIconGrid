@@ -47,7 +47,7 @@ public static class CommandTileRunner
         try
         {
             // Off the UI thread: starting a program on a share that does not answer can take a long time.
-            process = await Task.Run(() => Process.Start(info) ?? throw new InvalidOperationException("No process was started."), CancellationToken.None).ConfigureAwait(false);
+            process = await Task.Run(() => ProcessLauncher.StartNow(info) ?? throw new InvalidOperationException("No process was started."), CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {

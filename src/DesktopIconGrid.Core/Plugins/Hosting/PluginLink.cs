@@ -40,6 +40,9 @@ internal interface IPluginLinkOwner
 
     void Launch(PluginLink link, HostLaunch launch);
 
+    /// <param name="target">As <see cref="PluginOpenTarget.Of"/> gives it.</param>
+    void Open(PluginLink link, int number, string target);
+
     string? SecretOf(PluginLink link, Guid tile, string field);
 }
 
@@ -53,6 +56,9 @@ internal sealed class PluginLink : IDisposable
     /// <summary>When a host has not taken this many messages it has long stopped reading.</summary>
     private const int MostWaiting = 1000;
 
+    /// <summary>Nor this many bytes.</summary>
+    private const long MostBytesWaiting = 16L << 20;
+
     private readonly BlockingCollection<byte[]> _out = new(MostWaiting);
     private readonly ConcurrentDictionary<Guid, string> _tiles = new();
     private readonly ConcurrentDictionary<Guid, bool> _gone = new();
@@ -61,10 +67,13 @@ internal sealed class PluginLink : IDisposable
     private readonly ConcurrentDictionary<string, IReadOnlyList<PluginField>> _forms = new();
     private readonly Pace<PluginFace> _facePace;
     private readonly Pace<IReadOnlyList<PluginMenuLine>> _menuPace;
+    private readonly Budget _budget;
+    private readonly Lock _tileGate = new();
     private readonly PluginManifest _manifest;
     private readonly PluginLog _log;
     private readonly IPluginLinkOwner _owner;
     private int _isLost;
+    private long _waiting;
     private volatile int _pong;
     private volatile bool _isDebugged;
 
@@ -77,25 +86,27 @@ internal sealed class PluginLink : IDisposable
         _owner = owner;
         _facePace = new Pace<PluginFace>(time, (tile, face) =>
         {
-            _faces[tile] = face;
-            owner.Shown(this, tile);
+            if (Keep(_faces, tile, face))
+            {
+                owner.Shown(this, tile);
+            }
         });
         _menuPace = new Pace<IReadOnlyList<PluginMenuLine>>(time, (tile, lines) =>
         {
-            _menus[tile] = lines;
-            owner.Shown(this, tile);
+            if (Keep(_menus, tile, lines))
+            {
+                owner.Shown(this, tile);
+            }
         });
-        Notices = new Quota(time, 5, TimeSpan.FromMinutes(1));
-        Launches = new Quota(time, 10, TimeSpan.FromMinutes(1));
+        Quotas = new PluginQuotas(time);
+        _budget = new Budget(time);
     }
 
     public string Id { get; }
 
     public IPluginProcess Process { get; }
 
-    public Quota Notices { get; }
-
-    public Quota Launches { get; }
+    public PluginQuotas Quotas { get; }
 
     /// <summary>The number of the last ping it answered.</summary>
     public int Pong => _pong;
@@ -118,7 +129,12 @@ internal sealed class PluginLink : IDisposable
     /// <summary>Gives it a tile, or the tile's new settings.</summary>
     public bool Give(BarTile tile)
     {
-        _gone.TryRemove(tile.Tile, out _);
+        if (_gone.TryRemove(tile.Tile, out _))
+        {
+            _facePace.Forget(tile.Tile); // what it offered when it was taken may still wait there
+            _menuPace.Forget(tile.Tile);
+        }
+
         _tiles[tile.Tile] = tile.Kind; // before it is sent: the answer may be quick
         return Send(tile);
     }
@@ -126,12 +142,61 @@ internal sealed class PluginLink : IDisposable
     /// <summary>Takes a tile away. Its id stays known, so that what is on its way is dropped and not called a mistake.</summary>
     public void Take(Guid tile)
     {
-        _gone[tile] = true;
+        lock (_tileGate)
+        {
+            _gone[tile] = true;
+            _faces.TryRemove(tile, out _);
+            _menus.TryRemove(tile, out _);
+        }
+
         Send(new BarTileGone(tile));
         _facePace.Forget(tile);
         _menuPace.Forget(tile);
-        _faces.TryRemove(tile, out _);
-        _menus.TryRemove(tile, out _);
+    }
+
+    /// <summary>Not for a tile that was taken while this was on its way.</summary>
+    private bool Keep<T>(ConcurrentDictionary<Guid, T> shown, Guid tile, T value)
+    {
+        lock (_tileGate)
+        {
+            if (_gone.ContainsKey(tile))
+            {
+                return false;
+            }
+
+            shown[tile] = value;
+            return true;
+        }
+    }
+
+    /// <summary>Answers a question: always, as the plugin waits for it; one that cannot be sent becomes a "not done".</summary>
+    public void Answer(int number, BarMessage answer)
+    {
+        if (!IsTooLong(answer))
+        {
+            Send(answer);
+        }
+        else if (answer is BarItems { Items: { Count: > 1 } items })
+        {
+            Answer(number, new BarItems(number, [.. items.Take(items.Count / 2)], IsCut: true));
+        }
+        else
+        {
+            Send(new BarAnswer(number, false));
+        }
+    }
+
+    private static bool IsTooLong(BarMessage message)
+    {
+        try
+        {
+            PluginMessages.Write(message);
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
     }
 
     /// <summary>Puts a message on its way; never waits. False when it is not sent.</summary>
@@ -144,13 +209,13 @@ internal sealed class PluginLink : IDisposable
         }
         catch (ArgumentException ex)
         {
-            _log.Bar($"Not sent to the plugin: {ex.Message}", isProblem: true);
+            _log.About($"Not sent to the plugin: {ex.Message}");
             return false;
         }
 
         try
         {
-            if (_out.TryAdd(bytes))
+            if (Interlocked.Add(ref _waiting, bytes.Length) <= MostBytesWaiting && _out.TryAdd(bytes))
             {
                 return true;
             }
@@ -164,7 +229,7 @@ internal sealed class PluginLink : IDisposable
         return false;
     }
 
-    /// <summary>Asks it to stop; <see cref="Dispose"/> waits no longer than given there.</summary>
+    /// <summary>Asks it to stop.</summary>
     public void Stop()
     {
         Interlocked.Exchange(ref _isLost, 1); // its end is no failure now
@@ -172,18 +237,11 @@ internal sealed class PluginLink : IDisposable
         _out.CompleteAdding();
     }
 
-    /// <summary>Ends the process, the sooner the better: waits for one that was asked to stop at most <paramref name="wait"/>.</summary>
-    public void End(TimeSpan wait)
+    /// <summary>It is of no more use: nothing more goes to it, and its end is no news.</summary>
+    public void Leave()
     {
         Interlocked.Exchange(ref _isLost, 1);
         _out.CompleteAdding();
-        if (!Process.HasEnded(wait))
-        {
-            Process.End();
-            Process.HasEnded(TimeSpan.FromSeconds(5)); // its files are free after this
-        }
-
-        Dispose();
     }
 
     public void Dispose()
@@ -208,9 +266,10 @@ internal sealed class PluginLink : IDisposable
             foreach (var message in _out.GetConsumingEnumerable())
             {
                 PluginWire.Write(Process.ToHost, message);
+                Interlocked.Add(ref _waiting, -message.Length);
             }
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+        catch (Exception)
         {
             // It is gone; the reading side says so.
         }
@@ -218,22 +277,29 @@ internal sealed class PluginLink : IDisposable
 
     private void Listen()
     {
-        var why = "its process ended";
+        const string Ended = "its process ended";
+        var why = Ended;
         try
         {
             while (PluginWire.Read(Process.FromHost) is { } bytes)
             {
+                if (!_budget.Take(bytes.Length, _tiles.Count))
+                {
+                    why = "it sends more than a host ever does";
+                    break;
+                }
+
                 if (PluginMessages.FromHost(bytes, _manifest, _tiles, out var refusal) is { } message)
                 {
                     Hear(message);
                 }
                 else
                 {
-                    _log.Plugin(true, $"A message was refused: {refusal}");
+                    _log.About($"A message was refused: {refusal}");
                 }
             }
 
-            if (Process.HasEnded(TimeSpan.FromSeconds(1)))
+            if (why == Ended && Process.HasEnded(TimeSpan.FromSeconds(1)))
             {
                 why = $"its process ended ({Process.Ending})";
             }
@@ -241,6 +307,10 @@ internal sealed class PluginLink : IDisposable
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidDataException or InvalidOperationException)
         {
             why = ex is InvalidDataException ? $"it does not speak as a host does: {ex.Message}" : why;
+        }
+        catch (Exception ex)
+        {
+            why = $"something went wrong in the bar: {ex.GetType().Name}: {ex.Message}"; // on a thread of its own it would end the bar
         }
 
         Lose(why);
@@ -277,16 +347,37 @@ internal sealed class PluginLink : IDisposable
             case HostLaunch launch:
                 _owner.Launch(this, launch);
                 break;
+            case HostOpen open:
+                _owner.Open(this, open.Number, PluginOpenTarget.Of(open.Target)!);
+                break;
             case HostReadSecret question:
-                Send(new BarSecret(question.Number, SecretFor(question)));
+                Answer(question.Number, AnswerTo(question));
                 break;
             case HostLog line:
-                _log.Plugin(line.IsProblem, line.Text);
+                _log.Plugin(line.IsProblem, line.Text, line.LeftOut);
                 break;
             case HostFailed failed:
                 _log.Plugin(true, failed.Text);
                 Lose("it could not start");
                 break;
+        }
+    }
+
+    private BarMessage AnswerTo(HostReadSecret question)
+    {
+        if (!Quotas.Secrets.Take())
+        {
+            return new BarAnswer(question.Number, false);
+        }
+
+        try
+        {
+            return new BarSecret(question.Number, SecretFor(question));
+        }
+        catch (Exception ex)
+        {
+            _log.About($"A secret could not be read: {ex.GetType().Name}"); // no message of it: it is about a secret
+            return new BarAnswer(question.Number, false);
         }
     }
 

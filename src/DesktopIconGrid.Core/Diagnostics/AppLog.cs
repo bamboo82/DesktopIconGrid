@@ -35,6 +35,7 @@ public sealed class AppLog
     private readonly object _lock = new();
     private readonly Queue<LogEntry> _entries = new();
     private readonly Func<DateTimeOffset> _clock;
+    private readonly List<AppLog> _beside = [];
     private string? _filePath;
     private long _maxFileBytes = DefaultMaxFileBytes;
 
@@ -83,6 +84,32 @@ public sealed class AppLog
     public void Error(string category, string message, Exception? exception = null) =>
         Add(LogLevel.Error, category, exception is null ? message : $"{message} — {exception.GetType().Name}: {exception.Message}", exception?.ToString());
 
+    /// <summary>Logs of others that are kept apart from this one, with room of their own, and shown with it: a plugin's (plan 56).</summary>
+    public IReadOnlyList<AppLog> Beside
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _beside.ToArray();
+            }
+        }
+    }
+
+    /// <summary>Raised on the thread that added it.</summary>
+    public event EventHandler<AppLog>? BesideAdded;
+
+    public void AddBeside(AppLog other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        lock (_lock)
+        {
+            _beside.Add(other);
+        }
+
+        BesideAdded?.Invoke(this, other);
+    }
+
     public void Clear()
     {
         lock (_lock)
@@ -91,7 +118,16 @@ public sealed class AppLog
         }
     }
 
-    private void Add(LogLevel level, string category, string message, string? details = null)
+    /// <summary>A line for the file alone; it is shown from another log.</summary>
+    internal void AddToFile(LogLevel level, string category, string message)
+    {
+        lock (_lock)
+        {
+            WriteToFile(new LogEntry(_clock(), level, category, message));
+        }
+    }
+
+    internal void Add(LogLevel level, string category, string message, string? details = null)
     {
         var entry = new LogEntry(_clock(), level, category?.Trim() ?? string.Empty, message ?? string.Empty) { Details = details };
         lock (_lock)

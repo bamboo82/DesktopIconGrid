@@ -15,8 +15,11 @@ public sealed record LogLevelChoice(string Label, LogLevel Minimum);
 public sealed record LogTimeRange(string Label, TimeSpan? Window, bool TodayOnly = false);
 
 /// <summary>One line of the log viewer.</summary>
-public sealed class LogEntryViewModel(LogEntry entry)
+/// <param name="source">The log it came from: a plugin's has room of its own (plan 56).</param>
+public sealed class LogEntryViewModel(LogEntry entry, AppLog? source = null)
 {
+    internal AppLog? Source { get; } = source;
+
     public LogEntry Entry { get; } = entry;
 
     public string TimeText => Entry.Time.LocalDateTime.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
@@ -60,6 +63,7 @@ public sealed class AppLogViewModel : ObservableObject, IDisposable
     public static string AllCategories => Strings.Log_AllCategories;
 
     private readonly AppLog _log;
+    private readonly List<AppLog> _logs = [];
     private readonly Dispatcher _dispatcher;
     private readonly List<LogEntryViewModel> _all = [];
     private LogLevelChoice _level = LevelChoices[1];
@@ -73,18 +77,18 @@ public sealed class AppLogViewModel : ObservableObject, IDisposable
     {
         _log = log;
         _dispatcher = dispatcher;
-        foreach (var entry in log.Snapshot())
+        _log.BesideAdded += OnBesideAdded;
+        foreach (var source in log.Beside.Prepend(log))
         {
-            _all.Add(new LogEntryViewModel(entry));
+            Follow(source);
         }
 
         RebuildCategories();
         Refilter();
-        _log.EntryAdded += OnEntryAdded;
 
         ClearCommand = new RelayCommand(() =>
         {
-            _log.Clear();
+            _logs.ForEach(source => source.Clear());
             _all.Clear();
             RebuildCategories();
             Refilter();
@@ -104,7 +108,8 @@ public sealed class AppLogViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<LogTimeRange> Ranges => TimeRanges;
 
-    public string? FilePath => _log.FilePath;
+    /// <summary>The file of what is shown: a plugin's own when its lines alone are, else the bar's.</summary>
+    public string? FilePath => _all.Find(row => row.Source != _log && row.Category == _category)?.Source?.FilePath ?? _log.FilePath;
 
     public LogLevelChoice Level
     {
@@ -267,7 +272,42 @@ public sealed class AppLogViewModel : ObservableObject, IDisposable
         Appended?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Dispose() => _log.EntryAdded -= OnEntryAdded;
+    public void Dispose()
+    {
+        _log.BesideAdded -= OnBesideAdded;
+        _logs.ForEach(source => source.EntryAdded -= OnEntryAdded);
+        _logs.Clear();
+    }
+
+    private void OnBesideAdded(object? sender, AppLog other) => _dispatcher.BeginInvoke(() =>
+    {
+        if (_logs.Count > 0) // not closed meanwhile
+        {
+            Follow(other);
+            foreach (var category in other.Snapshot().Select(entry => entry.Category).Where(category => !Categories.Contains(category)).Distinct().ToList())
+            {
+                Categories.Add(category); // not built again: the box would lose its choice
+            }
+
+            Refilter();
+        }
+    });
+
+    /// <summary>Takes the lines a log has, in their place by time, and those to come.</summary>
+    private void Follow(AppLog source)
+    {
+        if (_logs.Contains(source))
+        {
+            return;
+        }
+
+        _logs.Add(source);
+        source.EntryAdded += OnEntryAdded; // first: a line that comes now may be in both, and is then dropped below
+        _all.AddRange(source.Snapshot().Select(entry => new LogEntryViewModel(entry, source)));
+        var sorted = _all.OrderBy(row => row.Entry.Time).ToList();
+        _all.Clear();
+        _all.AddRange(sorted);
+    }
 
     private void OnEntryAdded(object? sender, LogEntry entry)
     {
@@ -277,12 +317,18 @@ public sealed class AppLogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var row = new LogEntryViewModel(entry);
-        _all.Add(row);
-        while (_all.Count > _log.Capacity)
+        var source = (AppLog)sender!;
+        if (!_logs.Contains(source) || _all.Exists(known => ReferenceEquals(known.Entry, entry)))
         {
-            var dropped = _all[0];
-            _all.RemoveAt(0);
+            return; // closed, or read with the log's lines already
+        }
+
+        var row = new LogEntryViewModel(entry, source);
+        _all.Add(row);
+        while (_all.Count(other => other.Source == source) > source.Capacity)
+        {
+            var dropped = _all.Find(other => other.Source == source)!; // each log has room of its own: a plugin's lines push out none of the bar's
+            _all.Remove(dropped);
             Visible.Remove(dropped);
         }
 

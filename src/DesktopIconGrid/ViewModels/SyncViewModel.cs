@@ -637,7 +637,7 @@ public sealed class SyncViewModel : ObservableObject
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(CloudConsoleUrl) { UseShellExecute = true });
+            using var process = Core.Launching.ProcessLauncher.StartNow(new ProcessStartInfo(CloudConsoleUrl) { UseShellExecute = true });
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

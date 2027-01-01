@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Style" xml:space="preserve">
+    <value>样式</value>
+  </data>
+  <data name="Words" xml:space="preserve">
+    <value>文字</value>
+  </data>
+  <data name="Digits" xml:space="preserve">
+    <value>数字</value>
+  </data>
+  <data name="Offset" xml:space="preserve">
+    <value>与此处相差的小时</value>
+  </data>
+  <data name="OffsetHint" xml:space="preserve">
+    <value>0 是这台电脑的时间。</value>
+  </data>
+  <data name="Caption" xml:space="preserve">
+    <value>标题</value>
+  </data>
+  <data name="Gauge" xml:space="preserve">
+    <value>用仪表显示分钟</value>
+  </data>
+  <data name="Dot" xml:space="preserve">
+    <value>圆点的颜色</value>
+  </data>
+  <data name="DotHint" xml:space="preserve">
+    <value>一个小图片，用于“数字”样式。</value>
+  </data>
+  <data name="SayIt" xml:space="preserve">
+    <value>用通知报时</value>
+  </data>
+  <data name="TheTime" xml:space="preserve">
+    <value>现在时间</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>栏上的项目</value>
+  </data>
+  <data name="ItemHint" xml:space="preserve">
+    <value>它在栏上的名称。</value>
+  </data>
+  <data name="Code" xml:space="preserve">
+    <value>代码</value>
+  </data>
+  <data name="CodeHint" xml:space="preserve">
+    <value>设置后，按住 Ctrl 单击才会启动项目。</value>
+  </data>
+  <data name="NotSet" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="HoldCtrl" xml:space="preserve">
+    <value>请按住 Ctrl</value>
+  </data>
+  <data name="NoItem" xml:space="preserve">
+    <value>没有此项目</value>
+  </data>
+  <data name="Started" xml:space="preserve">
+    <value>已启动</value>
+  </data>
+  <data name="Hours" xml:space="preserve">
+    <value>十二,一,两,三,四,五,六,七,八,九,十,十一</value>
+  </data>
+  <data name="Oclock" xml:space="preserve">
+    <value>{0}点</value>
+  </data>
+  <data name="Quarter" xml:space="preserve">
+    <value>{0}点一刻</value>
+  </data>
+  <data name="Half" xml:space="preserve">
+    <value>{0}点半</value>
+  </data>
+  <data name="QuarterTo" xml:space="preserve">
+    <value>差一刻{0}点</value>
+  </data>
+</root>

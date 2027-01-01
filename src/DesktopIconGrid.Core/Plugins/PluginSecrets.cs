@@ -41,6 +41,19 @@ public sealed class PluginSecrets(IAccountMemory memory)
         return gone;
     }
 
+    /// <summary>Those of tiles that are on the bar no more go. False when one is still there.</summary>
+    public bool ForgetAllBut(IReadOnlySet<Guid> tiles)
+    {
+        ArgumentNullException.ThrowIfNull(tiles);
+        var gone = true;
+        foreach (var (target, _) in memory.List().Where(entry => entry.Target.Split('/') is [_, var tile, _] && Guid.TryParseExact(tile, "N", out var id) && !tiles.Contains(id)).ToList())
+        {
+            gone &= memory.Forget(target);
+        }
+
+        return gone;
+    }
+
     /// <summary>In small letters, as the memory compares; an id has no <c>/</c>, so no plugin's start is another's.</summary>
     private static string Target(string plugin, Guid tile, string field) => PluginManifest.IsId(plugin) ? $"{plugin}/{tile:N}/{field.ToLowerInvariant()}" : throw new ArgumentException("no plugin id", nameof(plugin));
 }

@@ -136,7 +136,7 @@ internal sealed class AdminHelper(string dataFolder) : IAdminHelper
                 start.ArgumentList.Add(argument);
             }
 
-            using var process = await Task.Run(() => Process.Start(start)); // Windows' question holds this call
+            using var process = await Task.Run(() => Core.Launching.ProcessLauncher.StartNow(start)); // Windows' question holds this call
             if (process is null)
             {
                 return ElevatedExit.Failed;

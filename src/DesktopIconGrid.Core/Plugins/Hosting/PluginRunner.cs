@@ -12,7 +12,8 @@ public sealed record PluginBarTile(Guid Id, string Kind, string Name, IReadOnlyD
 /// <param name="BuildFolders">Those to run from in 開發模式.</param>
 public sealed record PluginChoices(bool IsPaused, IReadOnlySet<string> Disabled, IReadOnlyList<string> BuildFolders);
 
-/// <summary>What the runner asks of the bar, on any thread. None of it may wait for the bar's own thread, which may be waiting for the runner.</summary>
+/// <summary>What the runner asks of the bar, on any thread. None of it may wait for the
+/// bar's own thread, which may be waiting for the runner; only a launch, an open and a notice, each few, may leave something there to do.</summary>
 public interface IPluginBar
 {
     bool IsAdministrator { get; }
@@ -24,17 +25,23 @@ public interface IPluginBar
     /// <summary>The pixels a picture is drawn at now.</summary>
     int PictureSize { get; }
 
-    Task<IReadOnlyList<BarItem>> ItemsAsync();
+    /// <summary>The bar's items as they were when the layout last changed: a plugin that asks often costs the bar's thread nothing.</summary>
+    IReadOnlyList<BarItem> Items { get; }
 
     /// <summary>Starts a shortcut as a click does; false when there is none with this id.</summary>
     Task<bool> LaunchAsync(Guid item);
 
+    /// <summary>Opens a page, a file or a folder as a double click in Explorer does; false when it is not there or cannot be opened now.</summary>
+    /// <param name="target">As <see cref="PluginOpenTarget.Of"/> gives it.</param>
+    Task<bool> OpenAsync(string target);
+
     void Notify(PluginManifest plugin, string title, string text);
 }
 
+/// <param name="StartProcess">Given the working folder; <see langword="null"/> where no host can be started (<see cref="PluginTileState.NoHost"/>).</param>
 public sealed record PluginRunnerParts(
     PluginStore Store, PluginTrust Trust, CommandTrust TileTrust, PluginSecrets Secrets, Func<PluginFolderRules> Rules, Func<PluginChoices> Choices, IPluginBar Bar,
-    Func<string, IPluginProcess> StartProcess, string DataDirectory, AppLog Log, TimeProvider Time);
+    Func<string, IPluginProcess>? StartProcess, string DataDirectory, AppLog Log, TimeProvider Time);
 
 /// <summary>How a tile of a plugin stands.</summary>
 public enum PluginTileState
@@ -58,6 +65,9 @@ public enum PluginTileState
 
     /// <summary>The bar runs as administrator, where no plugin runs.</summary>
     Administrator,
+
+    /// <summary>The bar was not started from its own exe (<c>dotnet DesktopIconGrid.dll</c>), which is what a host is made of.</summary>
+    NoHost,
 
     /// <summary>The plugin's files are not the approved ones.</summary>
     Changed,
@@ -105,6 +115,13 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     /// <summary>A build folder that is gone for this long is no longer run from; a build may take it away for a moment.</summary>
     public static readonly TimeSpan FolderGoneTime = TimeSpan.FromSeconds(30);
 
+    /// <summary>More than this between two looks, one a second, and the PC slept: no host had that time.</summary>
+    public static readonly TimeSpan SleepGap = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long hosts have to stop when the bar ends, and how long its end waits for them; what is left ends with the bar, by its job.</summary>
+    private static readonly TimeSpan ExitTime = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan ExitWait = TimeSpan.FromMilliseconds(500);
+
     private const int MaxName = 200;
 
     private static readonly TimeSpan[] RestartAfter = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20)];
@@ -121,7 +138,12 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     private volatile IReadOnlyDictionary<Guid, Shown> _shown = new Dictionary<Guid, Shown>();
     private volatile IReadOnlyDictionary<string, PluginRun> _runs = new Dictionary<string, PluginRun>();
     private volatile bool _isBegun;
-    private bool _isDisposed;
+    private volatile bool _isDisposed;
+    private readonly List<Leaving> _leaving = [];
+    private IReadOnlyList<KnownPlugin>? _known;
+    private int _trustVersion;
+    private long? _lastTick;
+    private bool _isNoHostSaid;
 
     public PluginRunner(PluginRunnerParts parts)
     {
@@ -184,20 +206,24 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     public async Task<IDisposable> HoldAsync(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        await PostAsync(() =>
+        lock (_gate)
         {
-            _holds[id] = _holds.GetValueOrDefault(id) + 1;
-            Reconcile(isTriedAgain: false);
-        }).ConfigureAwait(false);
-        return new Hold(() => Post(() =>
+            _holds[id] = _holds.GetValueOrDefault(id) + 1; // also where no plugin runs yet, for which no thread is made
+        }
+
+        await PostAsync(() => Reconcile(isTriedAgain: false), isNeeded: false).ConfigureAwait(false);
+        return new Hold(() =>
         {
-            if (--_holds[id] == 0)
+            lock (_gate)
             {
-                _holds.Remove(id);
+                if (--_holds[id] == 0)
+                {
+                    _holds.Remove(id);
+                }
             }
 
-            Reconcile(isTriedAgain: true);
-        }, isNeeded: false));
+            Refresh();
+        });
     }
 
     public PluginTileView ViewOf(Guid tile) => _shown.TryGetValue(tile, out var shown)
@@ -242,7 +268,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     /// <summary>A line of the tile's own menu lines was chosen; one it does not have now, or in grey, is not told.</summary>
     public bool ChooseMenuLine(Guid tile, string line) => ViewOf(tile).Menu.Any(entry => entry.Id == line && entry.IsEnabled) && Tell(tile, new BarMenuLine(tile, line));
 
-    /// <summary>Ends every host, all at once, waiting for none longer than it has to stop.</summary>
+    /// <summary>Ends every host, all at once. Called on the bar's own thread, so it waits half a second at most.</summary>
     public void Dispose()
     {
         _parts.Trust.Changed -= OnTrustChanged;
@@ -267,19 +293,16 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
 
         work.Add(() =>
         {
-            var links = _plugins.Values.Select(plugin => plugin.Link).OfType<PluginLink>().ToList();
-            links.ForEach(link => link.Stop());
-            var until = _parts.Time.GetTimestamp();
-            foreach (var link in links)
+            foreach (var plugin in _plugins.Values)
             {
-                var left = PluginHostMain.StopTime - _parts.Time.GetElapsedTime(until);
-                link.End(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+                EndHost(plugin, "the bar ends");
+                plugin.Reset(); // a copy that was prepared goes too
             }
 
-            DeleteCopies();
+            FinishEnds(ExitTime);
         });
         work.CompleteAdding();
-        _thread!.Join(TimeSpan.FromSeconds(5)); // what is left then ends with the bar's process, by its job
+        _thread!.Join(ExitWait);
     }
 
     /// <summary>For tests: whether a ping of this plugin's has no answer yet.</summary>
@@ -292,7 +315,10 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     }
 
     /// <summary>For tests: done when everything asked until now was.</summary>
-    internal Task IdleAsync() => PostAsync(() => { });
+    internal Task IdleAsync() => PostAsync(() => { }, isNeeded: true);
+
+    /// <summary>For tests: whether there is a thread for it.</summary>
+    internal bool HasThread => _thread is not null;
 
     // ----- the links' words, on their threads ------------------------------------------------------------
 
@@ -309,59 +335,77 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
             return;
         }
 
-        if (link.Notices.Take())
+        if (link.Quotas.Notices.Take())
         {
             _parts.Bar.Notify(manifest, plugin.Log.Without(notice.Title), plugin.Log.Without(notice.Text)); // the bar logs its notices
         }
         else
         {
-            plugin.Log.Plugin(true, $"Too many notices in a minute; not shown: {notice.Title}");
+            plugin.Log.About($"{TooManyNotices}: {notice.Title}");
         }
     }
 
-    async void IPluginLinkOwner.ReadBar(PluginLink link, int number)
+    void IPluginLinkOwner.ReadBar(PluginLink link, int number)
     {
-        IReadOnlyList<BarItem> items = [];
         try
         {
-            items = await _parts.Bar.ItemsAsync().ConfigureAwait(false);
+            if (link.Quotas.Reads.Take())
+            {
+                link.Answer(number, new BarItems(number, [.. _parts.Bar.Items.Select(item => item.Name.Length <= MaxName ? item : item with { Name = item.Name[..MaxName] })]));
+                return;
+            }
+
+            Of(link)?.Log.About("It read the bar too often in a minute; not answered");
         }
-        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException)
+        catch (Exception ex)
         {
-            // The bar closes.
+            Of(link)?.Log.Bar($"The bar could not be read: {ex.GetType().Name}: {ex.Message}", isProblem: true);
         }
 
-        link.Send(new BarItems(number, items));
+        link.Answer(number, new BarAnswer(number, false));
     }
 
-    async void IPluginLinkOwner.Launch(PluginLink link, HostLaunch launch)
+    void IPluginLinkOwner.Launch(PluginLink link, HostLaunch launch) => _ = AnswerAsync(
+        link, launch.Number, link.Quotas.Launches, () => _parts.Bar.LaunchAsync(launch.Item), $"It started the item {launch.Item}", $"It asked to start {launch.Item}, which is no shortcut of the bar");
+
+    void IPluginLinkOwner.Open(PluginLink link, int number, string target) => _ = AnswerAsync(
+        link, number, link.Quotas.Opens, () => _parts.Bar.OpenAsync(target), $"It had this opened: {target}", $"Not opened for it (not there, or a dialog of the bar is open): {target}");
+
+    /// <summary>Does something on the bar for a plugin. Whatever happens, nothing of it gets out of here and the plugin has its answer.</summary>
+    private async Task AnswerAsync(PluginLink link, int number, Quota quota, Func<Task<bool>> does, string done, string notDone)
     {
         var isDone = false;
         try
         {
-            if (link.Launches.Take())
+            if (quota.Take())
             {
-                isDone = await _parts.Bar.LaunchAsync(launch.Item).ConfigureAwait(false);
-                Of(link)?.Log.Bar(isDone ? $"It started the item {launch.Item}" : $"It asked to start {launch.Item}, which is no shortcut of the bar");
+                isDone = await does().ConfigureAwait(false);
+                Of(link)?.Log.Bar(isDone ? done : notDone);
             }
             else
             {
-                Of(link)?.Log.Plugin(true, "Too many starts in a minute; not started");
+                Of(link)?.Log.About($"Too often in a minute: {notDone}");
             }
         }
-        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException)
+        catch (Exception ex)
         {
-            // The bar closes.
+            Of(link)?.Log.Bar($"{notDone} ({ex.GetType().Name}: {ex.Message})", isProblem: true);
         }
 
-        link.Send(new BarAnswer(launch.Number, isDone));
+        link.Answer(number, new BarAnswer(number, isDone));
     }
+
+    internal const string TooManyNotices = "Too many notices in a minute; not shown";
 
     string? IPluginLinkOwner.SecretOf(PluginLink link, Guid tile, string field) => _parts.Secrets.Find(link.Id, tile, field);
 
     // ----- the runner's thread -------------------------------------------------------------------------------
 
-    private void OnTrustChanged(object? sender, EventArgs e) => Refresh();
+    private void OnTrustChanged(object? sender, EventArgs e) => Post(() =>
+    {
+        _trustVersion++;
+        Reconcile(isTriedAgain: true);
+    }, isNeeded: false);
 
     private int PictureSize => Math.Clamp(_parts.Bar.PictureSize, 1, PluginFace.MaxSide);
 
@@ -400,12 +444,13 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         }
     }
 
-    private Task PostAsync(Action action)
+    /// <param name="isNeeded">As for <see cref="Post"/>; what is not needed without a plugin is done then.</param>
+    private Task PostAsync(Action action, bool isNeeded)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_gate)
         {
-            if (_isDisposed)
+            if (_isDisposed || (_work is null && !isNeeded))
             {
                 return Task.CompletedTask;
             }
@@ -420,7 +465,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
                 {
                     done.TrySetResult();
                 }
-            }, isNeeded: true);
+            }, isNeeded);
         }
 
         return done.Task;
@@ -455,18 +500,41 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
 
         var choices = _parts.Choices();
         var rules = _parts.Rules();
-        var known = tiles.Count > 0 ? PluginCatalog.Known(_parts.Store, _parts.Trust) : [];
+        if (isTriedAgain)
+        {
+            _known = null; // read again only when something may have changed: a package that is not approved is hashed whole for it
+        }
+
+        var known = tiles.Count > 0 ? _known ??= PluginCatalog.Known(_parts.Store, _parts.Trust) : [];
+        HashSet<string> held;
+        lock (_gate)
+        {
+            held = [.. _holds.Keys];
+        }
+
+        if (_parts.StartProcess is null && tiles.Count > 0 && !_isNoHostSaid)
+        {
+            _isNoHostSaid = true;
+            _parts.Log.Warning("Plugins", "No plugin runs: the bar was not started from its own exe, which a plugin's host is started from too");
+        }
+
         foreach (var id in tiles.Select(group => group.Key).Union(_plugins.Keys).ToList())
         {
             var plugin = PluginOf(id);
             plugin.Tiles = [.. tiles[id]];
+            foreach (var gone in plugin.States.Keys.Except(plugin.Tiles.Select(pair => pair.Tile.Id)).ToList())
+            {
+                plugin.States.Remove(gone);
+            }
+
             var source = plugin.Tiles.Count == 0 ? null : SourceOf(plugin, known, choices, rules);
             plugin.NotRunning = _parts.Bar.IsAdministrator ? PluginTileState.Administrator
+                : _parts.StartProcess is null ? PluginTileState.NoHost
                 : source is null ? known.Any(other => other.Place.Id == id) ? PluginTileState.WaitsForPlugin : PluginTileState.NotInstalled
                 : choices.Disabled.Contains(id) ? PluginTileState.Disabled
                 : choices.IsPaused ? PluginTileState.Paused
                 : null;
-            if (plugin.NotRunning is not null || source is null || !_isBegun || _holds.ContainsKey(id))
+            if (plugin.NotRunning is not null || source is null || !_isBegun || held.Contains(id))
             {
                 EndHost(plugin, plugin.Tiles.Count == 0 ? "no tile of it is left" : plugin.NotRunning is { } state ? state.ToString() : "its files are being changed");
                 plugin.Reset();
@@ -531,10 +599,11 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         }
     }
 
-    /// <summary>One after another: the next starts when the one before is ready or has failed.</summary>
+    /// <summary>One after another: the next starts when the one before is ready or has failed, or a debugger holds it.</summary>
     private void StartNext()
     {
-        while (!_plugins.Values.Any(plugin => plugin.Phase == Phase.Starting) && _queue.First is { } first)
+        FinishEnds(PluginHostMain.StopTime);
+        while (!_isDisposed && !_plugins.Values.Any(plugin => plugin is { Phase: Phase.Starting, IsAside: false }) && _queue.First is { } first)
         {
             _queue.RemoveFirst();
             if (_plugins[first.Value] is { Phase: Phase.Queued } plugin)
@@ -547,6 +616,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     private void Start(Plugin plugin)
     {
         var source = plugin.Source!;
+        IPluginProcess? process = null;
         try
         {
             string folder;
@@ -585,23 +655,33 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
 
             var data = Path.Combine(_parts.DataDirectory, DataName, plugin.Id);
             Directory.CreateDirectory(data);
-            var link = new PluginLink(plugin.Id, _parts.StartProcess(data), manifest, plugin.Log, _parts.Time, this);
+            process = _parts.StartProcess!(data);
+            var link = new PluginLink(plugin.Id, process, manifest, plugin.Log, _parts.Time, this);
             lock (_gate)
             {
                 plugin.Manifest = manifest;
                 plugin.Link = link;
             }
 
+            process = null; // the link's now
             plugin.Phase = Phase.Starting;
+            plugin.IsAside = false;
             plugin.Since = _parts.Time.GetTimestamp();
             plugin.Log.Bar($"Started: version {manifest.Version}{(plugin.Copy is { } built ? $" from the build folder {source.Folder}, package hash {built.Hash}" : string.Empty)}");
             link.Send(new BarStart(PluginManifest.CurrentApi, folder, data, _parts.Bar.Language, _parts.Bar.Theme, PictureSize));
             GiveTiles(plugin);
             link.Begin();
         }
-        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        catch (Exception ex)
         {
-            Fail(plugin, $"it could not be started: {ex.Message}");
+            // Of any kind: a plugin that is neither started nor failed would be "starting" for ever.
+            if (process is not null)
+            {
+                process.End();
+                process.Dispose();
+            }
+
+            Fail(plugin, $"it could not be started: {(ex is PluginException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception ? string.Empty : ex.GetType().Name + ": ")}{ex.Message}");
         }
     }
 
@@ -657,8 +737,19 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     private static bool IsSame(IReadOnlyDictionary<string, string> one, IReadOnlyDictionary<string, string> other) =>
         one.Count == other.Count && one.All(pair => other.TryGetValue(pair.Key, out var value) && value == pair.Value);
 
-    /// <summary>Why a running plugin is not given this tile, or <see langword="null"/>.</summary>
+    /// <summary>Why a running plugin is not given this tile, or <see langword="null"/>. Found out again only when the tile or an approval changed.</summary>
     private PluginTileState? StateOf(Plugin plugin, PluginBarTile tile, string kind)
+    {
+        if (!plugin.States.TryGetValue(tile.Id, out var known) || known.Trust != _trustVersion || known.Manifest != plugin.Manifest || known.Source != plugin.Source
+            || (known.Tile != tile && (known.Tile.Kind != tile.Kind || !IsSame(known.Tile.Settings, tile.Settings))))
+        {
+            plugin.States[tile.Id] = known = new Known(tile, plugin.Source!, plugin.Manifest!, _trustVersion, LookAt(plugin, tile, kind));
+        }
+
+        return known.State;
+    }
+
+    private PluginTileState? LookAt(Plugin plugin, PluginBarTile tile, string kind)
     {
         if (plugin.Manifest!.Tiles.FirstOrDefault(other => other.Kind == kind) is not { } known)
         {
@@ -692,6 +783,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     private void Fail(Plugin plugin, string why)
     {
         EndHost(plugin, why: null);
+        FinishEnds(PluginHostMain.StopTime);
         plugin.Restarts.RemoveAll(at => _parts.Time.GetElapsedTime(at) >= RestartWindow);
         if (plugin.Restarts.Count >= MostRestarts)
         {
@@ -706,6 +798,10 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         plugin.Log.Bar($"Failed, and is started again: {why}", isProblem: true);
     }
 
+    /// <summary>
+    /// Lets go of a plugin's host. It is asked to stop here, and <see cref="FinishEnds"/> waits: so that several have their time to stop
+    /// together. Nothing is started before that.
+    /// </summary>
     /// <param name="why">For the log; <see langword="null"/> after a failure, whose process is not asked first.</param>
     private void EndHost(Plugin plugin, string? why)
     {
@@ -724,7 +820,12 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
                 link.Stop();
             }
 
-            link.End(why is null ? TimeSpan.Zero : PluginHostMain.StopTime);
+            link.Leave();
+            _leaving.Add(new Leaving(link, why is not null, plugin.Copy));
+        }
+        else if (plugin.Copy is { } unused)
+        {
+            PluginBuildCopy.Delete(unused.Folder);
         }
 
         plugin.Given.Clear();
@@ -732,36 +833,109 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         plugin.PingedAt = null;
         plugin.NearLimitSince = null;
         plugin.IsEndSeen = false;
-        if (plugin.Copy is { } copy)
+        plugin.IsAside = false;
+        plugin.Copy = null;
+    }
+
+    /// <summary>Waits once for all that were let go; whoever takes longer is ended. Their files are free after this.</summary>
+    private void FinishEnds(TimeSpan stopTime)
+    {
+        if (_leaving.Count == 0)
         {
-            plugin.Copy = null;
-            PluginBuildCopy.Delete(copy.Folder);
+            return;
         }
+
+        var leaving = _leaving.ToList();
+        _leaving.Clear();
+        foreach (var failed in leaving.Where(one => !one.IsAsked))
+        {
+            failed.Link.Process.End();
+        }
+
+        var watch = System.Diagnostics.Stopwatch.StartNew(); // real time, as it is a process that is waited for
+        foreach (var asked in leaving.Where(one => one.IsAsked && !one.Link.Process.HasEnded(Left(stopTime))))
+        {
+            asked.Link.Process.End();
+        }
+
+        watch.Restart();
+        foreach (var (link, _, copy) in leaving)
+        {
+            link.Process.HasEnded(Left(TimeSpan.FromSeconds(5)));
+            link.Dispose();
+            if (copy is not null)
+            {
+                PluginBuildCopy.Delete(copy.Folder);
+            }
+        }
+
+        TimeSpan Left(TimeSpan whole) => whole - watch.Elapsed is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero;
     }
 
     private void Tick()
     {
+        var now = _parts.Time.GetTimestamp();
+        var hasSlept = _lastTick is { } last && _parts.Time.GetElapsedTime(last, now) > SleepGap;
+        _lastTick = now;
         foreach (var plugin in _plugins.Values.ToList())
         {
-            plugin.Log.Flush();
-            if (plugin.Source is { Hash: null } && plugin.Phase is not (Phase.Idle or Phase.Queued))
+            try
             {
-                WatchFolder(plugin);
-            }
+                if (hasSlept)
+                {
+                    BeginAnew(plugin, now);
+                }
 
-            switch (plugin.Phase)
+                Tick(plugin);
+            }
+            catch (Exception ex)
             {
-                case Phase.Waits when _parts.Time.GetElapsedTime(plugin.Since) >= plugin.Wait:
-                    plugin.Restarts.Add(_parts.Time.GetTimestamp());
-                    Enqueue(plugin);
-                    break;
-                case Phase.Starting or Phase.Running:
-                    LookAfter(plugin, plugin.Link!);
-                    break;
+                var why = $"something went wrong in the bar: {ex.GetType().Name}: {ex.Message}"; // the others have their turn
+                if (plugin.Link is null)
+                {
+                    plugin.Log.About(why); // each second perhaps
+                }
+                else
+                {
+                    Fail(plugin, why);
+                }
             }
         }
 
         StartNext();
+    }
+
+    private void Tick(Plugin plugin)
+    {
+        plugin.Log.Flush();
+        if (plugin.Source is { Hash: null } && plugin.Phase is not (Phase.Idle or Phase.Queued))
+        {
+            WatchFolder(plugin);
+        }
+
+        switch (plugin.Phase)
+        {
+            case Phase.Waits when _parts.Time.GetElapsedTime(plugin.Since) >= plugin.Wait:
+                plugin.Restarts.Add(_parts.Time.GetTimestamp());
+                Enqueue(plugin);
+                break;
+            case Phase.Starting or Phase.Running:
+                LookAfter(plugin, plugin.Link!);
+                break;
+        }
+    }
+
+    /// <summary>The PC slept, and with it the host: what it has a time for begins now.</summary>
+    private static void BeginAnew(Plugin plugin, long now)
+    {
+        if (plugin.Phase == Phase.Starting)
+        {
+            plugin.Since = now;
+        }
+
+        plugin.PingedAt = plugin.PingedAt is null ? null : now;
+        plugin.NearLimitSince = plugin.NearLimitSince is null ? null : now;
+        plugin.FolderGoneSince = plugin.FolderGoneSince is null ? null : now;
     }
 
     private void LookAfter(Plugin plugin, PluginLink link)
@@ -796,6 +970,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
 
         if (isDebugged)
         {
+            plugin.IsAside = true; // the others need not wait for it to be ready
             // Stopped at a breakpoint it answers nothing: the time it has begins when the debugger lets go.
             plugin.Since = _parts.Time.GetTimestamp();
             plugin.PingedAt = plugin.PingedAt is null ? null : plugin.Since;
@@ -862,7 +1037,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
             plugin.Signature = now;
             Enqueue(plugin);
         }
-        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             plugin.Refused = now;
             plugin.Log.Bar($"The new build is not taken: {ex.Message}", isProblem: true);
@@ -920,17 +1095,6 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         }
     }
 
-    private void DeleteCopies()
-    {
-        foreach (var plugin in _plugins.Values)
-        {
-            foreach (var copy in new[] { plugin.Copy, plugin.Prepared }.OfType<PluginBuildCopy>())
-            {
-                PluginBuildCopy.Delete(copy.Folder);
-            }
-        }
-    }
-
     private static void Empty(string cache)
     {
         if (Directory.Exists(cache))
@@ -955,6 +1119,12 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     /// <param name="Hash">The package's, or <see langword="null"/> for a build folder.</param>
     private sealed record Source(string Folder, string? Hash);
 
+    /// <param name="IsAsked">It was asked to stop, and has its time for it.</param>
+    private sealed record Leaving(PluginLink Link, bool IsAsked, PluginBuildCopy? Copy);
+
+    /// <summary>What was found out about a tile, and from what.</summary>
+    private sealed record Known(PluginBarTile Tile, Source Source, PluginManifest Manifest, int Trust, PluginTileState? State);
+
     private sealed record Shown(PluginTileState State, PluginLink? Link);
 
     private sealed class Plugin(string id, PluginLog log)
@@ -977,6 +1147,11 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         public PluginTileState? NotRunning { get; set; }
 
         public Dictionary<Guid, (string Kind, string Name, IReadOnlyDictionary<string, string> Settings)> Given { get; } = [];
+
+        public Dictionary<Guid, Known> States { get; } = [];
+
+        /// <summary>A debugger holds it, or did, while it starts.</summary>
+        public bool IsAside { get; set; }
 
         /// <summary>Since when it is in its phase.</summary>
         public long Since { get; set; }

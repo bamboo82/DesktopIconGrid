@@ -142,6 +142,20 @@ internal sealed class Tile : ITile
             case "launch":
                 Say($"launched {await Host.Bar.LaunchAsync(Guid.Parse(words[1]))}");
                 break;
+            case "open":
+                try
+                {
+                    Say($"opened {await Host.OpenAsync(string.Join(':', words[1..]))}");
+                }
+                catch (ArgumentException ex)
+                {
+                    Say(ex.GetType().Name);
+                }
+
+                break;
+            case "result":
+                Say($"{Host.Bar.GetItemsAsync().Result.Count} item");
+                break;
             case "notice":
                 Host.Notify("Title", words[1]);
                 break;
