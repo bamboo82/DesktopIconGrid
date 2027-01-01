@@ -22,8 +22,10 @@ public sealed class LauncherLayout
     /// </summary>
     public static int FormatOf(int version) => version == 2 ? CurrentVersion : version;
 
+    [JsonConverter(typeof(Storage.MemberwiseConverter<LauncherSettings>))]
     public LauncherSettings Settings { get; set; } = new();
 
+    [JsonConverter(typeof(Storage.MemberwiseConverter<WindowPlacement>))]
     public WindowPlacement? Window { get; set; }
 
     public List<LauncherItem> Items { get; set; } = [];

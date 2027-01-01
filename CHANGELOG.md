@@ -19,8 +19,13 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   goes up over the synced copy by itself, and the background picture is no longer deleted, until you say that the bar
   is right: in the question at the start (asked again at the next one), by restoring an earlier layout, or by loading or
   saving a copy in the Sync window.
-- A layout file that another program holds at the start is tried again for two seconds, then the bar asks whether to try
-  again; it no longer starts from the older backup, which the next save put in the file's place.
+- A layout file that another program holds at the start is tried again for two seconds, then the bar asks: try again, start
+  without the file, or close the program. Started without it, the file is left as it is and the bar is saved beside it;
+  once the file can be read, it is your bar again, and the other one is under *Restore an earlier layout…*. Before, the
+  bar started from the older backup, which the next save put in the file's place.
+- A backup of the layout that cannot be read is put aside like the layout file, instead of being replaced by the second save.
+- A setting of the wrong kind in the layout file (a text where a number should be) no longer makes the whole layout
+  unreadable: that setting has its default, a shortcut key none, and the log names it.
 
 ## [0.20.1] – unreleased
 

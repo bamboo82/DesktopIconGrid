@@ -82,7 +82,7 @@ public sealed class SyncProfile
         {
             profile = JsonSerializer.Deserialize<SyncProfile>(json, LayoutStorage.JsonOptions);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (LayoutStorage.IsContentError(ex))
         {
             throw new FormatException("The file on Google Drive is not a Desktop Icon Grid settings copy.", ex);
         }
@@ -96,6 +96,8 @@ public sealed class SyncProfile
         profile.Layout.Settings ??= new LauncherSettings();
         profile.Layout.Items ??= [];
         profile.Layout.Window = null;
+        UnknownProperties.Mend(profile.ExtensionData);
+        UnknownProperties.Mend(profile.Layout.ExtensionData);
         return profile;
     }
 

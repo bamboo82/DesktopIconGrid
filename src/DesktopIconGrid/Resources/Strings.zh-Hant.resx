@@ -3739,10 +3739,6 @@ SHA-256：{3}
   <data name="Drives_Saved" xml:space="preserve">
     <value>已儲存。</value>
   </data>
-  <data name="Item_UnreadableToolTip" xml:space="preserve">
-    <value>{0}
-無法從版面配置檔讀取；照檔案裡的樣子保留。</value>
-  </data>
   <data name="Launch_UnreadableItem" xml:space="preserve">
     <value>這個項目無法從版面配置檔讀取，因此無法開啟或編輯。它照檔案裡的樣子保留，可以移動或移除。</value>
   </data>
@@ -3752,20 +3748,46 @@ SHA-256：{3}
   <data name="App_LayoutStillHeld" xml:space="preserve">
     <value>版面配置檔在先前啟動時無法讀取，而您還沒有確認這就是正確的工具列。{0}</value>
   </data>
-  <data name="App_LayoutHeldQuestion" xml:space="preserve">
-    <value>在您確認之前，這個工具列不會上傳到同步的設定備份，也不會刪除任何背景圖片。要找回先前的工具列，請選「否」，再用工具列選單的「還原較早的版面…」，或在同步視窗載入您的設定備份。
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>另一個程式正開啟著版面配置檔，因此現在無法讀取：
+{0}
 
-這個工具列正確，要繼續使用它嗎？</value>
+請稍候再試一次，或不使用這個檔案直接啟動：以上一次的備份啟動，沒有備份時則是空白的工具列。這個檔案會保持原狀，在它能夠讀取之前，您的變更會儲存在它旁邊的另一個檔案。</value>
+  </data>
+  <data name="App_LayoutBusyAgain" xml:space="preserve">
+    <value>再試一次</value>
+  </data>
+  <data name="App_LayoutBusyWithout" xml:space="preserve">
+    <value>不使用它直接啟動</value>
+  </data>
+  <data name="App_LayoutBusyClose" xml:space="preserve">
+    <value>關閉程式</value>
+  </data>
+  <data name="App_LayoutReading" xml:space="preserve">
+    <value>正在讀取版面配置檔…</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>
+
+上面列出的檔案無法移動，因此保持原狀。在它能夠讀取或您選用這個工具列之前，您的變更會儲存在：
+{0}</value>
+  </data>
+  <data name="App_LayoutBackTitle" xml:space="preserve">
+    <value>您的工具列回來了</value>
+  </data>
+  <data name="App_LayoutBack" xml:space="preserve">
+    <value>版面配置檔又可以讀取了，所以工具列就是檔案裡的那一個。這段期間使用的工具列，可以用工具列選單的「還原較早的版面…」找到。</value>
+  </data>
+  <data name="App_LayoutHeldQuestion" xml:space="preserve">
+    <value>在您確認之前，這個工具列不會上傳到您的設定備份。要找回先前的工具列，請選「否」，再用工具列選單的「還原較早的版面…」，或在「跨電腦同步」載入您的設定備份。
+
+要從現在起使用這個工具列嗎？</value>
   </data>
   <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
-    <value>未上傳：版面配置檔無法讀取，而您還沒有確認這就是正確的工具列。請在這裡載入您的設定備份，或將這個工具列儲存為設定備份。</value>
+    <value>未上傳：版面配置檔無法讀取，而您還沒有確認這就是正確的工具列。請在「跨電腦同步」載入您的設定備份，或將這個工具列儲存為您的設定備份。</value>
   </data>
-  <data name="App_LayoutBusy" xml:space="preserve">
-    <value>版面配置檔存在，但現在無法讀取，可能有其他程式正在使用它。為了不讓較舊的內容取代它，工具列沒有它就不會啟動。
-
-{0}
-{1}
-
-要再試一次嗎？</value>
+  <data name="Item_UnreadableToolTip" xml:space="preserve">
+    <value>{0}
+無法從版面配置檔讀取；在檔案裡原樣保留。</value>
   </data>
 </root>

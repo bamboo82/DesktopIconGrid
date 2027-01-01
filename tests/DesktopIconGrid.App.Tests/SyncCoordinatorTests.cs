@@ -137,7 +137,17 @@ public class SyncCoordinatorTests
         Assert.Equal(NoticeTarget.Sync, notice.Target);
         Assert.Equal(Strings.Sync_HeldAfterFailedLoad, notice.Message);
 
+        // The start check has its own word; the line stays the held one and nothing is said again (review 85 L8).
+        coordinator.Service.Settings.CheckAtStartup = true;
+        await coordinator.RunStartupCheckAsync();
+        Assert.Equal(Strings.Sync_HeldAfterFailedLoad, coordinator.Status);
+        host.Change();
+        Assert.Single(notices, notice => notice.Message == Strings.Sync_HeldAfterFailedLoad);
+
         unconfirmed = false;
+        coordinator.BarConfirmed();
+        Assert.NotEqual(Strings.Sync_HeldAfterFailedLoad, coordinator.Status);
+        drive.Log.Clear();
         await coordinator.UploadNowAsync();
         Assert.Single(drive.Log);
     }

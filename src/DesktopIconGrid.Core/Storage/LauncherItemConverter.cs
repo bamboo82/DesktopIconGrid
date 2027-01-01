@@ -91,10 +91,10 @@ public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
         return unknown;
     }
 
-    /// <summary>The last property of that name, as .NET reads it; its own lookup throws beside a name with half a character.</summary>
+    /// <summary>The last property of that name, as .NET reads it, which tells no capitals apart but in the discriminator; its own lookup throws beside a name with half a character.</summary>
     private static JsonElement? Member(JsonElement root, string name) => root.ValueKind != JsonValueKind.Object
         ? null
-        : root.EnumerateObject().Where(property => VerbatimJson.NameOf(property) == name).Select(property => (JsonElement?)property.Value).LastOrDefault();
+        : root.EnumerateObject().Where(property => string.Equals(VerbatimJson.NameOf(property), name, name == Discriminator ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)).Select(property => (JsonElement?)property.Value).LastOrDefault();
 
     public override void Write(Utf8JsonWriter writer, LauncherItem value, JsonSerializerOptions options)
     {
@@ -126,7 +126,7 @@ public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
             ordered["name"] = savedName; // for 0.6.0, which would name a nameless one "Group" (see SavedName)
         }
 
-        if (value is not GroupItem group || !group.Items.Exists(child => child is UnknownItem))
+        if (value is not GroupItem group || !HoldsUnknown(group))
         {
             ordered.WriteTo(writer, options);
             return;
@@ -156,9 +156,12 @@ public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
         writer.WriteEndObject();
     }
 
+    /// <summary>At any depth: a group in a group is taken apart only later, and an import writes before that (review 85 L6).</summary>
+    private static bool HoldsUnknown(GroupItem group) => group.Items.Exists(child => child is UnknownItem || (child is GroupItem inner && HoldsUnknown(inner)));
+
     /// <summary>
-    /// The item as it was read. Only an id this bar changed (two items had the same) or a name that was changed is written anew, and an
-    /// item without an id gets one.
+    /// The item as it was read. Only an id that is none or that two items had, and a name that was changed, are written anew, and an
+    /// item without an id gets one; then it is the same item at every start (review 85 L5).
     /// </summary>
     private static void WriteUnknown(Utf8JsonWriter writer, UnknownItem unknown)
     {
@@ -169,9 +172,11 @@ public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
         }
 
         string? Changed(string name, JsonElement value) =>
-            name == "id" && Guid.TryParse(VerbatimJson.TextOf(value), out var id) && id != unknown.Id ? unknown.Id.ToString()
-            : name == "name" && (VerbatimJson.TextOf(value) ?? string.Empty) != unknown.Name ? unknown.Name
+            IsId(name) && (!Guid.TryParse(VerbatimJson.TextOf(value), out var id) || id != unknown.Id) ? unknown.Id.ToString()
+            : name.Equals("name", StringComparison.OrdinalIgnoreCase) && (VerbatimJson.TextOf(value) ?? string.Empty) != unknown.Name ? unknown.Name
             : null;
+
+        static bool IsId(string name) => name.Equals("id", StringComparison.OrdinalIgnoreCase);
 
         List<(string, string)> missing = [];
         if (unknown.Raw.ValueKind == JsonValueKind.Object)

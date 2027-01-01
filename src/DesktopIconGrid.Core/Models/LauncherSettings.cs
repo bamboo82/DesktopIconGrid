@@ -195,6 +195,13 @@ public sealed partial class LauncherSettings
     public bool StartHidden { get; set; }
 
     /// <summary>
+    /// One of the two above could not be read (0.21.0): they then say nothing, and the program takes them from Windows' own start
+    /// list, which it leaves as it is.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsStartupUnread { get; set; }
+
+    /// <summary>
     /// The opacity of the bar's background in percent, <see cref="MinOpacity"/>–100: a tint over Mica or Acrylic, or, with
     /// a solid background, how much of it hides the desktop. Icons, names and the rest of the bar stay solid (0.14.0;
     /// before, without a backdrop, the whole bar faded). Stored and synced as before.
@@ -284,6 +291,7 @@ public sealed partial class LauncherSettings
         HideFromTaskbar = source.HideFromTaskbar;
         StartWithWindows = source.StartWithWindows;
         StartHidden = source.StartHidden;
+        IsStartupUnread = source.IsStartupUnread;
         DockEdge = source.DockEdge;
         AutoHide = source.AutoHide;
         Language = source.Language;

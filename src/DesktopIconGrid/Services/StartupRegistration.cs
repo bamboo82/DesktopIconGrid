@@ -99,6 +99,22 @@ public sealed class StartupRegistration(
     /// <summary>The program the Run entry names, or <see langword="null"/> when there is none or it is not one this app wrote.</summary>
     public string? RegisteredExecutable => TryParse(key.GetValue(ValueName), out var executable, out _) ? executable : null;
 
+    /// <summary>What Windows' list says of this program: whether it starts, and hidden. Settings that say this change nothing there.</summary>
+    public (bool Starts, bool Hidden) Registered
+    {
+        get
+        {
+            try
+            {
+                return key.GetValue(ValueName) is { } command && NamesThisProgram(command) && TryParse(command, out _, out var hidden) ? (true, hidden) : (false, false);
+            }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+            {
+                return (false, false); // what cannot be read is not written either
+            }
+        }
+    }
+
     /// <summary>The Run value for <paramref name="executable"/>: quoted, so paths with spaces survive.</summary>
     public static string BuildCommand(string executable, bool hidden)
     {

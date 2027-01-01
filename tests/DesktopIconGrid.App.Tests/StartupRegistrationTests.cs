@@ -49,6 +49,26 @@ public class StartupRegistrationTests
         Assert.Equal(StartupChange.None, registration.Apply(startWithWindows: false, startHidden: false));
     }
 
+    /// <summary>Review 85: switches that could not be read are taken from the list, so that applying them changes nothing there.</summary>
+    [Theory]
+    [InlineData(null, false, false)]
+    [InlineData("\"" + Exe + "\"", true, false)]
+    [InlineData("\"" + Exe + "\" --hidden", true, true)]
+    [InlineData("\"C:\\Other\\DesktopIconGrid.exe\"", false, false)]
+    public void What_the_list_says_changes_nothing_when_applied(string? entry, bool starts, bool hidden)
+    {
+        var key = new FakeRunKey();
+        if (entry is not null)
+        {
+            key.Values[StartupRegistration.ValueName] = entry;
+        }
+
+        var registration = new StartupRegistration(key, Exe, fileExists: _ => true);
+        Assert.Equal((starts, hidden), registration.Registered);
+        registration.Apply(starts, hidden);
+        Assert.Equal(0, key.Writes);
+    }
+
     [Fact]
     public void A_moved_program_repairs_its_entry_at_startup()
     {

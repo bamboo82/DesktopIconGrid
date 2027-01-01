@@ -31,21 +31,22 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
     /// (always with <paramref name="force"/>, as before a restore), then drops the entries beyond <see cref="MaxEntries"/>.
     /// A file that is not there yet, or a copy that fails, keeps nothing: the history never stops a save.
     /// </summary>
-    public void Record(string layoutFile, bool force = false)
+    /// <returns>Whether it was kept.</returns>
+    public bool Record(string layoutFile, bool force = false)
     {
         ArgumentNullException.ThrowIfNull(layoutFile);
         try
         {
             if (!File.Exists(layoutFile))
             {
-                return;
+                return false;
             }
 
             var now = _clock();
             var newest = Files().FirstOrDefault();
             if (!force && newest.Path is not null && now - newest.SavedAt < Interval)
             {
-                return;
+                return false;
             }
 
             System.IO.Directory.CreateDirectory(Directory);
@@ -55,10 +56,13 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
             {
                 File.Delete(old.Path);
             }
+
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Diagnostics.AppLog.Default.Warning("Layout", $"An earlier layout could not be kept in {Directory}: {ex.Message}");
+            return false;
         }
     }
 
@@ -83,7 +87,7 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
     {
         try
         {
-            var layout = JsonSerializer.Deserialize<LauncherLayout>(File.ReadAllText(filePath), LayoutStorage.JsonOptions);
+            var layout = LayoutStorage.Parse(File.ReadAllText(filePath));
             if (layout is not null)
             {
                 layout.Items ??= [];
@@ -92,7 +96,7 @@ public sealed class LayoutHistory(string directory, Func<DateTimeOffset>? clock 
 
             return layout;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             return null;
         }

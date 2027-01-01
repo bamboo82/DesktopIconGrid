@@ -3739,10 +3739,6 @@ The place was not changed; what was copied stays there.</value>
   <data name="Drives_Saved" xml:space="preserve">
     <value>Saved.</value>
   </data>
-  <data name="Item_UnreadableToolTip" xml:space="preserve">
-    <value>{0}
-Could not be read from the layout file; kept as it is there.</value>
-  </data>
   <data name="Launch_UnreadableItem" xml:space="preserve">
     <value>This item could not be read from the layout file, so it cannot be opened or edited. It stays in the file as it is, and can be moved or removed.</value>
   </data>
@@ -3752,20 +3748,46 @@ Could not be read from the layout file; kept as it is there.</value>
   <data name="App_LayoutStillHeld" xml:space="preserve">
     <value>The layout file could not be read at an earlier start, and you have not yet said that this bar is the right one.{0}</value>
   </data>
-  <data name="App_LayoutHeldQuestion" xml:space="preserve">
-    <value>Until you say so, this bar is not uploaded to your synced copy and no background picture is deleted. To get your earlier bar back, choose No, then Restore an earlier layout… in the bar's menu, or load your copy in the Sync window.
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>Another program has the layout file open, so it cannot be read now:
+{0}
 
-Is this bar right, and do you want to go on with it?</value>
+Try again in a moment, or start without the file: with the last backup, or an empty bar when there is none. The file is then left as it is, and your changes are saved in a file beside it until it can be read again.</value>
+  </data>
+  <data name="App_LayoutBusyAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="App_LayoutBusyWithout" xml:space="preserve">
+    <value>Start without it</value>
+  </data>
+  <data name="App_LayoutBusyClose" xml:space="preserve">
+    <value>Close the program</value>
+  </data>
+  <data name="App_LayoutReading" xml:space="preserve">
+    <value>Reading the layout file…</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>
+
+A file named above could not be moved and is left as it is. Until it can be read again, or you choose this bar, your changes are saved in:
+{0}</value>
+  </data>
+  <data name="App_LayoutBackTitle" xml:space="preserve">
+    <value>Your bar is back</value>
+  </data>
+  <data name="App_LayoutBack" xml:space="preserve">
+    <value>The layout file can be read again, so the bar is the one it holds. The bar you used in the meantime is under Restore an earlier layout… in the bar's menu.</value>
+  </data>
+  <data name="App_LayoutHeldQuestion" xml:space="preserve">
+    <value>Until you say so, this bar is not uploaded to your settings copy. To get your earlier bar back, choose No, then Restore an earlier layout… in the bar's menu, or load your settings copy in Sync across PCs.
+
+Use this bar from now on?</value>
   </data>
   <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
-    <value>Not uploaded: the layout file could not be read, and you have not yet said that this bar is the right one. Load your copy here, or save this bar as it.</value>
+    <value>Not uploaded: the layout file could not be read, and you have not yet said that this bar is the right one. In Sync across PCs, load your settings copy, or save this bar as your settings copy.</value>
   </data>
-  <data name="App_LayoutBusy" xml:space="preserve">
-    <value>The layout file is there but cannot be read right now; another program may be using it. The bar does not start without it, so that nothing older takes its place.
-
-{0}
-{1}
-
-Try again?</value>
+  <data name="Item_UnreadableToolTip" xml:space="preserve">
+    <value>{0}
+Could not be read from the layout file; kept in the file unchanged.</value>
   </data>
 </root>

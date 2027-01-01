@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using DesktopIconGrid.Resources;
 
 namespace DesktopIconGrid.Views;
@@ -30,6 +31,30 @@ public partial class BusyWindow : Window
         owner.IsEnabled = false;
         window.Show();
         return window;
+    }
+
+    /// <summary>
+    /// Does <paramref name="work"/> on another thread before there is a bar, with a window that says so once it takes longer than a
+    /// blink (review 85 L9). It cannot be cancelled.
+    /// </summary>
+    public static T Wait<T>(string title, string message, Func<T> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        var task = Task.Run(work);
+        if (!((IAsyncResult)task).AsyncWaitHandle.WaitOne(300))
+        {
+            using var none = new CancellationTokenSource();
+            var window = new BusyWindow(none) { Title = title, WindowStartupLocation = WindowStartupLocation.CenterScreen, ShowInTaskbar = true };
+            window.MessageText.Text = message;
+            window.CancelButton.Visibility = Visibility.Collapsed;
+            var frame = new DispatcherFrame();
+            task.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+            window.Show();
+            Dispatcher.PushFrame(frame);
+            window.Finish();
+        }
+
+        return task.GetAwaiter().GetResult();
     }
 
     /// <summary>Closes the window and re-enables the owner.</summary>
@@ -62,6 +87,11 @@ public partial class BusyWindow : Window
         {
             // Closing with Esc or the title bar is a cancel; the caller closes the window when the work ends.
             e.Cancel = true;
+            if (CancelButton.Visibility != Visibility.Visible)
+            {
+                return;
+            }
+
             Cancel_Click(sender, new RoutedEventArgs());
         }
     }

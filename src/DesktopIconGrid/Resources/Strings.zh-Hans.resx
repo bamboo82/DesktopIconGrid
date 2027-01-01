@@ -3739,10 +3739,6 @@ SHA-256：{3}
   <data name="Drives_Saved" xml:space="preserve">
     <value>已保存。</value>
   </data>
-  <data name="Item_UnreadableToolTip" xml:space="preserve">
-    <value>{0}
-无法从布局文件读取；按文件中的样子保留。</value>
-  </data>
   <data name="Launch_UnreadableItem" xml:space="preserve">
     <value>此项目无法从布局文件读取，因此无法打开或编辑。它按文件中的样子保留，可以移动或移除。</value>
   </data>
@@ -3752,20 +3748,46 @@ SHA-256：{3}
   <data name="App_LayoutStillHeld" xml:space="preserve">
     <value>布局文件在先前启动时无法读取，而您还没有确认这就是正确的工具栏。{0}</value>
   </data>
-  <data name="App_LayoutHeldQuestion" xml:space="preserve">
-    <value>在您确认之前，这个工具栏不会上传到同步的设置备份，也不会删除任何背景图片。要找回先前的工具栏，请选“否”，再用工具栏菜单的“还原较早的布局…”，或在同步窗口加载您的设置备份。
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>另一个程序正打开着布局文件，因此现在无法读取：
+{0}
 
-这个工具栏正确，要继续使用它吗？</value>
+请稍候再试一次，或不使用这个文件直接启动：以上一次的备份启动，没有备份时则是空白的工具栏。这个文件会保持原状，在它能够读取之前，您的更改会保存在它旁边的另一个文件。</value>
+  </data>
+  <data name="App_LayoutBusyAgain" xml:space="preserve">
+    <value>再试一次</value>
+  </data>
+  <data name="App_LayoutBusyWithout" xml:space="preserve">
+    <value>不使用它直接启动</value>
+  </data>
+  <data name="App_LayoutBusyClose" xml:space="preserve">
+    <value>关闭程序</value>
+  </data>
+  <data name="App_LayoutReading" xml:space="preserve">
+    <value>正在读取布局文件…</value>
+  </data>
+  <data name="App_LayoutSavedBeside" xml:space="preserve">
+    <value>
+
+上面列出的文件无法移动，因此保持原状。在它能够读取或您选用这个工具栏之前，您的更改会保存在：
+{0}</value>
+  </data>
+  <data name="App_LayoutBackTitle" xml:space="preserve">
+    <value>您的工具栏回来了</value>
+  </data>
+  <data name="App_LayoutBack" xml:space="preserve">
+    <value>布局文件又可以读取了，所以工具栏就是文件里的那一个。这段期间使用的工具栏，可以用工具栏菜单的“还原较早的布局…”找到。</value>
+  </data>
+  <data name="App_LayoutHeldQuestion" xml:space="preserve">
+    <value>在您确认之前，这个工具栏不会上传到您的设置备份。要找回先前的工具栏，请选“否”，再用工具栏菜单的“还原较早的布局…”，或在“跨电脑同步”加载您的设置备份。
+
+要从现在起使用这个工具栏吗？</value>
   </data>
   <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
-    <value>未上传：布局文件无法读取，而您还没有确认这就是正确的工具栏。请在这里加载您的设置备份，或将这个工具栏保存为设置备份。</value>
+    <value>未上传：布局文件无法读取，而您还没有确认这就是正确的工具栏。请在“跨电脑同步”加载您的设置备份，或将这个工具栏保存为您的设置备份。</value>
   </data>
-  <data name="App_LayoutBusy" xml:space="preserve">
-    <value>布局文件存在，但现在无法读取，可能有其他程序正在使用它。为了不让较旧的内容取代它，工具栏没有它就不会启动。
-
-{0}
-{1}
-
-要再试一次吗？</value>
+  <data name="Item_UnreadableToolTip" xml:space="preserve">
+    <value>{0}
+无法从布局文件读取；在文件中原样保留。</value>
   </data>
 </root>

@@ -28,6 +28,9 @@ public sealed class LayoutStorage
     private int? _loadedNewerVersion;
     private bool _newerVersionPreserved;
 
+    /// <summary>Where saves go instead of <see cref="FilePath"/>: <see cref="MeanwhilePath"/> or <see cref="ChosenPath"/>; <see langword="null"/> as a rule.</summary>
+    private string? _savesTo;
+
     public LayoutStorage(string filePath, Func<DateTimeOffset>? clock = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -49,98 +52,200 @@ public sealed class LayoutStorage
 
     /// <summary>
     /// Beside the layout from a load that failed until the user has said that the bar that came up instead is right
-    /// (<see cref="Confirm"/>); holds the place of the unreadable file. A file, so that a restart before the answer does not
-    /// make an empty bar the right one.
+    /// (<see cref="Confirm"/>); names where the unreadable files were put, one a line. A file, so that a restart before the
+    /// answer does not make an empty bar the right one.
     /// </summary>
     public string UnconfirmedPath => FilePath + ".unconfirmed";
 
-    /// <summary>How long a file that another program holds is tried again before the load gives up (<see cref="LoadResult.IsBusy"/>).</summary>
+    /// <summary>
+    /// Where the bar is saved while <see cref="FilePath"/> is there and can be neither read nor moved (review 85 L1): nobody is
+    /// without a bar, and the file is not written over. Once the file can be read it is the bar again, and this one goes to the
+    /// history; once it can be moved, unread, this one takes its place.
+    /// </summary>
+    public string MeanwhilePath => FilePath + ".meanwhile";
+
+    /// <summary>The same after the user has chosen that bar (<see cref="Confirm"/>): it takes the file's place as soon as the file can be moved.</summary>
+    public string ChosenPath => FilePath + ".chosen";
+
+    /// <summary>What a failed load can leave beside a layout of the usual name.</summary>
+    internal static readonly string[] BesideNames = [FileName + ".unconfirmed", FileName + ".meanwhile", FileName + ".chosen"];
+
+    /// <summary>How long a file that does not read is tried again before the load goes on without it.</summary>
     public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(2);
 
-    public LoadResult Load()
-    {
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        while (true)
-        {
-            var result = LoadOnce();
-            if (!result.IsBusy || watch.Elapsed >= Patience)
-            {
-                return result;
-            }
+    /// <summary>
+    /// The bar: the file, or what is left when it cannot be read (see <see cref="LoadResult"/>). Only when another program holds
+    /// a file there is none yet (<see cref="LoadResult.IsBusy"/>): that may be over in a moment, so the user is asked.
+    /// </summary>
+    public LoadResult Load() => LoadOnce(isAnyway: false);
 
-            Thread.Sleep(100);
-        }
-    }
+    /// <summary>The answer "start without it" to a file another program holds: it is left alone, and the bar is saved at <see cref="MeanwhilePath"/>.</summary>
+    public LoadResult LoadAnyway() => LoadOnce(isAnyway: true);
 
     /// <summary>The user said that the bar is right, or chose another: from now on it is uploaded and tidied up after as always.</summary>
     public void Confirm()
     {
         try
         {
+            if (_savesTo == MeanwhilePath)
+            {
+                _savesTo = ChosenPath;
+                if (File.Exists(MeanwhilePath))
+                {
+                    File.Move(MeanwhilePath, ChosenPath, overwrite: true);
+                }
+            }
+
             File.Delete(UnconfirmedPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Diagnostics.AppLog.Default.Warning("Layout", $"{UnconfirmedPath} could not be deleted; the question comes again at the next start: {ex.Message}");
+            Diagnostics.AppLog.Default.Warning("Layout", $"The answer could not be noted beside {FilePath}; the question comes again at the next start: {ex.Message}");
         }
     }
 
-    private LoadResult LoadOnce()
+    private LoadResult LoadOnce(bool isAnyway)
     {
         _loadedNewerVersion = null;
         _newerVersionPreserved = false;
-
-        var main = Read(FilePath, out var layout, out var error);
-        if (main == Outcome.Read)
+        _savesTo = null;
+        var until = isAnyway ? TimeSpan.Zero : Patience;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Outcome Look(string path, out LauncherLayout found, out string? problem)
         {
-            return Finish(layout, corruptBackup: null, error: null, recoveredFromBackup: false);
-        }
-
-        // Nothing is moved or replaced while one of the two files cannot be looked at: it may be the better bar.
-        if (main == Outcome.Busy)
-        {
-            return Busy(error);
-        }
-
-        var backup = Read(BackupPath, out var fromBackup, out var backupError);
-        if (backup == Outcome.Busy)
-        {
-            return Busy(backupError);
-        }
-
-        string? quarantined = null;
-        if (main == Outcome.Unreadable)
-        {
-            // Keep it for inspection and fall back to the last good save.
-            quarantined = QuarantineCorruptFile(out var cannotMove);
-            if (quarantined is null)
+            while (true)
             {
-                return Busy(cannotMove); // the next save would put it in the good backup's place
+                var outcome = Read(path, out found, out problem, out var mayPass);
+                if (!mayPass || watch.Elapsed >= until)
+                {
+                    return outcome;
+                }
+
+                Thread.Sleep(100);
             }
         }
 
-        if (main == Outcome.Missing && backup == Outcome.Missing && !File.Exists(UnconfirmedPath))
+        switch (Look(ChosenPath, out var chosen, out var chosenError))
+        {
+            case Outcome.Read:
+                _savesTo = ChosenPath;
+                if (TakePlace())
+                {
+                    TryMove(ChosenPath, FilePath, out _);
+                }
+
+                return Finish(chosen);
+            case Outcome.Busy when !isAnyway:
+                return Busy(ChosenPath, chosenError);
+            case Outcome.Unreadable:
+                SetAside(ChosenPath, "corrupt", out _);
+                break;
+        }
+
+        var main = Look(FilePath, out var layout, out var error);
+        if (main == Outcome.Read)
+        {
+            var kept = File.Exists(MeanwhilePath) && History.Record(MeanwhilePath, force: true);
+            if (kept)
+            {
+                TryDelete(MeanwhilePath);
+            }
+
+            return Finish(layout) with { IsMeanwhileInHistory = kept };
+        }
+
+        // Nothing is moved or replaced while one of the files is held: it may be the better bar.
+        var meanwhile = Look(MeanwhilePath, out var fromMeanwhile, out _);
+        var backup = Look(BackupPath, out var fromBackup, out var backupError);
+        if (!isAnyway && (main == Outcome.Busy || backup == Outcome.Busy))
+        {
+            return main == Outcome.Busy ? Busy(FilePath, error) : Busy(BackupPath, backupError);
+        }
+
+        if (main == Outcome.Missing && backup == Outcome.Missing && meanwhile == Outcome.Missing && !File.Exists(UnconfirmedPath))
         {
             return new LoadResult(new LauncherLayout(), IsFirstRun: true, CorruptFileBackupPath: null, Error: null);
         }
 
-        if (main == Outcome.Unreadable || backup != Outcome.Missing)
+        // What cannot be read is moved to a name of its own, the backup too, as the second save would replace it (L2). What cannot
+        // even be moved stays, and the bar is saved beside it: an ordinary save would put it in the good backup's place.
+        var isLeftAlone = main == Outcome.Busy || backup == Outcome.Busy;
+        string? movedFile = null, movedBackup = null;
+        if (!isLeftAlone && main == Outcome.Unreadable)
         {
-            MarkUnconfirmed(quarantined);
+            movedFile = SetAside(FilePath, "corrupt", out _);
+            isLeftAlone = movedFile is null;
         }
 
-        return backup == Outcome.Read
-            ? Finish(fromBackup, quarantined, main == Outcome.Unreadable ? error : null, recoveredFromBackup: true)
-            : Finish(new LauncherLayout(), quarantined, main == Outcome.Unreadable ? error ?? CoreStrings.Layout_Empty : backupError, recoveredFromBackup: false);
+        if (!isLeftAlone && backup == Outcome.Unreadable)
+        {
+            movedBackup = SetAside(BackupPath, "corrupt", out _);
+            isLeftAlone = movedBackup is null;
+        }
+
+        if (isLeftAlone || (meanwhile == Outcome.Read && !TryMove(MeanwhilePath, FilePath, out _)))
+        {
+            _savesTo = MeanwhilePath;
+        }
+
+        var moved = new[] { movedFile, movedBackup }.OfType<string>().ToArray();
+        if (moved.Length > 0 || !isLeftAlone)
+        {
+            MarkUnconfirmed(moved); // left alone it needs no mark: the next start finds it as it is
+        }
+
+        var (bar, isFromBackup) = meanwhile == Outcome.Read ? (fromMeanwhile, false) : backup == Outcome.Read ? (fromBackup, true) : (new LauncherLayout(), false);
+        var result = Finish(bar, main is Outcome.Unreadable or Outcome.Busy ? error ?? CoreStrings.Layout_Empty : backup == Outcome.Read ? null : backupError);
+        var places = new List<string>();
+        places.AddRange(Lines(result.UnreadableKeptAt).Where(place => !moved.Contains(place))); // an earlier start's
+        if (main is Outcome.Unreadable or Outcome.Busy)
+        {
+            places.Add(movedFile ?? FilePath);
+        }
+
+        if (backup is Outcome.Unreadable or Outcome.Busy)
+        {
+            places.Add(movedBackup ?? BackupPath);
+        }
+
+        return result with
+        {
+            CorruptFileBackupPath = movedFile,
+            RecoveredFromBackup = isFromBackup,
+            IsFromMeanwhile = meanwhile == Outcome.Read,
+            IsUnconfirmed = true,
+            UnreadableKeptAt = places.Count == 0 ? null : string.Join('\n', places),
+        };
     }
 
-    private static LoadResult Busy(string? error) => new(new LauncherLayout(), IsFirstRun: false, CorruptFileBackupPath: null, error) { IsBusy = true };
+    private static LoadResult Busy(string path, string? error) =>
+        new(new LauncherLayout(), IsFirstRun: false, CorruptFileBackupPath: null, error) { IsBusy = true, UnreadableKeptAt = path };
 
-    private void MarkUnconfirmed(string? quarantined)
+    /// <summary>Makes <see cref="FilePath"/> free for the bar the user chose: what is there, and a backup that does not read, get names of their own.</summary>
+    private bool TakePlace()
+    {
+        if (Read(BackupPath, out _, out _, out _) is not (Outcome.Read or Outcome.Missing) && SetAside(BackupPath, "replaced", out _) is null)
+        {
+            return false;
+        }
+
+        if (File.Exists(FilePath) && SetAside(FilePath, "replaced", out _) is null)
+        {
+            return false;
+        }
+
+        _savesTo = null;
+        return true;
+    }
+
+    private static string[] Lines(string? text) => text?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+
+    /// <summary>Adds to what the mark says already: the first file put aside is the user's own, and a later start must still name it (L3).</summary>
+    private void MarkUnconfirmed(IEnumerable<string> moved)
     {
         try
         {
-            File.WriteAllText(UnconfirmedPath, quarantined ?? string.Empty);
+            File.WriteAllText(UnconfirmedPath, string.Join('\n', Lines(UnconfirmedSince()).Union(moved)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -148,7 +253,7 @@ public sealed class LayoutStorage
         }
     }
 
-    /// <summary>The place of the unreadable file the mark names, when there is a mark; empty when it names none.</summary>
+    /// <summary>The places the mark names, when there is a mark; empty when it names none.</summary>
     private string? UnconfirmedSince()
     {
         try
@@ -167,8 +272,17 @@ public sealed class LayoutStorage
         System.IO.Directory.CreateDirectory(Directory);
         PreserveNewerVersionOnce();
 
-        var json = JsonSerializer.Serialize(layout, JsonOptions);
-        History.Record(FilePath);
+        string json;
+        try
+        {
+            json = JsonSerializer.Serialize(layout, JsonOptions);
+        }
+        catch (Exception ex) when (IsContentError(ex))
+        {
+            throw new IOException(ex.Message, ex); // the callers tell the user of a save that failed; no content ends the program
+        }
+
+        History.Record(_savesTo ?? FilePath);
         var tempPath = Path.Combine(Directory, Path.GetRandomFileName() + ".tmp");
         try
         {
@@ -179,6 +293,12 @@ public sealed class LayoutStorage
                 stream.Flush(flushToDisk: true);
             }
 
+            if (_savesTo is not null && (_savesTo != ChosenPath || !TakePlace()))
+            {
+                File.Move(tempPath, _savesTo, overwrite: true);
+                return;
+            }
+
             if (File.Exists(FilePath))
             {
                 File.Replace(tempPath, FilePath, BackupPath, ignoreMetadataErrors: true);
@@ -187,6 +307,8 @@ public sealed class LayoutStorage
             {
                 File.Move(tempPath, FilePath);
             }
+
+            TryDelete(ChosenPath); // it is in its place now
         }
         finally
         {
@@ -203,21 +325,20 @@ public sealed class LayoutStorage
         }
     }
 
-    private LoadResult Finish(LauncherLayout layout, string? corruptBackup, string? error, bool recoveredFromBackup)
+    private LoadResult Finish(LauncherLayout layout, string? error = null)
     {
         layout.Settings ??= new LauncherSettings();
         layout.Items ??= [];
         layout.Version = LauncherLayout.FormatOf(layout.Version);
         int? newerVersion = layout.Version > LauncherLayout.CurrentVersion ? layout.Version : null;
         _loadedNewerVersion = newerVersion;
-        var failedNow = corruptBackup is not null || error is not null || recoveredFromBackup;
         var since = UnconfirmedSince();
-        return new LoadResult(layout, IsFirstRun: false, corruptBackup, error)
+        return new LoadResult(layout, IsFirstRun: false, CorruptFileBackupPath: null, error)
         {
-            RecoveredFromBackup = recoveredFromBackup,
             NewerVersion = newerVersion,
-            IsUnconfirmed = failedNow || since is not null,
-            UnreadableKeptAt = corruptBackup ?? (string.IsNullOrEmpty(since) ? null : since),
+            IsUnconfirmed = since is not null,
+            UnreadableKeptAt = string.IsNullOrEmpty(since) ? null : since,
+            SavedBeside = _savesTo,
         };
     }
 
@@ -226,17 +347,19 @@ public sealed class LayoutStorage
         Read,
         Missing,
 
-        /// <summary>It was read and is no layout.</summary>
+        /// <summary>It is no layout, or it cannot be read at all: a bad sector, rights.</summary>
         Unreadable,
 
-        /// <summary>It is there and could not be read: another program holds it, or this user may not.</summary>
+        /// <summary>Another program holds it: the one trouble that passes by itself.</summary>
         Busy,
     }
 
-    private static Outcome Read(string path, out LauncherLayout layout, out string? error)
+    /// <param name="mayPass">The file could not be got at, which another look may mend.</param>
+    private static Outcome Read(string path, out LauncherLayout layout, out string? error, out bool mayPass)
     {
         layout = new LauncherLayout();
         error = null;
+        mayPass = false;
         string json;
         try
         {
@@ -254,12 +377,13 @@ public sealed class LayoutStorage
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             error = ex.Message;
-            return Outcome.Busy;
+            mayPass = true;
+            return IsHeld(ex) ? Outcome.Busy : Outcome.Unreadable;
         }
 
         try
         {
-            if (JsonSerializer.Deserialize<LauncherLayout>(json, JsonOptions) is { } parsed)
+            if (Parse(json) is { } parsed)
             {
                 layout = parsed;
                 return Outcome.Read;
@@ -267,12 +391,37 @@ public sealed class LayoutStorage
 
             error = CoreStrings.Layout_Empty;
         }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException or ArgumentException)
+        catch (JsonException ex)
         {
             error = ex.Message;
         }
 
         return Outcome.Unreadable;
+    }
+
+    /// <summary>A sharing or lock violation, which only another program's open file gives.</summary>
+    private static bool IsHeld(Exception ex) =>
+        ex is IOException && ((ex.HResult & 0xFFFF) is 32 or 33 || (!OperatingSystem.IsWindows() && ex.HResult == 11)); // EWOULDBLOCK, for the tests
+
+    /// <summary>What .NET throws for JSON that is not what it says it is, half a character included.</summary>
+    internal static bool IsContentError(Exception ex) => ex is JsonException or NotSupportedException or InvalidOperationException or FormatException or ArgumentException;
+
+    /// <summary>
+    /// The layout a text holds; <see cref="JsonException"/> for whatever is wrong with it. One reader for the file, its history and
+    /// the import, so that what one reads the others do.
+    /// </summary>
+    internal static LauncherLayout? Parse(string json)
+    {
+        try
+        {
+            var layout = JsonSerializer.Deserialize<LauncherLayout>(json, JsonOptions);
+            UnknownProperties.Mend(layout?.ExtensionData);
+            return layout;
+        }
+        catch (Exception ex) when (ex is not JsonException && IsContentError(ex))
+        {
+            throw new JsonException(ex.Message, ex);
+        }
     }
 
     /// <summary>Before the first save over a layout written by a newer version, keep that original next to the file.</summary>
@@ -297,19 +446,43 @@ public sealed class LayoutStorage
         }
     }
 
-    private string? QuarantineCorruptFile(out string? error)
+    /// <summary>Gives a file a free name beside its own, which it returns; <see langword="null"/> when it cannot be moved.</summary>
+    private static string? SetAside(string path, string why, out string? error)
     {
-        var quarantinePath = $"{FilePath}.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}";
+        var aside = $"{path}.{why}-{DateTime.Now:yyyyMMdd-HHmmss}";
+        for (var i = 2; File.Exists(aside); i++)
+        {
+            aside = $"{path}.{why}-{DateTime.Now:yyyyMMdd-HHmmss}-{i}";
+        }
+
+        return TryMove(path, aside, out error) ? aside : null;
+    }
+
+    private static bool TryMove(string from, string to, out string? error)
+    {
         error = null;
         try
         {
-            File.Move(FilePath, quarantinePath, overwrite: true);
-            return quarantinePath;
+            File.Move(from, to);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             error = ex.Message;
-            return null;
+            Diagnostics.AppLog.Default.Warning("Layout", $"{from} could not be moved to {to}: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Diagnostics.AppLog.Default.Warning("Layout", $"{path} could not be deleted: {ex.Message}");
         }
     }
 }
@@ -324,8 +497,8 @@ public sealed record LoadResult(LauncherLayout Layout, bool IsFirstRun, string? 
     public int? NewerVersion { get; init; }
 
     /// <summary>
-    /// A file is there and could not be read, or moved aside, for as long as it was tried: no bar may start from this, since its
-    /// first save would put something older in the file's place.
+    /// Another program holds the file <see cref="UnreadableKeptAt"/> names, for as long as it was tried: the layout here is no
+    /// bar. Load again, or <see cref="LayoutStorage.LoadAnyway"/>.
     /// </summary>
     public bool IsBusy { get; init; }
 
@@ -335,6 +508,15 @@ public sealed record LoadResult(LauncherLayout Layout, bool IsFirstRun, string? 
     /// </summary>
     public bool IsUnconfirmed { get; init; }
 
-    /// <summary>Where the unreadable file of this or the earlier load was kept; <see langword="null"/> when there was none.</summary>
+    /// <summary>Where the unreadable files of this and an earlier load are, one a line; <see langword="null"/> when there are none.</summary>
     public string? UnreadableKeptAt { get; init; }
+
+    /// <summary>The bar is the one that was saved beside a file that could not be read at an earlier start.</summary>
+    public bool IsFromMeanwhile { get; init; }
+
+    /// <summary>The file can be read again, and the bar that was used in the meantime is among the earlier layouts.</summary>
+    public bool IsMeanwhileInHistory { get; init; }
+
+    /// <summary>Where the bar is saved while its file is left alone; <see langword="null"/> when it is saved there as always.</summary>
+    public string? SavedBeside { get; init; }
 }

@@ -94,6 +94,11 @@ public static class DataImport
                 KeepAside(to, name, now, keptAside);
                 if (name == LayoutStorage.FileName)
                 {
+                    foreach (var beside in LayoutStorage.BesideNames)
+                    {
+                        KeepAside(Path.Combine(target, beside), beside, now, keptAside); // what a failed load there left would win over this bar
+                    }
+
                     CopyLayout(from, to, source, target, appDrive, deviceId);
                     new LayoutStorage(to).Confirm(); // the user chose this bar
                 }
@@ -157,9 +162,9 @@ public static class DataImport
         LauncherLayout? layout;
         try
         {
-            layout = JsonSerializer.Deserialize<LauncherLayout>(File.ReadAllBytes(from), LayoutStorage.JsonOptions);
+            layout = LayoutStorage.Parse(File.ReadAllText(from));
         }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
+        catch (JsonException)
         {
             layout = null;
         }
@@ -185,7 +190,7 @@ public static class DataImport
     /// <summary>
     /// Points every icon of <paramref name="layout"/> that is a picture in the source's <c>icons\</c> to the same picture
     /// in the target's (review 33 R4); true when one was. A path is compared as it is used: variables expanded,
-    /// <c>%APPDRIVE%</c> too, either separator. Recordings need nothing: their files are named after their icons.
+    /// <c>%APPDRIVE%</c> too, either separator. An item this version cannot read stays as it is. Recordings need nothing: their files are named after their icons.
     /// </summary>
     public static bool WithFilesOf(LauncherLayout layout, string source, string target)
     {
@@ -193,7 +198,7 @@ public static class DataImport
         var moved = false;
         foreach (var item in Walk(layout.Items))
         {
-            if (item.IconPath is { } icon && Inside(icon, Path.Combine(source, "icons")) is { } rest)
+            if (item is not UnknownItem && item.IconPath is { } icon && Inside(icon, Path.Combine(source, "icons")) is { } rest)
             {
                 item.IconPath = Path.Combine(target, "icons", rest);
                 moved = true;
@@ -227,7 +232,7 @@ public static class DataImport
             return layout;
         }
 
-        foreach (var item in Walk(layout.Items))
+        foreach (var item in Walk(layout.Items).Where(item => item is not UnknownItem))
         {
             if (item.IconPath is { } icon)
             {

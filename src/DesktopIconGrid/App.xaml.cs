@@ -196,19 +196,21 @@ public partial class App : Application
         var syncService = CreateSyncService();
         BringThisPcBar();
         var storage = new LayoutStorage(LayoutStorage.GetDefaultFilePath());
-        var load = storage.Load();
+        LoadResult Load(Func<LoadResult> how) => AskBeforeTheBar(() => BusyWindow.Wait(Strings.App_Name, Strings.App_LayoutReading, how));
+        var load = Load(storage.Load);
         while (load.IsBusy)
         {
-            AppLog.Default.Warning("App", $"The layout file is there and cannot be read: {load.Error}");
-            if (!AskBeforeTheBar(() => MessageBox.Show(
-                    string.Format(Strings.App_LayoutBusy, load.Error, storage.FilePath), Strings.App_Name, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes) == MessageBoxResult.Yes))
+            AppLog.Default.Warning("App", $"Another program holds {load.UnreadableKeptAt}: {load.Error}");
+            var answer = AskBeforeTheBar(() => ChoiceWindow.Ask(null, Strings.App_Name, string.Format(Strings.App_LayoutBusy, load.UnreadableKeptAt),
+                [Strings.App_LayoutBusyAgain, Strings.App_LayoutBusyWithout, Strings.App_LayoutBusyClose], defaultButton: 0, cancelButton: 2));
+            if (answer == 2)
             {
-                AppLog.Default.Info("App", "Ended without a bar: the layout file stayed unreadable");
+                AppLog.Default.Info("App", "Ended without a bar: another program holds the layout file");
                 Shutdown(1);
                 return;
             }
 
-            load = storage.Load();
+            load = Load(answer == 1 ? storage.LoadAnyway : storage.Load); // without it: the file is left alone (review 85 L1)
         }
 
         var model = LauncherModel.FromLayout(load.Layout);
@@ -225,6 +227,7 @@ public partial class App : Application
             {
                 isUnconfirmed = false;
                 storage.Confirm();
+                _sync?.BarConfirmed();
                 AppLog.Default.Info("App", "The bar was confirmed after a layout file that could not be read");
             }
         }
@@ -235,6 +238,11 @@ public partial class App : Application
         if (load.Error is not null)
         {
             AppLog.Default.Error("App", $"Layout file could not be read: {load.Error}");
+        }
+
+        if (load.SavedBeside is { } beside)
+        {
+            AppLog.Default.Warning("App", $"The bar is saved in {beside}; left as they are: {load.UnreadableKeptAt?.ReplaceLineEndings(", ")}");
         }
 
         foreach (var item in model.Items.Concat(model.Items.OfType<GroupItem>().SelectMany(group => group.Items)).OfType<UnknownItem>().Where(item => item.IsUnreadable))
@@ -423,11 +431,23 @@ public partial class App : Application
 
         // A portable copy never adds a Run entry by itself on the PCs it visits: only when the option is turned on there.
         var startup = CreateStartupRegistration();
+        void FollowStartList(LauncherSettings settings)
+        {
+            if (settings.IsStartupUnread)
+            {
+                // Two switches that could not be read say nothing: Windows' list stays as it is, and they say what it says.
+                (settings.StartWithWindows, settings.StartHidden) = startup?.Registered ?? (false, false);
+                settings.IsStartupUnread = false;
+            }
+        }
+
+        FollowStartList(viewModel.Model.Settings);
         var applied = (viewModel.Model.Settings.StartWithWindows, viewModel.Model.Settings.StartHidden);
         ApplyStartupRegistration(startup, viewModel.Model.Settings, mayAdd: !DataLocation.IsPortableCopy);
         viewModel.SettingsChanged += (_, _) =>
         {
             var settings = viewModel.Model.Settings;
+            FollowStartList(settings);
             if ((settings.StartWithWindows, settings.StartHidden) == applied)
             {
                 return;
@@ -559,12 +579,14 @@ public partial class App : Application
         if (isUnconfirmed)
         {
             var keptAt = load.UnreadableKeptAt is null ? string.Empty : string.Format(Strings.App_UnreadableKeptAt, load.UnreadableKeptAt);
+            var savedBeside = load.SavedBeside is null ? string.Empty : string.Format(Strings.App_LayoutSavedBeside, load.SavedBeside);
             var (title, what) = load.RecoveredFromBackup ? (Strings.App_LayoutRestoredTitle, string.Format(Strings.App_LayoutRestored, keptAt))
-                : load.Error is not null ? (Strings.App_LayoutUnreadableTitle, string.Format(Strings.App_LayoutUnreadable, load.Error, load.UnreadableKeptAt ?? storage.BackupPath))
+                : load.Error is not null && !load.IsFromMeanwhile ? (Strings.App_LayoutUnreadableTitle, string.Format(Strings.App_LayoutUnreadable, load.Error, load.UnreadableKeptAt ?? storage.BackupPath))
                 : (Strings.App_LayoutStillHeldTitle, string.Format(Strings.App_LayoutStillHeld, keptAt));
-            if (dialogs.ConfirmDefaultNo(title, $"{what}\n\n{Strings.App_LayoutHeldQuestion}"))
+            if (dialogs.ConfirmDefaultNo(title, $"{what}{savedBeside}\n\n{Strings.App_LayoutHeldQuestion}"))
             {
                 ConfirmBar();
+                viewModel.SaveNow(); // the repairs, and a bar that was saved beside its file (review 85 L4)
                 _sync.ScheduleUpload(); // what was changed while it was held
             }
         }
@@ -572,6 +594,11 @@ public partial class App : Application
         {
             // Persist the repaired structure so the next start is clean.
             viewModel.SaveNow();
+        }
+
+        if (load.IsMeanwhileInHistory)
+        {
+            dialogs.ShowInfo(Strings.App_LayoutBackTitle, Strings.App_LayoutBack);
         }
 
         if (load.NewerVersion is not null)

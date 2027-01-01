@@ -1518,11 +1518,23 @@ replaced while they were open, and a notice says so: it was made on the bar befo
   until the user says it is right (0.21.0): *Yes* to the question at the start, which defaults to *No* and comes again at
   each start (`layout.json.unconfirmed` stands for it), an earlier layout restored, or a copy loaded or saved by hand in
   the Sync window.
-- A file that is there but cannot be read or moved aside (another program holds it) is no corrupt one: it is tried for two
-  seconds, then the user is asked to try again; *No* ends the program. Nothing older is put in its place (0.21.0).
+- An unreadable `layout.json.bak` is put aside the same way (`layout.json.bak.corrupt-<timestamp>`) before anything is
+  saved, and the question names every file put aside, at later starts too, until it is answered (0.21.0).
+- Only a file another program holds (a sharing or lock violation) is asked about: tried for two seconds, then *Try again*,
+  *Start without it* or *Close the program*. Any other trouble (a bad sector, rights) is an unreadable file, and the bar
+  starts from the backup (0.21.0).
+- Started without a held file, or beside one that can be neither read nor moved, the bar is held and is saved as
+  `layout.json.meanwhile`; `layout.json` and its backup are not touched. At the next start at which the file can be read it
+  is the bar again, the other one goes to the earlier layouts, and the user is told. Once the user has chosen that bar
+  (*Yes*, a restore, a copy loaded or saved) it is `layout.json.chosen`, and takes the file's place as soon as the file can
+  be moved; the file is kept as `layout.json.replaced-<timestamp>`.
+- A member of `settings` or `window` that cannot be read has its default (a shortcut key none) and a line in the log;
+  *Start with Windows* and *Start hidden* then say what Windows' own list says, which stays as it is. `version`, `items` and
+  `settings` themselves of a wrong kind still make the layout unreadable (0.21.0).
 - An item that cannot be read costs itself only (0.21.0): it is a placeholder, like one of a newer version, and is saved
   as it was; with a group, its items are inside it. Of two settings of one icon whose names differ only in capitals the
-  later one counts.
+  later one counts. Such an item goes with the bar into the synced copy; a PC with a version before 0.21.0 cannot load
+  that copy.
 - Shape (abridged):
 
 ```json

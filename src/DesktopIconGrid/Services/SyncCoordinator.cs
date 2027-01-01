@@ -59,10 +59,13 @@ public sealed class SyncCoordinator : ObservableObject
 
     public SyncService Service { get; }
 
-    /// <summary>One line describing the last background activity, shown in the sync dialog.</summary>
+    /// <summary>
+    /// One line describing the last background activity, shown in the sync dialog; while the bar is held
+    /// (<see cref="IsBarUnconfirmed"/>) that it is, whatever else happened, as it is what the user has to deal with (review 85 L8).
+    /// </summary>
     public string Status
     {
-        get => _status;
+        get => Service.IsLinked && IsBarUnconfirmed() ? Strings.Sync_HeldAfterFailedLoad : _status;
         private set => Report(value, LogLevel.Info);
     }
 
@@ -116,9 +119,20 @@ public sealed class SyncCoordinator : ObservableObject
             return false;
         }
 
-        Report(Strings.Sync_HeldAfterFailedLoad, LogLevel.Warning); // said once; its click opens the Sync window
+        if (!_heldIsSaid)
+        {
+            _heldIsSaid = true; // once; its click opens the Sync window
+            AppLog.Default.Warning("Sync", Strings.Sync_HeldAfterFailedLoad);
+            Notify?.Invoke(Problem(Strings.Sync_HeldAfterFailedLoad));
+        }
+
         return true;
     }
+
+    private bool _heldIsSaid;
+
+    /// <summary>The bar is held no longer: the line says again what sync last did.</summary>
+    public void BarConfirmed() => OnPropertyChanged(nameof(Status));
 
     /// <summary>True while an upload is running.</summary>
     public bool IsUploading => _current is { IsCompleted: false };

@@ -128,6 +128,24 @@ public sealed class UnreadableItemTests : IDisposable
         static string VerbatimOf(LauncherItem item) => Assert.IsType<UnknownItem>(item).Raw.GetRawText();
     }
 
+    /// <summary>Review 85 L5: one id, given once, whatever stood there and however it was spelled.</summary>
+    [Theory]
+    [InlineData("\"id\":5", false)]
+    [InlineData("\"Id\":\"none\"", false)]
+    [InlineData("\"ID\":\"41111111-1111-1111-1111-111111111111\"", true)]
+    [InlineData("\"x\":1", false)]
+    public void An_unreadable_item_keeps_one_id(string id, bool isItsOwn)
+    {
+        var (model, saved) = RoundTrip($$$"""{"settings":{"iconSize":48},"items":[{"$type":"shortcut",{{{id}}},"Name":"Word","location":5}]}""");
+        var given = model.Items[0].Id;
+        Assert.Equal("Word", model.Items[0].Name);
+        Assert.Equal(isItsOwn, given == Guid.Parse("41111111-1111-1111-1111-111111111111"));
+        var (again, savedAgain) = RoundTrip(saved);
+        Assert.Equal(given, again.Items[0].Id);
+        Assert.Equal(saved, savedAgain);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(saved, "\"id\":", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+    }
+
     /// <summary>
     /// Every value in the items of a full layout, one after another, made into something else: the bar always starts and saves,
     /// and only the item the value is in changes.
@@ -161,6 +179,11 @@ public sealed class UnreadableItemTests : IDisposable
                     {
                         Assert.Equal(Item(before, other), Item(saved, other));
                     }
+                }
+
+                if (path.EndsWith(".id", StringComparison.Ordinal))
+                {
+                    saved = RoundTrip(saved).Saved; // an id of its own was all it lacked: now it is an item like the others
                 }
 
                 var again = RoundTrip(saved).Saved;

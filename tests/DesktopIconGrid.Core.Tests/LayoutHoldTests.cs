@@ -86,7 +86,139 @@ public sealed class LayoutHoldTests : IDisposable
         var load = Storage().Load();
         Assert.True(load is { IsFirstRun: false, IsUnconfirmed: true });
         Assert.NotNull(load.Error);
-        Assert.Equal("[", File.ReadAllText(File_ + ".bak"));
+        Assert.Equal("[", File.ReadAllText(load.UnreadableKeptAt!)); // at a name no save uses
+        Storage().Save(Bar("a"));
+        Storage().Save(Bar("b"));
+        Assert.Equal("[", File.ReadAllText(load.UnreadableKeptAt!));
+    }
+
+    [Fact]
+    public void Both_unreadable_files_are_kept_and_named_over_restarts_and_saves()
+    {
+        File.WriteAllText(File_, "{ main");
+        File.WriteAllText(File_ + ".bak", "{ backup");
+        var load = Storage().Load();
+        Assert.Empty(load.Layout.Items);
+        Assert.Equal(["{ main", "{ backup"], load.UnreadableKeptAt!.Split('\n').Select(File.ReadAllText));
+
+        // "No" and closed, twice: nothing was saved, and the mark still says where they are (L3).
+        Assert.Equal(load.UnreadableKeptAt, Storage().Load().UnreadableKeptAt);
+        Assert.Equal(load.UnreadableKeptAt, Storage().Load().UnreadableKeptAt);
+
+        for (var i = 0; i < 3; i++)
+        {
+            Storage().Save(Bar($"new {i}"));
+        }
+
+        Assert.Equal(["{ main", "{ backup"], load.UnreadableKeptAt!.Split('\n').Select(File.ReadAllText));
+        File.WriteAllText(File_, "{ again"); // and a later failure adds to it
+        Assert.Equal(["{ main", "{ backup", "{ again"], Storage().Load().UnreadableKeptAt!.Split('\n').Select(File.ReadAllText));
+    }
+
+    [Fact]
+    public void Nothing_saved_after_no_to_a_start_from_the_backup_still_names_the_unreadable_file()
+    {
+        TwoSaves();
+        File.WriteAllText(File_, "{ no json");
+        var kept = Storage().Load().UnreadableKeptAt;
+        Assert.NotNull(kept);
+        var again = Storage().Load(); // no Confirm in between
+        Assert.True(again is { RecoveredFromBackup: true, IsUnconfirmed: true });
+        Assert.Equal(kept, again.UnreadableKeptAt);
+    }
+
+    /// <summary>The user's "start without it": what they then do is saved beside the held file, which comes back untouched.</summary>
+    [Fact]
+    public void Started_without_a_held_file_the_bar_is_saved_beside_it_until_it_can_be_read()
+    {
+        TwoSaves();
+        var backup = File.ReadAllText(File_ + ".bak");
+        using (new FileStream(File_, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.True(Storage().Load() is { IsBusy: true } busy && busy.UnreadableKeptAt == File_);
+            var storage = Storage();
+            var load = storage.LoadAnyway();
+            Assert.True(load is { IsBusy: false, IsUnconfirmed: true, RecoveredFromBackup: true });
+            Assert.Equal(("older", storage.MeanwhilePath, File_), (NameOf(load), load.SavedBeside, load.UnreadableKeptAt));
+            storage.Save(Bar("meanwhile 1"));
+            storage.Save(Bar("meanwhile 2"));
+
+            // A restart while it is still held goes on with that bar.
+            var next = Storage().LoadAnyway();
+            Assert.True(next is { IsFromMeanwhile: true, IsUnconfirmed: true });
+            Assert.Equal("meanwhile 2", NameOf(next));
+        }
+
+        Assert.Equal(backup, File.ReadAllText(File_ + ".bak"));
+        var back = Storage().Load();
+        Assert.True(back is { IsUnconfirmed: false, IsMeanwhileInHistory: true, SavedBeside: null });
+        Assert.Equal("newer", NameOf(back));
+        Assert.Contains(Storage().History.List(), entry => Assert.Single(LayoutHistory.Read(entry.FilePath)!.Items).Name == "meanwhile 2");
+        Assert.False(File.Exists(Storage().MeanwhilePath));
+        Assert.False(Storage().Load().IsMeanwhileInHistory); // told once
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_bar_the_user_chose_takes_the_files_place_once_that_can_be_moved(bool savesAfterwards)
+    {
+        TwoSaves();
+        LayoutStorage storage;
+        using (new FileStream(File_, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            storage = Storage();
+            storage.LoadAnyway();
+            storage.Save(Bar("mine"));
+            if (OperatingSystem.IsWindows())
+            {
+                storage.Confirm();
+                storage.Save(Bar("mine too")); // still held, still saved
+                var next = Storage().Load(); // and no question
+                Assert.True(next is { IsUnconfirmed: false, IsBusy: false } && next.SavedBeside == storage.ChosenPath);
+                Assert.Equal("mine too", NameOf(next));
+            }
+        }
+
+        storage.Confirm();
+        if (savesAfterwards)
+        {
+            storage.Save(Bar("mine too"));
+            Assert.Equal("mine too", NameOf(Storage().Load()));
+            Assert.Contains("mine too", File.ReadAllText(File_), StringComparison.Ordinal);
+        }
+
+        var load = Storage().Load();
+        Assert.True(load is { IsUnconfirmed: false, SavedBeside: null });
+        Assert.StartsWith("mine", NameOf(load), StringComparison.Ordinal);
+        Assert.False(File.Exists(storage.ChosenPath));
+        Assert.Contains("newer", File.ReadAllText(Assert.Single(Directory.GetFiles(_folder, "*.replaced-*"))), StringComparison.Ordinal);
+    }
+
+    /// <summary>A bad sector, or rights: no lock, so no question, and the good backup is the bar (review 85 L1).</summary>
+    [Fact]
+    public void A_file_that_can_never_be_read_costs_no_bar()
+    {
+        TwoSaves();
+        if (OperatingSystem.IsWindows())
+        {
+            var file = new FileInfo(File_);
+            var rights = file.GetAccessControl();
+            rights.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                System.Security.Principal.WindowsIdentity.GetCurrent().User!, System.Security.AccessControl.FileSystemRights.ReadData, System.Security.AccessControl.AccessControlType.Deny));
+            file.SetAccessControl(rights);
+        }
+        else
+        {
+            File.Delete(File_);
+            File.CreateSymbolicLink(File_, "/proc/self/mem"); // reading it is an input/output error
+        }
+
+        var load = Storage().Load();
+        Assert.True(load is { IsBusy: false, RecoveredFromBackup: true, IsUnconfirmed: true, SavedBeside: null });
+        Assert.NotNull(load.Error);
+        Assert.Equal("older", NameOf(load));
+        Assert.Contains(".corrupt-", load.UnreadableKeptAt, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -140,10 +272,18 @@ public sealed class LayoutHoldTests : IDisposable
         File.WriteAllText(File_, "{ no json");
         using (new FileStream(File_, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            Assert.True(Storage().Load().IsBusy);
+            var storage = Storage();
+            var load = storage.Load(); // no lock on reading it, so no question: the backup, saved beside
+            Assert.True(load is { IsBusy: false, RecoveredFromBackup: true, IsUnconfirmed: true } && load.SavedBeside == storage.MeanwhilePath);
+            storage.Save(Bar("meanwhile"));
+            storage.Save(Bar("meanwhile"));
+            Assert.Contains("older", File.ReadAllText(File_ + ".bak"), StringComparison.Ordinal);
         }
 
-        Assert.Equal("older", NameOf(Storage().Load()));
+        var next = Storage().Load(); // now it can be moved: the bar used since takes its place, still held
+        Assert.True(next is { IsFromMeanwhile: true, IsUnconfirmed: true, SavedBeside: null });
+        Assert.Equal("meanwhile", NameOf(next));
+        Assert.Equal("{ no json", File.ReadAllText(next.UnreadableKeptAt!));
     }
 
     [Fact]

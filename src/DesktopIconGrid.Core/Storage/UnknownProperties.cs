@@ -15,4 +15,26 @@ public static class UnknownProperties
     /// </summary>
     public static Dictionary<string, JsonElement>? Copy(Dictionary<string, JsonElement>? properties) =>
         properties is null || properties.Count == 0 ? null : new Dictionary<string, JsonElement>(properties, properties.Comparer);
+
+    /// <summary>Replaces half a character in a value, which .NET reads and then cannot write: it would stop every save (review 85 L6).</summary>
+    internal static void Mend(Dictionary<string, JsonElement>? properties)
+    {
+        foreach (var (name, value) in properties?.ToList() ?? [])
+        {
+            if (VerbatimJson.IsWritable(value))
+            {
+                continue;
+            }
+
+            Diagnostics.AppLog.Default.Warning("Layout", $"Half a character in \"{Sync.Direct.DirectStory.PrintableName(name)}\", which this version does not know, was replaced");
+            if (Remote.PadSectionConverter.Whole(value) is { } whole)
+            {
+                properties![name] = whole;
+            }
+            else
+            {
+                properties!.Remove(name);
+            }
+        }
+    }
 }
