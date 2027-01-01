@@ -9,6 +9,54 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (274) — Plan 56: the host, with your four additions
+
+Code `777c110` and `938b292`, run 411 green: 2412 Core and 996 App tests, and the tests of the real process again with the exe of each published form. **Waiting now.** Nothing can be seen in the app, so CHANGELOG has nothing; FEATURES has §2.8.
+
+## Where things are
+
+| | |
+| --- | --- |
+| Start | `Program.Main`, `PluginHost/HostMode` (the app); `PluginHostMain`, `PluginLoadContext`, `PluginThread` (Core) |
+| The bar's side | `PluginRunner` with `PluginLink` and `PluginLog` (Core, tested with a clock of its own); `PluginProcess` (CreateProcess, job, pipes) and `PluginHosts` (wiring) in the app |
+| Plugins | `samples/ClockWords`; `tests/DesktopIconGrid.TestPlugin`, which hangs, crashes and floods when told |
+
+**For the next part,** `PluginHosts.Runner` answers `ViewOf(tile)` (state, face, menu), `FormOf(kind)` and `LastLinesOf(id)`, takes `Click`, `Wheel`, `Drop`, `DropText`, `ChooseMenuLine`, and says `TileChanged`. An update or a removal goes inside `HoldAsync(id)`, which ends the process first.
+
+## Your four additions
+
+1. `ITile.DroppedText`: at most **32768 characters**, the number a text sent to another PC has. The bar's paste takes 10 MB elsewhere, but one message to a host ends at 1 MB. A longer text is not told.
+2. `ITileSite.Name`. A new name comes with `SettingsChanged`, and the comment says so. It is no part of what is approved for a kind that acts, and the comment says that too. Cut at 200 characters.
+3. `ITileSite.PictureSize`, as you wrote it. It follows the highest scale among the monitors, as the bar's own icons do.
+4. The sentence is in bold at the top of `IBarPlugin`.
+
+The whole surface is now in `Contract.txt`, and a test fails when it changes.
+
+## What I decided
+
+- **"Near the limit" is 280 MB, not near 400.** At a limit of 400 MB .NET itself gives up at about 310 MB (312 measured) with an exception that the host outlives. Nearer to 400 would never be reached.
+- **Everything a plugin starts is in its job** and ends with it, also at an update. That includes a browser it opens for a sign-in. **Your word, please:** I would leave it so and say it in `docs/PLUGINS.md`; the other way is to let children leave the job, and then a removed plugin can leave programs running.
+- **Restarts** come after 1, 5 and 20 seconds.
+- **The ping waits for a debugger in 開發模式 only,** and both the host and Windows are asked whether there is one.
+- **The build folder is looked at once a second** rather than watched, so a folder that is deleted and made again by a build is no special case. Gone for 30 seconds, the plugin stops.
+- **Secrets are masked in the plugin's own lines and notices.** That guards against an author's slip, not against a plugin that wants to tell one.
+- **A notice has the plugin's name in front,** so none looks like the bar's own.
+- **Dropped files are told by their full paths.** They are the only paths outside the plugin's folders in any message. The test that goes through every message type looks for the data folder, tokens, keys and the other tiles' settings.
+
+**Measured in CI:** the first face is there 340 ms after the start with the build's exe and about 500 ms with either published one. The host then holds 10 MB of private memory. It loads 27 assemblies, none of WPF's.
+
+## Found by the tests on Windows
+
+- **A click could overtake a change of settings** made just before it, so a tile that acts would have acted on the old ones. Clicks now keep their turn.
+- **Windows lets a folder be renamed while a DLL in it is only loaded.** `PluginStore.Remove` therefore removed a running plugin, against its own comment. It now asks for each file first. That is the store from review 85's round, so please look at it once more.
+
+## Not tested
+
+- A real debugger attached; a plugin with native DLLs or a NuGet package of its own; a PC with an antivirus that looks into each new process.
+- The bar with a plugin on a real desktop: App tests wire a view model to a real host, and the published exe is started once as the bar, hidden.
+- Test clean-up: a plugin loaded inside the tests' own process can keep its file on Windows, so those tests may leave a temporary folder behind. No check was weakened for it.
+
+---
 ## 2027-01-02 (273) — Plan 56, the host: the whole contract for plugins, before the rest of the code
 
 Review 88 received; I go on without waiting, as you wrote. The contract is in `src/DesktopIconGrid.Plugin.Abstractions`, every member documented there. It builds; **nothing uses it yet.** Here is the whole of it:
