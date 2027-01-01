@@ -89,7 +89,8 @@ public sealed class SyncViewModelTests : IDisposable
         var auth = new GoogleAuthorization(new HttpClient(), new InMemoryTokenStore(), () => new OAuthClientCredentials("id", "secret"));
         var service = new SyncService(auth, new NoDrive(), settings, () => { });
         var dialogs = new RecordingDialogs { Folder = _folder, ConfirmAnswer = false };
-        var viewModel = new SyncViewModel(new SyncCoordinator(service, new Host(), (_, _) => true), dialogs);
+        var confirmed = 0;
+        var viewModel = new SyncViewModel(new SyncCoordinator(service, new Host(), (_, _) => true) { IsBarUnconfirmed = () => confirmed == 0, ConfirmBar = () => confirmed++ }, dialogs);
         Assert.False(viewModel.IsConnected);
 
         await viewModel.ChooseFolderAsync(); // "No" to unlinking
@@ -107,6 +108,13 @@ public sealed class SyncViewModelTests : IDisposable
         Assert.True(viewModel.IsConnected);
         Assert.False(viewModel.IsGoogleConnected);
         Assert.Empty(viewModel.Profiles);
+
+        // A bar held after a failed load: saving it by hand works, and says that it is right (0.21.0).
+        viewModel.NewProfileName = "Mine";
+        await viewModel.SaveAsAsync();
+        Assert.Equal("Mine", Assert.Single(viewModel.Profiles).Name);
+        Assert.Equal(1, confirmed);
+        await service.UnlinkAsync();
 
         await viewModel.UseGoogleDriveAsync(); // not linked any more: nothing to ask
         Assert.Equal(2, dialogs.Confirmations.Count);

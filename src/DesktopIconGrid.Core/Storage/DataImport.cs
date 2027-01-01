@@ -94,6 +94,7 @@ public static class DataImport
                 if (name == LayoutStorage.FileName)
                 {
                     CopyLayout(from, to, source, target, appDrive, deviceId);
+                    new LayoutStorage(to).Confirm(); // the user chose this bar
                 }
                 else
                 {

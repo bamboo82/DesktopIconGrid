@@ -3746,4 +3746,26 @@ SHA-256：{3}
   <data name="Launch_UnreadableItem" xml:space="preserve">
     <value>此项目无法从布局文件读取，因此无法打开或编辑。它按文件中的样子保留，可以移动或移除。</value>
   </data>
+  <data name="App_LayoutStillHeldTitle" xml:space="preserve">
+    <value>这是正确的工具栏吗？</value>
+  </data>
+  <data name="App_LayoutStillHeld" xml:space="preserve">
+    <value>布局文件在先前启动时无法读取，而您还没有确认这就是正确的工具栏。{0}</value>
+  </data>
+  <data name="App_LayoutHeldQuestion" xml:space="preserve">
+    <value>在您确认之前，这个工具栏不会上传到同步的设置备份，也不会删除任何背景图片。要找回先前的工具栏，请选“否”，再用工具栏菜单的“还原较早的布局…”，或在同步窗口加载您的设置备份。
+
+这个工具栏正确，要继续使用它吗？</value>
+  </data>
+  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
+    <value>未上传：布局文件无法读取，而您还没有确认这就是正确的工具栏。请在这里加载您的设置备份，或将这个工具栏保存为设置备份。</value>
+  </data>
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>布局文件存在，但现在无法读取，可能有其他程序正在使用它。为了不让较旧的内容取代它，工具栏没有它就不会启动。
+
+{0}
+{1}
+
+要再试一次吗？</value>
+  </data>
 </root>

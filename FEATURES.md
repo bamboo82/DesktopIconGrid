@@ -1513,8 +1513,16 @@ replaced while they were open, and a notice says so: it was made on the bar befo
     the default, which saves the empty bar so the question does not come again), and from *Import this PC's data…*
     in Settings ▸ Portable, shown in a portable copy whose data is not `%LocalAppData%`'s when this PC has a bar
     there: that one restarts the bar, which brings it in before it reads its bar.
-- A corrupt file is renamed to `layout.json.corrupt-<timestamp>` and the app starts
-  with an empty bar, telling the user where the backup is.
+- A corrupt file is renamed to `layout.json.corrupt-<timestamp>` and the app starts from `layout.json.bak`, or with an
+  empty bar, telling the user where the file is. That bar is not uploaded by itself and no background picture is deleted
+  until the user says it is right (0.21.0): *Yes* to the question at the start, which defaults to *No* and comes again at
+  each start (`layout.json.unconfirmed` stands for it), an earlier layout restored, or a copy loaded or saved by hand in
+  the Sync window.
+- A file that is there but cannot be read or moved aside (another program holds it) is no corrupt one: it is tried for two
+  seconds, then the user is asked to try again; *No* ends the program. Nothing older is put in its place (0.21.0).
+- An item that cannot be read costs itself only (0.21.0): it is a placeholder, like one of a newer version, and is saved
+  as it was; with a group, its items are inside it. Of two settings of one icon whose names differ only in capitals the
+  later one counts.
 - Shape (abridged):
 
 ```json

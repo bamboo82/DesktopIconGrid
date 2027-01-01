@@ -100,6 +100,26 @@ public sealed class SyncCoordinator : ObservableObject
     /// <summary>A problem of sync: a warning that leads to the Sync window.</summary>
     internal static Notice Problem(string status) => new(Strings.Sync_Notification, status, NoticeKind.Warning, NoticeTarget.Sync);
 
+    /// <summary>
+    /// Whether the bar came up after its layout file could not be read and the user has not yet said that it is right (0.21.0):
+    /// then it goes up by itself nowhere, or it would replace the good copy, and after it the other PCs' bars.
+    /// </summary>
+    public Func<bool> IsBarUnconfirmed { get; set; } = () => false;
+
+    /// <summary>The user saved the bar as a copy by hand: that says it is right.</summary>
+    public Action ConfirmBar { get; set; } = () => { };
+
+    private bool IsHeld()
+    {
+        if (!IsBarUnconfirmed())
+        {
+            return false;
+        }
+
+        Report(Strings.Sync_HeldAfterFailedLoad, LogLevel.Warning); // said once; its click opens the Sync window
+        return true;
+    }
+
     /// <summary>True while an upload is running.</summary>
     public bool IsUploading => _current is { IsCompleted: false };
 
@@ -113,7 +133,7 @@ public sealed class SyncCoordinator : ObservableObject
 
     public void ScheduleUpload()
     {
-        if (_shuttingDown || !Service.IsLinked || !Service.Settings.AutoUpload)
+        if (_shuttingDown || !Service.IsLinked || !Service.Settings.AutoUpload || IsHeld())
         {
             return;
         }
@@ -179,6 +199,11 @@ public sealed class SyncCoordinator : ObservableObject
     {
         try
         {
+            if (IsHeld())
+            {
+                return;
+            }
+
             if (_loading > 0)
             {
                 // A copy is being loaded: the bar it replaces is uploaded nowhere (not even to the copy being left, so

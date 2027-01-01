@@ -15,6 +15,12 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - An item of the layout file that cannot be read (a number where a name should be, half a character) no longer makes the
   whole layout unreadable, or ends the program at the next save: it is a placeholder on the bar, can be moved or removed,
   and stays in the file as it is. A group that cannot be read keeps its items inside it.
+- When the layout file cannot be read at the start, and the bar comes up empty or from the backup, that bar no longer
+  goes up over the synced copy by itself, and the background picture is no longer deleted, until you say that the bar
+  is right: in the question at the start (asked again at the next one), by restoring an earlier layout, or by loading or
+  saving a copy in the Sync window.
+- A layout file that another program holds at the start is tried again for two seconds, then the bar asks whether to try
+  again; it no longer starts from the older backup, which the next save put in the file's place.
 
 ## [0.20.1] – unreleased
 

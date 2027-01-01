@@ -3746,4 +3746,26 @@ SHA-256：{3}
   <data name="Launch_UnreadableItem" xml:space="preserve">
     <value>這個項目無法從版面配置檔讀取，因此無法開啟或編輯。它照檔案裡的樣子保留，可以移動或移除。</value>
   </data>
+  <data name="App_LayoutStillHeldTitle" xml:space="preserve">
+    <value>這是正確的工具列嗎？</value>
+  </data>
+  <data name="App_LayoutStillHeld" xml:space="preserve">
+    <value>版面配置檔在先前啟動時無法讀取，而您還沒有確認這就是正確的工具列。{0}</value>
+  </data>
+  <data name="App_LayoutHeldQuestion" xml:space="preserve">
+    <value>在您確認之前，這個工具列不會上傳到同步的設定備份，也不會刪除任何背景圖片。要找回先前的工具列，請選「否」，再用工具列選單的「還原較早的版面…」，或在同步視窗載入您的設定備份。
+
+這個工具列正確，要繼續使用它嗎？</value>
+  </data>
+  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
+    <value>未上傳：版面配置檔無法讀取，而您還沒有確認這就是正確的工具列。請在這裡載入您的設定備份，或將這個工具列儲存為設定備份。</value>
+  </data>
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>版面配置檔存在，但現在無法讀取，可能有其他程式正在使用它。為了不讓較舊的內容取代它，工具列沒有它就不會啟動。
+
+{0}
+{1}
+
+要再試一次嗎？</value>
+  </data>
 </root>

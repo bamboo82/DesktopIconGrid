@@ -3746,4 +3746,26 @@ Could not be read from the layout file; kept as it is there.</value>
   <data name="Launch_UnreadableItem" xml:space="preserve">
     <value>This item could not be read from the layout file, so it cannot be opened or edited. It stays in the file as it is, and can be moved or removed.</value>
   </data>
+  <data name="App_LayoutStillHeldTitle" xml:space="preserve">
+    <value>Is this bar the right one?</value>
+  </data>
+  <data name="App_LayoutStillHeld" xml:space="preserve">
+    <value>The layout file could not be read at an earlier start, and you have not yet said that this bar is the right one.{0}</value>
+  </data>
+  <data name="App_LayoutHeldQuestion" xml:space="preserve">
+    <value>Until you say so, this bar is not uploaded to your synced copy and no background picture is deleted. To get your earlier bar back, choose No, then Restore an earlier layout… in the bar's menu, or load your copy in the Sync window.
+
+Is this bar right, and do you want to go on with it?</value>
+  </data>
+  <data name="Sync_HeldAfterFailedLoad" xml:space="preserve">
+    <value>Not uploaded: the layout file could not be read, and you have not yet said that this bar is the right one. Load your copy here, or save this bar as it.</value>
+  </data>
+  <data name="App_LayoutBusy" xml:space="preserve">
+    <value>The layout file is there but cannot be read right now; another program may be using it. The bar does not start without it, so that nothing older takes its place.
+
+{0}
+{1}
+
+Try again?</value>
+  </data>
 </root>

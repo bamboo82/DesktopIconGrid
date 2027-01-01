@@ -119,6 +119,30 @@ public class SyncCoordinatorTests
     }
 
     [Fact]
+    public async Task A_bar_from_a_failed_load_goes_up_nowhere_until_the_user_says_it_is_right()
+    {
+        var (coordinator, drive, host, _) = await LinkedToHomeWithWork();
+        var unconfirmed = true;
+        var notices = new List<Notice>();
+        coordinator.IsBarUnconfirmed = () => unconfirmed;
+        coordinator.Notify = notices.Add;
+
+        host.Change();
+        host.Change();
+        Assert.False(coordinator.IsUploadScheduled);
+        await coordinator.UploadNowAsync(); // a timer that ran already, the retry's
+        Assert.True(await coordinator.FlushPendingAsync(TimeSpan.FromSeconds(5)));
+        Assert.Empty(drive.Log);
+        var notice = Assert.Single(notices); // said once
+        Assert.Equal(NoticeTarget.Sync, notice.Target);
+        Assert.Equal(Strings.Sync_HeldAfterFailedLoad, notice.Message);
+
+        unconfirmed = false;
+        await coordinator.UploadNowAsync();
+        Assert.Single(drive.Log);
+    }
+
+    [Fact]
     public async Task An_upload_due_while_a_copy_loads_takes_nothing_and_the_load_drops_it()
     {
         // Review 15 U1: the timer keeps running under the sync dialog; the bar it takes while a copy downloads (or after

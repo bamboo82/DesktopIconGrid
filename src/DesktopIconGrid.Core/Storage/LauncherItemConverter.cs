@@ -157,7 +157,7 @@ public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
     }
 
     /// <summary>
-    /// The item as it was read. Only an id this bar changed (two items had the same) or a name it trimmed is written anew, and an
+    /// The item as it was read. Only an id this bar changed (two items had the same) or a name that was changed is written anew, and an
     /// item without an id gets one.
     /// </summary>
     private static void WriteUnknown(Utf8JsonWriter writer, UnknownItem unknown)
@@ -168,12 +168,25 @@ public sealed class LauncherItemConverter : JsonConverter<LauncherItem>
             return;
         }
 
-        string? Changed(string name, JsonElement value) => VerbatimJson.TextOf(value) is not { } text ? null
-            : name == "id" && Guid.TryParse(text, out var id) && id != unknown.Id ? unknown.Id.ToString()
-            : name == "name" && text != unknown.Name ? unknown.Name
+        string? Changed(string name, JsonElement value) =>
+            name == "id" && Guid.TryParse(VerbatimJson.TextOf(value), out var id) && id != unknown.Id ? unknown.Id.ToString()
+            : name == "name" && (VerbatimJson.TextOf(value) ?? string.Empty) != unknown.Name ? unknown.Name
             : null;
 
-        List<(string, string)> missing = unknown.Raw.ValueKind == JsonValueKind.Object && Member(unknown.Raw, "id") is null ? [("id", unknown.Id.ToString())] : [];
+        List<(string, string)> missing = [];
+        if (unknown.Raw.ValueKind == JsonValueKind.Object)
+        {
+            if (Member(unknown.Raw, "id") is null)
+            {
+                missing.Add(("id", unknown.Id.ToString()));
+            }
+
+            if (unknown.Name.Length > 0 && Member(unknown.Raw, "name") is null)
+            {
+                missing.Add(("name", unknown.Name));
+            }
+        }
+
         writer.WriteRawValue(VerbatimJson.Of(unknown.Raw, Changed, missing));
     }
 }

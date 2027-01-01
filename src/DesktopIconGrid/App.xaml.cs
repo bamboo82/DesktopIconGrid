@@ -197,9 +197,38 @@ public partial class App : Application
         BringThisPcBar();
         var storage = new LayoutStorage(LayoutStorage.GetDefaultFilePath());
         var load = storage.Load();
+        while (load.IsBusy)
+        {
+            AppLog.Default.Warning("App", $"The layout file is there and cannot be read: {load.Error}");
+            if (!AskBeforeTheBar(() => MessageBox.Show(
+                    string.Format(Strings.App_LayoutBusy, load.Error, storage.FilePath), Strings.App_Name, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes) == MessageBoxResult.Yes))
+            {
+                AppLog.Default.Info("App", "Ended without a bar: the layout file stayed unreadable");
+                Shutdown(1);
+                return;
+            }
+
+            load = storage.Load();
+        }
+
         var model = LauncherModel.FromLayout(load.Layout);
         UiLanguage.Apply(model.Settings.Language);
-        BackgroundPictures.Prune(AppPaths.BackgroundsDirectory, model.Settings.BackgroundImage?.File); // pictures no setting names (0.15.0 WP5)
+        var isUnconfirmed = load.IsUnconfirmed;
+        if (!isUnconfirmed)
+        {
+            BackgroundPictures.Prune(AppPaths.BackgroundsDirectory, model.Settings.BackgroundImage?.File); // pictures no setting names (0.15.0 WP5)
+        }
+
+        void ConfirmBar()
+        {
+            if (isUnconfirmed)
+            {
+                isUnconfirmed = false;
+                storage.Confirm();
+                AppLog.Default.Info("App", "The bar was confirmed after a layout file that could not be read");
+            }
+        }
+
         AppLog.Default.Info("App", load.IsFirstRun
             ? "No layout file yet; starting with an empty bar"
             : $"Layout loaded: {model.Items.Count} top-level items, {model.TotalShortcutCount} shortcuts{(model.RepairCount > 0 ? $", {model.RepairCount} repaired" : string.Empty)}{(load.RecoveredFromBackup ? " (recovered from layout.json.bak)" : string.Empty)}");
@@ -377,7 +406,8 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         SystemEvents.TimeChanged += OnTimeChanged;
 
-        _sync = new SyncCoordinator(syncService, viewModel, dialogs.Confirm) { Notify = dialogs.Show };
+        _sync = new SyncCoordinator(syncService, viewModel, dialogs.Confirm) { Notify = dialogs.Show, IsBarUnconfirmed = () => isUnconfirmed, ConfirmBar = ConfirmBar };
+        viewModel.LayoutReplaced += (_, _) => ConfirmBar(); // an earlier layout restored, or a copy loaded: the user's choice
         dialogs.SyncViewModelFactory = () => new SyncViewModel(_sync, dialogs);
         viewModel.FlushBeforeExit = () => Task.WhenAll(_sync.FlushPendingAsync(TimeSpan.FromSeconds(5)), usageSaver.FlushAsync());
         viewModel.FlushData = usageSaver.FlushAsync; // before the data is copied to a new folder (0.13.0 WP1)
@@ -526,21 +556,17 @@ public partial class App : Application
             Dispatcher.BeginInvoke(() => window.Run(commands), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 
-        if (load.CorruptFileBackupPath is not null && !load.RecoveredFromBackup)
+        if (isUnconfirmed)
         {
-            dialogs.ShowError(
-                Strings.App_LayoutUnreadableTitle,
-                string.Format(Strings.App_LayoutUnreadable, load.Error, load.CorruptFileBackupPath));
-        }
-        else if (load.RecoveredFromBackup)
-        {
-            dialogs.ShowInfo(
-                Strings.App_LayoutRestoredTitle,
-                string.Format(Strings.App_LayoutRestored, load.CorruptFileBackupPath is null ? string.Empty : string.Format(Strings.App_UnreadableKeptAt, load.CorruptFileBackupPath)));
-        }
-        else if (load.Error is not null)
-        {
-            dialogs.ShowError(Strings.App_LayoutUnreadableTitle, $"{load.Error}\n\n{storage.FilePath}");
+            var keptAt = load.UnreadableKeptAt is null ? string.Empty : string.Format(Strings.App_UnreadableKeptAt, load.UnreadableKeptAt);
+            var (title, what) = load.RecoveredFromBackup ? (Strings.App_LayoutRestoredTitle, string.Format(Strings.App_LayoutRestored, keptAt))
+                : load.Error is not null ? (Strings.App_LayoutUnreadableTitle, string.Format(Strings.App_LayoutUnreadable, load.Error, load.UnreadableKeptAt ?? storage.BackupPath))
+                : (Strings.App_LayoutStillHeldTitle, string.Format(Strings.App_LayoutStillHeld, keptAt));
+            if (dialogs.ConfirmDefaultNo(title, $"{what}\n\n{Strings.App_LayoutHeldQuestion}"))
+            {
+                ConfirmBar();
+                _sync.ScheduleUpload(); // what was changed while it was held
+            }
         }
         else if (model.RepairCount > 0)
         {
