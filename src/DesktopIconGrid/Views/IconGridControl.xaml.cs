@@ -590,7 +590,9 @@ public partial class IconGridControl : UserControl
             return new DropTarget(DragDropEffects.Copy, DropAction.IntoGroup, index, over);
         }
 
-        if (!rightButton && over is { AcceptsDroppedFiles: true })
+        // A link is no file: a plugin's tile has it as the text it is, or not at all.
+        var isLink = isExternal && !e.Data.GetDataPresent(DataFormats.FileDrop);
+        if (!rightButton && over is not null && (isLink && over.PluginLook is not null ? over.AcceptsDroppedText : over.AcceptsDroppedFiles))
         {
             return new DropTarget(DragDropEffects.Copy, DropAction.OpenWith, index, over);
         }
@@ -996,16 +998,29 @@ public partial class IconGridControl : UserControl
             return;
         }
 
-        var index = item.SpecialHandler.HasActionsFirst ? 0 : menu.Items.IndexOf(anchor);
+        var index = menu.Items.IndexOf(anchor);
+        ItemsControl place = menu;
+        if (item.SpecialHandler.ActionsMenuName(special) is { } name)
+        {
+            // A plugin's lines are never beside the bar's own, whose words they could borrow (review 91 M1).
+            place = new MenuItem { Header = name.Replace("_", "__", StringComparison.Ordinal), Tag = "special-action" };
+            menu.Items.Insert(0, place);
+            menu.Items.Insert(1, new Separator { Tag = "special-action" });
+            index = 0;
+        }
+
         foreach (var action in actions)
         {
             var entry = new MenuItem { Header = action.Header.Replace("_", "__", StringComparison.Ordinal), IsEnabled = action.IsEnabled, IsChecked = action.IsChecked, Tag = "special-action" };
             var execute = action.Execute;
             entry.Click += (_, _) => execute();
-            menu.Items.Insert(index++, entry);
+            place.Items.Insert(index++, entry);
         }
 
-        menu.Items.Insert(index, new Separator { Tag = "special-action" });
+        if (place == menu)
+        {
+            menu.Items.Insert(index, new Separator { Tag = "special-action" });
+        }
     }
 
     private void PopulateSpecialIcons(ContextMenu menu, Action<ISpecialIconHandler> onPick)

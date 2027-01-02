@@ -125,7 +125,7 @@ internal sealed class Tile : ITile
                 _site.Show(new TileFace { Glyph = "▶", Caption = "Below", Tone = TileTone.Warning });
                 break;
             case "gauge":
-                _site.Show(new TileFace { Gauge = 0.4, Text = words.ElementAtOrDefault(1), Caption = "Inside", Tone = TileTone.Critical });
+                _site.Show(new TileFace { Gauge = 0.4, Text = words.ElementAtOrDefault(1), Caption = "Inside", Tone = TileTone.Critical, ToolTip = "1\n2\n3\n4\n5\n6\n7" });
                 break;
             case "picture":
                 var pixels = new byte[16 * 16 * 4];

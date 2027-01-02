@@ -101,7 +101,7 @@ public sealed class PluginTileViewModel : ObservableObject, Services.ILookedWidg
 
     public bool HasNote => Note is not null;
 
-    public string? Problem => Rows.All(row => row.Problem is null) && !PluginTile.Fits(PluginTile.Sent(Settings())) ? Strings.Plugin_SettingsTooLong : null;
+    public string? Problem => Rows.All(row => row.Problem is null) && Rows.Any(row => row.IsTouched) && !PluginTile.Fits(PluginTile.Sent(Settings())) ? Strings.Plugin_SettingsTooLong : null;
 
     public bool HasProblem => Problem is not null;
 
@@ -217,13 +217,30 @@ public class PluginTextRow(PluginField form, string? value) : PluginRow(form)
     protected override string? Check() => _text.Length <= MaxLength && ShowableText.Is(_text) ? null : Strings.Plugin_TextNotShowable;
 }
 
-public sealed class PluginNumberRow(PluginField form, string? value) : PluginTextRow(form, value)
+public sealed class PluginNumberRow(PluginField form, string? value) : PluginTextRow(form, Here(value ?? form.Default))
 {
     public override string Value => Number?.ToString("R", CultureInfo.InvariantCulture) ?? Text;
 
-    /// <summary>With a point, or as Windows writes numbers here.</summary>
-    private double? Number => (double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || double.TryParse(Text, NumberStyles.Float, CultureInfo.CurrentCulture, out number))
-        && double.IsFinite(number) ? number : null;
+    /// <summary>
+    /// As Windows writes numbers here, or else with a point. One that could be meant two ways is none: where the comma is for decimals, "1.500" is
+    /// a thousand and a half to one reader and one and a half to another (review 91 L5).
+    /// </summary>
+    private double? Number
+    {
+        get
+        {
+            var here = Read(NumberStyles.Float, CultureInfo.CurrentCulture);
+            var point = Read(NumberStyles.Float, CultureInfo.InvariantCulture);
+            var number = here ?? point;
+            return new[] { point, Read(NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture) }.All(other => other is null || other == number) ? number : null;
+        }
+    }
+
+    private double? Read(NumberStyles styles, CultureInfo culture) => double.TryParse(Text, styles, culture, out var number) && double.IsFinite(number) ? number : null;
+
+    /// <summary>A setting as the user's Windows writes it.</summary>
+    private static string? Here(string? value) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number.ToString("R", CultureInfo.CurrentCulture) : value;
 
     protected override string? Check() => Number is not { } number ? Strings.Plugin_NotANumber
         : !(number < Form.Min) && !(number > Form.Max) ? null
@@ -331,6 +348,4 @@ public sealed class PluginSecretRow(PluginField form, bool isKept) : PluginRow(f
         NewValue = string.Empty;
         Touch();
     }
-
-    protected override string? Check() => NewValue is { Length: > PluginSecrets.MaxLength } ? Strings.Plugin_SettingsTooLong : null;
 }

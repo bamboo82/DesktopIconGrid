@@ -385,7 +385,9 @@ public sealed class ItemViewModel : ObservableObject
 
     /// <summary>What a screen reader is told: the tooltip without a gauge's line of block characters.</summary>
     public string HelpText =>
-        Model is SpecialIconItem && _gauge is { IsVisible: true, Summary.Length: > 0 } gauge ? $"{Name}\n{gauge.Summary}" : ToolTipText;
+        Model is SpecialIconItem && _gauge is { IsVisible: true, Summary.Length: > 0 } gauge ? $"{Name}\n{gauge.Summary}"
+        : Model is SpecialIconItem special && SpecialHandler.SpokenText(special) is { } shown ? $"{Name}\n{shown}{ToolTipText[Name.Length..]}"
+        : ToolTipText;
 
     public string ToolTipText
     {

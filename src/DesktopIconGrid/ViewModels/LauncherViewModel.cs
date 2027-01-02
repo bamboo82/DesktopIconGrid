@@ -1574,12 +1574,16 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         var generation = LayoutGeneration;
         if (!handler.ShowProperties(item, isNew: true) || ReplacedSince(generation, item.Name))
         {
+            handler.StoreEdit(item, null);
             return;
         }
 
-        Model.Insert(item, list.Group, index);
-        list.Sync();
-        Save();
+        handler.StoreEdit(item, () =>
+        {
+            Model.Insert(item, list.Group, index);
+            list.Sync();
+            Save();
+        });
     }
 
     public void AddSpecialIconAfter(ISpecialIconHandler handler, ItemViewModel item)
@@ -1801,31 +1805,39 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         var saved = draft is SpecialIconItem specialDraft
             ? item.SpecialHandler.ShowProperties(specialDraft, isNew: false)
             : _dialogs.ShowItemProperties(draft, isNew: false, IconSize);
-        if (!saved || ReplacedSince(generation, item.Name))
+        var isApplied = saved && !ReplacedSince(generation, item.Name);
+        if (draft is SpecialIconItem special)
         {
-            return;
+            item.SpecialHandler.StoreEdit(special, isApplied ? Store : null);
+        }
+        else if (isApplied)
+        {
+            Store();
         }
 
-        if (draft is ShortcutItem savedShortcut)
+        void Store()
         {
-            ApproveSavedHealthCheck(healthBefore, hadCheckBefore, savedShortcut);
-        }
+            if (draft is ShortcutItem savedShortcut)
+            {
+                ApproveSavedHealthCheck(healthBefore, hadCheckBefore, savedShortcut);
+            }
 
-        Model.Update(draft);
-        item.RefreshFromModel();
-        if (item.IsSpecial)
-        {
-            item.RebuildGauge();
-        }
+            Model.Update(draft);
+            item.RefreshFromModel();
+            if (item.IsSpecial)
+            {
+                item.RebuildGauge();
+            }
 
-        item.LoadImage();
-        if (item.Model is ShortcutItem edited)
-        {
-            Tracker.Watch(edited);
-        }
+            item.LoadImage();
+            if (item.Model is ShortcutItem edited)
+            {
+                Tracker.Watch(edited);
+            }
 
-        OnPropertyChanged(nameof(HasMultiLaunchMembers));
-        Save();
+            OnPropertyChanged(nameof(HasMultiLaunchMembers));
+            Save();
+        }
     }
 
     /// <summary>

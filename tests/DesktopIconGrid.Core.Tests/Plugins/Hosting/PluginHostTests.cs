@@ -40,6 +40,7 @@ public sealed class PluginHostTests : IDisposable
         _world.Runner.Begin();
         _world.UntilState(tile, PluginTileState.Running);
         _world.Until(() => _world.Runner.ViewOf(tile) is { Face: not null, Menu.Count: 1 }, () => "no face or menu");
+        _world.Until(() => _world.Runner.FormOf(PluginTile.Parse(Starter)!) is not null, () => "no form");
         var face = _world.Runner.ViewOf(tile).Face!;
         Assert.Matches(@"\A\d\d:\d\d\z", face.Text);
         Assert.Equal(("Here", 48, 48), (face.Caption, face.Width, face.Height));
@@ -47,7 +48,7 @@ public sealed class PluginHostTests : IDisposable
         Assert.Equal([0x30, 0x20, 0x10, 0xFF], face.Pixels.Slice(((24 * 48) + 24) * 4, 4).ToArray());
 
         // The two forms have every kind of field there is.
-        var fields = _world.Runner.FormOf(PluginTile.Parse(Words)!).Concat(_world.Runner.FormOf(PluginTile.Parse(Starter)!)).ToList();
+        var fields = _world.Runner.FormOf(PluginTile.Parse(Words)!)!.Concat(_world.Runner.FormOf(PluginTile.Parse(Starter)!)!).ToList();
         Assert.Equal(Enum.GetValues<PluginFieldType>().Order(), fields.Select(field => field.Type).Distinct().Order());
 
         Assert.True(_world.Runner.ChooseMenuLine(tile, "say"));
@@ -99,16 +100,35 @@ public sealed class PluginHostTests : IDisposable
     {
         var early = _world.AddTile("plugin:com.example.test/shows");
         _world.Runner.Begin();
-        _world.UntilState(early, PluginTileState.NotInstalled);
+        _world.Until(() => _world.Runner.Knows(early), () => "not looked at"); // what it says before that is NotInstalled too
+        Assert.Equal(PluginTileState.NotInstalled, _world.StateOf(early));
         Assert.Null(_world.Runner.ViewOf(early).Manifest);
-        Assert.True(_world.Runner.Knows(early));
         Assert.False(_world.Runner.Knows(Guid.NewGuid()));
 
         var tile = Run("keys");
         _world.UntilText(tile, "None");
         Assert.Equal(("com.example.test", null), (_world.Runner.ViewOf(tile).Manifest!.Id, _world.Runner.ViewOf(tile).BuildFolder));
-        _world.Runner.SecretsChanged(tile);
+        _world.Runner.Edit(tile, isSecretChanged: false, () => { });
+        _world.Idle();
+        Assert.Equal("None", _world.Runner.ViewOf(tile).Face!.Text); // nothing changed, and nothing is told
+        _world.Runner.Edit(tile, isSecretChanged: true, () => { });
         _world.UntilText(tile, "do keys"); // what the test plugin shows when its settings changed
+    }
+
+    [Fact]
+    public void A_tile_is_told_only_what_its_kind_takes()
+    {
+        var all = Run("keys");
+        var none = _world.AddTile("plugin:com.example.test/plain", ("do", "keys"));
+        _world.UntilText(none, "do keys");
+        Assert.Equal([true, true, true], Takes(all));
+        Assert.Equal([false, false, false], Takes(none));
+        Assert.Equal((false, false, false), (_world.Runner.Wheel(none, 1), _world.Runner.Drop(none, ["a"]), _world.Runner.DropText(none, "a")));
+        Assert.True(_world.Runner.Click(none));
+        Assert.False(_world.Runner.Drop(all, [.. Enumerable.Repeat(new string('x', 1000), 1100)])); // more than one message holds
+        Assert.Single(_world.Processes);
+
+        bool[] Takes(Guid tile) => [.. new[] { PluginTakes.Wheel, PluginTakes.Files, PluginTakes.Text }.Select(what => _world.Runner.Takes(tile, what))];
     }
 
     [Fact]
@@ -248,12 +268,12 @@ public sealed class PluginHostTests : IDisposable
     public void The_language_and_the_colours_follow_the_bar_and_the_form_with_them()
     {
         var tile = Run("keys");
-        Assert.Equal("Do (en)", _world.Runner.FormOf(PluginTile.Parse("plugin:com.example.test/shows")!)[0].Label);
+        Assert.Equal("Do (en)", _world.Runner.FormOf(PluginTile.Parse("plugin:com.example.test/shows")!)![0].Label);
         _world.Language = "zh-TW";
         _world.Theme = _world.Theme with { Background = "#FFFFFF" };
         _world.Runner.LookChanged();
         _world.UntilLogged("look: zh-TW #FFFFFF zh-TW");
-        _world.Until(() => _world.Runner.FormOf(PluginTile.Parse("plugin:com.example.test/shows")!)[0].Label == "Do (zh-TW)", () => "the old form");
+        _world.Until(() => _world.Runner.FormOf(PluginTile.Parse("plugin:com.example.test/shows")!)![0].Label == "Do (zh-TW)", () => "the old form");
         Assert.Equal(PluginTileState.Running, _world.StateOf(tile));
     }
 
@@ -301,8 +321,9 @@ public sealed class PluginHostTests : IDisposable
         _world.Runner.Begin();
         var tile = _world.AddTile(Words);
         _world.Until(() => _world.Runner.ViewOf(tile) is { Face: not null, Menu.Count: 1 }, () => "no face or menu");
+        _world.Until(() => _world.Runner.FormOf(PluginTile.Parse(Starter)!) is not null, () => "no form");
         Assert.Equal(say, _world.Runner.ViewOf(tile).Menu[0].Text);
-        Assert.Equal(style, _world.Runner.FormOf(PluginTile.Parse(Words)!)[0].Label);
+        Assert.Equal(style, _world.Runner.FormOf(PluginTile.Parse(Words)!)![0].Label);
         Assert.Equal(language.StartsWith("zh", StringComparison.Ordinal), _world.Runner.ViewOf(tile).Face!.Text!.Contains('\u9EDE') || _world.Runner.ViewOf(tile).Face!.Text!.Contains('\u70B9'));
         _world.Language = language == "en" ? "zh-TW" : "en";
         _world.Runner.LookChanged();

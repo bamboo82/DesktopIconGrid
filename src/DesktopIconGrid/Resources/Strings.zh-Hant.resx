@@ -3879,7 +3879,7 @@ SHA-256：{3}
     <value>要在這台電腦使用這些設定嗎？</value>
   </data>
   <data name="Plugin_ApproveIntro" xml:space="preserve">
-    <value>圖示「{0}」是隨列從別處而來（同步、還原或匯入）。它的設定會決定插件做什麼。核准後，插件會得到和下方完全相同的設定；之後的任何變更都需要重新核准。</value>
+    <value>圖示「{0}」是隨列從別處而來（同步、還原或匯入）。它的設定會決定插件做什麼。核准後，插件會得到和下方完全相同的設定，以及圖示的名稱（改名不會再問）；之後設定的任何變更都需要重新核准。</value>
   </data>
   <data name="Plugin_ApproveButton" xml:space="preserve">
     <value>核准</value>
@@ -3940,5 +3940,20 @@ SHA-256：{3}
   </data>
   <data name="Plugin_DroppedTooLong" xml:space="preserve">
     <value>文字太長，插件最多接受 {0} 個字元</value>
+  </data>
+  <data name="Plugin_Name" xml:space="preserve">
+    <value>插件</value>
+  </data>
+  <data name="Plugin_KindName" xml:space="preserve">
+    <value>{0}（{1}）</value>
+  </data>
+  <data name="Plugin_ToolTipName" xml:space="preserve">
+    <value>插件：{0}</value>
+  </data>
+  <data name="Plugin_SecretNotForgotten" xml:space="preserve">
+    <value>無法忘記「{0}」：記住它的檔案無法寫入。</value>
+  </data>
+  <data name="Plugin_DroppedTooLarge" xml:space="preserve">
+    <value>沒有接受：檔案太多，無法一次告訴插件。</value>
   </data>
 </root>

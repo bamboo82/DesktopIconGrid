@@ -6,6 +6,12 @@ public static class PluginFaceText
     /// <summary>About as wide as a tile takes in one line before it has to be small: this many digits, or half as many Chinese characters.</summary>
     public const int OneLine = 9;
 
+    /// <summary>What closes or ends something, and so begins no line.</summary>
+    private const string NotFirst = "，。、！？：；）」』》〉】〕…％,.!?:;)]}%'\"";
+
+    /// <summary>What opens something, and so ends no line.</summary>
+    private const string NotLast = "（「『《〈【〔([{";
+
     /// <summary>The text with its own line break, or with one put where the longer line becomes shortest.</summary>
     public static string Lines(string text)
     {
@@ -27,6 +33,11 @@ public static class PluginFaceText
             }
 
             var (first, second) = (text[..i].TrimEnd(), text[i..].TrimStart());
+            if (NotFirst.Contains(second[0]) || NotLast.Contains(first[^1]))
+            {
+                continue;
+            }
+
             var width = Math.Max(Width(first), Width(second));
             if (width < least)
             {

@@ -23,9 +23,19 @@ public enum PluginUse
     Notices,
 }
 
+/// <summary>What the user can do to a tile of a kind besides a click and its menu. What it does not name stays the bar's own (review 91 M4).</summary>
+[Flags]
+public enum PluginTakes
+{
+    None = 0,
+    Wheel = 1,
+    Files = 2,
+    Text = 4,
+}
+
 /// <param name="Kind">Unique in the plugin; the item's kind is <c>plugin:&lt;id&gt;/&lt;kind&gt;</c> (<see cref="PluginTile"/>).</param>
 /// <param name="Acts">Its settings decide what it does, so those that arrive from elsewhere are approved by themselves.</param>
-public sealed record PluginTileKind(string Kind, PluginText Name, PluginText? Description, bool Acts);
+public sealed record PluginTileKind(string Kind, PluginText Name, PluginText? Description, bool Acts, PluginTakes Takes = PluginTakes.None);
 
 /// <summary>
 /// <c>plugin.json</c>: what a package says of itself. Read strictly: a member this version does not know, a doubled one or a
@@ -128,7 +138,7 @@ public sealed partial record PluginManifest(
                 "display" => false,
                 _ => throw Bad("tiles: settings"),
             };
-            tiles.Add(new PluginTileKind(tile.Kind, Text(tile.Name, MaxName, "tiles: name"), OptionalText(tile.Description, "tiles: description"), acts));
+            tiles.Add(new PluginTileKind(tile.Kind, Text(tile.Name, MaxName, "tiles: name"), OptionalText(tile.Description, "tiles: description"), acts, TakesOf(tile.Takes)));
         }
 
         return new PluginManifest(file.Id, version, file.Api, minApp, Text(file.Name, MaxName, "name"), OptionalText(file.Description, "description"), file.Author, file.Assembly, file.Type, uses, tiles);
@@ -138,6 +148,25 @@ public sealed partial record PluginManifest(
     public static bool IsId(string? text) => text is { Length: <= MaxId } && IdForm().IsMatch(text) && !FileNames.IsDeviceName(text);
 
     public static bool IsKind(string? text) => text is { Length: <= MaxKind } && KindForm().IsMatch(text);
+
+    private static PluginTakes TakesOf(List<string>? names)
+    {
+        var takes = PluginTakes.None;
+        foreach (var name in names ?? [])
+        {
+            var one = name switch
+            {
+                "wheel" => PluginTakes.Wheel,
+                "files" => PluginTakes.Files,
+                "text" => PluginTakes.Text,
+                _ => throw Bad("tiles: takes"),
+            };
+            Check(!takes.HasFlag(one), "tiles: takes");
+            takes |= one;
+        }
+
+        return takes;
+    }
 
     private static bool IsAssembly(string text) =>
         text.Length <= 100 && text.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !text.Contains('/') && PluginPaths.IsPlain(text);
@@ -178,7 +207,7 @@ public sealed partial record PluginManifest(
         int Format, string Id, string Version, int Api, string MinApp, TextFile Name, string Author, string Assembly, string Type, List<TileFile> Tiles,
         TextFile? Description = null, List<string>? Uses = null, JsonElement? X = null);
 
-    private sealed record TileFile(string Kind, TextFile Name, TextFile? Description = null, string? Settings = null);
+    private sealed record TileFile(string Kind, TextFile Name, TextFile? Description = null, string? Settings = null, List<string>? Takes = null);
 
     private sealed record TextFile(
         string En, [property: JsonPropertyName("zh-Hant")] string? ZhHant = null, [property: JsonPropertyName("zh-Hans")] string? ZhHans = null);

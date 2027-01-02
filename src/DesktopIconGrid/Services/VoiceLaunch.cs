@@ -305,7 +305,7 @@ public sealed class VoiceLaunch(LauncherViewModel bar, IVoiceEar ear, IVoiceView
         ShortcutItem shortcut when group is null => string.Format(Strings.Voice_Shortcut, Shown(TrimMiddle(shortcut.EffectiveLocation, MaxLocationShown))),
         ShortcutItem shortcut => string.Format(Strings.Voice_ShortcutInGroup, Shown(group.Name), Shown(TrimMiddle(shortcut.EffectiveLocation, MaxLocationShown))),
         SpecialIconItem tile when string.Equals(tile.Kind, SpecialIconKinds.CommandTile, StringComparison.OrdinalIgnoreCase) => CommandDetail(tile),
-        SpecialIconItem special => bar.GetOrCreateViewModel(special).SpecialHandler.DisplayName,
+        SpecialIconItem special => bar.GetOrCreateViewModel(special).SpecialHandler.KindNameOf(special),
         _ => string.Empty,
     };
 

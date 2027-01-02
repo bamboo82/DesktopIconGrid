@@ -23,6 +23,9 @@ public class PluginManifestTests
 
         var bare = PluginManifest.Parse([.. "\uFEFF"u8, .. With(("uses", null), ("description", null))]); // Notepad's mark at the start is no mistake
         Assert.Empty(bare.Uses);
+        Assert.All(manifest.Tiles, tile => Assert.Equal(PluginTakes.None, tile.Takes));
+        var taking = PluginManifest.Parse(With(("tiles", "[{\"kind\":\"a\",\"name\":{\"en\":\"a\"},\"takes\":[\"text\",\"wheel\"]},{\"kind\":\"b\",\"name\":{\"en\":\"b\"},\"takes\":[\"files\"]}]")));
+        Assert.Equal([PluginTakes.Text | PluginTakes.Wheel, PluginTakes.Files], taking.Tiles.Select(tile => tile.Takes));
         Assert.Null(bare.Description);
     }
 
@@ -75,6 +78,9 @@ public class PluginManifestTests
     [InlineData("uses", "\"notices\"")]
     [InlineData("tiles", "[]")]
     [InlineData("tiles", "[null]")]
+    [InlineData("tiles", "[{\"kind\":\"a\",\"name\":{\"en\":\"a\"},\"takes\":[\"keys\"]}]")]
+    [InlineData("tiles", "[{\"kind\":\"a\",\"name\":{\"en\":\"a\"},\"takes\":[\"wheel\",\"wheel\"]}]")]
+    [InlineData("tiles", "[{\"kind\":\"a\",\"name\":{\"en\":\"a\"},\"takes\":[null]}]")]
     [InlineData("tiles", "[{\"kind\":\"Now\",\"name\":{\"en\":\"a\"}}]")]
     [InlineData("tiles", "[{\"kind\":\"a/b\",\"name\":{\"en\":\"a\"}}]")]
     [InlineData("tiles", "[{\"kind\":\"123456789012345678901234567890123\",\"name\":{\"en\":\"a\"}}]")]

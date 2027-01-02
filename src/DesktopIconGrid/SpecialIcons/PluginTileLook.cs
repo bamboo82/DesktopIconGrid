@@ -110,7 +110,14 @@ public sealed class PluginTileLook : ObservableObject
             _bitmap = new WriteableBitmap(face.Width, face.Height, 96, 96, PixelFormats.Pbgra32, null);
         }
 
-        var pixels = System.Runtime.InteropServices.MemoryMarshal.TryGetArray(face.Pixels, out var array) && array is { Offset: 0, Array: { } whole } ? whole : face.Pixels.ToArray();
+        var pixels = face.Pixels.ToArray();
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            // Premultiplied: a colour is never more than its alpha. One that is would be drawn as light added to what is behind it.
+            var alpha = pixels[i + 3];
+            (pixels[i], pixels[i + 1], pixels[i + 2]) = (Math.Min(pixels[i], alpha), Math.Min(pixels[i + 1], alpha), Math.Min(pixels[i + 2], alpha));
+        }
+
         _bitmap.WritePixels(new System.Windows.Int32Rect(0, 0, face.Width, face.Height), pixels, face.Width * 4, 0);
         return _bitmap;
     }

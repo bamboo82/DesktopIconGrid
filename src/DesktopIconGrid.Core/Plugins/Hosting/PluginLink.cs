@@ -43,7 +43,8 @@ internal interface IPluginLinkOwner
     /// <param name="target">As <see cref="PluginOpenTarget.Of"/> gives it.</param>
     void Open(PluginLink link, int number, string target);
 
-    string? SecretOf(PluginLink link, Guid tile, string field);
+    /// <param name="settings">The number of the settings it is asked for with.</param>
+    string? SecretOf(PluginLink link, Guid tile, string field, int settings);
 }
 
 /// <summary>
@@ -186,7 +187,7 @@ internal sealed class PluginLink : IDisposable
         }
     }
 
-    private static bool IsTooLong(BarMessage message)
+    internal static bool IsTooLong(BarMessage message)
     {
         try
         {
@@ -390,7 +391,7 @@ internal sealed class PluginLink : IDisposable
             return null;
         }
 
-        var secret = _owner.SecretOf(this, question.Tile, question.Name);
+        var secret = _owner.SecretOf(this, question.Tile, question.Name, question.Settings);
         if (secret is not null)
         {
             _log.Hide(secret); // before it can come back

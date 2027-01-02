@@ -5937,6 +5937,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Not taken: these are more files than a plugin can be told of at once..
+        /// </summary>
+        public static string Plugin_DroppedTooLarge {
+            get {
+                return ResourceManager.GetString("Plugin_DroppedTooLarge", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The text is too long for a plugin ({0} characters at most).
         /// </summary>
         public static string Plugin_DroppedTooLong {
@@ -5951,6 +5960,24 @@ namespace DesktopIconGrid.Resources {
         public static string Plugin_Forget {
             get {
                 return ResourceManager.GetString("Plugin_Forget", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} ({1}).
+        /// </summary>
+        public static string Plugin_KindName {
+            get {
+                return ResourceManager.GetString("Plugin_KindName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Plugin.
+        /// </summary>
+        public static string Plugin_Name {
+            get {
+                return ResourceManager.GetString("Plugin_Name", resourceCulture);
             }
         }
 
@@ -6045,6 +6072,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to "{0}" could not be forgotten: the file that remembers it could not be written..
+        /// </summary>
+        public static string Plugin_SecretNotForgotten {
+            get {
+                return ResourceManager.GetString("Plugin_SecretNotForgotten", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to "{0}" could not be remembered on this PC..
         /// </summary>
         public static string Plugin_SecretNotKept {
@@ -6104,6 +6140,15 @@ namespace DesktopIconGrid.Resources {
         public static string Plugin_TooLong {
             get {
                 return ResourceManager.GetString("Plugin_TooLong", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Plugin: {0}.
+        /// </summary>
+        public static string Plugin_ToolTipName {
+            get {
+                return ResourceManager.GetString("Plugin_ToolTipName", resourceCulture);
             }
         }
 

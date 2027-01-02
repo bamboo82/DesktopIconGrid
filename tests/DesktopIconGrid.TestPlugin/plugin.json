@@ -10,7 +10,8 @@
   "type": "TestPlugin.Plugin",
   "uses": [ "bar-read", "bar-launch", "notices" ],
   "tiles": [
-    { "kind": "shows", "name": { "en": "Shows" }, "settings": "display" },
-    { "kind": "acts", "name": { "en": "Acts" }, "settings": "acts" }
+    { "kind": "shows", "name": { "en": "Shows" }, "settings": "display", "takes": [ "wheel", "files", "text" ] },
+    { "kind": "plain", "name": { "en": "Plain" }, "settings": "display" },
+    { "kind": "acts", "name": { "en": "Acts" }, "settings": "acts", "takes": [ "text" ] }
   ]
 }

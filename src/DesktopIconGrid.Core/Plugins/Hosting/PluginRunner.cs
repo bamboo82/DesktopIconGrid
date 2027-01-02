@@ -81,7 +81,9 @@ public enum PluginTileState
 /// <param name="Face">What it shows; <see langword="null"/> before its first.</param>
 /// <param name="Manifest">The plugin's, when one with this id is here, approved or not.</param>
 /// <param name="BuildFolder">Where it runs from in 開發模式.</param>
-public sealed record PluginTileView(PluginTileState State, PluginFace? Face, IReadOnlyList<PluginMenuLine> Menu, PluginManifest? Manifest = null, string? BuildFolder = null);
+/// <param name="Kind">The tile's, when the manifest has it.</param>
+public sealed record PluginTileView(
+    PluginTileState State, PluginFace? Face, IReadOnlyList<PluginMenuLine> Menu, PluginManifest? Manifest = null, string? BuildFolder = null, PluginTileKind? Kind = null);
 
 /// <summary>
 /// Runs the plugins whose tiles are on the bar, each in a host of its own (plan 56). Nothing is started before <see cref="Begin"/>,
@@ -133,6 +135,12 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     private readonly Dictionary<string, Plugin> _plugins = [];
     private readonly LinkedList<string> _queue = [];
     private readonly Dictionary<string, int> _holds = [];
+
+    /// <summary>Held while a secret is read, and for these two: so that none is read with settings it does not go with.</summary>
+    private readonly Lock _secretGate = new();
+    private readonly HashSet<Guid> _edited = [];
+    private readonly Dictionary<Guid, int> _numbers = [];
+    private int _lastNumber;
     private BlockingCollection<Action>? _work;
     private Thread? _thread;
     private ITimer? _timer;
@@ -229,28 +237,72 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     }
 
     public PluginTileView ViewOf(Guid tile) => _shown.TryGetValue(tile, out var shown)
-        ? new PluginTileView(shown.State, shown.Link?.FaceOf(tile), shown.Link?.MenuOf(tile) ?? [], shown.Manifest, shown.BuildFolder)
+        ? new PluginTileView(shown.State, shown.Link?.FaceOf(tile), shown.Link?.MenuOf(tile) ?? [], shown.Manifest, shown.BuildFolder, shown.Kind)
         : new PluginTileView(PluginTileState.NotInstalled, null, []);
 
     /// <summary>False while nothing was found out about a tile yet, as it has just come.</summary>
     public bool Knows(Guid tile) => _shown.ContainsKey(tile);
 
-    /// <summary>A secret of the tile's was typed or forgotten, which no setting tells: its plugin is told as of changed settings.</summary>
-    public void SecretsChanged(Guid tile) => Post(() =>
+    /// <summary>
+    /// Stores what one OK changed of a tile, its settings and its secrets, so that the plugin has all of it at once: until the new settings
+    /// were sent it is given no secret, and after that none with the settings of before. A password typed for a new server never
+    /// goes to the old one, nor the old one to the new server (review 91 M2).
+    /// </summary>
+    /// <param name="store">Keeps the secrets and changes the layout; on the caller's thread.</param>
+    /// <param name="isSecretChanged">No setting tells of a secret, so the plugin is told even when the settings are the same.</param>
+    public void Edit(Guid tile, bool isSecretChanged, Action store)
     {
-        foreach (var plugin in _plugins.Values.Where(plugin => plugin.Link is not null && plugin.Given.Remove(tile)))
+        ArgumentNullException.ThrowIfNull(store);
+        lock (_secretGate)
         {
-            GiveTiles(plugin);
+            _edited.Add(tile);
         }
-    }, isNeeded: false);
 
-    /// <summary>The form of one of a running plugin's kinds; empty when it has none or does not run.</summary>
-    public IReadOnlyList<PluginField> FormOf(PluginTile kind)
+        try
+        {
+            store();
+        }
+        finally
+        {
+            if (!Post(() => EndEdit(tile, isSecretChanged), isNeeded: false))
+            {
+                lock (_secretGate)
+                {
+                    _edited.Remove(tile); // no plugin runs
+                }
+            }
+        }
+    }
+
+    private void EndEdit(Guid tile, bool isSecretChanged)
+    {
+        lock (_secretGate)
+        {
+            _edited.Remove(tile);
+            if (isSecretChanged)
+            {
+                _numbers.Remove(tile); // the settings it has now get nothing more
+            }
+        }
+
+        if (isSecretChanged)
+        {
+            foreach (var plugin in _plugins.Values)
+            {
+                plugin.Given.Remove(tile);
+            }
+        }
+
+        Reconcile(isTriedAgain: false);
+    }
+
+    /// <summary>The form of one of a running plugin's kinds; <see langword="null"/> while the plugin has not said one or does not run.</summary>
+    public IReadOnlyList<PluginField>? FormOf(PluginTile kind)
     {
         ArgumentNullException.ThrowIfNull(kind);
         lock (_gate)
         {
-            return _plugins.GetValueOrDefault(kind.Id)?.Link?.Forms.GetValueOrDefault(kind.Kind) ?? [];
+            return _plugins.GetValueOrDefault(kind.Id)?.Link?.Forms.GetValueOrDefault(kind.Kind);
         }
     }
 
@@ -266,17 +318,24 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     /// <summary>A click on the tile; false when its plugin does not run.</summary>
     public bool Click(Guid tile, bool ctrl = false, bool shift = false, bool alt = false) => Tell(tile, new BarClick(tile, ctrl, shift, alt));
 
-    /// <param name="steps">Up is positive.</param>
-    public bool Wheel(Guid tile, int steps) => Tell(tile, new BarWheel(tile, steps));
+    /// <summary>Whether the tile runs and its kind says that it takes this. What it does not take is not told.</summary>
+    public bool Takes(Guid tile, PluginTakes what) => LinkOf(tile) is not null && _shown.GetValueOrDefault(tile)?.Kind?.Takes.HasFlag(what) == true;
 
-    /// <summary>Files the user dropped on the tile: the only paths of the user's that a plugin is told.</summary>
-    public bool Drop(Guid tile, IReadOnlyList<string> paths) => Tell(tile, new BarDrop(tile, paths));
+    /// <param name="steps">Up is positive.</param>
+    public bool Wheel(Guid tile, int steps) => Takes(tile, PluginTakes.Wheel) && Tell(tile, new BarWheel(tile, steps));
+
+    /// <summary>Files the user dropped on the tile: the only paths of the user's that a plugin is told. False when they are more than one message holds.</summary>
+    public bool Drop(Guid tile, IReadOnlyList<string> paths)
+    {
+        var message = new BarDrop(tile, paths);
+        return Takes(tile, PluginTakes.Files) && !PluginLink.IsTooLong(message) && Tell(tile, message);
+    }
 
     /// <summary>A text was dropped on the tile; false when it is longer than a plugin is told.</summary>
     public bool DropText(Guid tile, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return text.Length <= BarDropText.MaxLength && Tell(tile, new BarDropText(tile, text));
+        return text.Length <= BarDropText.MaxLength && Takes(tile, PluginTakes.Text) && Tell(tile, new BarDropText(tile, text));
     }
 
     /// <summary>A line of the tile's own menu lines was chosen; one it does not have now, or in grey, is not told.</summary>
@@ -411,7 +470,13 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
 
     internal const string TooManyNotices = "Too many notices in a minute; not shown";
 
-    string? IPluginLinkOwner.SecretOf(PluginLink link, Guid tile, string field) => _parts.Secrets.Find(link.Id, tile, field);
+    string? IPluginLinkOwner.SecretOf(PluginLink link, Guid tile, string field, int settings)
+    {
+        lock (_secretGate)
+        {
+            return !_edited.Contains(tile) && _numbers.TryGetValue(tile, out var number) && number == settings ? _parts.Secrets.Find(link.Id, tile, field) : null;
+        }
+    }
 
     // ----- the runner's thread -------------------------------------------------------------------------------
 
@@ -432,20 +497,21 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     }
 
     /// <param name="isNeeded">False for what matters only to plugins there are: without any, no thread is made for it.</param>
-    private void Post(Action action, bool isNeeded)
+    /// <returns>Whether it will be done.</returns>
+    private bool Post(Action action, bool isNeeded)
     {
         lock (_gate)
         {
             if (_isDisposed)
             {
-                return;
+                return false;
             }
 
             if (_work is null)
             {
                 if (!isNeeded)
                 {
-                    return;
+                    return false;
                 }
 
                 _work = [];
@@ -455,6 +521,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
             }
 
             _work.Add(action);
+            return true;
         }
     }
 
@@ -734,11 +801,25 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
             }
 
             given.Add(tile.Id);
+            lock (_secretGate)
+            {
+                if (_edited.Contains(tile.Id))
+                {
+                    continue; // all of the edit at once, when it is stored
+                }
+            }
+
             var settings = PluginTile.Sent(tile.Settings);
             var name = tile.Name.Length <= MaxName ? tile.Name : tile.Name[..MaxName]; // a layout from elsewhere may have any
             if (!plugin.Given.TryGetValue(tile.Id, out var before) || before.Kind != kind || before.Name != name || !IsSame(before.Settings, settings))
             {
-                if (link.Give(new BarTile(tile.Id, kind, name, settings)))
+                int number;
+                lock (_secretGate)
+                {
+                    _numbers[tile.Id] = number = ++_lastNumber;
+                }
+
+                if (link.Give(new BarTile(tile.Id, kind, name, settings, number)))
                 {
                     plugin.Given[tile.Id] = (kind, name, settings);
                 }
@@ -1094,7 +1175,8 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
                     Phase.Running => PluginTileState.Running,
                     _ => PluginTileState.Starting,
                 };
-                shown[tile.Id] = new Shown(state, plugin.Link, (plugin.Link is null ? null : plugin.Manifest) ?? plugin.Described, plugin.Source is { Hash: null } built ? built.Folder : null);
+                var manifest = (plugin.Link is null ? null : plugin.Manifest) ?? plugin.Described;
+                shown[tile.Id] = new Shown(state, plugin.Link, manifest, plugin.Source is { Hash: null } built ? built.Folder : null, manifest?.Tiles.FirstOrDefault(other => other.Kind == kind));
             }
         }
 
@@ -1143,7 +1225,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     /// <summary>What was found out about a tile, and from what.</summary>
     private sealed record Known(PluginBarTile Tile, Source Source, PluginManifest Manifest, int Trust, PluginTileState? State);
 
-    private sealed record Shown(PluginTileState State, PluginLink? Link, PluginManifest? Manifest, string? BuildFolder);
+    private sealed record Shown(PluginTileState State, PluginLink? Link, PluginManifest? Manifest, string? BuildFolder, PluginTileKind? Kind);
 
     private sealed class Plugin(string id, PluginLog log)
     {

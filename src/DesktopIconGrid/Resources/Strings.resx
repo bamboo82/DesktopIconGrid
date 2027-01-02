@@ -3879,7 +3879,7 @@ A bar that could be read from them is also under Restore an earlier layout… in
     <value>Use these settings on this PC?</value>
   </data>
   <data name="Plugin_ApproveIntro" xml:space="preserve">
-    <value>The icon "{0}" came with the bar from elsewhere (sync, a restore or an import). Its settings decide what the plugin does. Once approved, the plugin gets exactly the settings below; any later change needs a new approval.</value>
+    <value>The icon "{0}" came with the bar from elsewhere (sync, a restore or an import). Its settings decide what the plugin does. Once approved, the plugin gets exactly the settings below and the icon's name, which may change without a question; any later change of a setting needs a new approval.</value>
   </data>
   <data name="Plugin_ApproveButton" xml:space="preserve">
     <value>Approve</value>
@@ -3940,5 +3940,20 @@ A bar that could be read from them is also under Restore an earlier layout… in
   </data>
   <data name="Plugin_DroppedTooLong" xml:space="preserve">
     <value>The text is too long for a plugin ({0} characters at most)</value>
+  </data>
+  <data name="Plugin_Name" xml:space="preserve">
+    <value>Plugin</value>
+  </data>
+  <data name="Plugin_KindName" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="Plugin_ToolTipName" xml:space="preserve">
+    <value>Plugin: {0}</value>
+  </data>
+  <data name="Plugin_SecretNotForgotten" xml:space="preserve">
+    <value>"{0}" could not be forgotten: the file that remembers it could not be written.</value>
+  </data>
+  <data name="Plugin_DroppedTooLarge" xml:space="preserve">
+    <value>Not taken: these are more files than a plugin can be told of at once.</value>
   </data>
 </root>

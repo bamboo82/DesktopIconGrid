@@ -366,6 +366,7 @@ public sealed class PluginHostMain : IPluginHost, IBar
 
         site.Name = message.Name;
         site.Settings = new Dictionary<string, string>(message.Settings, StringComparer.OrdinalIgnoreCase);
+        site.Number = message.Number;
         if (site.Made is { } made)
         {
             made.SettingsChanged();
@@ -530,6 +531,8 @@ public sealed class PluginHostMain : IPluginHost, IBar
 
     private sealed class Tile(PluginHostMain host, Guid id, string kind) : ITileSite
     {
+        private int _number;
+
         public Guid Id => id;
 
         public string Kind => kind;
@@ -539,6 +542,9 @@ public sealed class PluginHostMain : IPluginHost, IBar
         public int PictureSize => host.PictureSize;
 
         public IReadOnlyDictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>Of <see cref="Settings"/>, as the bar counts them.</summary>
+        public int Number { get => Volatile.Read(ref _number); set => Volatile.Write(ref _number, value); }
 
         public ITile? Made { get; set; }
 
@@ -552,8 +558,9 @@ public sealed class PluginHostMain : IPluginHost, IBar
                 return null;
             }
 
-            return host._quotas.Secrets.Take() && await host.Ask(number => new HostReadSecret(number, id, name), cancellationToken).ConfigureAwait(false) is BarSecret secret
-                ? secret.Value
+            var settings = Number;
+            return host._quotas.Secrets.Take() && await host.Ask(number => new HostReadSecret(number, id, name, settings), cancellationToken).ConfigureAwait(false) is BarSecret secret
+                ? settings == Number ? secret.Value : null // it belongs to settings the tile has no more
                 : throw new InvalidOperationException($"The bar does not say the secret now; it does so at most {PluginQuotas.SecretsAMinute} times a minute");
         }
 

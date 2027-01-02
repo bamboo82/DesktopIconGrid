@@ -103,7 +103,8 @@ public sealed record HostLaunch(int Number, Guid Item) : HostMessage;
 public sealed record HostOpen(int Number, string Target) : HostMessage;
 
 /// <summary>Asks for what the user typed into a secret field of a tile's form.</summary>
-public sealed record HostReadSecret(int Number, Guid Tile, string Name) : HostMessage;
+/// <param name="Settings">The <see cref="BarTile.Number"/> of the settings the tile has as it asks: a secret is given only to those it goes with.</param>
+public sealed record HostReadSecret(int Number, Guid Tile, string Name, int Settings = 0) : HostMessage;
 
 /// <summary>A line for the plugin's log.</summary>
 /// <param name="LeftOut">How many the host left out before it, as they were too many in a second.</param>
@@ -142,8 +143,9 @@ public sealed record BarStart(int Api, string Folder, string DataFolder, string 
 /// <summary>The bar's language, colours or icon size changed.</summary>
 public sealed record BarLook(string Language, PluginTheme Theme, int PictureSize) : BarMessage;
 
-/// <summary>A tile the plugin has to fill, or its name and settings after a change.</summary>
-public sealed record BarTile(Guid Tile, string Kind, string Name, IReadOnlyDictionary<string, string> Settings) : BarMessage;
+/// <summary>A tile the plugin has to fill, or its name and settings after a change, of a secret too.</summary>
+/// <param name="Number">Another each time.</param>
+public sealed record BarTile(Guid Tile, string Kind, string Name, IReadOnlyDictionary<string, string> Settings, int Number = 0) : BarMessage;
 
 public sealed record BarTileGone(Guid Tile) : BarMessage;
 

@@ -38,6 +38,9 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
     private PluginHosts? _hosts;
     private int _isDrawing;
 
+    /// <summary>What Properties were answered with OK, until the bar says whether the edit stands.</summary>
+    private Edit? _edit;
+
     /// <summary>Opens the log on one plugin's lines.</summary>
     public Action<string>? ShowLog { get; init; }
 
@@ -52,7 +55,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
 
     public string Kind => PluginTile.Prefix;
 
-    public string DisplayName => Strings.Special_UnknownName;
+    public string DisplayName => Strings.Plugin_Name;
 
     public string Description => Strings.Special_UnknownDesc;
 
@@ -62,7 +65,32 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
 
     public bool TakesEveryClick => true;
 
-    public bool HasActionsFirst => true;
+    public string? ActionsMenuName(SpecialIconItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return NameOf(item, ViewOf(item.Id));
+    }
+
+    public string KindNameOf(SpecialIconItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return ViewOf(item.Id) is { Manifest: { } manifest } view
+            ? view.Kind is { } kind ? string.Format(Strings.Plugin_KindName, kind.Name.For(CultureInfo.CurrentUICulture), manifest.Name.For(CultureInfo.CurrentUICulture)) : manifest.Name.For(CultureInfo.CurrentUICulture)
+            : DisplayName;
+    }
+
+    /// <summary>The face in words, which the tooltip need not say.</summary>
+    public string? SpokenText(SpecialIconItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (ViewOf(item.Id) is not { State: PluginTileState.Running, Face: { } face })
+        {
+            return null;
+        }
+
+        var parts = new[] { face.Text?.Trim(), face.Caption?.Trim(), face.Gauge is { } gauge ? $"{Math.Round(gauge * 100).ToString(CultureInfo.CurrentCulture)}%" : null };
+        return string.Join('\n', parts.Where(part => !string.IsNullOrEmpty(part))) is { Length: > 0 } spoken ? spoken : null;
+    }
 
     /// <summary>The bar's plugins, once it is made.</summary>
     public void Use(PluginHosts hosts)
@@ -121,7 +149,8 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
             PluginTileState.NoHost => Strings.Plugin_NoHost,
             PluginTileState.Changed => string.Format(Strings.Plugin_Changed, name),
             PluginTileState.Stopped => string.Format(Strings.Plugin_Stopped, name),
-            _ => view.Face is null ? Strings.Plugin_Starting : FaceToolTip(item, view.Face) ?? name,
+            _ when view.Face is null => Strings.Plugin_Starting,
+            _ => $"{FaceToolTip(item, view.Face)}{string.Format(Strings.Plugin_ToolTipName, name)}", // the last words are the bar's
         } + (view is { State: PluginTileState.Running, BuildFolder: not null } ? $"\n{Strings.Plugin_Development}" : string.Empty);
     }
 
@@ -129,7 +158,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
     {
         ArgumentNullException.ThrowIfNull(item);
         var view = ViewOf(item.Id);
-        return PluginTile.Parse(item.Kind) is { } kind && KindOf(view?.Manifest, kind) is { } known ? known.Name.For(CultureInfo.CurrentUICulture) : NameOf(item, view);
+        return PluginTile.Parse(item.Kind) is { } kind && view?.Kind is { } known ? known.Name.For(CultureInfo.CurrentUICulture) : NameOf(item, view);
     }
 
     public LaunchResult Activate(SpecialIconItem item, ActivationModifiers modifiers)
@@ -158,16 +187,16 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
         }
     }
 
-    public bool AcceptsFileDrops(SpecialIconItem item) => IsRunning(item);
+    public bool AcceptsFileDrops(SpecialIconItem item) => Takes(item, PluginTakes.Files);
 
     public Task<LaunchResult> DropFilesAsync(SpecialIconItem item, IReadOnlyList<string> paths)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(paths);
-        return Task.FromResult(_hosts?.Runner.Drop(item.Id, paths) == true ? LaunchResult.Started : LaunchResult.Cancelled);
+        return Task.FromResult(!Takes(item, PluginTakes.Files) ? LaunchResult.Cancelled : _hosts!.Runner.Drop(item.Id, paths) ? LaunchResult.Started : LaunchResult.Failure(Strings.Plugin_DroppedTooLarge));
     }
 
-    public bool AcceptsTextDrops(SpecialIconItem item) => IsRunning(item);
+    public bool AcceptsTextDrops(SpecialIconItem item) => Takes(item, PluginTakes.Text);
 
     public LaunchResult DropText(SpecialIconItem item, string text)
     {
@@ -177,19 +206,30 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
             : _hosts?.Runner.DropText(item.Id, text) == true ? LaunchResult.Started : LaunchResult.Cancelled;
     }
 
-    public bool AcceptsPaste(SpecialIconItem item) => IsRunning(item);
+    /// <summary>Only for what the clipboard has now: Ctrl+V with anything else stays the bar's.</summary>
+    public bool AcceptsPaste(SpecialIconItem item)
+    {
+        try
+        {
+            return (Takes(item, PluginTakes.Files) && Clipboard.ContainsFileDropList()) || (Takes(item, PluginTakes.Text) && Clipboard.ContainsText());
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            return false; // another program holds the clipboard
+        }
+    }
 
     /// <summary>Copied files as dropped ones, a copied text as a dropped one: the user gave it to this tile by name, as it has the focus.</summary>
     public Task<LaunchResult> PasteAsync(SpecialIconItem item)
     {
         try
         {
-            if (Clipboard.ContainsFileDropList())
+            if (Takes(item, PluginTakes.Files) && Clipboard.ContainsFileDropList())
             {
                 return DropFilesAsync(item, [.. Clipboard.GetFileDropList().OfType<string>()]);
             }
 
-            if (Clipboard.ContainsText() && Clipboard.GetText() is { Length: > 0 } text)
+            if (Takes(item, PluginTakes.Text) && Clipboard.ContainsText() && Clipboard.GetText() is { Length: > 0 } text)
             {
                 return Task.FromResult(DropText(item, text));
             }
@@ -205,7 +245,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
     public bool Wheel(SpecialIconItem item, int notches)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return notches == 0 ? IsRunning(item) : _hosts?.Runner.Wheel(item.Id, notches) == true;
+        return notches == 0 ? Takes(item, PluginTakes.Wheel) : _hosts?.Runner.Wheel(item.Id, notches) == true;
     }
 
     public IReadOnlyList<SpecialIconAction> GetActions(SpecialIconItem item)
@@ -228,14 +268,8 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
             return false;
         }
 
-        var view = ViewOf(item.Id);
+        var (view, form) = WaitForForm(hosts, item.Id, kind);
         var wasApproved = IsApproved(kind, item.Settings, view?.BuildFolder);
-        IReadOnlyList<PluginField>? form = view is { State: PluginTileState.Running or PluginTileState.WaitsForSettings or PluginTileState.TooLong } ? hosts.Runner.FormOf(kind) : null;
-        if (form is { Count: 0 } && view!.State != PluginTileState.Running)
-        {
-            form = null; // no other tile of the plugin's runs, so its form is not known
-        }
-
         var viewModel = new PluginTileViewModel(
             item,
             OriginalName(item) ?? kind.Kind,
@@ -248,54 +282,91 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
         }
 
         viewModel.Apply(item);
+        _edit = new Edit(item.Id, kind, [.. viewModel.Secrets], wasApproved, view?.BuildFolder);
+        return true;
+    }
 
-        // While the window was open the plugin may have been removed, or come from elsewhere. An approval or a password for what is gone
-        // would wait there for whatever takes its name next.
-        var now = ViewOf(item.Id);
-        if (now?.Manifest is null || now.BuildFolder != view?.BuildFolder || now.State is PluginTileState.NotInstalled or PluginTileState.WaitsForPlugin)
+    /// <summary>
+    /// Approves and remembers what was typed, once the bar takes the edit, and gives the plugin all of it at once. Nothing is approved or kept for a
+    /// plugin that was removed, or came from elsewhere, while the window was open: it would wait there for whatever takes its name next.
+    /// </summary>
+    public void StoreEdit(SpecialIconItem item, Action? store)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var edit = _edit;
+        _edit = null;
+        if (store is null)
         {
-            return true;
+            return;
         }
 
-        if (wasApproved)
+        var view = ViewOf(item.Id);
+        if (edit is null || edit.Tile != item.Id || view?.Manifest is not { } manifest || view.BuildFolder != edit.BuildFolder || view.State is PluginTileState.NotInstalled or PluginTileState.WaitsForPlugin)
         {
-            ApproveNow(item.Name, kind, now.Manifest, item.Settings, now.BuildFolder);
+            store();
+            return;
         }
 
-        var isSecretChanged = false;
-        foreach (var (field, label, value) in viewModel.Secrets)
+        var failed = new List<string>();
+        _hosts!.Runner.Edit(item.Id, edit.Secrets.Count > 0, () =>
         {
-            isSecretChanged = true;
-            if (!hosts.Secrets.Keep(kind.Id, item.Id, field, value))
+            if (edit.WasApproved)
             {
-                Notify(item.Name, string.Format(Strings.Plugin_SecretNotKept, label));
+                ApproveNow(item.Name, edit.Kind, manifest, item.Settings, edit.BuildFolder);
+            }
+
+            store();
+            foreach (var (field, label, value) in edit.Secrets)
+            {
+                if (!_hosts.Secrets.Keep(edit.Kind.Id, item.Id, field, value))
+                {
+                    failed.Add(string.Format(value.Length == 0 ? Strings.Plugin_SecretNotForgotten : Strings.Plugin_SecretNotKept, label));
+                }
+            }
+        });
+        failed.ForEach(text => Notify(Mended(item.Name), text));
+    }
+
+    /// <summary>Whether a tile of this kind can still be added: it may have gone while the menu was open.</summary>
+    internal bool IsOfferedNow(PluginOffer offer) => _hosts?.Offers.Any(other => other.Tile == offer.Tile && other.BuildFolder == offer.BuildFolder) == true;
+
+    /// <summary>A new tile. Nothing was asked first, as its form is there only once its plugin runs; that it has no settings is approved here.</summary>
+    internal void StoreNew(PluginOffer offer, SpecialIconItem item, Action? store)
+    {
+        if (store is not null)
+        {
+            ApproveNow(item.Name, offer.Tile, offer.Manifest, item.Settings, offer.BuildFolder);
+            store();
+        }
+    }
+
+    /// <summary>The plugin says its forms as it starts: one that is asked for just then is waited for a second. Without one the settings are shown as they are.</summary>
+    private (PluginTileView? View, IReadOnlyList<PluginField>? Form) WaitForForm(PluginHosts hosts, Guid tile, PluginTile kind)
+    {
+        for (var end = Environment.TickCount64 + 1000; ; Thread.Sleep(20))
+        {
+            var view = ViewOf(tile);
+            var mayCome = view is null or { State: PluginTileState.Starting or PluginTileState.Running or PluginTileState.WaitsForSettings or PluginTileState.TooLong };
+            var form = mayCome ? hosts.Runner.FormOf(kind) : null;
+            if (form is not null || !mayCome || Environment.TickCount64 >= end)
+            {
+                return (view, form);
             }
         }
-
-        if (isSecretChanged)
-        {
-            hosts.Runner.SecretsChanged(item.Id);
-        }
-
-        return true;
     }
 
-    /// <summary>A new tile of a kind that is offered. Nothing is asked first: its form is there only once its plugin runs.</summary>
-    internal bool AddTile(PluginOffer offer, SpecialIconItem item)
+    private sealed record Edit(Guid Tile, PluginTile Kind, IReadOnlyList<(string Field, string Label, string Value)> Secrets, bool WasApproved, string? BuildFolder)
     {
-        if (_hosts is not { } hosts || !hosts.Offers.Any(other => other.Tile == offer.Tile && other.BuildFolder == offer.BuildFolder))
-        {
-            return false; // it went while the menu was open
-        }
-
-        ApproveNow(item.Name, offer.Tile, offer.Manifest, item.Settings, offer.BuildFolder);
-        return true;
+        public override string ToString() => nameof(Edit); // it holds what was typed
     }
 
-    private bool IsRunning(SpecialIconItem item) => ViewOf(item.Id)?.State == PluginTileState.Running;
+    private bool Takes(SpecialIconItem item, PluginTakes what) => _hosts?.Runner.Takes(item.Id, what) == true;
 
     /// <summary><see langword="null"/> as long as nothing is known of it: the bar is starting, or the tile has just come.</summary>
     private PluginTileView? ViewOf(Guid tile) => _hosts is { } hosts && hosts.Runner.Knows(tile) ? hosts.Runner.ViewOf(tile) : null;
+
+    /// <summary>A name from elsewhere before it goes into a sentence.</summary>
+    private static string Mended(string name) => ShowableText.Mend(name, "\uFFFD");
 
     private static PluginTileKind? KindOf(PluginManifest? manifest, PluginTile kind) => manifest?.Tiles.FirstOrDefault(tile => tile.Kind == kind.Kind);
 
@@ -303,11 +374,13 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
     private static string NameOf(SpecialIconItem item, PluginTileView? view) => view?.Manifest?.Name.For(CultureInfo.CurrentUICulture) ?? PluginTile.Parse(item.Kind)?.Id ?? item.Kind;
 
     /// <summary>The bar puts the tile's name above it, so a plugin that does too has it only once.</summary>
+    private const int MaxToolTipLines = 6;
+
     private static string? FaceToolTip(SpecialIconItem item, PluginFace face)
     {
         var text = face.ToolTip?.Trim();
         text = text?.StartsWith(item.Name + "\n", StringComparison.Ordinal) == true ? text[(item.Name.Length + 1)..] : text == item.Name ? null : text;
-        return string.IsNullOrEmpty(text) ? null : text;
+        return string.IsNullOrEmpty(text) ? null : string.Join('\n', text.Split('\n').Take(MaxToolTipLines)) + "\n";
     }
 
     /// <summary>Whether the settings as they are decide nothing, or what they decide is approved here.</summary>
@@ -322,6 +395,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
             return;
         }
 
+        name = Mended(name);
         AppLog.Default.Info("Plugins", $"The settings of \"{name}\" ({kind}) are approved on this PC");
         if (!_hosts.TileTrust.ApprovePluginTile(hash, kind.Id))
         {
@@ -343,7 +417,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
             return LaunchResult.Failure(Strings.Plugin_CannotBeShown);
         }
 
-        if (!AskApproval(Strings.Plugin_ApproveTitle, string.Format(Strings.Plugin_ApproveIntro, item.Name), Describe(manifest, kind, view.BuildFolder, settings), Strings.Plugin_ApproveButton))
+        if (!AskApproval(Strings.Plugin_ApproveTitle, string.Format(Strings.Plugin_ApproveIntro, Mended(item.Name)), Describe(manifest, kind, view.BuildFolder, settings), Strings.Plugin_ApproveButton))
         {
             return LaunchResult.Cancelled;
         }
@@ -419,7 +493,9 @@ internal sealed class PluginKindHandler(PluginTileHandler tiles, PluginOffer off
 
     public LaunchResult Activate(SpecialIconItem item, ActivationModifiers modifiers) => tiles.Activate(item, modifiers);
 
-    public bool ShowProperties(SpecialIconItem item, bool isNew) => isNew ? tiles.AddTile(offer, item) : tiles.ShowProperties(item, isNew);
+    public bool ShowProperties(SpecialIconItem item, bool isNew) => isNew ? tiles.IsOfferedNow(offer) : tiles.ShowProperties(item, isNew);
+
+    public void StoreEdit(SpecialIconItem item, Action? store) => tiles.StoreNew(offer, item, store);
 }
 
 /// <summary>The live part of one plugin's tile: what its gauge and its look show.</summary>
@@ -460,28 +536,29 @@ internal sealed class PluginTileSession
             _ => PluginMark.None,
         };
         _look.ShowPuzzle(isGrey: view?.State is not (null or PluginTileState.Starting or PluginTileState.Running), mark, isDevelopment: false);
-        State.IsVisible = false;
-        State.Update(null, string.Empty); // the tooltip follows
+        State.ShowFace(GaugeStyle.Number, string.Empty, CommandLevel.Unknown, null, null, isVisible: false); // the tooltip follows
     }
 
     private void Show(PluginFace face, bool isDevelopment)
     {
         _look.ShowFace(face, isDevelopment);
         var hasGauge = face.Gauge is not null;
-        State.Style = hasGauge ? StyleOf(_item) : GaugeStyle.Number;
-        State.Caption = hasGauge && State.Style == GaugeStyle.Bar ? _look.Caption ?? string.Empty : string.Empty; // the others' is the look's
-        State.Level = face.Tone switch
-        {
-            PluginTone.Good => CommandLevel.Ok,
-            PluginTone.Warning => CommandLevel.Warning,
-            PluginTone.Critical => CommandLevel.Failed,
-            _ => CommandLevel.Unknown,
-        };
-        State.LabelText = !hasGauge ? PluginFaceText.Lines(face.Text ?? string.Empty)
-            : string.IsNullOrWhiteSpace(face.Text) ? null // the percentage
-            : face.Text.Trim().Replace('\n', ' ');
-        State.IsVisible = hasGauge || (!_look.HasPicture && !_look.HasGlyph);
-        State.Update(face.Gauge * 100, string.Empty);
+        var style = hasGauge ? StyleOf(_item) : GaugeStyle.Number;
+        State.ShowFace(
+            style,
+            style == GaugeStyle.Bar ? _look.Caption ?? string.Empty : string.Empty, // the others' is the look's
+            face.Tone switch
+            {
+                PluginTone.Good => CommandLevel.Ok,
+                PluginTone.Warning => CommandLevel.Warning,
+                PluginTone.Critical => CommandLevel.Failed,
+                _ => hasGauge ? CommandLevel.Ok : CommandLevel.Unknown, // the gauges' ordinary green; a text's ordinary colour is the theme's
+            },
+            !hasGauge ? PluginFaceText.Lines(face.Text ?? string.Empty)
+                : string.IsNullOrWhiteSpace(face.Text) ? null // the percentage
+                : face.Text.Trim().Replace('\n', ' '),
+            face.Gauge * 100,
+            isVisible: hasGauge || (!_look.HasPicture && !_look.HasGlyph));
     }
 
     /// <summary>A ring, as the CPU's, unless the tile's Properties say another.</summary>

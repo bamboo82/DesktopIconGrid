@@ -73,8 +73,8 @@ public sealed class GaugeState : ObservableObject
     /// </summary>
     public bool CaptionIsName { get; init; }
 
-    /// <summary>Changes only for a plugin's tile, whose face may be a text now and a gauge then; told by the next <see cref="Update"/>.</summary>
-    public GaugeStyle Style { get; internal set; }
+    /// <summary>Changes only for a plugin's tile, whose face may be a text now and a gauge then; see <see cref="ShowFace"/>.</summary>
+    public GaugeStyle Style { get; private set; }
 
     /// <summary>A plugin's tile (0.21.0 plan 56): what it draws beside this gauge. Its texts are of any length, so they are fitted.</summary>
     public PluginTileLook? Plugin { get; init; }
@@ -356,6 +356,13 @@ public sealed class GaugeState : ObservableObject
         _percent = percent is { } p && double.IsFinite(p) ? Math.Clamp(p, 0, 100) : null;
         _detail = detail;
         OnAllPropertiesChanged();
+    }
+
+    /// <summary>All a plugin's face changes at once, told as one change (review 91 L7).</summary>
+    internal void ShowFace(GaugeStyle style, string caption, CommandLevel level, string? label, double? percent, bool isVisible)
+    {
+        (Style, _caption, _level, _labelText, _isVisible) = (style, caption, level, label, isVisible);
+        Update(percent, string.Empty);
     }
 
     public void Detach()

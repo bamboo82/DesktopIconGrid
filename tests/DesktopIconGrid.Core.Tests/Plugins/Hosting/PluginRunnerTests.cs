@@ -101,6 +101,46 @@ public sealed class PluginRunnerTests : IDisposable
         Assert.Equal("y", process.Hear<BarTile>().Settings["do"]);
     }
 
+    /// <summary>Review 91 M2: the plugin's word is taken at its worst moments, between each two steps of an OK.</summary>
+    [Fact]
+    public void A_secret_goes_only_with_the_settings_it_was_typed_with()
+    {
+        var (process, tile) = Running();
+        process.Say(new HostForm("shows", [new("do", PluginFieldType.Text, "Server"), new("key", PluginFieldType.Secret, "Key")]));
+        _world.Secrets.Keep(TestId, tile, "key", "old");
+        var question = 0;
+        string? Ask(int settings)
+        {
+            process.Say(new HostReadSecret(++question, tile, "key", settings));
+            return process.Hear<BarSecret>().Value;
+        }
+
+        var before = process.Hear<BarTile>();
+        Assert.Equal(("x", "old"), (before.Settings["do"], Ask(before.Number)));
+        _world.Runner.Edit(tile, isSecretChanged: true, () =>
+        {
+            Assert.Null(Ask(before.Number));
+            _world.Secrets.Keep(TestId, tile, "key", "new");
+            Assert.Null(Ask(before.Number));
+            _world.Set(tile, "plugin:com.example.test/shows", ("do", "y"));
+            _world.Idle(); // the new settings have come to the runner, and wait there
+            Assert.Null(Ask(before.Number));
+        });
+        var after = process.Hear<BarTile>();
+        Assert.Equal(("y", "new"), (after.Settings["do"], Ask(after.Number)));
+        Assert.Null(Ask(before.Number)); // still on its way with the old server
+        Assert.NotEqual(before.Number, after.Number);
+
+        // Once, not once for each: the next it hears is the next change.
+        _world.Set(tile, "plugin:com.example.test/shows", ("do", "z"));
+        Assert.Equal("z", process.Hear<BarTile>().Settings["do"]);
+
+        // An edit that fails leaves everything as it was.
+        Assert.Throws<InvalidOperationException>(() => _world.Runner.Edit(tile, isSecretChanged: false, () => throw new InvalidOperationException()));
+        _world.Idle();
+        Assert.Equal("new", Ask(after.Number + 1));
+    }
+
     [Fact]
     public void Nothing_starts_that_is_not_approved_enabled_and_wanted()
     {

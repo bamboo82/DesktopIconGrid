@@ -1047,15 +1047,16 @@ and no menu line. A bar with a plugin's tile, which nobody can add so far, draws
   shows from 40 px icons on. Tone uses the gauges' colours; 文字外觀… works as on the clock. Pictures come as pixels; nothing is decoded.
 - **A tile without a face** is a puzzle piece: plain while its plugin starts; grey when the plugin is not here, is turned off, paused, or cannot
   run on this bar; grey with an amber **!** while the plugin or the tile's settings wait for approval; grey with a red **×** when it stopped
-  or its files changed. The tooltip says which. The tile keeps its name, place, looks and settings through all of it, and follows its
+  or its files changed. The tooltip says which; a running tile's ends with the plugin's name, after at most 6 lines of the plugin's own. The tile keeps its name, place, looks and settings through all of it, and follows its
   plugin without being made anew.
 - **A click** goes to the plugin with Ctrl, Shift and Alt, each click by itself: *Double-click to launch* and the guard against a second
-  click do not apply. So do the wheel, files and text dropped or pasted, and the plugin's own menu lines, which stand at the top of the tile's
-  menu. On a tile whose settings wait, a click opens the approval window with everything the approval covers; on a stopped one, the
+  click do not apply. The wheel, files and text, dropped or pasted, go to it only where the kind in `plugin.json` has them in `takes`;
+  else they do what they do on any icon. The plugin's own menu lines are in a submenu with its name, first in the tile's menu. On a tile whose settings wait, a click opens the approval window with everything the approval covers; on a stopped one, the
   log at that plugin.
 - **Properties** show the plugin's form (text, number, choice, tick, colour, secret), and without the running plugin the settings as they are, read-only.
   What was not touched is not written. Settings typed here are approved here; those that arrived still wait. A secret's box is never
-  filled back (已記住).
+  filled back (已記住). The plugin is told of one OK once, settings and secrets together: it gets no secret with the settings of before it, nor the
+  other way round. Nothing is approved or remembered when the edit is not applied.
 - **The host.** Each plugin runs in a process of its own, which is the bar's exe with `--plugin-host`, started only when a tile of an
   approved, enabled plugin is on the bar and its installed files are still what was approved. It talks to the bar through two pipes;
   every message is checked on both ends. **The process has the user's own rights**: what a plugin does outside the contract is not

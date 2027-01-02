@@ -93,8 +93,20 @@ public interface ISpecialIconHandler
     /// </summary>
     bool TakesEveryClick => false;
 
-    /// <summary>Its own menu lines stand at the menu's top, above those every icon has.</summary>
-    bool HasActionsFirst => false;
+    /// <summary>Its menu lines are somebody else's and stand in a submenu of this name, first in the menu; <see langword="null"/> for the bar's own.</summary>
+    string? ActionsMenuName(SpecialIconItem item) => null;
+
+    /// <summary>What kind of icon this one is, in words.</summary>
+    string KindNameOf(SpecialIconItem item) => DisplayName;
+
+    /// <summary>What a screen reader is told before the tooltip: what the icon shows, where that is not in the tooltip.</summary>
+    string? SpokenText(SpecialIconItem item) => null;
+
+    /// <summary>
+    /// After <see cref="ShowProperties"/> said yes: puts the edit on the bar with <paramref name="store"/>, and with it what the handler keeps
+    /// beside the layout. <see langword="null"/>: the edit is thrown away, as the bar was replaced meanwhile, and nothing of it is kept.
+    /// </summary>
+    void StoreEdit(SpecialIconItem item, Action? store) => store?.Invoke();
 
     /// <summary>True when Ctrl+V on the focused icon means something (a bucket uploads what the clipboard holds).</summary>
     bool AcceptsPaste(SpecialIconItem item) => false;

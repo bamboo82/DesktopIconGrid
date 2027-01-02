@@ -50,6 +50,7 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         Store = new PluginStore(dataDirectory, new PluginVersion(version.Major, version.Minor, version.Build));
         Trust = new PluginTrust(TrustFile(dataDirectory));
         Secrets = new PluginSecrets(new ProtectedAccountMemory(Path.Combine(dataDirectory, PluginSecrets.FileName), new DpapiSecretProtector(DpapiSecretProtector.PluginSecrets)));
+        Catalog = () => PluginCatalog.Known(Store, Trust);
         Runner = new PluginRunner(new PluginRunnerParts(Store, Trust, tileTrust, Secrets, RulesNow, () => _choices, this, program is null ? null : folder => new PluginProcess(program, folder), dataDirectory, AppLog.Default, TimeProvider.System));
         bar.LayoutChanged += OnLayoutChanged;
         bar.LayoutReplaced += OnLayoutChanged;
@@ -66,6 +67,9 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
     public IReadOnlyList<PluginOffer> Offers { get; private set; } = [];
 
     public CommandTrust TileTrust { get; }
+
+    /// <summary>What is installed; tests have others.</summary>
+    internal Func<IReadOnlyList<KnownPlugin>> Catalog { get; set; }
 
     public PluginStore Store { get; }
 
@@ -131,7 +135,17 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
                 }
             }
 
-            foreach (var plugin in PluginCatalog.Known(Store, Trust).Where(plugin => plugin.IsApproved).GroupBy(plugin => plugin.Place.Id).Select(group => group.MaxBy(plugin => plugin.Place.Version)!))
+            IReadOnlyList<KnownPlugin> known = [];
+            try
+            {
+                known = Catalog();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Default.Error("Plugins", "What is installed could not be read, so its kinds are not offered", ex); // the next change looks again
+            }
+
+            foreach (var plugin in known.Where(plugin => plugin.IsApproved).GroupBy(plugin => plugin.Place.Id).Select(group => group.MaxBy(plugin => plugin.Place.Version)!))
             {
                 if (!found.Exists(offer => offer.Manifest.Id == plugin.Manifest.Id)) // one in a build folder stands in for it
                 {

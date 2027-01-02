@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DesktopIconGrid.Core;
@@ -211,16 +212,18 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         wpf.Invoke(() => world.Bar.ViewModel.DropText(world.Item(tile), "some words"));
         world.UntilText(tile, "text some words");
         wpf.Invoke(() => world.Bar.ViewModel.DropText(world.Item(tile), new string('x', BarDropText.MaxLength + 1)));
-        Assert.Equal(["One"], world.Bar.Dialogs.Notices);
+        wpf.Invoke(() => world.Bar.ViewModel.OpenWith(world.Item(tile), [.. Enumerable.Repeat(new string('x', 1000), 1100)])); // more than one message holds
+        Assert.Equal(["One", "One"], world.Bar.Dialogs.Notices);
 
         wpf.Invoke(() =>
         {
             var menu = new ContextMenu { Items = { new MenuItem { Header = "Open" }, new MenuItem { Tag = "special-actions-anchor" } } };
             IconGridControl.PopulateSpecialActions(menu, world.Item(tile));
-            Assert.Equal(["One", "Grey"], menu.Items.OfType<MenuItem>().Take(2).Select(line => line.Header));
-            Assert.Equal([true, false], menu.Items.OfType<MenuItem>().Take(2).Select(line => line.IsEnabled));
-            Assert.IsType<Separator>(menu.Items[2]);
-            ((MenuItem)menu.Items[0]!).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal(["Test", "", "Open", ""], menu.Items.OfType<Control>().Select(line => (line as MenuItem)?.Header as string ?? string.Empty)); // the plugin's name, and no line of its own
+            Assert.IsType<Separator>(menu.Items[1]);
+            var own = ((MenuItem)menu.Items[0]!).Items.OfType<MenuItem>().ToList();
+            Assert.Equal([("One", true), ("Grey", false)], own.Select(line => ((string)line.Header, line.IsEnabled)));
+            own[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         });
         world.UntilText(tile, "menu one");
 
@@ -320,6 +323,263 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
             return false;
         };
         wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
+    }
+
+    /// <summary>Through the grid's own handlers, as Windows calls them (review 91 M4).</summary>
+    [Fact]
+    public void What_a_kind_does_not_take_stays_the_bars()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new World(wpf);
+        world.Install(BuiltPlugins.Test, isApproved: true);
+        var takes = world.Add(new SpecialIconItem { Name = "Takes", Kind = Shows, Settings = { ["do"] = "keys" } });
+        var not = world.Add(new SpecialIconItem { Name = "Not", Kind = "plugin:com.example.test/plain", Settings = { ["do"] = "keys" } });
+        world.Begin();
+        world.UntilText(takes, "do keys");
+        world.UntilText(not, "do keys");
+
+        wpf.Invoke(() => Assert.Equal((true, false), (Turn(takes, 120), Turn(not, 120))));
+        world.UntilText(takes, "wheel 1");
+
+        var text = new DataObject(DataFormats.UnicodeText, "some words");
+        wpf.Invoke(() => Assert.Equal((DragDropEffects.Copy, DragDropEffects.None), (Drop(takes, text), Drop(not, text))));
+        world.UntilText(takes, "text some words");
+
+        var link = new DataObject(DataFormats.UnicodeText, "https://example.com/a");
+        link.SetData("UniformResourceLocatorW", new MemoryStream(Encoding.Unicode.GetBytes("https://example.com/a\0")));
+        wpf.Invoke(() => Drop(takes, link)); // a text, no file
+        world.UntilText(takes, "text https://example.com/a");
+
+        var file = Path.Combine(world.Folder, "one.txt");
+        File.WriteAllText(file, "one");
+        var files = new DataObject(DataFormats.FileDrop, new[] { file });
+        wpf.Invoke(() => Drop(takes, files));
+        world.UntilText(takes, $"dropped {file}");
+        wpf.Invoke(() => Drop(not, files)); // as on any special icon: it comes onto the bar
+        world.Until(() => world.Bar.ViewModel.RootItems.Items.Any(item => item.Model is ShortcutItem), "the file is not on the bar");
+
+        wpf.Invoke(() =>
+        {
+            Clipboard.SetText("pasted");
+            Assert.Equal((true, false), (Paste(takes), Paste(not)));
+            Clipboard.Clear();
+            Assert.False(Paste(takes)); // nothing it takes
+        });
+        world.UntilText(takes, "text pasted");
+        Assert.Equal("do keys", world.TextOf(not));
+
+        bool Turn(SpecialIconItem tile, int delta)
+        {
+            var turn = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+            world.ViewOf(tile).RaiseEvent(turn);
+            return turn.Handled;
+        }
+
+        DragDropEffects Drop(SpecialIconItem tile, IDataObject data)
+        {
+            world.Window.UpdateLayout();
+            var view = world.ViewOf(tile);
+            var surface = World.Descendants(world.Window).OfType<FrameworkElement>().First(element => element.AllowDrop && element is not Window);
+            var at = view.TransformToAncestor(surface).Transform(new Point(view.ActualWidth / 2, view.ActualHeight / 2));
+            var made = (DragEventArgs)typeof(DragEventArgs).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Single()
+                .Invoke([data, DragDropKeyStates.LeftMouseButton, DragDropEffects.All, surface, at]);
+            made.RoutedEvent = DragDrop.DragOverEvent;
+            surface.RaiseEvent(made);
+            var effects = made.Effects;
+            made.Handled = false;
+            made.RoutedEvent = DragDrop.DropEvent;
+            surface.RaiseEvent(made);
+            return effects;
+        }
+
+        bool Paste(SpecialIconItem tile)
+        {
+            var icon = World.Ancestors(world.ViewOf(tile)).OfType<ButtonBase>().First();
+            var keys = new byte[256];
+            keys[0x11] = keys[0xA2] = 0x80; // Ctrl, as this thread sees it
+            Assert.True(SetKeyboardState(keys));
+            try
+            {
+                var key = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(icon)!, Environment.TickCount, System.Windows.Input.Key.V) { RoutedEvent = UIElement.KeyDownEvent };
+                icon.RaiseEvent(key);
+                return key.Handled;
+            }
+            finally
+            {
+                SetKeyboardState(new byte[256]);
+            }
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetKeyboardState(byte[] keys);
+
+    [Fact]
+    public void Nothing_of_an_edit_is_kept_when_it_is_cancelled_or_the_bar_was_replaced_meanwhile()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new World(wpf);
+        world.Install(BuiltPlugins.Test, isApproved: true);
+        var tile = new SpecialIconItem { Name = "One", Kind = Acts, Settings = { ["do"] = "keys" } };
+        world.Approve(tile);
+        tile = world.Add(tile);
+        world.Hosts.Secrets.Keep(TestId, tile.Id, "key", "before");
+        world.Begin();
+        world.UntilText(tile, "do keys");
+        var typed = PluginTile.Parse(Acts)!.HashOf(new Dictionary<string, string> { ["do"] = "name" }, null)!;
+
+        world.Answer = form =>
+        {
+            Type(form);
+            return false; // Cancel
+        };
+        wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
+        ExpectNothing();
+
+        world.Answer = form =>
+        {
+            Type(form);
+            world.Bar.ViewModel.ReplaceLayout(world.Bar.ViewModel.ExportLayout()); // a copy from sync
+            return true;
+        };
+        wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
+        ExpectNothing();
+        world.UntilText(tile, "do keys");
+
+        // There is no undo of an edit: the settings of before are typed again, and were approved.
+        foreach (var what in new[] { "name", "keys", "name" })
+        {
+            world.Answer = form =>
+            {
+                ((PluginTextRow)form.Rows[0]).Text = what;
+                return true;
+            };
+            wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
+            world.UntilText(tile, $"do {what}");
+        }
+
+        Assert.Empty(world.Bar.Dialogs.ApprovalsShown);
+
+        world.Answer = form =>
+        {
+            ((PluginSecretRow)form.Rows[1]).Forget();
+            return true;
+        };
+        wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
+        Assert.Null(world.Hosts.Secrets.Find(TestId, tile.Id, "key"));
+
+        static void Type(PluginTileViewModel form)
+        {
+            ((PluginTextRow)form.Rows[0]).Text = "name";
+            ((PluginSecretRow)form.Rows[1]).Type("after");
+        }
+
+        void ExpectNothing()
+        {
+            Assert.Equal("keys", world.Model(tile).Settings["do"]);
+            Assert.Equal("before", world.Hosts.Secrets.Find(TestId, tile.Id, "key"));
+            Assert.False(world.TileTrust.IsApproved(typed));
+        }
+    }
+
+    [Fact]
+    public void The_plugin_is_named_wherever_its_tile_is_told_of()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new World(wpf);
+        world.Install(BuiltPlugins.Test, isApproved: true);
+        var tile = world.Add(new SpecialIconItem { Name = "One", Kind = Shows, Settings = { ["do"] = "gauge:4 of 10" } });
+        var gone = world.Add(new SpecialIconItem { Name = "Gone", Kind = Words });
+        world.Begin();
+        world.UntilText(tile, "do gauge:4 of 10");
+        world.Click(tile);
+        world.Until(() => world.Item(tile).Gauge!.IsRing, "no gauge");
+        wpf.Invoke(() =>
+        {
+            var toolTip = world.Item(tile).ToolTipText.Split('\n');
+            Assert.Equal(["One", "1", "2", "3", "4", "5", "6", string.Format(Strings.Plugin_ToolTipName, "Test")], toolTip); // the plugin gave more
+            Assert.Equal(["One", "4 of 10", "Inside", "40%", .. toolTip[1..]], world.Item(tile).HelpText.Split('\n'));
+            Assert.Equal(string.Format(Strings.Plugin_KindName, "Shows", "Test"), world.Handler.KindNameOf(tile));
+            Assert.Equal(Strings.Plugin_Name, world.Handler.KindNameOf(gone));
+        });
+    }
+
+    [Fact]
+    public void A_face_is_one_change_and_no_colour_is_more_than_its_alpha()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        wpf.Invoke(() =>
+        {
+            var session = new PluginTileSession(new SpecialIconItem { Name = "One", Kind = Shows });
+            var changes = 0;
+            session.State.PropertyChanged += (_, _) => changes++;
+            session.State.Plugin!.PropertyChanged += (_, _) => changes++;
+            Show(new PluginFace(Text: "4", Caption: "Of", Gauge: 0.4));
+            Assert.Equal(2, changes); // the gauge's, and what is drawn beside it
+            Assert.Equal((CommandLevel.Ok, false), (session.State.Level!.Value, session.State.IsNeutral)); // the CPU ring's green
+            Show(new PluginFace(Text: "4"));
+            Assert.Equal((4, true), (changes, session.State.IsNeutral)); // a text has the theme's colour
+
+            Show(new PluginFace(Width: 2, Height: 1) { Pixels = new byte[] { 255, 100, 50, 60, 10, 20, 30, 255 } });
+            Assert.Equal([60, 60, 50, 60, 10, 20, 30, 255], Pixels(2, 1));
+            var first = session.State.Plugin.Picture;
+            Show(new PluginFace(Width: 2, Height: 1) { Pixels = new byte[8] });
+            Assert.Same(first, session.State.Plugin.Picture);
+            Show(new PluginFace(Width: 1, Height: 2) { Pixels = new byte[] { 1, 2, 3, 255, 4, 5, 6, 255 } });
+            Assert.Equal([1, 2, 3, 255, 4, 5, 6, 255], Pixels(1, 2));
+
+            void Show(PluginFace face) => session.Show(new PluginTileView(PluginTileState.Running, face, []));
+
+            byte[] Pixels(int width, int height)
+            {
+                var pixels = new byte[width * height * 4];
+                ((System.Windows.Media.Imaging.BitmapSource)session.State.Plugin!.Picture!).CopyPixels(pixels, width * 4, 0);
+                return pixels;
+            }
+        });
+    }
+
+    [Fact]
+    public void A_catalog_that_cannot_be_read_offers_nothing_and_the_next_change_looks_again()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new World(wpf);
+        var catalog = world.Hosts.Catalog;
+        var asked = 0;
+        world.Hosts.Catalog = () =>
+        {
+            Interlocked.Increment(ref asked);
+            throw new InvalidOperationException("broken");
+        };
+        world.Install(BuiltPlugins.Test, isApproved: true);
+        world.Begin();
+        world.Until(() => Volatile.Read(ref asked) > 0, "it was not read");
+        world.Settle();
+        Assert.Empty(world.Hosts.Offers);
+        world.Hosts.Catalog = catalog;
+        world.Change(local => local.DisabledPlugins = ["com.example.other"]);
+        world.Until(() => world.Offered(TestId).Count() == 3, "the kinds are not offered");
     }
 
     [Fact]
@@ -507,6 +767,14 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
             var settings = bar.Model.Settings.Clone();
             settings.IconSize = iconSize;
             bar.ViewModel.ApplySettings(settings);
+        }
+
+        public static IEnumerable<DependencyObject> Ancestors(DependencyObject element)
+        {
+            for (var node = VisualTreeHelper.GetParent(element); node is not null; node = VisualTreeHelper.GetParent(node))
+            {
+                yield return node;
+            }
         }
 
         public void Begin() => _wpf.Invoke(Hosts.Begin);

@@ -17,7 +17,7 @@ public interface ITileFactory
 /// <summary>A plugin's tile. <see cref="IDisposable.Dispose"/> is called when it leaves the bar. There is no double click: a click acts at once.</summary>
 public interface ITile : IDisposable
 {
-    /// <summary>The user changed the settings or the tile's name; <see cref="ITileSite.Settings"/> and <see cref="ITileSite.Name"/> have the new ones.</summary>
+    /// <summary>The user changed the settings, a secret or the tile's name; <see cref="ITileSite.Settings"/> and <see cref="ITileSite.Name"/> have the new ones.</summary>
     void SettingsChanged()
     {
     }
@@ -28,19 +28,19 @@ public interface ITile : IDisposable
     {
     }
 
-    /// <summary>The mouse wheel was turned over the tile.</summary>
+    /// <summary>The mouse wheel was turned over the tile. Only for a kind whose <c>takes</c> in <c>plugin.json</c> has <c>wheel</c>; over others the bar scrolls.</summary>
     /// <param name="steps">Up is positive.</param>
     void Wheel(int steps)
     {
     }
 
-    /// <summary>Files or folders were dropped on the tile.</summary>
+    /// <summary>Files or folders were dropped or pasted on the tile. Only for a kind whose <c>takes</c> has <c>files</c>.</summary>
     /// <param name="paths">Their full paths.</param>
     void Dropped(IReadOnlyList<string> paths)
     {
     }
 
-    /// <summary>A text was dropped on the tile, one from a web page or an editor.</summary>
+    /// <summary>A text was dropped or pasted on the tile, one from a web page or an editor. Only for a kind whose <c>takes</c> has <c>text</c>.</summary>
     /// <param name="text">At most 32768 characters, as the bar sends a text to another PC; a longer one is not told.</param>
     void DroppedText(string text)
     {
@@ -95,7 +95,9 @@ public interface ITileSite
     /// </summary>
     IReadOnlyDictionary<string, string> Settings { get; }
 
-    /// <summary>What the user typed into a <see cref="SecretField"/> on this PC, or <see langword="null"/>. Ask when it is needed and do not keep it longer.</summary>
+    /// <summary>What the user typed into a <see cref="SecretField"/> on this PC, or <see langword="null"/>. Ask when it is needed and do not keep it longer.
+    /// It goes with the <see cref="Settings"/> of the moment it is asked for: when the user changes them meanwhile it is
+    /// <see langword="null"/>, and <see cref="ITile.SettingsChanged"/> follows. Read the settings on the same thread just before, and use those.</summary>
     /// <param name="name">The field's name.</param>
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <exception cref="InvalidOperationException">It was asked more than 120 times in a minute.</exception>

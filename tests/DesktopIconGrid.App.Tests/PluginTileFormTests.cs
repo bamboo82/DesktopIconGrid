@@ -78,6 +78,61 @@ public sealed class PluginTileFormTests(WpfThread wpf)
         Assert.False(form.CanSave);
     }
 
+    /// <summary>As the user's Windows writes numbers, else with a point, and never a guess (review 91 L5).</summary>
+    [Theory]
+    [InlineData("de-DE", "1,5", "1.5")]
+    [InlineData("de-DE", "1.5", null)]
+    [InlineData("de-DE", "1.500", null)]
+    [InlineData("de-DE", "12", "12")]
+    [InlineData("en-US", "1.5", "1.5")]
+    [InlineData("en-US", "1,5", null)]
+    [InlineData("en-US", "1,500", null)]
+    [InlineData("fr-FR", "1.5", "1.5")]
+    public void A_number_is_read_as_Windows_writes_it(string culture, string text, string? saved)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+        try
+        {
+            var row = new PluginNumberRow(new PluginField("n", PluginFieldType.Number, "N"), "0.25");
+            Assert.Equal(culture == "en-US" ? "0.25" : "0,25", row.Text);
+            row.Text = text;
+            Assert.Equal(saved is null ? Strings.Plugin_NotANumber : null, row.Problem);
+            Assert.Equal(saved ?? text, row.Value);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
+
+    [Fact]
+    public void A_tile_over_the_limit_can_be_renamed()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var tile = Tile();
+        tile.Settings["long"] = new string('x', PluginTile.MaxSettingsBytes);
+        foreach (var form in new[] { null, Form })
+        {
+            var window = new PluginTileViewModel(tile, "Shows", form, [], hasGauge: false) { Name = "Renamed" };
+            Assert.True(window.CanSave);
+            if (form is not null)
+            {
+                ((PluginTextRow)window.Rows[0]).Text = "more";
+                Assert.Equal((false, Strings.Plugin_SettingsTooLong), (window.CanSave, window.Problem));
+            }
+        }
+    }
+
     [Fact]
     public void A_kept_secret_shows_as_an_empty_box_with_a_hint()
     {
