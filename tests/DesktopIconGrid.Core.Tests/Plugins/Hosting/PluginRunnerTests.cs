@@ -437,9 +437,10 @@ public sealed class PluginRunnerTests : IDisposable
         var (process, tile) = Running();
         process.IsDeaf = true;
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        for (var i = 0; i < 4000 && _world.Runner.DropText(tile, new string('x', length)); i++)
+        var told = 0;
+        for (; told < 4000 && _world.Runner.DropText(tile, new string('x', length)); told++)
         {
-            if (i % 100 == 0)
+            if (told % 50 == 0)
             {
                 _world.Idle();
             }
@@ -448,6 +449,7 @@ public sealed class PluginRunnerTests : IDisposable
         _world.UntilLogged("Failed, and is started again: it does not take what it is told");
         Assert.True(process.WasEnded);
         Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
+        Assert.True(length == 1 || told < 700, $"{told} long texts waited"); // the bytes that wait have an end too, before the messages do
     }
 
     [Fact]
