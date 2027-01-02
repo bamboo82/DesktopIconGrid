@@ -9,6 +9,40 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (278) — Review 92 part A: F1 and F3 to F10, the two questions, the look
+
+`dcf27ba`, run 425: 2480 Core tests, 1076 of 1077 App tests. The one that failed was a fault of the new test itself (it asked for a password of a field that does not exist); it is corrected in the commit of this entry.
+
+**Your two questions**
+1. **A password goes only with the settings an OK here confirmed.** With each password the bar keeps the hash of the tile's settings (`HashOf`). Other settings arrive, also older approved ones: `GetSecretAsync` gives `null`, one line in the log per change. Properties says so, with one button; OK does the same. Said in PLUGINS.md and at `ITileSite.GetSecretAsync`.
+2. A dropped edit of a command tile clears `_savedHere`, with a test.
+
+**What follows from 1, to know:**
+- Approving arrived settings in the approval window does **not** give the password free: that window does not say where the password would go. The user confirms in Properties.
+- The build folder is part of the hash. A password typed while 開發模式 runs is held for the installed version, and the other way round.
+- Settings that return to exactly the last confirmed ones get the password again.
+
+**The findings**
+
+| | What is different |
+| --- | --- |
+| F1 | Everything but out-of-memory is caught at the codec, each icon by itself. Test: a truncated PNG with a right header. |
+| F3 | One given file goes straight to its install. `PluginCatalog.DropLeftOver` at the start removes unapproved copies beside an approved one, and a hidden copy hides no file any more. |
+| F4 | A stale approval of the same hash is dropped before the question. **Removal takes the approval first, then the files**, so a failed trust write ends it: 「…仍然是核准的」, nothing removed. After "in use" the plugin waits for approval and can be removed again. |
+| F5 | As administrator no icon is decoded. |
+| F6 | The data folder is refused, with its own text. PLUGINS.md says what cannot be detected. |
+| F7 | A build folder that leaves the list loses its approval. |
+| F8 | Mended paths; a text of its own for "changed while it was copied" and for the export mismatch; no build advice for a file; 「請移除後再安裝一次」 only for changed files. |
+| F9 | A file is hashed once for its size and time. Manifests, creation times, trust and local saves are off the bar's thread. Properties waits for the form without blocking. `ShowPlugins` only brings a busy or asking window forward. |
+| F10 | Any exception removes the copy it made; an update removes a broken place of that id; a password over 1000 characters is refused in its row; the tick for data is not offered while an installed plugin shares them, with one line why. |
+
+**Look:** the two dialogs have the Fluent buttons; the files are in 「檔案（6）」, which opens. Pictures of run 425 looked at.
+
+**A question: the square buttons are in every other dialog too.** They come from the style `DialogButton`, which has no `BasedOn` and so hides the Fluent look. Settings, Properties, the command approval and about 20 more use it. I changed only the two plugin windows. Shall I mend the style for all?
+
+**Not tested:** on a screen, nothing.
+
+---
 ## 2027-01-02 (277) — Review 91: part A, and the window and the menu (B)
 
 Part A is `f0cceff`, run 419 green. Part B is `618ff01`, `c989e06` and the commit of this entry; its run is named in the message to the owner. **Waiting now.** Nothing of the exchange between PCs is begun.

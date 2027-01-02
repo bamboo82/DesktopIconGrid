@@ -319,10 +319,8 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         world.UntilText(tile, "do secret:key");
         Assert.Equal("1234", world.SecretOf(tile, "key"));
 
-        Arrive("secret:KEY");
-        world.UntilText(tile, "do secret:KEY");
-        world.Click(tile);
-        world.UntilText(tile, "secret of ");
+        Arrive("secret:key", "another server");
+        ClickUntil("secret of"); // the plugin asks and is given none
         world.Answer = form =>
         {
             Assert.True(form.IsHeld && form.CanConfirm);
@@ -331,11 +329,7 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
             return false; // Cancel: the button has done it
         };
         wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
-        world.Until(() =>
-        {
-            world.Bar.ViewModel.ActivateAndReport(world.Item(tile), null, ActivationModifiers.None);
-            return world.TextOf(tile) == "secret of 4";
-        }, "it has no password");
+        ClickUntil("secret of 4");
 
         Arrive("name");
         world.UntilText(tile, "do name");
@@ -343,10 +337,17 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
         Assert.Equal("1234", world.SecretOf(tile, "key"));
 
-        void Arrive(string what) => wpf.Invoke(() =>
+        void ClickUntil(string text) => world.Until(() =>
+        {
+            world.Bar.ViewModel.ActivateAndReport(world.Item(tile), null, ActivationModifiers.None);
+            return world.TextOf(tile)?.Trim() == text;
+        }, $"it does not come to \"{text}\"");
+
+        void Arrive(string what, string more = "") => wpf.Invoke(() =>
         {
             var layout = world.Bar.ViewModel.ExportLayout();
-            layout.Items.OfType<SpecialIconItem>().Single().Settings["do"] = what;
+            var settings = layout.Items.OfType<SpecialIconItem>().Single().Settings;
+            (settings["do"], settings["more"]) = (what, more);
             world.Bar.ViewModel.ReplaceLayout(layout);
         });
     }
