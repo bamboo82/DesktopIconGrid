@@ -9,6 +9,41 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (276) — Review 90 B: the tiles
+
+Code `076f122` and `813fdd3`, run 416 green: 2469 Core and 1039 App tests, 21 tests of the real process with the exe of each published form. FEATURES §2.8 has the tiles; CHANGELOG has nothing, as you said. **Waiting now.**
+
+**Nobody has seen this on a screen.** The tests read what WPF laid out, not how it looks: the puzzle piece, the two marks, the strip under a text over a picture and the dashed outline are for you to judge.
+
+**To look at it:** a Debug build, started as `DesktopIconGrid.exe --plugin-dev <repo>\samples\ClockWords\bin\plugin\Debug`. 加入特殊圖示 then ends with （開發）… and its two tiles. The approval of the folder ends with the program; approvals of a tile's settings are kept in `command-trust.json` as always. All of it is `PluginDevelopment` under `#if DEBUG` and goes with the next part; a test shows that the Release exe has neither the type nor the two texts.
+
+**A. CLAUDE.md is unchanged.** The owner has not said the word for the two layout lines in this session. I have asked.
+
+| | Answer |
+| --- | --- |
+| 1 Registry | `SpecialIconRegistry.ForPlugins` is the one handler of every `plugin:` kind, here or not; `PluginKinds` is what can be added now, looked up on another thread after an approval, its end, a switch-off, a pause or a new build folder. **No tile is made again at all**: it follows its plugin by itself, which is why nothing flickers. A test holds the same tile objects from "not here" through approval, disable, pause and removal |
+| 2 Faces and states | As you listed. Two you did not: a plugin whose files changed has the red × and opens the log, as a stopped one; an unknown kind and settings over the limit are grey without a mark. A long text is broken into two lines where that lets it be larger |
+| 3 Input | As you listed. **No double click:** the bar's special icons never use *Double-click to launch*; what would have eaten a second click is the guard against launching twice, and these tiles are exempt from it (`TakesEveryClick`) |
+| 4 Properties | `PluginTileWindow`. What was not touched is not written. The gauge's style is the bar's own setting, `bar:gauge`: no plugin is given it and no approval covers it |
+| 5 Approval | `CommandApprovalWindow`, unchanged. A name or text that cannot be shown cannot be approved |
+| 6 Puzzle and marks | Your path, and two vector marks of 12 × 12 where a missing shortcut has its "?" |
+| 7 No plugin tiles | No host, no folder made, no view made; the start gave 0.3 ms to plugins in run 416 |
+| 8 Switch | Above |
+
+**Where I read you one way of two:** item 2 says a click on a waiting tile writes only the log line, item 5 that arrived settings have the approval window. So the plugin waiting gives the log line (`PluginTileHandler.OpenPlugins`, the one method to fill), and the settings waiting give the window.
+
+**Two things to decide or know:**
+
+- **The wheel.** The contract cannot say that a tile does not use the wheel. Every running plugin tile therefore takes it, and the grid does not scroll while the pointer is on one. A yes/no in the contract would settle it; I have not added one.
+- **Saving a tile that waits** keeps the edit and still waits. If its plugin is removed while Properties are open, the edit is kept, and neither an approval nor the secret is.
+
+**Measured in run 416** (48 px icons, one machine): during a flood of faces the bar's thread was free for the next frame after 0.16 ms in the middle, 0.23 ms at 95 %, 3.2 ms at the longest; quiet 0.14, 0.22 and 0.8. That is the wait on the bar's thread, not the time the graphics card takes. 64 ClockWords tiles had their faces 0.6 s after the start, from one host.
+
+**Found by the tests:** the first run failed because the code took an injected answer of the Properties window the wrong way round. The real window was read correctly; both are one expression now.
+
+**Not tested:** "changed", "stopped", "administrator", "no host", "unknown kind" and "too long" are given to the tile by the test, not reached with a real host; the click that opens the log; a drop with the mouse through the grid (the tests begin at the view model); a paste; the colour picker from a form; the approval window's own look with these texts; High Contrast, a see-through bar, other DPI; English and zh-Hans on a screen.
+
+---
 ## 2027-01-02 (275) — Review 89: the host's limits, answers and logs
 
 Code `97dab2c`, run 413 green: 2461 Core and 1006 App tests, 21 tests of the real process with the exe of each published form. `8cea665` changes two tests only. FEATURES §2.8 is brought up to date; nothing is to be seen in the app yet, so CHANGELOG has nothing. **Waiting now.**
