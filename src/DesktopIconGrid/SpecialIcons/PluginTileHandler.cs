@@ -242,7 +242,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
             form,
             hosts.Secrets.FieldsOf(kind.Id, item.Id),
             hasGauge: view?.Face?.Gauge is not null || item.Settings.ContainsKey(PluginTile.GaugeStyleSetting));
-        if (ShowWindow?.Invoke(viewModel) ?? new PluginTileWindow { DataContext = viewModel, Owner = ownerProvider() }.ShowDialog() != true)
+        if (!(ShowWindow?.Invoke(viewModel) ?? new PluginTileWindow { DataContext = viewModel, Owner = ownerProvider() }.ShowDialog() == true))
         {
             return false;
         }

@@ -172,6 +172,10 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
 
             var text = world.Item(tiles["keys"]);
             Assert.Equal((true, true, false), (text.ShowsGauge, text.Gauge!.IsNumber, world.ViewOf(tiles["keys"]).FaceCaptionText.IsVisible));
+
+            World.Resize(world.Bar, 32); // where a caption could not be read
+            world.Window.UpdateLayout();
+            Assert.Equal((false, false, true), (view.FaceCaptionText.IsVisible, picture.PictureCaption.IsVisible, picture.PictureText.IsVisible));
         });
     }
 
@@ -363,11 +367,11 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         world.Click(tile);
         world.Until(() => world.TextOf(tile)?.StartsWith("flood", StringComparison.Ordinal) == true, "no flood");
         var flooded = Frames(TimeSpan.FromSeconds(2));
-        output.WriteLine($"the bar's thread was free after: quiet {quiet.Middle:0.00} ms, 95 % {quiet.Most:0.00} ms; flooded {flooded.Middle:0.00} ms, 95 % {flooded.Most:0.00} ms");
+        output.WriteLine($"the bar's thread was free after: quiet {quiet.Middle:0.00} ms, 95 % {quiet.Most:0.00} ms, longest {quiet.Longest:0.00} ms; flooded {flooded.Middle:0.00} ms, 95 % {flooded.Most:0.00} ms, longest {flooded.Longest:0.00} ms");
         Assert.True(flooded.Most < 33, $"{flooded.Most} ms"); // two frames at 60 a second
         world.UntilText(tile, "over");
 
-        (double Middle, double Most) Frames(TimeSpan time)
+        (double Middle, double Most, double Longest) Frames(TimeSpan time)
         {
             var taken = new List<double>();
             for (var all = Stopwatch.StartNew(); all.Elapsed < time; Thread.Sleep(5))
@@ -378,7 +382,7 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
             }
 
             taken.Sort();
-            return (taken[taken.Count / 2], taken[taken.Count * 95 / 100]);
+            return (taken[taken.Count / 2], taken[taken.Count * 95 / 100], taken[^1]);
         }
     }
 
@@ -466,6 +470,7 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
                     ShowWindow = viewModel => Answer(viewModel),
                 };
                 bar = new TestBar(Folder, new LauncherModel(), forPlugins: handler);
+                Resize(bar, 48); // at which captions are drawn
                 var settings = new Core.Sync.SyncSettings();
                 var auth = new Core.Sync.GoogleAuthorization(new HttpClient(), new Core.Sync.InMemoryTokenStore(), () => settings.Credentials, _ => Task.CompletedTask);
                 var sync = new Core.Sync.SyncService(auth, new SyncWindowStates.EmptyDrive(), settings, () => { });
@@ -495,6 +500,14 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
 
         public static IEnumerable<DependencyObject> Descendants(DependencyObject root) =>
             Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root)).Select(i => VisualTreeHelper.GetChild(root, i)).SelectMany(child => Descendants(child).Prepend(child));
+
+        /// <summary>On the WPF thread.</summary>
+        public static void Resize(TestBar bar, int iconSize)
+        {
+            var settings = bar.Model.Settings.Clone();
+            settings.IconSize = iconSize;
+            bar.ViewModel.ApplySettings(settings);
+        }
 
         public void Begin() => _wpf.Invoke(Hosts.Begin);
 
