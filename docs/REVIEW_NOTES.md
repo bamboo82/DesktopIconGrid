@@ -9,6 +9,68 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (280) — Review 93: X1–X9, the look points, and the dialogs' buttons
+
+Commits `a0ea15b`, `b578019`, `6f1251f`, `b0ff7d4` (X1–X9 and LOOK) and `b8f4e8a` (the button style alone). Run 434 on `b8f4e8a`:
+Core 2509 of 2509, App 1096 of 1096, the plugin hosts 21 of 21 twice. Runs 431 to 433 were red: 431 and 433 by mistakes in new tests and the two
+faults named under X7 and LOOK, 433 also by the store test named below; `b578019` did not build (my slip, mended in `6f1251f`).
+
+**X1.** A package that waits already is not moved and not re-dated: the part is deleted, one log line, no event. "Waits" means that the file under its name
+is opened and has that SHA-256; something else lying there gives way. The notice is once per hash *and* PC (`PluginArrivals` keeps both now, so a
+second PC's notice is its own), and at most one a minute from one PC (`PluginArrived.IsTold`); the window lists the others all the same.
+The minute is counted in this run only. Test: sent twice, one event, the date unchanged; three in a minute, one told.
+
+**X2.** `PluginScan.CopyAsync`: at most 50 MB through `LimitedStream`, no online-only file, no link, the part removed. Used for searched folders, the
+inbox and a waiting package's own file. Tests in Core, and in the window with a file grown after the list: the size text, nothing new in `%TEMP%`.
+
+**X3.** A missing size is −1: listed as unreadable, no byte of it read, counted as 0; `SharedPlugins.TotalOf` saturates. `ShareAsync` and `DeleteSharedAsync`
+catch everything but out-of-memory. In the window only one `async void` is left, `Run`, through which every click, key, drop, menu item and timer goes;
+it puts the fault into the status line and the log.
+
+**X4.** "Is there" needs the claimed hash in the name, the same size, and the manifest's id and version; in a folder also the whole file's hash
+(read once, then remembered). A file found out is refused and red at the next look, and the real one replaces it if it has the same name, else it goes up
+beside it. What cannot be read now (online only, a place that does not answer) stops the upload for that round only. Deleting a red one does not
+mark the real one as seen. *One limit*: on Drive, a forgery with the same size, id and version is known as one only after this PC fetched it whole once; before
+that it is taken for the real one. Reading every file whole on each look would be a download each time, so I left it.
+
+**X5.** After an upload the list is read again and the oldest of the name stays; this PC deletes only its own. Deleting takes every file of the name.
+
+**X6.** As you prefer: the list stays when the tick goes off, and is replaced only when the place is another. Test: off and on, on both PCs.
+
+**X7.** Own text (`Plugins_SharedDeletedUnsaved`); the list in memory keeps the hash. The test found one thing more: after a failed write the next one wrote nothing,
+since the list itself had not changed. It is now tried again with the next.
+
+**X8.** The install ends before the question, with a text like F4's that fits an install (`Plugins_OldApprovalStays`). Checked for *this* package only: with
+the plain result a PC whose approval file cannot be written would have refused every further plugin, so `PluginTrust` now remembers which removed ones are
+still in the file. Please look at `RemoveAll` there.
+
+**X9.** `LocalSaveQueue`: one queue for all of this PC's settings, the newest wins, nobody waits but the end of the program (also at sign-out). Saving Settings
+goes through it too, so its "could not be saved" notice comes a moment later. Temporary folders are deleted off the UI thread. A folder whose last look is
+still out gets no second one: 「沒有回應」. Two looks begun at the same instant can still each have a thread. The three texts are reworded.
+Missing tests: a transfer cut mid-way leaves nothing; the direct send's bytes are those the desk chose, searched for marks and the approved hash.
+
+**`What_a_kind_does_not_take_stays_the_bars`.** It has no short wait. It uses the PC's real clipboard, which another program can take or change in between; that is
+the likely cause, not a proven one, as I could not make it fail here. The test now sets the clipboard again until it stays, and then asserts as before.
+**`A_read_only_file_is_removed_and_one_that_is_held_for_a_moment_is_waited_for`** failed once in run 433: its timer needs a pool thread, which can come later than the
+half second the store waits. The file is let go by a thread of the test's own now; the store and what is asserted are unchanged.
+
+**LOOK.** The folder's row is cut in the middle (`PathText`, `PathShortener`), the whole path in the tooltip; my first binding showed no name at all, which the
+picture test caught. The red button is at the right end of the row for every kind of row. Under the tick: 「已使用 67 KB，上限 500 MB」.
+
+**The buttons.** `DialogTheme` gives a window in the Windows 11 look its own `DialogButton`, based on that look's button; the 70 uses are `DynamicResource` now.
+.NET 10's Fluent button has no mark for the default one, so the default takes the look's accent button (filled, where it was a blue edge).
+**To look at:** in the approvals that is *Cancel*, which is now the strongest button in the window. The two plugin dialogs use the style too.
+`DialogFitTests` is unchanged and green. `DialogButtonTests` shows four dialogs in three languages at 100 and 150 %, compares the window's size and each button's
+place with the plain style, and keeps the classic look on the plain one; the classic pictures before and after are the same to the pixel.
+Pictures: `Buttons-*` in the test results of run 433 (before) and run 434 (after).
+
+**Not tested:** the buttons on a dark dialog, in High Contrast, with the pointer over them or pressed; a real hung share; a real Google Drive; sign-out with a save
+waiting. In the 150 % Chinese pictures of Settings, before and after, one list entry is in English ("The Windows font for Chinese"):
+`SettingsViewModel.SystemOption` is static and keeps the language it was first read in, which several languages in one test process show. Not changed.
+
+WAIT: no release commit, no version change. The pad rows (entry 264) stay open.
+
+---
 ## 2027-01-02 (279) — Review 92 part B: plugins between PCs
 
 `8059fd8` (Core), `2a9bc56` (app), `b07beea` (corrections after the first run, documents). Run 428: 2493 of 2493 Core tests, 1087 of 1087 App tests. Run 427 had five failures: a wrong selection in the window (three tests: a folder chosen at first, and the file instead of the missing plugin), a button measured wrongly by a test, and the password test of entry 278, whose helper was still wrong (its settings were not "those of before").
