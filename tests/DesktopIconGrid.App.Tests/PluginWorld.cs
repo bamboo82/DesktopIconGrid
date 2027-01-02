@@ -39,7 +39,7 @@ internal sealed class PluginWorld : IDisposable
             Resize(bar, 48); // at which captions are drawn
             var settings = Sync;
             var auth = new Core.Sync.GoogleAuthorization(new HttpClient(), new Core.Sync.InMemoryTokenStore(), () => settings.Credentials, _ => Task.CompletedTask);
-            var sync = new Core.Sync.SyncService(auth, new SyncWindowStates.EmptyDrive(), settings, () => { });
+            var sync = new Core.Sync.SyncService(auth, new SyncWindowStates.EmptyDrive(), settings, () => SaveSync());
             var hosts = new PluginHosts(bar.ViewModel, sync, TileTrust, (_, _) => { }, Dispatcher.CurrentDispatcher, Folder, Path.Combine(AppContext.BaseDirectory, "DesktopIconGrid.exe"), isAdministrator);
             handler.Use(hosts);
             hosts.OffersChanged += (_, _) =>
@@ -78,6 +78,9 @@ internal sealed class PluginWorld : IDisposable
     public string Beside { get; } = Directory.CreateTempSubdirectory("dig-beside-").FullName;
 
     public Core.Sync.SyncSettings Sync { get; } = new();
+
+    /// <summary>What writing the sync settings does.</summary>
+    public Action SaveSync { get; set; } = () => { };
 
     /// <summary>At which plugins the window 插件 was asked for.</summary>
     public List<string> PluginsAsked { get; } = [];

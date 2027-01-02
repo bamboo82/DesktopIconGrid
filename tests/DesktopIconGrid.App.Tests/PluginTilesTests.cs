@@ -440,10 +440,10 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
 
         wpf.Invoke(() =>
         {
-            Clipboard.SetText("pasted");
-            Assert.Equal((true, false), (Paste(takes), Paste(not)));
-            Clipboard.Clear();
-            Assert.False(Paste(takes)); // nothing it takes
+            // The clipboard is the whole PC's, and another program may have it or change it in between: only what was done with it as it was
+            // set counts, and it is set again until it stays (review 93).
+            Assert.Equal((true, false), WithClipboard(() => Clipboard.SetText("pasted"), () => Clipboard.ContainsText() && Clipboard.GetText() == "pasted", () => (Paste(takes), Paste(not))));
+            Assert.False(WithClipboard(Clipboard.Clear, () => !Clipboard.ContainsText() && !Clipboard.ContainsFileDropList(), () => Paste(takes))); // nothing it takes
         });
         world.UntilText(takes, "text pasted");
         Assert.Equal("do keys", world.TextOf(not));
@@ -470,6 +470,32 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
             made.RoutedEvent = DragDrop.DropEvent;
             surface.RaiseEvent(made);
             return effects;
+        }
+
+        static T WithClipboard<T>(Action set, Func<bool> isSet, Func<T> what)
+        {
+            for (var left = 20; ; left--)
+            {
+                try
+                {
+                    set();
+                    if (isSet())
+                    {
+                        var result = what();
+                        if (isSet() || left == 0)
+                        {
+                            return result;
+                        }
+                    }
+                }
+                catch (System.Runtime.InteropServices.COMException) when (left > 0)
+                {
+                    // another program has it open
+                }
+
+                Assert.True(left > 0, "another program keeps changing the clipboard");
+                Thread.Sleep(100);
+            }
         }
 
         bool Paste(SpecialIconItem tile)

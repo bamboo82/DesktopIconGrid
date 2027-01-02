@@ -65,6 +65,9 @@ public enum PluginDone
     /// <summary>It was to be removed, but its approval could not be taken out of this PC's file, and would be back with the next start.</summary>
     StillApproved,
 
+    /// <summary>It was to be installed, but an approval left from before could not be taken out of this PC's file: nobody would be asked at the next start.</summary>
+    OldApprovalStays,
+
     /// <summary>It is removed, but not all of its data or its passwords.</summary>
     DataLeft,
     Refused,
@@ -86,6 +89,9 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
 {
     private readonly PluginScan _scan = new(hosts.Store.App);
     private readonly List<string> _files = [];
+
+    /// <summary>An approval from before could not be taken out of this PC's file, so nothing may be put where it counts.</summary>
+    private sealed class OldApprovalException : Exception;
 
     public PluginHosts Hosts => hosts;
 
@@ -212,6 +218,10 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
             AppLog.Default.Info("Plugins", $"{id} {manifest.Version} is approved on this PC ({copied.Approval.Hash}), from {Mended(from ?? path)}");
             return new PluginResult(approved == PluginApproved.UntilExit ? PluginDone.UntilExit : PluginDone.Done, Id: id);
         }
+        catch (OldApprovalException)
+        {
+            return new PluginResult(PluginDone.OldApprovalStays);
+        }
         catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
         {
             return Failed(from ?? path, ex);
@@ -247,17 +257,20 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
             }
             else
             {
-                await Task.Run(() => File.Copy(found.FilePath, copy));
+                await exchange!.CopyAsync(found.FilePath, copy);
             }
 
-            await Task.Run(() =>
+            var (manifest, hash) = await Task.Run(() =>
             {
                 using var package = PluginPackage.Open(copy);
-                if (!PluginPackage.IsNameOf(found.Shared?.Name ?? Path.GetFileName(found.FilePath), package.Manifest, package.Hash, found.Place.Kind == PluginPlaceKind.Sync))
-                {
-                    throw new PluginException(PluginProblem.NameIsNotContent, package.Hash);
-                }
+                return (package.Manifest, package.Hash);
             });
+            if (!PluginPackage.IsNameOf(found.Shared?.Name ?? Path.GetFileName(found.FilePath), manifest, hash, found.Place.Kind == PluginPlaceKind.Sync))
+            {
+                await exchange!.FoundOutAsync(found, manifest, hash);
+                throw new PluginException(PluginProblem.NameIsNotContent, hash);
+            }
+
             var result = await InstallAsync(copy, ask, askOlder, found.FilePath);
             if ((result.IsDone || result.Done == PluginDone.AlreadyHere) && found.Place.Kind == PluginPlaceKind.Received)
             {
@@ -266,7 +279,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
 
             return result;
         }
-        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException or TimeoutException)
         {
             return Failed(found.FilePath, ex);
         }
@@ -328,16 +341,16 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
         try
         {
             var copy = Path.Combine(temporary, Path.GetFileName(plugin.Place.PackageFile));
-            await Task.Run(() => File.Copy(plugin.Place.PackageFile, copy));
+            await Task.Run(() => _scan.CopyAsync(plugin.Place.PackageFile, copy));
             return await InstallAsync(copy, ask, askOlder, plugin.Place.PackageFile);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
         {
             return Failed(plugin.Place.PackageFile, ex);
         }
         finally
         {
-            Delete(temporary);
+            await Task.Run(() => Delete(temporary));
         }
     }
 
@@ -518,7 +531,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
         }
         finally
         {
-            Delete(temporary);
+            await Task.Run(() => Delete(temporary));
         }
     }
 
@@ -527,18 +540,26 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
     {
         var local = bar.Local.Clone();
         change(local);
-        bar.ApplyLocalSettings(local, isSavedLater: true);
+        bar.ApplyLocalSettings(local);
     }
 
     private ((InstalledPlugin Plugin, PluginApproval Approval) Copied, List<KnownPlugin> Others, List<InstalledPlugin> Broken, List<PluginFileLine> Lines, PluginManifest Manifest, bool WasHere) Copy(string path)
     {
         using var package = PluginPackage.Open(path);
         var wasHere = hosts.Store.List().Any(place => place.Id == package.Manifest.Id && place.Version == package.Manifest.Version && package.Hash.StartsWith(place.HashStart, StringComparison.Ordinal));
-        if (!wasHere && hosts.Trust.ApprovalOf(package.Hash) is not null)
+        if (!wasHere)
         {
             // An approval that outlived its files: with it the copy would be approved, and could start, before anybody was asked.
-            AppLog.Default.Info("Plugins", $"{package.Manifest.Id} {package.Manifest.Version} was approved once and is no longer here: it is asked about anew");
-            hosts.Trust.RemovePackage(package.Hash);
+            // Also with none in memory: one that a failed write left in the file is taken out now, or nothing is installed (review 93 X8).
+            if (hosts.Trust.ApprovalOf(package.Hash) is not null)
+            {
+                AppLog.Default.Info("Plugins", $"{package.Manifest.Id} {package.Manifest.Version} was approved once and is no longer here: it is asked about anew");
+            }
+
+            if (!hosts.Trust.RemovePackage(package.Hash))
+            {
+                throw new OldApprovalException();
+            }
         }
 
         var copied = hosts.Store.Install(package);

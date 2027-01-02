@@ -45,14 +45,17 @@ public partial class PluginsWindow : Window
         DataContext = ViewModel;
         SendButton.Content = Strings.Plugins_Send + " \u25BE";
         _timer.Tick += (_, _) => ViewModel.Tick();
-        _searches.Tick += async (_, _) => await ViewModel.SearchAsync();
-        Loaded += async (_, _) =>
+        _searches.Tick += (_, _) => Run(ViewModel.SearchAsync);
+        Loaded += (_, _) =>
         {
             _timer.Start();
             _searches.Start();
-            await ViewModel.RefreshAsync(); // what is here, at once; the other places may take their time
-            FocusSelected();
-            await ViewModel.SearchAsync();
+            Run(async () =>
+            {
+                await ViewModel.RefreshAsync(); // what is here, at once; the other places may take their time
+                FocusSelected();
+                await ViewModel.SearchAsync();
+            });
         };
         Closing += (_, _) => KeepSize();
         Closed += (_, _) =>
@@ -77,6 +80,19 @@ public partial class PluginsWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static extern bool IsWindowEnabled(IntPtr window);
+
+    /// <summary>What a click or a key begins: nothing that goes wrong in it ends the bar (review 93 X3).</summary>
+    private async void Run(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ViewModel.Fail(ex);
+        }
+    }
 
     private T Ask<T>(Func<T> ask)
     {
@@ -126,32 +142,32 @@ public partial class PluginsWindow : Window
         }
     }
 
-    private async void File_Click(object sender, RoutedEventArgs e)
+    private void File_Click(object sender, RoutedEventArgs e) => Run(async () =>
     {
         var dialog = new OpenFileDialog { Title = Strings.Plugins_FromFileTitle, Filter = FileFilter, Multiselect = true };
         if (Ask(() => dialog.ShowDialog(this)) == true)
         {
             await ViewModel.OpenFilesAsync(dialog.FileNames);
         }
-    }
+    });
 
-    private async void Folder_Click(object sender, RoutedEventArgs e)
+    private void Folder_Click(object sender, RoutedEventArgs e) => Run(async () =>
     {
         var dialog = new OpenFolderDialog { Title = Strings.Plugins_FromFolderTitle, Multiselect = false };
         if (Ask(() => dialog.ShowDialog(this)) == true)
         {
             await ViewModel.OpenFolderAsync(dialog.FolderName);
         }
-    }
+    });
 
-    private async void Search_Click(object sender, RoutedEventArgs e)
+    private void Search_Click(object sender, RoutedEventArgs e) => Run(async () =>
     {
         var dialog = new OpenFolderDialog { Title = Strings.Plugins_AddFolderTitle, Multiselect = false };
         if (Ask(() => dialog.ShowDialog(this)) == true)
         {
             await ViewModel.SearchFolderAsync(dialog.FolderName);
         }
-    }
+    });
 
     private void Send_Click(object sender, RoutedEventArgs e)
     {
@@ -168,7 +184,7 @@ public partial class PluginsWindow : Window
         foreach (var peer in ViewModel.Peers())
         {
             var item = new MenuItem { Header = new TextBlock { Text = peer.Takes ? peer.Name : string.Format(Strings.Plugins_SendTooOld, peer.Name) }, IsEnabled = peer.Takes };
-            item.Click += async (_, _) => await ViewModel.SendAsync(peer);
+            item.Click += (_, _) => Run(() => ViewModel.SendAsync(peer));
             menu.Items.Add(item);
         }
 
@@ -180,21 +196,21 @@ public partial class PluginsWindow : Window
         return menu;
     }
 
-    private async void Update_Click(object sender, RoutedEventArgs e) => await ViewModel.UpdateAsync();
+    private void Update_Click(object sender, RoutedEventArgs e) => Run(ViewModel.UpdateAsync);
 
-    private async void DeleteShared_Click(object sender, RoutedEventArgs e) => await ViewModel.DeleteSharedAsync();
+    private void DeleteShared_Click(object sender, RoutedEventArgs e) => Run(ViewModel.DeleteSharedAsync);
 
-    private async void Step_Click(object sender, RoutedEventArgs e) => await ViewModel.StepAsync();
+    private void Step_Click(object sender, RoutedEventArgs e) => Run(ViewModel.StepAsync);
 
     private void Switch_Click(object sender, RoutedEventArgs e) => ViewModel.Switch();
 
     private void Restart_Click(object sender, RoutedEventArgs e) => ViewModel.Restart();
 
-    private async void Export_Click(object sender, RoutedEventArgs e) => await ViewModel.ExportAsync();
+    private void Export_Click(object sender, RoutedEventArgs e) => Run(ViewModel.ExportAsync);
 
     private void Log_Click(object sender, RoutedEventArgs e) => ViewModel.OpenLog();
 
-    private async void Remove_Click(object sender, RoutedEventArgs e) => await RemoveAsync();
+    private void Remove_Click(object sender, RoutedEventArgs e) => Run(RemoveAsync);
 
     private async Task RemoveAsync()
     {
@@ -210,31 +226,34 @@ public partial class PluginsWindow : Window
         }
     }
 
-    private async void PluginRows_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private void PluginRows_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton == MouseButton.Left && e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(PluginRows, source) is ListBoxItem && ViewModel is { HasStep: true, CanInstall: true })
         {
-            await ViewModel.StepAsync();
+            Run(ViewModel.StepAsync);
         }
     }
 
-    private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F5)
         {
             e.Handled = true;
-            await ViewModel.RefreshAsync();
-            await ViewModel.SearchAsync();
+            Run(async () =>
+            {
+                await ViewModel.RefreshAsync();
+                await ViewModel.SearchAsync();
+            });
         }
         else if (e.Key == Key.Delete && PluginRows.IsKeyboardFocusWithin && ViewModel.CanRemove)
         {
             e.Handled = true;
-            await RemoveAsync();
+            Run(RemoveAsync);
         }
         else if (e.Key == Key.Enter && PluginRows.IsKeyboardFocusWithin && ViewModel is { HasStep: true, CanInstall: true })
         {
             e.Handled = true;
-            await ViewModel.StepAsync();
+            Run(ViewModel.StepAsync);
         }
         else if (e.Key == Key.Escape)
         {
@@ -251,9 +270,10 @@ public partial class PluginsWindow : Window
         e.Handled = true;
     }
 
-    private async void Window_Drop(object sender, DragEventArgs e)
+    private void Window_Drop(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        await ViewModel.DropFilesAsync(FilesIn(e));
+        var files = FilesIn(e);
+        Run(() => ViewModel.DropFilesAsync(files));
     }
 }

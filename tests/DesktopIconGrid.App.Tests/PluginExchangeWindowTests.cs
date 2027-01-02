@@ -111,13 +111,27 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
         Assert.Single(SharedFiles);
         Assert.Equal("2.0.0", Assert.Single(b.Hosts.Store.List()).Version.ToString());
 
+        // Nor with the tick taken away and set again (review 93 X6).
+        foreach (var world in new[] { a, b })
+        {
+            wpf.Invoke(() => world.Exchange!.IsSharing = false);
+            Share(world);
+            Do(world, world.Exchange!.ShareAsync);
+        }
+
+        Assert.Single(SharedFiles);
+        Assert.Equal(string.Format(Strings.Plugins_SharedUsed, PluginsViewModel.SizeText(new FileInfo(SharedFiles[0]).Length), 500), onB.View.SharedUsed);
+
         // The one left is older, and its own button takes it away for all.
         onB.Do(view => view.SearchAsync());
         onB.Until(view => view.Rows.Any(row => row.Data is { Step: PluginStep.InstallOlder, Badge: null }), "the older one is not listed");
         wpf.Invoke(() => onB.View.Selected = onB.View.Rows.Single(row => row.Data.Step == PluginStep.InstallOlder));
         Assert.Equal(Strings.Plugins_DeleteShared, onB.View.RemoveText);
+        b.SaveSync = () => throw new IOException("the disk is full");
         onB.Do(view => view.RemoveAsync());
         Assert.Empty(SharedFiles);
+        Assert.Equal((Strings.Plugins_SharedDeletedUnsaved, true), (onB.View.Status, onB.View.IsFailure)); // it is gone, and only the note of it is not kept (X7)
+        Assert.Contains(HashOf(file)[..16], b.Sync.SharedPluginsSeen!);
     }
 
     [Fact]
@@ -153,6 +167,19 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
         window.Until(view => view.Data is { Shared: not null }, "it is not listed");
         window.Do(view => view.StepAsync());
         Assert.Empty(window.Asked);
+
+        // And once read, it is red, with no button but the one that takes it away (review 93 X4).
+        window.Until(view => view.Data is { Step: PluginStep.None, HasProblem: true, Shared: not null } && view.CanRemove, "the lie is not shown");
+
+        // The PC that has the real one puts it in its place.
+        using (var real = new PluginWorld(wpf))
+        {
+            real.UseExchange(_sync);
+            real.Begin();
+            new Shown(wpf, real).Do(view => view.OpenFilesAsync([good]));
+            Share(real);
+            real.Until(() => File.ReadAllBytes(Path.Combine(Shared, name)).AsSpan().SequenceEqual(File.ReadAllBytes(good)), "the real one is kept away by a name");
+        }
 
         // What is no package has its reason, no button, and can be taken away.
         File.WriteAllText(Path.Combine(Shared, name), "no zip");
@@ -201,6 +228,23 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
 
         wpf.Invoke(() => window.View.SelectFile(file));
         window.Until(view => view.Data is { Step: PluginStep.Install } data && data.State == file && !view.CanRemove, "the file is not offered");
+
+        // It grew since it was listed: no more of it is copied than a package may have, and nothing stays (review 93 X2).
+        string[] Temporary() => Directory.GetDirectories(Path.GetTempPath(), "dig-plugin-*").Where(one => !one.Contains("dig-plugin-sync-", StringComparison.Ordinal)).ToArray();
+        var (small, left) = (File.ReadAllBytes(file), Temporary());
+        using (var grown = File.OpenWrite(file))
+        {
+            grown.SetLength(PluginPackage.MaxBytes + 5);
+        }
+
+        window.Do(view => view.StepAsync());
+        Assert.Empty(window.Asked);
+        Assert.Contains(Strings.Plugins_ProblemTooLarge, window.View.Status, StringComparison.Ordinal);
+        Assert.Equal(left, Temporary());
+        File.WriteAllBytes(file, small);
+        window.Do(view => view.SearchAsync());
+        wpf.Invoke(() => window.View.SelectFile(file));
+        window.Until(view => view.Data is { Step: PluginStep.Install } data && data.State == file, "the file is not offered");
         window.Do(view => view.StepAsync());
         Assert.Equal((file, string.Format(Strings.Plugins_FromFolderNote, folder)), (window.Asked[0].From, window.Asked[0].Note));
         Assert.True(File.Exists(file));
@@ -244,6 +288,8 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
 
         Arrive("one");
         window.Until(view => view.Rows.Any(row => row.Data is { Received: not null } data && data.State == string.Format(Strings.Plugins_FromPc, "Study")), "it is not listed");
+        Arrive("one"); // again
+        wpf.Settle();
         var notice = Assert.Single(world.Notices);
         Assert.Equal((string.Format(Strings.Plugins_ArrivedTitle, "Study"), NoticeTarget.Plugins), (notice.Title, notice.Target));
         wpf.Invoke(() => window.View.SelectFile(notice.Path!));
@@ -300,6 +346,13 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
         using var world = new PluginWorld(wpf);
         world.UseExchange(syncFolder: null, peers);
         var approval = world.Install(BuiltPlugins.Sample, isApproved: true);
+        const string Mark = "MARK-THAT-MUST-NOT-LEAVE";
+        foreach (var file in new[] { Path.Combine("plugin-data", SampleId, "notes.txt"), Path.Combine("plugins", SampleId, "beside.txt"), PluginSecrets.FileName })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(world.Folder, file))!);
+            File.WriteAllText(Path.Combine(world.Folder, file), Mark);
+        }
+
         world.Begin();
         PluginsWindow? window = null;
         try
@@ -321,17 +374,28 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
             });
             world.Until(() => window!.ViewModel.Status == string.Format(Strings.Plugins_Sent, window.ViewModel.Data!.Name, "Laptop"), "it does not say that it went");
             Assert.Equal([("1", approval.Hash)], peers.Sent);
+            var gone = System.Text.Encoding.UTF8.GetString(peers.Bytes[0]); // what the desk chose to send (review 93 X9)
+            Assert.Equal(approval.Hash, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(peers.Bytes[0])));
+            Assert.DoesNotContain(Mark, gone, StringComparison.Ordinal);
+            Assert.DoesNotContain(approval.Hash, gone, StringComparison.Ordinal);
             Assert.EndsWith($"-1.0.0-{approval.Hash[..16]}{PluginPackage.Extension}", peers.Names[0], StringComparison.Ordinal);
 
             peers.Problem = Strings.Plugins_PeerFull;
             wpf.Invoke(() => _ = window!.ViewModel.SendAsync(peers.List[0]));
             world.Until(() => window!.ViewModel is { IsFailure: true } view && view.Status.Contains(Strings.Plugins_PeerFull, StringComparison.Ordinal), "the refusal is not told");
 
+            // A fault in what a click begins is said in the window, and ends nothing (X3).
+            peers.Fault = new InvalidOperationException("nobody thought of this");
+            wpf.Invoke(() => ((System.Windows.Controls.MenuItem)window!.SendMenu().Items[0]!).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent)));
+            world.Until(() => window!.ViewModel is { IsFailure: true } view && view.Status.Contains("nobody thought of this", StringComparison.Ordinal), "the fault is not told");
+            peers.Fault = null;
+            var before = peers.Sent.Count;
+
             // What is kept is not the approved one any more: nothing goes.
             File.Copy(Pack(world, BuiltPlugins.Sample, "other", "3.0.0"), Assert.Single(world.Hosts.Store.List()).PackageFile, overwrite: true);
             wpf.Invoke(() => _ = window!.ViewModel.SendAsync(peers.List[0]));
             world.Until(() => window!.ViewModel.Status.Contains(Strings.Plugins_ProblemKeptChanged, StringComparison.Ordinal), "a changed one is sent");
-            Assert.Equal(2, peers.Sent.Count);
+            Assert.Equal(before, peers.Sent.Count);
         }
         finally
         {
@@ -395,6 +459,16 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
                 wpf.Invoke(() =>
                 {
                     window!.UpdateLayout();
+                    Assert.Equal(window.ViewModel.HasSharedUsed, window.SharedUsedText.IsVisible);
+                    var path = PluginWorld.Descendants(window).OfType<System.Windows.Controls.TextBlock>().Single(text => PathText.GetPath(text) is { Length: > 0 });
+                    Assert.True(path is { IsVisible: true, ToolTip: string } && path.Text.EndsWith(Path.DirectorySeparatorChar + "gone", StringComparison.Ordinal), path.Text); // cut in its middle
+                    if (window.RemoveButton.IsVisible)
+                    {
+                        // At the right end, whatever is chosen.
+                        var row = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper.GetParent(window.RemoveButton);
+                        Assert.Equal(row.ActualWidth, window.RemoveButton.TranslatePoint(new System.Windows.Point(window.RemoveButton.ActualWidth, 0), row).X, 0.6);
+                    }
+
                     Picture(window, $"Exchange-{name}-{language}-{scale * 100:0}{(isFluent ? "-fluent" : string.Empty)}");
                     ButtonsAreWhole(window);
                 });
@@ -441,7 +515,11 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
 
         public List<string> Names { get; } = [];
 
+        public List<byte[]> Bytes { get; } = [];
+
         public string? Problem { get; set; }
+
+        public Exception? Fault { get; set; }
 
         public IReadOnlyList<PluginPeer> Now() => List;
 
@@ -453,7 +531,14 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
             }
 
             Names.Add(fileName);
-            return Task.FromResult(Problem);
+            using (var file = new FileStream(package, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var all = new byte[file.Length];
+                file.ReadExactly(all);
+                Bytes.Add(all);
+            }
+
+            return Fault is not null ? Task.FromException<string?>(Fault) : Task.FromResult(Problem);
         }
     }
 }

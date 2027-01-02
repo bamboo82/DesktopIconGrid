@@ -94,6 +94,8 @@ public sealed record PluginRowData(
     /// <summary>A searched folder, which is no plugin.</summary>
     public string? SearchedFolder { get; init; }
 
+    public bool IsFolder => SearchedFolder is not null;
+
     /// <summary>A line over the details that is no problem.</summary>
     public string? Hint { get; init; }
 
@@ -258,6 +260,11 @@ internal sealed class PluginsViewModel : ObservableObject
     public string ShareTip => CanShare ? Strings.Plugins_ShareTip : Strings.Plugins_ShareNoPlace;
 
     public string? SharingProblem => IsSharing ? _desk.Exchange?.SharingProblem : null;
+
+    /// <summary>How much of the place is used, under the tick.</summary>
+    public string? SharedUsed => IsSharing && _desk.Exchange?.Shared is { State: PluginPlaceState.Looked } ? string.Format(Strings.Plugins_SharedUsed, SizeText(_desk.Exchange.SharedBytes), SharedPlugins.MaxTotalBytes >> 20) : null;
+
+    public bool HasSharedUsed => SharedUsed is not null;
 
     public bool HasSharingProblem => SharingProblem is not null;
 
@@ -775,6 +782,16 @@ internal sealed class PluginsViewModel : ObservableObject
     private bool AskOlder(PluginToApprove question) =>
         !_isClosed && Confirm(Strings.Plugins_ApproveTitle, string.Format(Strings.Plugins_OlderQuestion, question.Manifest.Name.For(CultureInfo.CurrentUICulture), question.Before, question.Manifest.Version));
 
+    /// <summary>Something the window did failed in a way nobody thought of.</summary>
+    internal void Fail(Exception ex)
+    {
+        AppLog.Default.Error("Plugins", "Something in the window failed", ex);
+        if (!_isClosed)
+        {
+            Say(ex.Message, isFailure: true);
+        }
+    }
+
     private async Task DoAsync(Func<Task> action)
     {
         if (_isBusy || _isClosed)
@@ -828,6 +845,7 @@ internal sealed class PluginsViewModel : ObservableObject
             PluginDone.TooManyFolders => (string.Format(Strings.Plugins_TooManyFolders, PluginBuildFolder.MaxFolders), true),
             PluginDone.InUse => (string.Format(Strings.Plugins_InUse, what), true),
             PluginDone.StillApproved => (string.Format(Strings.Plugins_StillApproved, what), true),
+            PluginDone.OldApprovalStays => (string.Format(Strings.Plugins_OldApprovalStays, what), true),
             PluginDone.DataLeft => (Strings.Plugins_DataLeft, true),
             PluginDone.Refused => ($"{what}\n{ProblemText(result.Problem ?? PluginProblem.NotReadable, result.Folder, what.EndsWith(PluginPackage.Extension, StringComparison.OrdinalIgnoreCase))}", true),
             PluginDone.Failed => ($"{what}\n{result.Detail}", true),
@@ -860,7 +878,7 @@ internal sealed class PluginsViewModel : ObservableObject
 
     private void OnExchangeChanged(object? sender, EventArgs e)
     {
-        foreach (var name in new[] { nameof(IsSharing), nameof(CanShare), nameof(ShareTip), nameof(SharingProblem), nameof(HasSharingProblem) })
+        foreach (var name in new[] { nameof(IsSharing), nameof(CanShare), nameof(ShareTip), nameof(SharingProblem), nameof(HasSharingProblem), nameof(SharedUsed), nameof(HasSharedUsed) })
         {
             OnPropertyChanged(name);
         }
@@ -1096,6 +1114,7 @@ internal sealed class PluginsViewModel : ObservableObject
             var (state, dot) = result switch
             {
                 null => (Strings.Plugins_FolderLooking, PluginDot.Off),
+                { State: PluginPlaceState.NoAnswer } => (Strings.Plugins_FolderNoAnswer, PluginDot.Bad),
                 { State: PluginPlaceState.TooSlow } => (Strings.Plugins_FolderTooSlow, PluginDot.Bad),
                 { State: not PluginPlaceState.Looked } => (Strings.Plugins_FolderNotReadable, PluginDot.Bad),
                 { Found.Count: 0 } => (Strings.Plugins_FolderNothing, PluginDot.None),

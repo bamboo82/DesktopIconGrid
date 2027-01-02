@@ -86,11 +86,11 @@ public sealed class PluginExchangeTests : IDisposable
         var package = Package(null, ("lib/big.bin", RandomOf(300_000)));
         var mine = a.Install(package);
         a.Install(Version("3.0.0"), isApproved: false);
-        var up = await SharedPlugins.UploadAsync(place, a.Known, [], CancellationToken.None);
+        var up = await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None);
         Assert.Equal((1, mine.Hash[..16]), (up.Uploaded, Assert.Single(up.Seen)));
         var listed = Assert.Single(await place.ListAsync(CancellationToken.None));
         Assert.Equal((NameOf(package), (long)package.Length, mine.Hash[..16]), (listed.Name, listed.Size, listed.ClaimedHash));
-        Assert.Equal(0, (await SharedPlugins.UploadAsync(place, a.Known, [], CancellationToken.None)).Uploaded); // it is there
+        Assert.Equal(0, (await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None)).Uploaded); // it is there
 
         var look = await place.LookAsync(scan, Long, CancellationToken.None);
         var found = Assert.Single(look.Found);
@@ -111,10 +111,10 @@ public sealed class PluginExchangeTests : IDisposable
         // Deleted by someone, it does not come back by itself; a later version goes up.
         await place.DeleteAsync(listed, CancellationToken.None);
         Assert.Empty(await place.ListAsync(CancellationToken.None));
-        Assert.Equal(0, (await SharedPlugins.UploadAsync(place, a.Known, up.Seen, CancellationToken.None)).Uploaded);
+        Assert.Equal(0, (await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, up.Seen, CancellationToken.None)).Uploaded);
         Assert.Empty(await place.ListAsync(CancellationToken.None));
         a.Install(Version("1.3.0"));
-        var later = await SharedPlugins.UploadAsync(place, a.Known, up.Seen, CancellationToken.None);
+        var later = await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, up.Seen, CancellationToken.None);
         Assert.Equal((1, 2), (later.Uploaded, later.Seen.Count));
     }
 
@@ -136,7 +136,7 @@ public sealed class PluginExchangeTests : IDisposable
                 large.SetLength(SharedPlugins.MaxTotalBytes - 10);
             }
 
-            var full = await SharedPlugins.UploadAsync(place, a.Known, [], CancellationToken.None);
+            var full = await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None);
             Assert.Equal((0, NameOf(Package())), (full.Uploaded, Assert.Single(full.NoRoom)));
             Assert.Empty(full.Seen); // tried again when there is room
             Assert.Equal(PluginProblem.TooLarge, Assert.Single((await place.LookAsync(new PluginScan(App), Long, CancellationToken.None)).Refused).Problem);
@@ -144,7 +144,7 @@ public sealed class PluginExchangeTests : IDisposable
         }
 
         File.WriteAllBytes(mine.Place.PackageFile, Version("1.2.0", "another"));
-        Assert.Equal(0, (await SharedPlugins.UploadAsync(place, a.Known, [], CancellationToken.None)).Uploaded);
+        Assert.Equal(0, (await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None)).Uploaded);
         Assert.Empty(await place.ListAsync(CancellationToken.None));
     }
 
@@ -184,7 +184,7 @@ public sealed class PluginExchangeTests : IDisposable
         var place = new FolderSharedPlugins(gone);
         Assert.Equal(PluginPlaceState.NotReachable, (await place.LookAsync(new PluginScan(App), Long, CancellationToken.None)).State);
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => place.ListAsync(CancellationToken.None));
-        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => place.UploadAsync(NameOf(Package()), new MemoryStream(Package()), CancellationToken.None));
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => place.UploadAsync(NameOf(Package()), new MemoryStream(Package()), [], CancellationToken.None));
         Assert.False(Directory.Exists(gone));
 
         var drive = new DriveSharedPlugins(new NoDrive(), "me");
@@ -260,12 +260,197 @@ public sealed class PluginExchangeTests : IDisposable
         // Once more is the same file; one that is installed already need not wait; an ordinary file goes where files go.
         await sender.SendPluginAsync(file, "again", null, CancellationToken.None);
         Assert.Single(Directory.GetFiles(inbox.Folder));
+        Assert.Single(arrived);
         Assert.True(inbox.Remove(one.Path));
         inbox.IsHere = hash => hash == one.Hash;
         Assert.Equal(FileSendOutcome.Sent, (await sender.SendPluginAsync(file, "again", null, CancellationToken.None)).Outcome);
         Assert.Empty(Directory.GetFiles(inbox.Folder));
         Assert.Equal(FileSendOutcome.Sent, (await sender.SendAsync(file, null, CancellationToken.None)).Outcome);
         Assert.Equal(["any"], Directory.GetFiles(files.Folder).Select(Path.GetFileName));
+    }
+
+    /// <summary>Review 93 X1.</summary>
+    [Fact]
+    public async Task One_that_waits_already_is_neither_told_again_nor_made_younger_and_a_PC_is_told_of_once_a_minute()
+    {
+        var (sender, inbox, _, _, arrived) = Connect();
+        var now = DateTimeOffset.UtcNow;
+        inbox.Clock = () => now;
+        async Task Send(string version) => Assert.Equal(FileSendOutcome.Sent, (await sender.SendPluginAsync(Write(_root, "p", Version(version)), "p", null, CancellationToken.None)).Outcome);
+        await Send("1.0.0");
+        var date = File.GetLastWriteTimeUtc(arrived[0].Path);
+        now += TimeSpan.FromDays(20);
+        await Send("1.0.0");
+        Assert.True(Assert.Single(arrived).IsTold);
+        Assert.Equal(date, File.GetLastWriteTimeUtc(arrived[0].Path));
+        Assert.Equal([arrived[0].Path], Directory.GetFiles(inbox.Folder)); // and no part is left
+
+        // What lies there under its name and is not it gives way.
+        File.WriteAllBytes(arrived[0].Path, Version("9.0.0"));
+        await Send("1.0.0");
+        Assert.Equal(Version("1.0.0"), File.ReadAllBytes(arrived[0].Path));
+        Assert.False(arrived[1].IsTold); // that PC sent this package before
+
+        await Send("2.0.0");
+        await Send("3.0.0");
+        now += TimeSpan.FromSeconds(61);
+        await Send("4.0.0");
+        Assert.Equal([true, false, true], arrived.Skip(2).Select(one => one.IsTold));
+
+        // Another PC may tell of the same one once it waits no more.
+        inbox.Remove(arrived[^1].Path);
+        inbox.NameOfPc = _ => "DESK";
+        now += TimeSpan.FromSeconds(61);
+        await Send("4.0.0");
+        Assert.True(arrived[^1].IsTold);
+    }
+
+    /// <summary>Review 93 X9.</summary>
+    [Fact]
+    public async Task A_plugin_cut_in_the_middle_leaves_nothing_of_itself()
+    {
+        var (sender, inbox, _, link, arrived) = Connect();
+        link.Buffered = long.MaxValue; // the sender holds back after the first bytes
+        var sending = sender.SendPluginAsync(Write(_root, "p", Package(null, ("lib/big.bin", RandomOf(3_000_000)))), "p", null, CancellationToken.None);
+        for (var end = Environment.TickCount64 + 30_000; !Directory.Exists(inbox.Folder) || Directory.GetFiles(inbox.Folder, "*" + FolderInbox.PartSuffix).Length == 0; await Task.Delay(5))
+        {
+            Assert.True(Environment.TickCount64 < end, "it does not arrive");
+        }
+
+        link.Close();
+        Assert.Equal(FileSendOutcome.Closed, (await sending.WaitAsync(Long)).Outcome);
+        Assert.Empty(Directory.GetFiles(inbox.Folder));
+        Assert.Empty(arrived);
+    }
+
+    /// <summary>Review 93 X3: one of Drive's own kinds under a package's name.</summary>
+    [Fact]
+    public async Task Files_without_a_size_are_unreadable_and_count_nothing()
+    {
+        var drive = new MemoryDrive();
+        var folder = drive.PlantFolder("app", "plugins", DateTimeOffset.UnixEpoch);
+        drive.PlantWithoutSize(folder, "One-1.0.0-0123456789abcdef.digplugin");
+        drive.PlantWithoutSize(folder, NameOf(Package()));
+        var place = new DriveSharedPlugins(drive, "me");
+        var refused = (await place.LookAsync(new PluginScan(App), Long, CancellationToken.None)).Refused;
+        Assert.Equal([PluginProblem.NotReadable, PluginProblem.NotReadable], refused.Select(file => file.Problem));
+        Assert.Equal(0, drive.RangeBytes);
+        var a = NewPc("a");
+        a.Install(Package());
+        Assert.Equal(1, (await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None)).Uploaded);
+
+        SharedPluginFile Of(long size) => new("x", "x", size, null);
+        Assert.Equal(long.MaxValue, SharedPlugins.TotalOf([Of(long.MaxValue), Of(long.MaxValue), Of(-1), Of(5)]));
+        Assert.Equal(5, SharedPlugins.TotalOf([Of(-1), Of(5)]));
+    }
+
+    /// <summary>Review 93 X4: a name alone keeps nothing from going up.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_file_that_only_has_the_name_of_a_package_is_replaced_by_it(bool isDrive)
+    {
+        var drive = new MemoryDrive();
+        var sync = Directory.CreateDirectory(Path.Combine(_root, "sync")).FullName;
+        ISharedPlugins place = isDrive ? new DriveSharedPlugins(drive, "me") : new FolderSharedPlugins(sync);
+        var real = Package();
+        var a = NewPc("a");
+        var mine = a.Install(real);
+        void Plant(byte[] content)
+        {
+            if (!isDrive)
+            {
+                Write(Path.Combine(sync, "plugins"), NameOf(real), content);
+                return;
+            }
+
+            var folder = drive.FoldersNamed("app", "plugins") is [var made] ? made : drive.PlantFolder("app", "plugins", DateTimeOffset.UnixEpoch);
+            drive.Plant(folder, NameOf(real), content);
+        }
+
+        async Task GoesUp(PluginScan scan)
+        {
+            var up = await SharedPlugins.UploadAsync(place, scan, a.Known, [], CancellationToken.None);
+            Assert.Equal((1, mine.Hash[..16]), (up.Uploaded, Assert.Single(up.Seen)));
+            var only = Assert.Single(await place.ListAsync(CancellationToken.None));
+            using var fetched = new MemoryStream();
+            await place.FetchAsync(only, fetched, CancellationToken.None);
+            Assert.Equal(real, fetched.ToArray());
+            await place.DeleteAsync(only, CancellationToken.None);
+        }
+
+        Plant(Encoding.UTF8.GetBytes("junk"));
+        await GoesUp(new PluginScan(App));
+        Plant(RandomOf(real.Length)); // the size too
+        await GoesUp(new PluginScan(App));
+
+        // The same id, version and size with another content. A folder's is read whole; of Drive's that is known once somebody fetched it.
+        var forged = Version("1.2.0", "forged");
+        Assert.NotEqual(real, forged);
+        Plant(forged);
+        var scan = new PluginScan(App);
+        if (isDrive)
+        {
+            var found = Assert.Single((await place.LookAsync(scan, Long, CancellationToken.None)).Found);
+            using var opened = PluginPackage.Open(new MemoryStream(forged));
+            scan.Learn(found.Shared!, opened.Manifest, opened.Hash);
+        }
+
+        await GoesUp(scan);
+
+        // In a folder the next look knows it too, and refuses it.
+        Plant(forged);
+        if (!isDrive)
+        {
+            var found = Assert.Single((await place.LookAsync(scan, Long, CancellationToken.None)).Found);
+            await scan.ReadWholeAsync(found);
+            var refused = Assert.Single((await place.LookAsync(scan, Long, CancellationToken.None)).Refused);
+            Assert.Equal((PluginProblem.NameIsNotContent, found.Shared), (refused.Problem, refused.Shared));
+        }
+    }
+
+    /// <summary>Review 93 X5.</summary>
+    [Fact]
+    public async Task Two_PCs_at_it_at_once_leave_one_file_on_Drive_and_a_deletion_takes_all_of_the_name()
+    {
+        var drive = new MemoryDrive();
+        var folder = drive.PlantFolder("app", "plugins", DateTimeOffset.UnixEpoch);
+        var place = new DriveSharedPlugins(drive, "me");
+        var a = NewPc("a");
+        a.Install(Package());
+        var isOlder = false;
+        drive.AfterUpload = (_, name) => drive.Plant(folder, name, Package(), isOlder ? DateTimeOffset.UnixEpoch : DateTimeOffset.UnixEpoch.AddYears(1));
+        await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None);
+        var both = await place.ListAsync(CancellationToken.None);
+        Assert.Equal(2, both.Count); // the other PC's is the later one, and that PC takes it away
+        await place.DeleteAsync(both[0], CancellationToken.None);
+        Assert.Empty(await place.ListAsync(CancellationToken.None));
+
+        isOlder = true;
+        await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None);
+        Assert.Equal(DateTimeOffset.UnixEpoch, Assert.Single(await place.ListAsync(CancellationToken.None)).Modified);
+    }
+
+    /// <summary>Review 93 X2.</summary>
+    [Fact]
+    public async Task A_copy_ends_at_the_limit_and_one_that_is_only_online_is_not_fetched()
+    {
+        var scan = new PluginScan(App);
+        var file = Write(_root, "grown.digplugin", Package());
+        var target = Path.Combine(_root, "copy");
+        await scan.CopyAsync(file, target);
+        Assert.Equal(Package(), File.ReadAllBytes(target));
+        File.Delete(target);
+        using (var large = File.OpenWrite(file))
+        {
+            large.SetLength(PluginPackage.MaxBytes * 3);
+        }
+
+        Assert.Equal(PluginProblem.TooLarge, (await Assert.ThrowsAsync<PluginException>(() => scan.CopyAsync(file, target))).Problem);
+        Assert.False(File.Exists(target));
+        scan.AttributesOf = _ => (FileAttributes)0x400000;
+        Assert.Equal(PluginProblem.OnlineOnly, (await Assert.ThrowsAsync<PluginException>(() => scan.CopyAsync(file, target))).Problem);
+        Assert.False(File.Exists(target));
     }
 
     [Fact]
@@ -353,8 +538,8 @@ public sealed class PluginExchangeTests : IDisposable
         Assert.Contains(mine.Hash, trust, StringComparison.Ordinal);
         var sync = Directory.CreateDirectory(Path.Combine(_root, "sync")).FullName;
         var drive = new MemoryDrive();
-        await SharedPlugins.UploadAsync(new FolderSharedPlugins(sync), a.Known, [], CancellationToken.None);
-        await SharedPlugins.UploadAsync(new DriveSharedPlugins(drive, "me"), a.Known, [], CancellationToken.None);
+        await SharedPlugins.UploadAsync(new FolderSharedPlugins(sync), new PluginScan(App), a.Known, [], CancellationToken.None);
+        await SharedPlugins.UploadAsync(new DriveSharedPlugins(drive, "me"), new PluginScan(App), a.Known, [], CancellationToken.None);
         var (sender, _, _, link, _) = Connect();
         await sender.SendPluginAsync(mine.Place.PackageFile, "p", null, CancellationToken.None);
 

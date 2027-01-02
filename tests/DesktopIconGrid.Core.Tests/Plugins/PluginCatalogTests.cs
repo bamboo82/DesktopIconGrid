@@ -108,7 +108,13 @@ public sealed class PluginCatalogTests : IDisposable
         var gone = new PluginPlace(Path.Combine(_folder, "gone"), PluginPlaceKind.Folder);
         var looking = scan.LookAsync([slow, quick, gone], TimeSpan.FromSeconds(3));
         var results = await looking.WaitAsync(Long);
+        var (begun, before) = (0, scan.Before);
+        scan.Before = place => { Interlocked.Increment(ref begun); before!(place); };
+        var again = (await scan.LookAsync([slow, quick], TimeSpan.FromSeconds(1)).WaitAsync(Long)).Select(result => result.State).ToList();
+        Assert.Equal([PluginPlaceState.NoAnswer, PluginPlaceState.Looked], again);
+        Assert.Equal(1, begun); // the one that hangs has no second thread (review 93 X9)
         release.Set();
+        Assert.Equal(PluginPlaceState.Looked, Assert.Single(await scan.LookAsync([slow], Long)).State);
         Assert.Equal([PluginPlaceState.TooSlow, PluginPlaceState.Looked, PluginPlaceState.NotReachable], results.Select(result => result.State));
         Assert.Single(results[1].Found);
 

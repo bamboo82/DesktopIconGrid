@@ -41,7 +41,7 @@ public sealed class PluginArrivals
         }
     }
 
-    /// <summary>Notes an arrival; true when the package had not come before (the notice is shown once for each). A name is noted as it can be shown.</summary>
+    /// <summary>Notes an arrival; true when this PC had not sent the package before (the notice is shown once for each). A name is noted as it can be shown.</summary>
     public bool Add(string hash, string pc, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(hash);
@@ -49,10 +49,10 @@ public sealed class PluginArrivals
         var entry = new PluginArrival(hash.ToLowerInvariant(), Shown(pc), now);
         lock (_gate)
         {
-            var isNew = Of(hash) is null;
+            var isNew = !_entries.Exists(other => other.Hash == entry.Hash && other.Pc == entry.Pc);
             if (IsWhole(entry))
             {
-                _entries = [entry, .. _entries.Where(other => other.Hash != entry.Hash).Take(MaxEntries - 1)];
+                _entries = [entry, .. _entries.Where(other => other.Hash != entry.Hash || other.Pc != entry.Pc).Take(MaxEntries - 1)];
                 Save();
             }
 

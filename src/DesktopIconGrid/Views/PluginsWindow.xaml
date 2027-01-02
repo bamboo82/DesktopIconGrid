@@ -94,6 +94,7 @@
         <CheckBox x:Name="ShareBox" Margin="0,4,0,0" Content="{x:Static r:Strings.Plugins_Share}" IsChecked="{Binding IsSharing}" IsEnabled="{Binding CanShare}"
                   ToolTip="{Binding ShareTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ShareTip}"
                   Visibility="{Binding ShowsSharing, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock x:Name="SharedUsedText" Margin="24,2,0,0" Text="{Binding SharedUsed}" TextWrapping="Wrap" Visibility="{Binding HasSharedUsed, Converter={StaticResource BoolToVisibility}}" />
       </StackPanel>
       <WrapPanel VerticalAlignment="Center">
         <Button x:Name="FileButton" Content="{x:Static r:Strings.Plugins_FromFile}" Padding="12,4" Margin="0,0,8,0" IsEnabled="{Binding CanInstall}" Click="File_Click" />
@@ -154,7 +155,8 @@
               </Grid.ColumnDefinitions>
               <ContentPresenter Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource PluginPicture}" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Version, Mode=OneWay}" /></TextBlock>
+                <TextBlock x:Name="RowName" TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Version, Mode=OneWay}" /></TextBlock>
+                <TextBlock x:Name="RowPath" TextTrimming="CharacterEllipsis" views:PathText.Path="{Binding Data.SearchedFolder}" FontWeight="SemiBold" ToolTip="{Binding Data.SearchedFolder}" Visibility="Collapsed" />
                 <DockPanel Margin="0,2,0,0">
                   <Ellipse Style="{StaticResource StateDot}" />
                   <TextBlock Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
@@ -165,6 +167,12 @@
                 <TextBlock Text="{Binding Badge}" FontSize="11" />
               </Border>
             </Grid>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding Data.IsFolder}" Value="True">
+                <Setter TargetName="RowName" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="RowPath" Property="Visibility" Value="Visible" />
+              </DataTrigger>
+            </DataTemplate.Triggers>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
@@ -172,7 +180,11 @@
       <TextBlock x:Name="NothingText" Grid.Column="2" Text="{Binding NothingText}" TextWrapping="Wrap" Margin="4,8,0,0" Visibility="{Binding ShowsNothing, Converter={StaticResource BoolToVisibility}}" />
 
       <DockPanel x:Name="Details" Grid.Column="2" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
-        <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+          <!-- What takes something away is always at the right end of the row -->
+          <Button x:Name="RemoveButton" DockPanel.Dock="Right" VerticalAlignment="Bottom" Padding="12,4" Margin="8,6,0,0" Content="{Binding RemoveText}" Foreground="{DynamicResource ErrorTextBrush}" IsEnabled="{Binding IsIdle}" Click="Remove_Click"
+                  Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
+          <WrapPanel>
           <Button x:Name="SendButton" Padding="12,4" Margin="0,6,8,0" Click="Send_Click" AutomationProperties.Name="{x:Static r:Strings.Plugins_Send}"
                   Visibility="{Binding CanSend, Converter={StaticResource BoolToVisibility}}" />
           <Button x:Name="ExportButton" Padding="12,4" Margin="0,6,8,0" Content="{x:Static r:Strings.Plugins_Export}" ToolTip="{x:Static r:Strings.Plugins_ExportTip}" IsEnabled="{Binding IsIdle}" Click="Export_Click"
@@ -180,9 +192,8 @@
           <Button x:Name="LogButton" Padding="12,4" Margin="0,6,8,0" Content="{x:Static r:Strings.Plugins_Log}" Click="Log_Click" Visibility="{Binding CanShowLog, Converter={StaticResource BoolToVisibility}}" />
           <Button x:Name="DeleteSharedButton" Padding="12,4" Margin="0,6,8,0" Content="{x:Static r:Strings.Plugins_DeleteShared}" IsEnabled="{Binding IsIdle}" Click="DeleteShared_Click"
                   Visibility="{Binding CanDeleteShared, Converter={StaticResource BoolToVisibility}}" />
-          <Button x:Name="RemoveButton" Padding="12,4" Margin="0,6,8,0" Content="{Binding RemoveText}" Foreground="{DynamicResource ErrorTextBrush}" IsEnabled="{Binding IsIdle}" Click="Remove_Click"
-                  Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
-        </WrapPanel>
+          </WrapPanel>
+        </DockPanel>
 
         <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
           <StackPanel Margin="0,0,8,0">

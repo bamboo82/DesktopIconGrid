@@ -7,6 +7,7 @@ namespace DesktopIconGrid.Core.Plugins;
 
 /// <summary>A package in the sync place as its list shows it, before anything of it is read.</summary>
 /// <param name="Locator">Its path in a sync folder, its file id on Drive.</param>
+/// <param name="Size">Less than 0 when the place gives none: then it is no package.</param>
 public sealed record SharedPluginFile(string Name, string Locator, long Size, DateTimeOffset? Modified)
 {
     /// <summary>The first 16 of the hash, as the name says; <see langword="null"/> for a name that says none.</summary>
@@ -23,17 +24,22 @@ public interface ISharedPlugins
     /// <summary>Tells one place from another.</summary>
     string Key { get; }
 
+    /// <summary>Its files can be read whole here; else reading one is a download.</summary>
+    bool IsFolder { get; }
+
     Task<IReadOnlyList<SharedPluginFile>> ListAsync(CancellationToken cancellationToken);
 
     /// <summary>Lists with what each package says of itself: its list and its manifest are read, nothing is unpacked or kept.</summary>
     Task<PluginPlaceResult> LookAsync(PluginScan scan, TimeSpan each, CancellationToken cancellationToken);
 
-    /// <summary>Puts a package there under <paramref name="name"/>, whole or not at all; one of that name stays as it is.</summary>
-    Task UploadAsync(string name, Stream package, CancellationToken cancellationToken);
+    /// <summary>Puts a package there under <paramref name="name"/>, whole or not at all, in the place of one of <paramref name="lies"/> with that name.</summary>
+    /// <param name="lies">Files that were found not to be what their name says.</param>
+    Task UploadAsync(string name, Stream package, IReadOnlyCollection<SharedPluginFile> lies, CancellationToken cancellationToken);
 
     /// <summary>Copies a package to <paramref name="target"/>; a longer one than a package may be ends with <see cref="PluginProblem.TooLarge"/>.</summary>
     Task FetchAsync(SharedPluginFile file, Stream target, CancellationToken cancellationToken);
 
+    /// <summary>Deletes it with every other of its name.</summary>
     Task DeleteAsync(SharedPluginFile file, CancellationToken cancellationToken);
 }
 
@@ -54,41 +60,64 @@ public static class SharedPlugins
 
     /// <summary>
     /// Puts the packages of this PC's approved plugins into the place, each once: one that was there and was deleted, here or on
-    /// another PC, does not come back. Only the packages as they were approved; no data, no password, no approval.
+    /// another PC, does not come back. Only the packages as they were approved; no data, no password, no approval. A file that only
+    /// has the name of one keeps nothing from going up (review 93 X4).
     /// </summary>
-    public static async Task<PluginUpload> UploadAsync(ISharedPlugins place, IEnumerable<KnownPlugin> installed, IReadOnlyCollection<string> seen, CancellationToken cancellationToken)
+    public static async Task<PluginUpload> UploadAsync(ISharedPlugins place, PluginScan scan, IEnumerable<KnownPlugin> installed, IReadOnlyCollection<string> seen, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(place);
+        ArgumentNullException.ThrowIfNull(scan);
         ArgumentNullException.ThrowIfNull(installed);
         ArgumentNullException.ThrowIfNull(seen);
         var there = await place.ListAsync(cancellationToken).ConfigureAwait(false);
-        var total = there.Sum(file => Math.Max(0, file.Size));
-        var claimed = there.Select(file => file.ClaimedHash).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var total = TotalOf(there);
+        PluginPlaceResult? look = null;
         var known = seen.ToHashSet(StringComparer.Ordinal);
         var noRoom = new List<string>();
         var uploaded = 0;
         foreach (var plugin in installed.Where(plugin => plugin.IsApproved))
         {
             var hash = plugin.Hash[..16];
-            if (claimed.Contains(hash) || known.Contains(hash))
+            var named = there.Where(file => file.ClaimedHash == hash).ToList();
+            if (named.Count == 0 && known.Contains(hash))
             {
-                known.Add(hash);
                 continue;
             }
 
             try
             {
+                if (named.Count > 0)
+                {
+                    look ??= await place.LookAsync(scan, LookTime, cancellationToken).ConfigureAwait(false);
+                    var are = new List<bool?>();
+                    foreach (var file in named)
+                    {
+                        are.Add(await IsItAsync(place, scan, look, file, plugin, cancellationToken).ConfigureAwait(false));
+                    }
+
+                    if (are.Contains(true))
+                    {
+                        known.Add(hash);
+                        continue;
+                    }
+
+                    if (are.Contains(null))
+                    {
+                        continue; // asked again the next time
+                    }
+                }
+
                 using var package = PluginStore.OpenPackage(plugin.Place, plugin.Hash); // held: nobody writes to it until it is there
                 var name = PluginPackage.SharedName(package.Manifest, package.Hash);
                 await using var bytes = new FileStream(plugin.Place.PackageFile, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-                if (total + bytes.Length > MaxTotalBytes)
+                if (total > MaxTotalBytes - bytes.Length)
                 {
                     noRoom.Add(name);
                     AppLog.Default.Warning("Plugins", $"{name} is not put into the sync place: with it the packages there would be over {MaxTotalBytes >> 20} MB");
                     continue;
                 }
 
-                await place.UploadAsync(name, bytes, cancellationToken).ConfigureAwait(false);
+                await place.UploadAsync(name, bytes, named, cancellationToken).ConfigureAwait(false);
                 total += bytes.Length;
                 uploaded++;
                 known.Add(hash);
@@ -102,6 +131,54 @@ public static class SharedPlugins
 
         return new PluginUpload(uploaded, [.. known.Order(StringComparer.Ordinal).TakeLast(MaxSeen)], noRoom);
     }
+
+    /// <summary>What they take together; no more than can be counted, whatever a place says.</summary>
+    public static long TotalOf(IEnumerable<SharedPluginFile> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        return files.Aggregate(0L, (sum, file) => file.Size > long.MaxValue - sum ? long.MaxValue : sum + Math.Max(0, file.Size));
+    }
+
+    private static readonly TimeSpan LookTime = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Whether a file with a package's name is that package; <see langword="null"/> when that cannot be said now. Its size, and the id and
+    /// version in it; in a folder the whole of it, which the scan remembers.
+    /// </summary>
+    private static async Task<bool?> IsItAsync(ISharedPlugins place, PluginScan scan, PluginPlaceResult look, SharedPluginFile file, KnownPlugin plugin, CancellationToken cancellationToken)
+    {
+        if (file.Size != new FileInfo(plugin.Place.PackageFile).Length)
+        {
+            return false;
+        }
+
+        if (look.Found.FirstOrDefault(found => found.Shared?.Locator == file.Locator) is not { } found)
+        {
+            return look.Refused.FirstOrDefault(refused => refused.Shared?.Locator == file.Locator) is { } bad ? IsUnread(bad.Problem) ? null : false : null;
+        }
+
+        if (found.Manifest.Id != plugin.Manifest.Id || found.Manifest.Version != plugin.Manifest.Version)
+        {
+            return false;
+        }
+
+        if (!place.IsFolder)
+        {
+            return true;
+        }
+
+        try
+        {
+            var (whole, refused) = await scan.ReadWholeAsync(found, cancellationToken).WaitAsync(LookTime, cancellationToken).ConfigureAwait(false);
+            return whole is not null ? whole.Hash == plugin.Hash : IsUnread(refused!.Problem) ? null : false;
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+
+        static bool IsUnread(PluginProblem problem) => problem is PluginProblem.OnlineOnly or PluginProblem.NotReadable;
+    }
 }
 
 /// <summary><c>&lt;sync folder&gt;\plugins\</c>.</summary>
@@ -110,6 +187,8 @@ public sealed class FolderSharedPlugins(string syncFolder) : ISharedPlugins
     private const string PartEnding = ".part";
 
     public string Folder { get; } = Path.Combine(Path.GetFullPath(syncFolder), SharedPlugins.FolderName);
+
+    public bool IsFolder => true;
 
     public string Key => "folder:" + Folder.ToUpperInvariant();
 
@@ -136,11 +215,12 @@ public sealed class FolderSharedPlugins(string syncFolder) : ISharedPlugins
             : look;
     }
 
-    public Task UploadAsync(string name, Stream package, CancellationToken cancellationToken) => Task.Run(async () =>
+    public Task UploadAsync(string name, Stream package, IReadOnlyCollection<SharedPluginFile> lies, CancellationToken cancellationToken) => Task.Run(async () =>
     {
         SyncFolderIsThere();
         var target = PathOf(name);
-        if (File.Exists(target))
+        var isLie = lies.Any(lie => lie.Locator.Equals(target, StringComparison.OrdinalIgnoreCase));
+        if (File.Exists(target) && !isLie)
         {
             return; // its name says what it is, and whoever asks for it checks that
         }
@@ -154,12 +234,12 @@ public sealed class FolderSharedPlugins(string syncFolder) : ISharedPlugins
                 await package.CopyToAsync(to, cancellationToken).ConfigureAwait(false);
             }
 
-            File.Move(part, target, overwrite: false);
+            File.Move(part, target, overwrite: isLie);
         }
         catch (Exception ex)
         {
             File.Delete(part);
-            if (ex is IOException && File.Exists(target))
+            if (ex is IOException && !isLie && File.Exists(target))
             {
                 return; // another PC was quicker
             }
@@ -207,6 +287,8 @@ public sealed class DriveSharedPlugins(IDriveFiles files, string? account) : ISh
 
     private string? _folderId;
 
+    public bool IsFolder => false;
+
     public string Key => "drive:" + (account ?? string.Empty).ToUpperInvariant();
 
     public async Task<IReadOnlyList<SharedPluginFile>> ListAsync(CancellationToken cancellationToken) =>
@@ -214,7 +296,7 @@ public sealed class DriveSharedPlugins(IDriveFiles files, string? account) : ISh
         [
             .. (await Guarded(() => files.ListChildrenAsync(folder, cancellationToken)).ConfigureAwait(false))
                 .Where(entry => !entry.IsFolder && entry.Name.EndsWith(PluginPackage.Extension, StringComparison.OrdinalIgnoreCase))
-                .Select(entry => new SharedPluginFile(entry.Name, entry.Id, entry.Size ?? long.MaxValue, entry.ModifiedTime)),
+                .Select(entry => new SharedPluginFile(entry.Name, entry.Id, entry.Size ?? -1, entry.ModifiedTime)),
         ];
 
     public async Task<PluginPlaceResult> LookAsync(PluginScan scan, TimeSpan each, CancellationToken cancellationToken)
@@ -255,11 +337,23 @@ public sealed class DriveSharedPlugins(IDriveFiles files, string? account) : ISh
         }
     }
 
-    public async Task UploadAsync(string name, Stream package, CancellationToken cancellationToken)
+    /// <summary>Drive keeps two files of one name, so the list is read again afterwards: of two PCs that were at it at once, the oldest file stays (review 93 X5).</summary>
+    public async Task UploadAsync(string name, Stream package, IReadOnlyCollection<SharedPluginFile> lies, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
+        ArgumentNullException.ThrowIfNull(lies);
         var folder = (await FolderAsync(create: true, cancellationToken).ConfigureAwait(false))!;
-        await Guarded(() => files.UploadAsync(folder, name, "application/octet-stream", package, package.Length, existingFileId: null, progress: null, cancellationToken)).ConfigureAwait(false);
+        var length = package.Length;
+        var inPlaceOf = lies.FirstOrDefault(lie => lie.Name == name && lie.Size >= 0)?.Locator;
+        var mine = await Guarded(() => files.UploadAsync(folder, name, "application/octet-stream", package, length, inPlaceOf, progress: null, cancellationToken)).ConfigureAwait(false);
+        var oldest = (await Guarded(() => files.ListChildrenAsync(folder, cancellationToken)).ConfigureAwait(false))
+            .Where(entry => !entry.IsFolder && entry.Name == name && (entry.Id == mine.Id || (entry.Size == length && lies.All(lie => lie.Locator != entry.Id))))
+            .OrderBy(entry => entry.CreatedTime ?? entry.ModifiedTime ?? DateTimeOffset.MaxValue).ThenBy(entry => entry.Id, StringComparer.Ordinal)
+            .FirstOrDefault();
+        if (oldest is not null && oldest.Id != mine.Id)
+        {
+            await files.DeleteEntryAsync(mine.Id, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task FetchAsync(SharedPluginFile file, Stream target, CancellationToken cancellationToken)
@@ -269,10 +363,13 @@ public sealed class DriveSharedPlugins(IDriveFiles files, string? account) : ISh
         await files.DownloadAsync(file.Locator, limited, progress: null, cancellationToken).ConfigureAwait(false);
     }
 
-    public Task DeleteAsync(SharedPluginFile file, CancellationToken cancellationToken)
+    public async Task DeleteAsync(SharedPluginFile file, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return files.DeleteEntryAsync(file.Locator, cancellationToken);
+        foreach (var one in (await ListAsync(cancellationToken).ConfigureAwait(false)).Where(one => one.Name == file.Name || one.Locator == file.Locator))
+        {
+            await files.DeleteEntryAsync(one.Locator, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>A folder deleted on Drive is looked for anew the next time.</summary>

@@ -325,6 +325,7 @@ public partial class MainWindow : Window
         _sessionEnded = true;
         _exiting = true;
         SavePlacement();
+        _viewModel.FinishLocalSaves();
         WaitForPendingWork();
     }
 

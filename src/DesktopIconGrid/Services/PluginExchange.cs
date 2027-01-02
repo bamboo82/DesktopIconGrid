@@ -86,6 +86,9 @@ internal sealed class PluginExchange : IDisposable
 
     public bool IsLooking => _looking > 0;
 
+    /// <summary>What the packages in the sync place take together.</summary>
+    public long SharedBytes => _shared is { } shared ? SharedPlugins.TotalOf(shared.Found.Select(found => found.Shared).Concat(shared.Refused.Select(refused => refused.Shared)).OfType<SharedPluginFile>()) : 0;
+
     /// <summary>The sync place as the last look found it, while <see cref="IsSharing"/>.</summary>
     public PluginPlaceResult? Shared => _shared;
 
@@ -182,7 +185,7 @@ internal sealed class PluginExchange : IDisposable
             string? problem = null;
             try
             {
-                var upload = await Task.Run(() => SharedPlugins.UploadAsync(place, _hosts.Catalog(), seen, CancellationToken.None));
+                var upload = await Task.Run(() => SharedPlugins.UploadAsync(place, _scan, _hosts.Catalog(), seen, CancellationToken.None));
                 See(place, upload.Seen);
                 problem = upload.NoRoom.Count > 0 ? string.Format(Strings.Plugins_ShareNoRoom, SharedPlugins.MaxTotalBytes >> 20, string.Join(", ", upload.NoRoom)) : null;
                 if (upload.Uploaded > 0)
@@ -190,7 +193,7 @@ internal sealed class PluginExchange : IDisposable
                     await SharedAsync(isSeen: false);
                 }
             }
-            catch (Exception ex) when (IsNoAnswer(ex))
+            catch (Exception ex) when (ex is not OutOfMemoryException) // nothing a place answers may reach the window (review 93 X3)
             {
                 AppLog.Default.Warning("Plugins", $"The plugins could not be put into the sync place; it is tried again later: {ex.Message}");
                 problem = Strings.Plugins_ShareFailed;
@@ -224,7 +227,7 @@ internal sealed class PluginExchange : IDisposable
     }
 
     /// <summary>Deletes a package from the sync place, for all PCs; the others do not put it there again.</summary>
-    /// <returns>Windows' or Drive's words when it could not be.</returns>
+    /// <returns>What went wrong, in words; <see langword="null"/> when all went well.</returns>
     public async Task<string?> DeleteSharedAsync(SharedPluginFile file)
     {
         if (_sync.SharedPlugins is not { } place)
@@ -236,21 +239,38 @@ internal sealed class PluginExchange : IDisposable
         {
             await Task.Run(() => place.DeleteAsync(file, CancellationToken.None));
         }
-        catch (Exception ex) when (IsNoAnswer(ex) || ex is PluginException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             AppLog.Default.Warning("Plugins", $"A plugin could not be deleted from the sync place: {ex.Message}");
             return ex.Message;
         }
 
-        if (file.ClaimedHash is { } hash)
-        {
-            See(place, [hash]);
-        }
+        // One that only had the name of a package says nothing of the package.
+        var isKept = file.ClaimedHash is not { } hash || _shared?.Refused.Any(refused => refused.Shared?.Locator == file.Locator) == true || See(place, [hash]);
 
         AppLog.Default.Info("Plugins", $"{Core.SpecialIcons.ShowableText.Mend(file.Name, "\uFFFD")} was deleted from the sync place");
         await SharedAsync(isSeen: true);
-        return null;
+        return isKept ? null : Strings.Plugins_SharedDeletedUnsaved;
     }
+
+    /// <summary>What was found is not what its name says: the next look knows, and the list shows it.</summary>
+    /// <param name="manifest">What the copy that was fetched is, with its hash.</param>
+    public async Task FoundOutAsync(FoundPlugin found, PluginManifest manifest, string hash)
+    {
+        if (found.Shared is { } shared && shared.Locator != found.FilePath)
+        {
+            _scan.Learn(shared, manifest, hash);
+        }
+        else
+        {
+            await _scan.ReadWholeAsync(found).WaitAsync(FolderTime);
+        }
+
+        await (found.Place.Kind == PluginPlaceKind.Sync ? SharedAsync(isSeen: true) : FoldersAsync());
+    }
+
+    /// <summary>A copy of a file of a searched folder or of the inbox, for an install.</summary>
+    public Task CopyAsync(string path, string target) => Task.Run(() => _scan.CopyAsync(path, target));
 
     /// <summary>Removes one that another PC sent.</summary>
     public async Task<bool> RemoveReceivedAsync(string path)
@@ -402,22 +422,37 @@ internal sealed class PluginExchange : IDisposable
     private HashSet<string> SeenIn(ISharedPlugins place) =>
         _sync.Settings.SharedPluginsPlace == place.Key ? (_sync.Settings.SharedPluginsSeen ?? []).ToHashSet(StringComparer.Ordinal) : [];
 
-    private void See(ISharedPlugins place, IEnumerable<string> hashes)
+    /// <summary>Keeps in mind what was there: for this run in any case, and in the file unless that fails.</summary>
+    private bool See(ISharedPlugins place, IEnumerable<string> hashes)
     {
         var before = SeenIn(place);
         var all = before.Union(hashes).ToList();
         if (all.Count != before.Count || _sync.Settings.SharedPluginsPlace != place.Key)
         {
             (_sync.Settings.SharedPluginsPlace, _sync.Settings.SharedPluginsSeen) = (place.Key, [.. all.TakeLast(SharedPlugins.MaxSeen)]);
-            _sync.SaveSettings();
+            try
+            {
+                _sync.SaveSettings();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                AppLog.Default.Warning("Plugins", $"What is in the sync place could not be written down: {ex.Message}");
+                return false;
+            }
         }
+
+        return true;
     }
 
     private void OnArrived(PluginArrived arrived) => _dispatcher.BeginInvoke(() =>
     {
         if (!_isDisposed)
         {
-            _show(new Notice(string.Format(Strings.Plugins_ArrivedTitle, arrived.Pc), TextOf(arrived.Manifest), NoticeKind.Information, NoticeTarget.Plugins, arrived.Path));
+            if (arrived.IsTold)
+            {
+                _show(new Notice(string.Format(Strings.Plugins_ArrivedTitle, arrived.Pc), TextOf(arrived.Manifest), NoticeKind.Information, NoticeTarget.Plugins, arrived.Path));
+            }
+
             _ = ReceivedAsync();
         }
     });
@@ -431,13 +466,7 @@ internal sealed class PluginExchange : IDisposable
             return;
         }
 
-        if (now.IsSharing && !_was.IsOn)
-        {
-            _sync.Settings.SharedPluginsSeen = null; // turned on anew: what was deleted there goes up again
-            _sync.Settings.SharedPluginsPlace = null;
-        }
-
-        _was = now;
+        _was = now; // what was seen there stays in mind while this is off: what another PC deleted does not come back with the tick (review 93 X6)
         _shared = null;
         SharingProblem = null;
         Raise();

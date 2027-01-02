@@ -26,6 +26,9 @@ public enum PluginPlaceState
     /// <summary>It did not answer in time; what was found until then is given.</summary>
     TooSlow,
 
+    /// <summary>A look from before has not come back yet, so no other was begun.</summary>
+    NoAnswer,
+
     /// <summary>More folders than are looked into.</summary>
     NotLooked,
 }
@@ -85,6 +88,9 @@ public sealed class PluginScan(PluginVersion app)
     internal int Opened => _opened;
 
     private int _opened;
+
+    /// <summary>The looks that have not come back, by folder: a share that hangs costs one thread and not one for each look (review 93 X9).</summary>
+    private readonly ConcurrentDictionary<string, Task> _running = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>For tests: called on the folder's thread before it is looked into.</summary>
     internal Action<PluginPlace>? Before { get; set; }
@@ -166,6 +172,7 @@ public sealed class PluginScan(PluginVersion app)
 
                 Interlocked.Increment(ref _opened);
                 using var package = PluginPackage.Open(path);
+                _remembered[path] = new Remembered(size, written, package.Hash, package.Manifest, null, string.Empty); // also of one that is not what its name says: the next look knows
                 if (!PluginPackage.IsNameOf(file.Name, package.Manifest, package.Hash, place.Kind == PluginPlaceKind.Sync))
                 {
                     throw new PluginException(PluginProblem.NameIsNotContent, package.Hash);
@@ -176,7 +183,6 @@ public sealed class PluginScan(PluginVersion app)
                     throw new PluginException(PluginProblem.NeedsNewerBar, $"api {package.Manifest.Api}, minApp {package.Manifest.MinApp}");
                 }
 
-                _remembered[path] = new Remembered(size, written, package.Hash, package.Manifest, null, string.Empty);
                 return (new FoundPlugin(place, path, size, package.Hash, PluginPackage.ClaimOf(file.Name)?.Hash, package.Manifest), null);
             }
             catch (PluginException ex)
@@ -193,9 +199,16 @@ public sealed class PluginScan(PluginVersion app)
     private async Task<PluginPlaceResult> LookIntoAsync(PluginPlace place, TimeSpan each, CancellationToken cancellationToken)
     {
         var look = new Look(place);
+        if (_running.TryGetValue(place.Folder, out var before) && await Task.WhenAny(before, Task.Delay(each, cancellationToken)).ConfigureAwait(false) != before)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return look.Result(PluginPlaceState.NoAnswer);
+        }
+
         using var given = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var token = given.Token; // the look outlives `given` when it is given up
         var work = Task.Factory.StartNew(() => LookInto(look, token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        _running[place.Folder] = work;
         var state = await Task.WhenAny(work, Task.Delay(each, cancellationToken)).ConfigureAwait(false) == work
             ? await work.ConfigureAwait(false)
             : PluginPlaceState.TooSlow;
@@ -287,11 +300,55 @@ public sealed class PluginScan(PluginVersion app)
         }
     }
 
+    /// <summary>Remembers what a package of the sync place turned out to be once it was fetched whole, so that the next look refuses one that lies in its name.</summary>
+    public void Learn(SharedPluginFile file, PluginManifest manifest, string hash)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        _remembered["drive:" + file.Locator] = new Remembered(file.Size, file.Modified?.UtcDateTime ?? default, hash, manifest, null, string.Empty);
+    }
+
+    /// <summary>
+    /// Copies a package so that it can be looked at while nobody changes it: no more of it than a package may have, whatever it has become
+    /// since it was listed, and not one that is only online (review 93 X2).
+    /// </summary>
+    public async Task CopyAsync(string path, string target, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var file = new FileInfo(path);
+        if (!file.Exists || file.LinkTarget is not null)
+        {
+            throw new PluginException(PluginProblem.NotReadable, file.Name);
+        }
+
+        if ((AttributesOf(file) & OnlineOnly) != 0)
+        {
+            throw new PluginException(PluginProblem.OnlineOnly, file.Name);
+        }
+
+        try
+        {
+            await using var to = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+            await using var limited = new LimitedStream(to);
+            await using var from = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            await from.CopyToAsync(limited, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            File.Delete(target);
+            throw;
+        }
+    }
+
     /// <summary>A package that is not on a disk of this PC: what was read of it is remembered as a file's is, by its id, its size and its date.</summary>
     /// <param name="shown">Its name for the window.</param>
     /// <param name="open">Opens it for reading in pieces; called only for what is not remembered.</param>
     internal (FoundPlugin? Found, RefusedPluginFile? Refused) Read(PluginPlace place, string shown, SharedPluginFile file, Func<Stream> open)
     {
+        if (file.Size < 0)
+        {
+            return (null, new RefusedPluginFile(place, shown, PluginProblem.NotReadable, "no size") { Shared = file }); // none of Drive's own kinds is a package
+        }
+
         var (key, written) = ("drive:" + file.Locator, file.Modified?.UtcDateTime ?? default);
         if (!_remembered.TryGetValue(key, out var known) || known.Size != file.Size || known.Written != written)
         {

@@ -4396,7 +4396,7 @@ SHA-256: {1}</value>
     <value>Not put into the sync place, which is full (at most {0} MB of plugins): {1}</value>
   </data>
   <data name="Plugins_ShareFailed" xml:space="preserve">
-    <value>The sync place could not be used for the plugins. The log says more.</value>
+    <value>The plugins' folder in the sync place could not be reached. The log says more.</value>
   </data>
   <data name="Plugins_DeleteShared" xml:space="preserve">
     <value>Delete from the sync place…</value>
@@ -4440,7 +4440,7 @@ PCs that do not have it can then no longer install it from there. Where it is in
     <value>“{0}” was not sent to {1}: {2}</value>
   </data>
   <data name="Plugins_PeerFull" xml:space="preserve">
-    <value>as many plugins wait there as may.</value>
+    <value>as many plugins wait for approval on that PC as may.</value>
   </data>
   <data name="Plugins_StateMissing" xml:space="preserve">
     <value>Not on this PC · {0} icons on the bar</value>
@@ -4470,9 +4470,21 @@ PCs that do not have it can then no longer install it from there. Where it is in
     <value>This PC does not have the plugin “{0}”, but its file is here. Click to install it.</value>
   </data>
   <data name="Plugins_SendCancelled" xml:space="preserve">
-    <value>cancelled.</value>
+    <value>it was cancelled on this PC.</value>
   </data>
   <data name="Plugins_FolderNothing" xml:space="preserve">
     <value>Nothing found</value>
+  </data>
+  <data name="Plugins_FolderNoAnswer" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="Plugins_SharedDeletedUnsaved" xml:space="preserve">
+    <value>Deleted from the sync place. This PC could not write that down, though, and may put it back after the next start.</value>
+  </data>
+  <data name="Plugins_OldApprovalStays" xml:space="preserve">
+    <value>“{0}” was not installed: an approval from before could not be deleted from the file on this PC. Try again.</value>
+  </data>
+  <data name="Plugins_SharedUsed" xml:space="preserve">
+    <value>{0} of {1} MB used</value>
   </data>
 </root>

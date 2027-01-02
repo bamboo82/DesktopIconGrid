@@ -318,14 +318,33 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         window.Do(view => view.RemoveAsync());
         Assert.Equal(string.Format(Strings.Plugins_StillApproved, name), window.View.Status);
         Assert.Single(world.Hosts.Store.List());
-        Directory.Delete(trust + ".tmp");
 
-        var place = Assert.Single(world.Hosts.Store.List());
+        // Review 93 X8: with its files gone by hand that approval still lies in the file, and would count again at the next start. So it is not put back; another plugin is not its matter.
+        var copy = Assert.Single(world.Hosts.Store.List());
+        Directory.Delete(trust + ".tmp");
+        world.Hosts.Trust.Approve(PluginTrustOf(file)); // kept in the file this time
+        Directory.CreateDirectory(trust + ".tmp");
+        world.Hosts.Trust.RemovePackage(HashOf(file));
+        world.Hosts.Runner.Refresh();
+        world.Until(() => world.Hosts.Store.Remove(copy.Id), "its files are still in use");
+        var asked = window.Asked.Count;
+        window.Do(view => view.OpenFilesAsync([file]));
+        Assert.Equal((string.Format(Strings.Plugins_OldApprovalStays, name), true), (window.View.Status, window.View.IsFailure));
+        Assert.Equal(asked, window.Asked.Count);
+        Assert.Empty(world.Hosts.Store.List());
+        window.Do(view => view.OpenFilesAsync([Pack(world, BuiltPlugins.Test, "another")]));
+        Assert.Equal(Strings.Plugins_UntilExit, window.View.Status);
+        Directory.Delete(trust + ".tmp");
+        window.Do(view => view.OpenFilesAsync([file]));
+        wpf.Invoke(() => window.View.Select(SampleId));
+        window.Until(view => view.IsIdle && view.Data is { IsInstalled: true, Id: SampleId }, "it is not chosen");
+
+        var place = Assert.Single(world.Hosts.Store.List(), one => one.Id == SampleId);
         using (new FileStream(Path.Combine(place.Folder, "lib", "ClockWords.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             window.Do(view => view.RemoveAsync());
             Assert.Equal(string.Format(Strings.Plugins_InUse, name), window.View.Status);
-            Assert.Single(world.Hosts.Store.List());
+            Assert.Contains(world.Hosts.Store.List(), one => one.Id == SampleId);
         }
 
         var data = Directory.CreateDirectory(Path.Combine(world.Folder, PluginRunner.DataName, SampleId)).FullName;
@@ -333,10 +352,16 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         {
             window.Do(view => view.RemoveAsync());
             Assert.Equal(Strings.Plugins_DataLeft, window.View.Status);
-            Assert.Empty(world.Hosts.Store.List());
+            Assert.DoesNotContain(world.Hosts.Store.List(), one => one.Id == SampleId);
         }
 
-        Assert.Empty(new PluginTrust(trust).Approvals);
+        Assert.DoesNotContain(new PluginTrust(trust).Approvals, approval => approval.Id == SampleId);
+    }
+
+    private static PluginApproval PluginTrustOf(string file)
+    {
+        using var package = PluginPackage.Open(file);
+        return new PluginApproval(package.Manifest.Id, package.Manifest.Version.ToString(), package.Hash, new Dictionary<string, string> { ["plugin.json"] = new string('0', 64) });
     }
 
     /// <summary>Review 92 F3, F4 and F10: what an earlier end of the bar or a deleted folder left behind decides nothing.</summary>
@@ -728,7 +753,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
                     Picture(window, $"{window.GetType().Name}-{language}-{scale * 100:0}{(isFluent ? "-fluent" : string.Empty)}");
                 }
 
-                windows.ForEach(ButtonsAreWhole);
+                windows.ForEach(window => ButtonsAreWhole(window));
             });
         }
         finally
@@ -745,10 +770,11 @@ public sealed class PluginsWindowTests(WpfThread wpf)
     }
 
     /// <summary>On the WPF thread, laid out.</summary>
-    internal static void ButtonsAreWhole(Window window)
+    /// <param name="withScrolled">Those of a page that scrolls too.</param>
+    internal static void ButtonsAreWhole(Window window, bool withScrolled = true)
     {
         var root = (FrameworkElement)window.Content;
-        var buttons = PluginWorld.Descendants(root).OfType<Button>().Where(button => button.IsVisible && button.Content is string).ToList();
+        var buttons = PluginWorld.Descendants(root).OfType<Button>().Where(button => button.IsVisible && button.Content is string && (withScrolled || !PluginWorld.Ancestors(button).OfType<ScrollViewer>().Any())).ToList();
         Assert.NotEmpty(buttons);
         Assert.All(buttons, button =>
         {

@@ -181,6 +181,10 @@ public sealed class PluginTrust
         return result;
     }
 
+    /// <summary>Removed here, and still in the file because it could not be written.</summary>
+    private readonly List<Entry> _stillInFile = [];
+
+    /// <returns>False when one of them is still in the file; trouble with another one's is not theirs.</returns>
     private bool RemoveAll(Predicate<Entry> isGone)
     {
         bool changed;
@@ -188,11 +192,11 @@ public sealed class PluginTrust
         lock (_gate)
         {
             changed = _session.RemoveAll(isGone) > 0;
-            var isOneGone = _entries.RemoveAll(isGone) > 0;
-            changed |= isOneGone;
-            if (isOneGone || _isUnsaved)
+            _stillInFile.AddRange(_entries.FindAll(isGone));
+            changed |= _entries.RemoveAll(isGone) > 0;
+            if (_stillInFile.Count > 0 || _isUnsaved)
             {
-                saved = Save(); // one that could not be taken out of the file is tried again with the next
+                saved = Save() || !_stillInFile.Exists(isGone); // one that could not be taken out of the file is tried again with the next
             }
         }
 
@@ -241,6 +245,7 @@ public sealed class PluginTrust
             File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(new TrustFile(1, _entries), Json));
             File.Move(temporary, _filePath, overwrite: true);
             _isUnsaved = false;
+            _stillInFile.Clear();
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

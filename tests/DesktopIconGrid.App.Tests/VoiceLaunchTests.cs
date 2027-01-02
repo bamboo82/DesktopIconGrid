@@ -369,13 +369,13 @@ public sealed class VoiceLaunchTests : IDisposable
         using var bar = new TestBar(_directory, Bar());
         var path = Path.Combine(_directory, LocalSettings.FileName);
         bar.ViewModel.UseLocalSettings(new LocalSettingsStore(path));
-        var notices = bar.Dialogs.Notices.Count;
-
         bar.ViewModel.ApplyLocalSettings(new LocalSettings { VoiceMicrophone = "{0.0.1.00000000}.{bbbb}", VoiceMicrophoneName = "Headset Microphone (USB Audio)" });
+
+        bar.ViewModel.FinishLocalSaves();
 
         // Written; or, where this PC's own id is not known (another test may have it for a moment), the user is told it
         // holds until the program ends. Either way the store was asked.
-        Assert.True(File.Exists(path) || bar.Dialogs.Notices.Count > notices, "a microphone chosen on its own was not saved");
+        Assert.True(File.Exists(path) || bar.ViewModel.HasLocalSaveFailed, "a microphone chosen on its own was not saved");
         Assert.Equal("{0.0.1.00000000}.{bbbb}", bar.ViewModel.Local.VoiceMicrophone);
         Assert.Equal("Headset Microphone (USB Audio)", bar.ViewModel.Local.VoiceMicrophoneName);
     }

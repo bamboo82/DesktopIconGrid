@@ -58,6 +58,7 @@ internal sealed class MemoryDrive : IDriveFiles
         Uploads++;
         var id = existingFileId ?? $"id{_next++}";
         _entries[id] = (parentId, name, false, buffer.ToArray(), DateTimeOffset.UnixEpoch.AddSeconds(_next++));
+        AfterUpload?.Invoke(parentId, name);
         return Task.FromResult(Entry(id, _entries[id])!);
     }
 
@@ -78,6 +79,20 @@ internal sealed class MemoryDrive : IDriveFiles
     }
 
     public void Plant(string parentId, string name, byte[] content) => _entries[$"id{_next++}"] = (parentId, name, false, content, DateTimeOffset.UnixEpoch.AddSeconds(_next));
+
+    public void Plant(string parentId, string name, byte[] content, DateTimeOffset made) => _entries[$"id{_next++}"] = (parentId, name, false, content, made);
+
+    /// <summary>One of Drive's own kinds, which has no size.</summary>
+    public void PlantWithoutSize(string parentId, string name)
+    {
+        _withoutSize.Add($"id{_next}");
+        Plant(parentId, name, Array.Empty<byte>());
+    }
+
+    private readonly HashSet<string> _withoutSize = [];
+
+    /// <summary>Called once an upload is there: another PC's may come at the same moment.</summary>
+    public Action<string, string>? AfterUpload { get; set; }
 
     /// <summary>Everything that is there, with each file's bytes.</summary>
     public IReadOnlyList<(string Name, byte[] Content)> Everything => [.. _entries.Values.Select(entry => (entry.Name, entry.Content))];
@@ -125,6 +140,6 @@ internal sealed class MemoryDrive : IDriveFiles
 
     public string IdOf(string parentId, string name) => _entries.Single(pair => pair.Value.Parent == parentId && pair.Value.Name == name).Key;
 
-    private static DriveEntry? Entry(string id, (string Parent, string Name, bool IsFolder, byte[] Content, DateTimeOffset Modified) e) =>
-        new(id, e.Name, e.IsFolder ? DriveEntry.FolderMimeType : "application/octet-stream", e.IsFolder ? null : e.Content.Length, e.Modified, CreatedTime: e.Modified);
+    private DriveEntry? Entry(string id, (string Parent, string Name, bool IsFolder, byte[] Content, DateTimeOffset Modified) e) =>
+        new(id, e.Name, e.IsFolder ? DriveEntry.FolderMimeType : "application/octet-stream", e.IsFolder || _withoutSize.Contains(id) ? null : e.Content.Length, e.Modified, CreatedTime: e.Modified);
 }

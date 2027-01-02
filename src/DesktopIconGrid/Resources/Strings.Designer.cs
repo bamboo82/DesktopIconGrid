@@ -6657,6 +6657,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No answer.
+        /// </summary>
+        public static string Plugins_FolderNoAnswer {
+            get {
+                return ResourceManager.GetString("Plugins_FolderNoAnswer", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The folder must be on a drive that is built into this PC: no stick, no network d [rest of string was truncated]";.
         /// </summary>
         public static string Plugins_FolderNotFixed {
@@ -6999,6 +7008,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to “{0}” was not installed: an approval from before could not be deleted from the f [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_OldApprovalStays {
+            get {
+                return ResourceManager.GetString("Plugins_OldApprovalStays", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Replace “{0}” {1} by the older version {2}?.
         /// </summary>
         public static string Plugins_OlderQuestion {
@@ -7035,7 +7053,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to as many plugins wait there as may..
+        ///   Looks up a localized string similar to as many plugins wait for approval on that PC as may..
         /// </summary>
         public static string Plugins_PeerFull {
             get {
@@ -7305,7 +7323,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to cancelled..
+        ///   Looks up a localized string similar to it was cancelled on this PC..
         /// </summary>
         public static string Plugins_SendCancelled {
             get {
@@ -7359,7 +7377,7 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The sync place could not be used for the plugins. The log says more..
+        ///   Looks up a localized string similar to The plugins' folder in the sync place could not be reached. The log says more..
         /// </summary>
         public static string Plugins_ShareFailed {
             get {
@@ -7404,11 +7422,29 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Deleted from the sync place. This PC could not write that down, though, and may [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_SharedDeletedUnsaved {
+            get {
+                return ResourceManager.GetString("Plugins_SharedDeletedUnsaved", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to New plugin in the sync place.
         /// </summary>
         public static string Plugins_SharedTitle {
             get {
                 return ResourceManager.GetString("Plugins_SharedTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} of {1} MB used.
+        /// </summary>
+        public static string Plugins_SharedUsed {
+            get {
+                return ResourceManager.GetString("Plugins_SharedUsed", resourceCulture);
             }
         }
 

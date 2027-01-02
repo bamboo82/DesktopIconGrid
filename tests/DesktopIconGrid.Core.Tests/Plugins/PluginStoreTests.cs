@@ -519,7 +519,9 @@ public sealed class PluginStoreTests : IDisposable
         var hash = new string('a', 64);
         var arrivals = new PluginArrivals(file);
         Assert.True(arrivals.Add(hash, "LAPTOP", DateTimeOffset.UnixEpoch));
-        Assert.False(arrivals.Add(hash, "DESK", DateTimeOffset.UnixEpoch.AddDays(1))); // no second notice
+        Assert.True(arrivals.Add(hash, "DESK", DateTimeOffset.UnixEpoch.AddDays(1))); // once for each PC (review 93 X1)
+        Assert.False(arrivals.Add(hash, "LAPTOP", DateTimeOffset.UnixEpoch.AddDays(1)));
+        Assert.False(arrivals.Add(hash, "DESK", DateTimeOffset.UnixEpoch.AddDays(1)));
         Assert.Equal("DESK", new PluginArrivals(file).Of(hash.ToUpperInvariant())!.Pc);
         Assert.Null(arrivals.Of(new string('b', 64)));
         foreach (var (name, shown) in new[] { ("a\u202Eb", "ab"), ("\u3164", "?"), ("", "?"), (new string('x', 100), new string('x', 64)) })

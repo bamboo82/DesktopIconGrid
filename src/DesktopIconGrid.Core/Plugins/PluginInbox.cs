@@ -5,7 +5,8 @@ using DesktopIconGrid.Core.Sync.Direct;
 namespace DesktopIconGrid.Core.Plugins;
 
 /// <param name="Path">Where it waits.</param>
-public sealed record PluginArrived(string Path, string Hash, PluginManifest Manifest, string Pc);
+/// <param name="IsTold">The user is told of it: once for a package from a PC, and of one a minute from each.</param>
+public sealed record PluginArrived(string Path, string Hash, PluginManifest Manifest, string Pc, bool IsTold);
 
 /// <summary>
 /// The plugins other PCs sent here over the direct connection (0.21.0 plan 56): each waits in <c>plugin-inbox\</c> in the bar's data folder
@@ -22,7 +23,11 @@ public sealed class PluginInbox(string dataDirectory, PluginArrivals arrivals)
 
     public static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
 
+    /// <summary>A PC that sends one after another is told of once in this time.</summary>
+    public static readonly TimeSpan NoticeEvery = TimeSpan.FromMinutes(1);
+
     private readonly Lock _gate = new();
+    private readonly Dictionary<string, DateTimeOffset> _told = new(StringComparer.OrdinalIgnoreCase);
 
     public string Folder { get; } = Path.Combine(dataDirectory, FolderName);
 
@@ -36,7 +41,7 @@ public sealed class PluginInbox(string dataDirectory, PluginArrivals arrivals)
 
     internal Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
 
-    /// <summary>A package came, and waits; raised on the connection's thread.</summary>
+    /// <summary>A package came that did not wait yet; raised on the connection's thread.</summary>
     public event Action<PluginArrived>? Arrived;
 
     /// <summary>Why a package of this size is not taken now, in the connection's words; <see langword="null"/> when it is.</summary>
@@ -69,9 +74,16 @@ public sealed class PluginInbox(string dataDirectory, PluginArrivals arrivals)
                 return null;
             }
 
-            arrived = new PluginArrived(Path.Combine(Folder, PluginPackage.SharedName(manifest, hash)), hash, manifest, pc);
+            arrived = new PluginArrived(Path.Combine(Folder, PluginPackage.SharedName(manifest, hash)), hash, manifest, pc, IsTold: false);
             lock (_gate)
             {
+                if (IsWaiting(arrived.Path, hash))
+                {
+                    File.Delete(part); // its age goes on, or a PC that sends it again and again would keep it here for good (review 93 X1)
+                    AppLog.Default.Info("Plugins", $"{manifest.Id} {manifest.Version} from {pc} waits here already ({hash})");
+                    return null;
+                }
+
                 if (!File.Exists(arrived.Path) && Waiting().Count >= MaxWaiting)
                 {
                     File.Delete(part);
@@ -79,7 +91,7 @@ public sealed class PluginInbox(string dataDirectory, PluginArrivals arrivals)
                 }
 
                 File.SetLastWriteTimeUtc(part, Clock().UtcDateTime); // its age is counted from now
-                File.Move(part, arrived.Path, overwrite: true); // the same bytes: its name is its content
+                File.Move(part, arrived.Path, overwrite: true); // what lay there under this name was not what it says
             }
         }
         catch (PluginException ex)
@@ -89,7 +101,7 @@ public sealed class PluginInbox(string dataDirectory, PluginArrivals arrivals)
             return FileMessages.Bad;
         }
 
-        arrivals.Add(arrived.Hash, arrived.Pc, Clock());
+        arrived = arrived with { IsTold = arrivals.Add(arrived.Hash, arrived.Pc, Clock()) && IsTimeToTell(fromId) };
         AppLog.Default.Info("Plugins", $"{arrived.Manifest.Id} {arrived.Manifest.Version} came from {arrived.Pc} and waits to be installed or removed ({arrived.Hash})");
         Arrived?.Invoke(arrived);
         return null;
@@ -121,6 +133,39 @@ public sealed class PluginInbox(string dataDirectory, PluginArrivals arrivals)
             {
                 AppLog.Default.Info("Plugins", $"{file.Name}, which another PC sent, waited over {MaxAge.TotalDays:0} days and is removed");
             }
+        }
+    }
+
+    private bool IsTimeToTell(string fromId)
+    {
+        lock (_gate)
+        {
+            var now = Clock();
+            if (_told.TryGetValue(fromId, out var last) && (now - last).Duration() < NoticeEvery)
+            {
+                return false; // the window lists it
+            }
+
+            _told[fromId] = now;
+            return true;
+        }
+    }
+
+    private static bool IsWaiting(string path, string hash)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var package = PluginPackage.Open(path);
+            return package.Hash == hash;
+        }
+        catch (PluginException)
+        {
+            return false;
         }
     }
 

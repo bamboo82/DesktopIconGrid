@@ -2672,8 +2672,6 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     // ----- this PC's own settings (review 27 B4) -------------------------------------------------------
 
-    private LocalSettingsStore? _localStore;
-
     /// <summary>
     /// The settings of this PC that never travel with the bar: the voice hotkey, language and microphone (<see cref="LocalSettings"/>).
     /// Nothing that arrives (sync, restore, import) changes them.
@@ -2708,7 +2706,8 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     public void UseLocalSettings(LocalSettingsStore store)
     {
         ArgumentNullException.ThrowIfNull(store);
-        _localStore = store;
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        _localSaves = new LocalSaveQueue(store.Save, () => dispatcher.BeginInvoke(() => _dialogs.Notify(Strings.Settings_Title, Strings.Settings_LocalNotSaved)));
         Local = store.Load();
     }
 
@@ -2716,44 +2715,23 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// Keeps <paramref name="local"/> as this PC's settings and saves them when they changed. When they cannot be kept past
     /// this run (no file, or no machine key: <see cref="LocalSettingsStore"/>), the user is told, once per change.
     /// </summary>
-    private Task _localSaves = Task.CompletedTask;
+    private LocalSaveQueue? _localSaves;
 
-    /// <summary>Waits for what <see cref="ApplyLocalSettings"/> is still writing: before the next write, and at the end.</summary>
-    public void FinishLocalSaves() => _localSaves.Wait(TimeSpan.FromSeconds(5));
+    /// <summary>What <see cref="ApplyLocalSettings"/> wrote last was not kept.</summary>
+    internal bool HasLocalSaveFailed => _localSaves?.HasFailed == true;
 
-    /// <param name="isSavedLater">The file is written on another thread, in turn, and <see cref="FinishLocalSaves"/> waits for it.</param>
-    public void ApplyLocalSettings(LocalSettings local, bool isSavedLater = false)
+    /// <summary>Waits for what <see cref="ApplyLocalSettings"/> is still writing; only at the end of the program.</summary>
+    public void FinishLocalSaves() => _localSaves?.Finish(TimeSpan.FromSeconds(5));
+
+    public void ApplyLocalSettings(LocalSettings local)
     {
         ArgumentNullException.ThrowIfNull(local);
         local.Normalize();
         var changed = !local.IsSameAs(Local);
         Local = local;
-        if (changed && isSavedLater && _localStore is { } store)
-        {
-            var (copy, dispatcher) = (local.Clone(), System.Windows.Threading.Dispatcher.CurrentDispatcher);
-            _localSaves = _localSaves.ContinueWith(
-                _ =>
-                {
-                    if (!store.Save(copy))
-                    {
-                        dispatcher.BeginInvoke(() => _dialogs.Notify(Strings.Settings_Title, Strings.Settings_LocalNotSaved));
-                    }
-                },
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default);
-        }
-        else if (changed)
-        {
-            FinishLocalSaves();
-            if (_localStore?.Save(local) == false)
-            {
-                _dialogs.Notify(Strings.Settings_Title, Strings.Settings_LocalNotSaved);
-            }
-        }
-
         if (changed)
         {
+            _localSaves?.Add(local.Clone());
             LocalChanged?.Invoke(this, EventArgs.Empty);
         }
     }

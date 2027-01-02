@@ -4396,7 +4396,7 @@ SHA-256：{1}</value>
     <value>没有放到同步位置，因为满了（插件最多 {0} MB）：{1}</value>
   </data>
   <data name="Plugins_ShareFailed" xml:space="preserve">
-    <value>无法使用同步位置的插件。日志会说明原因。</value>
+    <value>无法使用同步位置里放插件的文件夹。日志会说明原因。</value>
   </data>
   <data name="Plugins_DeleteShared" xml:space="preserve">
     <value>从同步位置删除…</value>
@@ -4440,7 +4440,7 @@ SHA-256：{1}</value>
     <value>“{0}”没有发送到 {1}：{2}</value>
   </data>
   <data name="Plugins_PeerFull" xml:space="preserve">
-    <value>那里等待的插件已达上限。</value>
+    <value>那台电脑上等待批准的插件已达上限。</value>
   </data>
   <data name="Plugins_StateMissing" xml:space="preserve">
     <value>这台电脑没有 · 栏上 {0} 个图标</value>
@@ -4470,9 +4470,21 @@ SHA-256：{1}</value>
     <value>这台电脑没有插件“{0}”，但有它的插件文件。单击去安装。</value>
   </data>
   <data name="Plugins_SendCancelled" xml:space="preserve">
-    <value>已取消。</value>
+    <value>已在这台电脑上取消。</value>
   </data>
   <data name="Plugins_FolderNothing" xml:space="preserve">
     <value>没有找到插件</value>
+  </data>
+  <data name="Plugins_FolderNoAnswer" xml:space="preserve">
+    <value>没有响应</value>
+  </data>
+  <data name="Plugins_SharedDeletedUnsaved" xml:space="preserve">
+    <value>已从同步位置删除。但是这台电脑无法记下这件事，下次启动后可能会再放回去。</value>
+  </data>
+  <data name="Plugins_OldApprovalStays" xml:space="preserve">
+    <value>没有安装“{0}”：这台电脑上以前的批准记录删不掉。请再试一次。</value>
+  </data>
+  <data name="Plugins_SharedUsed" xml:space="preserve">
+    <value>已使用 {0}，上限 {1} MB</value>
   </data>
 </root>
