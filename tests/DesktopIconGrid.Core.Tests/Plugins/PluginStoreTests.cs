@@ -511,6 +511,8 @@ public sealed class PluginStoreTests : IDisposable
         Assert.NotEqual(hash, Hash(("a", "1"), ("b", "2"), ("c", "")));
         Assert.NotEqual(hash, Hash(("a", "1b"), ("", "2")));
         Assert.NotEqual(hash, Hash(("A", "1"), ("b", "2")));
+        Assert.Equal(hash, Hash(("a", "1"), ("b", "2"), (PluginTile.GaugeStyleSetting, "bar"), ("BAR:other", "x"))); // the bar's own: no plugin is given them
+        Assert.DoesNotContain(PluginTile.GaugeStyleSetting, PluginTile.Sent([new(PluginTile.GaugeStyleSetting, "bar"), new("a", "1")]).Keys);
         Assert.NotEqual(hash, new PluginTile(tile.Id, "alarm").HashOf([new("a", "1"), new("b", "2")], null));
 
         Assert.True(PluginTile.Fits(new Dictionary<string, string> { ["a"] = new('天', 5461) }));

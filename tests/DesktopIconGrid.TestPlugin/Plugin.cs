@@ -121,6 +121,29 @@ internal sealed class Tile : ITile
                 }
 
                 break;
+            case "glyph":
+                _site.Show(new TileFace { Glyph = "▶", Caption = "Below", Tone = TileTone.Warning });
+                break;
+            case "gauge":
+                _site.Show(new TileFace { Gauge = 0.4, Text = words.ElementAtOrDefault(1), Caption = "Inside", Tone = TileTone.Critical });
+                break;
+            case "picture":
+                var pixels = new byte[16 * 16 * 4];
+                for (var i = 0; i < pixels.Length; i += 4)
+                {
+                    (pixels[i + 2], pixels[i + 3]) = (200, 255); // red
+                }
+
+                _site.Show(new TileFace { Picture = new TilePicture(16, 16, pixels), Text = "12:34", Caption = "Over" });
+                break;
+            case "flood":
+                for (var (end, i) = (Environment.TickCount64 + int.Parse(words[1], CultureInfo.InvariantCulture), 0); Environment.TickCount64 < end; i++)
+                {
+                    Say($"flood {i}");
+                }
+
+                Say("over");
+                break;
             case "long":
                 Say(new string('x', 201));
                 break;

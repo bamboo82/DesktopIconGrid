@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using DesktopIconGrid.Core.Launching;
 using DesktopIconGrid.Core.Models;
+using DesktopIconGrid.Core.Plugins;
 using DesktopIconGrid.Resources;
 
 namespace DesktopIconGrid.SpecialIcons;
@@ -18,7 +19,7 @@ public enum ActivationModifiers
 }
 
 /// <summary>An extra context-menu entry a special icon offers.</summary>
-public sealed record SpecialIconAction(string Header, Action Execute, bool IsEnabled = true);
+public sealed record SpecialIconAction(string Header, Action Execute, bool IsEnabled = true, bool IsChecked = false);
 
 /// <summary>Behaviour of one special icon kind. Handlers are registered in <see cref="SpecialIconRegistry"/>.</summary>
 public interface ISpecialIconHandler
@@ -82,6 +83,19 @@ public interface ISpecialIconHandler
     Task<LaunchResult> DropFilesAsync(SpecialIconItem item, IReadOnlyList<string> paths) =>
         Task.FromResult(LaunchResult.Failure(Strings.Special_NoFiles));
 
+    /// <summary>A text dropped on the icon means something to it: a plugin's tile, which may be told any (0.21.0 plan 56).</summary>
+    bool AcceptsTextDrops(SpecialIconItem item) => false;
+
+    LaunchResult DropText(SpecialIconItem item, string text) => LaunchResult.Failure(Strings.Special_NoFiles);
+
+    /// <summary>
+    /// Each click counts, also one right after another, which is otherwise a double click made by habit and starts nothing twice.
+    /// </summary>
+    bool TakesEveryClick => false;
+
+    /// <summary>Its own menu lines stand at the menu's top, above those every icon has.</summary>
+    bool HasActionsFirst => false;
+
     /// <summary>True when Ctrl+V on the focused icon means something (a bucket uploads what the clipboard holds).</summary>
     bool AcceptsPaste(SpecialIconItem item) => false;
 
@@ -105,7 +119,10 @@ public interface ISpecialIconHandler
     }
 }
 
-/// <summary>Looks up handlers by kind; unknown kinds get a placeholder handler.</summary>
+/// <summary>
+/// Looks up handlers by kind; unknown kinds get a placeholder handler. The built-in kinds stand from the start to the end; plugins' come and
+/// go while the bar runs (0.21.0 plan 56).
+/// </summary>
 public sealed class SpecialIconRegistry
 {
     private readonly Dictionary<string, ISpecialIconHandler> _handlers;
@@ -116,13 +133,23 @@ public sealed class SpecialIconRegistry
         _handlers = Handlers.ToDictionary(h => h.Kind, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Handlers in menu order.</summary>
+    /// <summary>The built-in handlers in menu order.</summary>
     public IReadOnlyList<ISpecialIconHandler> Handlers { get; }
 
-    public ISpecialIconHandler Resolve(string? kind) =>
-        kind is not null && _handlers.TryGetValue(kind.Trim(), out var handler) ? handler : UnknownSpecialIconHandler.Instance;
+    /// <summary>
+    /// The one handler of every plugin's tile, of a kind that is here or not: a tile shows by itself how its plugin stands, so none is made
+    /// anew when a plugin comes or goes.
+    /// </summary>
+    public ISpecialIconHandler? ForPlugins { get; init; }
 
-    public bool IsKnown(string? kind) => kind is not null && _handlers.ContainsKey(kind.Trim());
+    /// <summary>The plugins' kinds of which a tile can be added now; a menu asks when it opens.</summary>
+    public IReadOnlyList<ISpecialIconHandler> PluginKinds { get; set; } = [];
+
+    public ISpecialIconHandler Resolve(string? kind) =>
+        kind is null ? UnknownSpecialIconHandler.Instance
+        : _handlers.TryGetValue(kind.Trim(), out var handler) ? handler
+        : ForPlugins is not null && PluginTile.Parse(kind) is not null ? ForPlugins
+        : UnknownSpecialIconHandler.Instance;
 }
 
 /// <summary>Stands in for kinds this version does not know (for example a layout written by a newer version).</summary>

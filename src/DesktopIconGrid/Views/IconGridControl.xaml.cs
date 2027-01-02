@@ -467,6 +467,17 @@ public partial class IconGridControl : UserControl
             && Guid.TryParse(e.Data.GetData(DragState.ItemFormat) as string, out var id)
             ? id
             : null;
+        if (draggedId is null && target is { Action: DropAction.OpenWith, Item: { AcceptsDroppedText: true } taker } && !e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            // A plugin's tile gets a text or a link as the text it is, not as a file to open (0.21.0 plan 56).
+            if (GetDroppedText(e.Data) is { } text)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, () => list.Root.DropText(taker, text));
+            }
+
+            return;
+        }
+
         var paths = draggedId is null ? GetDroppedPaths(e.Data) : [];
 
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () => CompleteDrop(list, target, draggedId, paths));
@@ -528,7 +539,8 @@ public partial class IconGridControl : UserControl
 
         var isInternal = e.Data.GetDataPresent(DragState.ItemFormat);
         var isExternal = !isInternal && (e.Data.GetDataPresent(DataFormats.FileDrop) || TryGetLink(e.Data, out _));
-        if ((!isInternal && !isExternal) || (isInternal && List.Root.LockGrid))
+        var isText = !isInternal && !isExternal && e.Data.GetDataPresent(DataFormats.UnicodeText); // only for a tile that takes one
+        if ((!isInternal && !isExternal && !isText) || (isInternal && List.Root.LockGrid))
         {
             return DropTarget.None; // a locked grid (0.15.0 WP1) takes no item of the bar's, from any of its windows
         }
@@ -566,6 +578,11 @@ public partial class IconGridControl : UserControl
             }
 
             return new DropTarget(DragDropEffects.Move, DropAction.Insert, index, null);
+        }
+
+        if (isText)
+        {
+            return !rightButton && over is { AcceptsDroppedText: true } ? new DropTarget(DragDropEffects.Copy, DropAction.OpenWith, index, over) : DropTarget.None;
         }
 
         if (over is { IsGroup: true })
@@ -745,6 +762,24 @@ public partial class IconGridControl : UserControl
         }
 
         return TryGetLink(data, out var link) ? [link] : [];
+    }
+
+    /// <summary>The text as it was dropped; a link's address where the data has no text.</summary>
+    private static string? GetDroppedText(IDataObject data)
+    {
+        try
+        {
+            if (data.GetData(DataFormats.UnicodeText) is string { Length: > 0 } text)
+            {
+                return text;
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            // The program it came from gives it no more.
+        }
+
+        return TryGetLink(data, out var link) ? link : null;
     }
 
     private static bool TryGetLink(IDataObject data, out string link)
@@ -942,7 +977,7 @@ public partial class IconGridControl : UserControl
     }
 
     /// <summary>Inserts the special icon's own entries (e.g. "Browse…") above "Remove…".</summary>
-    private static void PopulateSpecialActions(ContextMenu menu, ItemViewModel item)
+    internal static void PopulateSpecialActions(ContextMenu menu, ItemViewModel item)
     {
         foreach (var stale in menu.Items.OfType<FrameworkElement>().Where(i => Equals(i.Tag, "special-action")).ToList())
         {
@@ -961,10 +996,10 @@ public partial class IconGridControl : UserControl
             return;
         }
 
-        var index = menu.Items.IndexOf(anchor);
+        var index = item.SpecialHandler.HasActionsFirst ? 0 : menu.Items.IndexOf(anchor);
         foreach (var action in actions)
         {
-            var entry = new MenuItem { Header = action.Header.Replace("_", "__", StringComparison.Ordinal), IsEnabled = action.IsEnabled, Tag = "special-action" };
+            var entry = new MenuItem { Header = action.Header.Replace("_", "__", StringComparison.Ordinal), IsEnabled = action.IsEnabled, IsChecked = action.IsChecked, Tag = "special-action" };
             var execute = action.Execute;
             entry.Click += (_, _) => execute();
             menu.Items.Insert(index++, entry);
@@ -982,19 +1017,32 @@ public partial class IconGridControl : UserControl
         }
 
         host.Items.Clear();
-        foreach (var handler in List.Root.SpecialIcons.Handlers.Where(handler => handler.IsOffered))
+        Add(host, List.Root.SpecialIcons.Handlers.Where(handler => handler.IsOffered));
+#if DEBUG
+        if (Services.PluginDevelopment.Folder is not null)
         {
-            var entry = new MenuItem
-            {
-                Header = handler.DisplayName.Replace("_", "__", StringComparison.Ordinal),
-                ToolTip = handler.Description,
-            };
-            var captured = handler;
-            entry.Click += (_, _) => onPick(captured);
-            host.Items.Add(entry);
+            var development = new MenuItem { Header = Services.PluginDevelopment.MenuText };
+            Add(development, List.Root.SpecialIcons.PluginKinds);
+            development.IsEnabled = development.Items.Count > 0;
+            host.Items.Add(development);
         }
-
+#endif
         host.IsEnabled = host.Items.Count > 0;
+
+        void Add(MenuItem menuItem, IEnumerable<ISpecialIconHandler> handlers)
+        {
+            foreach (var handler in handlers)
+            {
+                var entry = new MenuItem
+                {
+                    Header = handler.DisplayName.Replace("_", "__", StringComparison.Ordinal),
+                    ToolTip = handler.Description,
+                };
+                var captured = handler;
+                entry.Click += (_, _) => onPick(captured);
+                menuItem.Items.Add(entry);
+            }
+        }
     }
 
     private void PopulateWindowsItems(ContextMenu menu, Action<SpecialItemDefinition> onPick)

@@ -106,6 +106,13 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         }
     }
 
+    /// <summary>The program's log on one plugin's lines (0.21.0 plan 56).</summary>
+    public void ShowPluginLog(string id)
+    {
+        ShowAppLog();
+        (_logWindow?.DataContext as AppLogViewModel)?.FilterTo($"Plugin {id}", null);
+    }
+
     /// <summary>The direct connection's actions for Settings' Neighbors map (0.19.0 plan 47); none in tests.</summary>
     public IDirectActions? Direct { get; set; }
 

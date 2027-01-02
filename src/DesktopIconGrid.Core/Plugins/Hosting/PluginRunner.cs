@@ -79,7 +79,9 @@ public enum PluginTileState
 }
 
 /// <param name="Face">What it shows; <see langword="null"/> before its first.</param>
-public sealed record PluginTileView(PluginTileState State, PluginFace? Face, IReadOnlyList<PluginMenuLine> Menu);
+/// <param name="Manifest">The plugin's, when one with this id is here, approved or not.</param>
+/// <param name="BuildFolder">Where it runs from in 開發模式.</param>
+public sealed record PluginTileView(PluginTileState State, PluginFace? Face, IReadOnlyList<PluginMenuLine> Menu, PluginManifest? Manifest = null, string? BuildFolder = null);
 
 /// <summary>
 /// Runs the plugins whose tiles are on the bar, each in a host of its own (plan 56). Nothing is started before <see cref="Begin"/>,
@@ -227,8 +229,20 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     }
 
     public PluginTileView ViewOf(Guid tile) => _shown.TryGetValue(tile, out var shown)
-        ? new PluginTileView(shown.State, shown.Link?.FaceOf(tile), shown.Link?.MenuOf(tile) ?? [])
+        ? new PluginTileView(shown.State, shown.Link?.FaceOf(tile), shown.Link?.MenuOf(tile) ?? [], shown.Manifest, shown.BuildFolder)
         : new PluginTileView(PluginTileState.NotInstalled, null, []);
+
+    /// <summary>False while nothing was found out about a tile yet, as it has just come.</summary>
+    public bool Knows(Guid tile) => _shown.ContainsKey(tile);
+
+    /// <summary>A secret of the tile's was typed or forgotten, which no setting tells: its plugin is told as of changed settings.</summary>
+    public void SecretsChanged(Guid tile) => Post(() =>
+    {
+        foreach (var plugin in _plugins.Values.Where(plugin => plugin.Link is not null && plugin.Given.Remove(tile)))
+        {
+            GiveTiles(plugin);
+        }
+    }, isNeeded: false);
 
     /// <summary>The form of one of a running plugin's kinds; empty when it has none or does not run.</summary>
     public IReadOnlyList<PluginField> FormOf(PluginTile kind)
@@ -534,6 +548,10 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
                 : choices.Disabled.Contains(id) ? PluginTileState.Disabled
                 : choices.IsPaused ? PluginTileState.Paused
                 : null;
+            plugin.Described = source is null ? known.Where(other => other.Place.Id == id).MaxBy(other => other.Place.Version)?.Manifest
+                : source.Hash is { } hash ? known.First(other => other.Hash == hash).Manifest
+                : source == plugin.Source && plugin.Described is { } same ? same
+                : PluginBuildFolder.ManifestOf(source.Folder);
             if (plugin.NotRunning is not null || source is null || !_isBegun || held.Contains(id))
             {
                 EndHost(plugin, plugin.Tiles.Count == 0 ? "no tile of it is left" : plugin.NotRunning is { } state ? state.ToString() : "its files are being changed");
@@ -580,7 +598,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         foreach (var folder in choices.BuildFolders)
         {
             // While it runs from there, a manifest that is being written does not end it; a folder that stays away does.
-            var isItsOwn = PluginBuildCopy.ManifestOf(folder)?.Id == plugin.Id || (plugin.Source == new Source(folder, null) && !plugin.IsFolderGone);
+            var isItsOwn = PluginBuildFolder.ManifestOf(folder)?.Id == plugin.Id || (plugin.Source == new Source(folder, null) && !plugin.IsFolderGone);
             if (isItsOwn && _parts.Trust.IsFolderApproved(folder, plugin.Id, rules))
             {
                 return new Source(folder, null);
@@ -1076,7 +1094,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
                     Phase.Running => PluginTileState.Running,
                     _ => PluginTileState.Starting,
                 };
-                shown[tile.Id] = new Shown(state, plugin.Link);
+                shown[tile.Id] = new Shown(state, plugin.Link, (plugin.Link is null ? null : plugin.Manifest) ?? plugin.Described, plugin.Source is { Hash: null } built ? built.Folder : null);
             }
         }
 
@@ -1125,7 +1143,7 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     /// <summary>What was found out about a tile, and from what.</summary>
     private sealed record Known(PluginBarTile Tile, Source Source, PluginManifest Manifest, int Trust, PluginTileState? State);
 
-    private sealed record Shown(PluginTileState State, PluginLink? Link);
+    private sealed record Shown(PluginTileState State, PluginLink? Link, PluginManifest? Manifest, string? BuildFolder);
 
     private sealed class Plugin(string id, PluginLog log)
     {
@@ -1137,7 +1155,11 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
 
         public Source? Source { get; set; }
 
+        /// <summary>Of what was started last.</summary>
         public PluginManifest? Manifest { get; set; }
+
+        /// <summary>Of what is here, also when it was never started.</summary>
+        public PluginManifest? Described { get; set; }
 
         public PluginLink? Link { get; set; }
 

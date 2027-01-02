@@ -12,6 +12,7 @@ using DesktopIconGrid.Core.Plugins;
 using DesktopIconGrid.Core.Plugins.Hosting;
 using DesktopIconGrid.Core.SpecialIcons;
 using DesktopIconGrid.Core.Sync;
+using DesktopIconGrid.SpecialIcons;
 using DesktopIconGrid.ViewModels;
 
 namespace DesktopIconGrid.Services;
@@ -31,6 +32,7 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
     private volatile PluginChoices _choices;
     private volatile IReadOnlyList<BarItem> _items = [];
     private HashSet<Guid> _tiles = [];
+    private int _offersAsked;
 
     /// <param name="notify">Shows a notice: its title and its text.</param>
     /// <param name="program">The exe that is a host when asked, the bar's own; none when that is not what runs (<see cref="HostProgram"/>).</param>
@@ -43,9 +45,10 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         _look = LookNow();
         _choices = ChoicesNow();
         IsAdministrator = isAdministrator;
+        TileTrust = tileTrust;
         var version = typeof(PluginHosts).Assembly.GetName().Version!;
         Store = new PluginStore(dataDirectory, new PluginVersion(version.Major, version.Minor, version.Build));
-        Trust = new PluginTrust(Path.Combine(dataDirectory, PluginTrust.FileName));
+        Trust = new PluginTrust(TrustFile(dataDirectory));
         Secrets = new PluginSecrets(new ProtectedAccountMemory(Path.Combine(dataDirectory, PluginSecrets.FileName), new DpapiSecretProtector(DpapiSecretProtector.PluginSecrets)));
         Runner = new PluginRunner(new PluginRunnerParts(Store, Trust, tileTrust, Secrets, RulesNow, () => _choices, this, program is null ? null : folder => new PluginProcess(program, folder), dataDirectory, AppLog.Default, TimeProvider.System));
         bar.LayoutChanged += OnLayoutChanged;
@@ -53,7 +56,16 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         bar.SettingsChanged += OnLookChanged;
         bar.LocalChanged += OnChoicesChanged;
         bar.PropertyChanged += OnBarChanged;
+        Trust.Changed += OnTrustChanged;
     }
+
+    /// <summary>Raised on the bar's thread when <see cref="Offers"/> changed.</summary>
+    public event EventHandler? OffersChanged;
+
+    /// <summary>The kinds of which a tile can be added: those of plugins that are approved and would run now.</summary>
+    public IReadOnlyList<PluginOffer> Offers { get; private set; } = [];
+
+    public CommandTrust TileTrust { get; }
 
     public PluginStore Store { get; }
 
@@ -86,6 +98,65 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
             Store.CleanUp(); // before any host starts
             Runner.Begin();
         });
+#if DEBUG
+        PluginDevelopment.Approve(Trust, RulesNow());
+#endif
+        FindOffers();
+    }
+
+    /// <summary>
+    /// Looks anew at which kinds can be added: after an approval or its end, which every install and removal has, a plugin switched on or off,
+    /// and a pause. The files are read on another thread, and the last question's answer counts. Without a plugin or a build folder there
+    /// is nothing to read, and nothing is done.
+    /// </summary>
+    internal void FindOffers()
+    {
+        var asked = ++_offersAsked;
+        var choices = _choices;
+        if (IsAdministrator || choices.IsPaused || (choices.BuildFolders.Count == 0 && !Directory.Exists(Store.Root)))
+        {
+            Take([]);
+            return;
+        }
+
+        var rules = RulesNow();
+        _ = Task.Run(() =>
+        {
+            var found = new List<PluginOffer>();
+            foreach (var folder in choices.BuildFolders)
+            {
+                if (PluginBuildFolder.ManifestOf(folder) is { } manifest && Trust.IsFolderApproved(folder, manifest.Id, rules) && !found.Exists(offer => offer.Manifest.Id == manifest.Id))
+                {
+                    found.AddRange(manifest.Tiles.Select(kind => new PluginOffer(manifest, kind, folder)));
+                }
+            }
+
+            foreach (var plugin in PluginCatalog.Known(Store, Trust).Where(plugin => plugin.IsApproved).GroupBy(plugin => plugin.Place.Id).Select(group => group.MaxBy(plugin => plugin.Place.Version)!))
+            {
+                if (!found.Exists(offer => offer.Manifest.Id == plugin.Manifest.Id)) // one in a build folder stands in for it
+                {
+                    found.AddRange(plugin.Manifest.Tiles.Select(kind => new PluginOffer(plugin.Manifest, kind, null)));
+                }
+            }
+
+            found.RemoveAll(offer => choices.Disabled.Contains(offer.Manifest.Id));
+            _dispatcher.BeginInvoke(() =>
+            {
+                if (asked == _offersAsked)
+                {
+                    Take(found);
+                }
+            });
+        });
+
+        void Take(IReadOnlyList<PluginOffer> offers)
+        {
+            if (offers.Count > 0 || Offers.Count > 0)
+            {
+                Offers = offers;
+                OffersChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
     }
 
     /// <summary>As a click, which nobody can make while a dialog is open.</summary>
@@ -117,6 +188,7 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         _bar.SettingsChanged -= OnLookChanged;
         _bar.LocalChanged -= OnChoicesChanged;
         _bar.PropertyChanged -= OnBarChanged;
+        Trust.Changed -= OnTrustChanged;
         Runner.Dispose();
     }
 
@@ -133,7 +205,34 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
 
     private Look LookNow() => new(CultureInfo.CurrentUICulture.Name, ThemeOf(ThemeManager.EffectivePalette(_bar.Palette)), (int)Math.Round(_bar.IconSize * _bar.IconScale));
 
-    private PluginChoices ChoicesNow() => new(_bar.Local.PluginsPaused is true, (_bar.Local.DisabledPlugins ?? []).ToHashSet(StringComparer.Ordinal), [.. _bar.Local.PluginBuildFolders ?? []]);
+    private PluginChoices ChoicesNow() => new(_bar.Local.PluginsPaused is true, (_bar.Local.DisabledPlugins ?? []).ToHashSet(StringComparer.Ordinal), BuildFoldersNow());
+
+    private IReadOnlyList<string> BuildFoldersNow()
+    {
+        var folders = _bar.Local.PluginBuildFolders ?? [];
+#if DEBUG
+        if (PluginDevelopment.Folder is { } folder)
+        {
+            return [folder, .. folders];
+        }
+#endif
+        return [.. folders];
+    }
+
+    /// <summary>None for a session with <c>PluginDevelopment.Folder</c>: what it approves ends with it.</summary>
+    private static string? TrustFile(string dataDirectory)
+    {
+#if DEBUG
+        if (PluginDevelopment.Folder is not null)
+        {
+            return null;
+        }
+#endif
+        return Path.Combine(dataDirectory, PluginTrust.FileName);
+    }
+
+    /// <summary>On whatever thread approved.</summary>
+    private void OnTrustChanged(object? sender, EventArgs e) => _dispatcher.BeginInvoke(FindOffers);
 
     /// <summary>Where files from elsewhere arrive now: Downloads too, which takes the receive folder's place when that fails.</summary>
     private PluginFolderRules RulesNow() => new(new PluginDrives(), [.. new[] { _sync.Settings.SyncFolder, ReceiveFolder.Expand(_sync.Settings.ReceiveFolder), InboxService.DownloadsPath() }.OfType<string>()]);
@@ -168,8 +267,13 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
 
     private void OnChoicesChanged(object? sender, EventArgs e)
     {
+        var before = _choices;
         _choices = ChoicesNow();
         Runner.Refresh();
+        if (before.IsPaused != _choices.IsPaused || !before.Disabled.SetEquals(_choices.Disabled) || !before.BuildFolders.SequenceEqual(_choices.BuildFolders))
+        {
+            FindOffers();
+        }
     }
 
     private void OnLookChanged(object? sender, EventArgs e) => FollowLook();

@@ -384,7 +384,8 @@ internal sealed class TestBar : IDisposable
         Func<ShortcutItem, bool>? isMissing = null,
         IEnumerable<ISpecialIconHandler>? handlers = null,
         DesktopIconGrid.Core.SpecialIcons.CommandTrust? trust = null,
-        LayoutStorage? storage = null)
+        LayoutStorage? storage = null,
+        ISpecialIconHandler? forPlugins = null)
     {
         Model = model;
         Tracker = new ProcessTracker(Dispatcher.CurrentDispatcher, Path.Combine(directory, "logs"));
@@ -395,7 +396,7 @@ internal sealed class TestBar : IDisposable
             Dialogs,
             launcher ?? new RecordingLauncher(),
             Tracker,
-            new SpecialIconRegistry(handlers ?? []),
+            new SpecialIconRegistry(handlers ?? []) { ForPlugins = forPlugins },
             action => action(),
             windows,
             isMissing ?? (_ => false),

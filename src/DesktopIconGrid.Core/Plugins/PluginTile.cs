@@ -14,6 +14,15 @@ public sealed record PluginTile(string Id, string Kind)
     /// <summary>The most a tile's settings hold, names and texts together in UTF-8.</summary>
     public const int MaxSettingsBytes = 16 * 1024;
 
+    /// <summary>
+    /// How the names of the bar's own settings of such a tile begin, which no field of a form can have. A plugin is not given them,
+    /// so they decide nothing and are no part of an approval.
+    /// </summary>
+    public const string BarPrefix = "bar:";
+
+    /// <summary>How the bar draws the tile's gauge.</summary>
+    public const string GaugeStyleSetting = BarPrefix + "gauge";
+
     /// <summary><see langword="null"/> for any other kind, and for one that is not written exactly so.</summary>
     public static PluginTile? Parse(string? itemKind)
     {
@@ -28,11 +37,11 @@ public sealed record PluginTile(string Id, string Kind)
 
     public override string ToString() => $"{Prefix}{Id}/{Kind}";
 
-    /// <summary>The settings as the plugin gets them: what has no value is not sent, and not hashed.</summary>
+    /// <summary>The settings as the plugin gets them: what has no value and what is the bar's own is not sent, and not hashed.</summary>
     public static IReadOnlyDictionary<string, string> Sent(IEnumerable<KeyValuePair<string, string>> settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return settings.Where(setting => setting.Value is not null).ToDictionary(setting => setting.Key, setting => setting.Value, StringComparer.Ordinal);
+        return settings.Where(setting => setting.Value is not null && !setting.Key.StartsWith(BarPrefix, StringComparison.OrdinalIgnoreCase)).ToDictionary(setting => setting.Key, setting => setting.Value, StringComparer.Ordinal);
     }
 
     public static bool Fits(IReadOnlyDictionary<string, string> settings)

@@ -259,6 +259,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// </summary>
     public bool ShowsNumberCaptions => IconSize >= 40 && !ShowLabels;
 
+    /// <summary>Whether a plugin's tile draws its caption: by the size alone, as it is no name of the tile's (0.21.0 plan 56).</summary>
+    public bool ShowsFaceCaptions => IconSize >= 40;
+
     public int CellPadding => Model.Settings.CellPadding;
 
     public bool ShowLabels => Model.Settings.ShowLabels;
@@ -1085,7 +1088,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
         }
 
         var now = DateTime.UtcNow;
-        if (item.Id == _lastLaunchedId && now - _lastLaunchedAt < LaunchDebounce)
+        if (item.Id == _lastLaunchedId && now - _lastLaunchedAt < LaunchDebounce && !(item.IsSpecial && item.SpecialHandler.TakesEveryClick))
         {
             return LaunchOutcome.Cancelled; // a natural double-click in single-click mode
         }
@@ -1467,6 +1470,15 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     {
         var result = await target.SpecialHandler.PasteAsync(special);
         if (result.Outcome == LaunchOutcome.Failed)
+        {
+            _dialogs.Notify(target.Name, result.ErrorMessage ?? Strings.Common_UnknownError);
+        }
+    }
+
+    /// <summary>A text dropped on a special icon that takes one (a plugin's tile).</summary>
+    public void DropText(ItemViewModel target, string text)
+    {
+        if (target.Model is SpecialIconItem special && target.SpecialHandler.DropText(special, text) is { Outcome: LaunchOutcome.Failed } result)
         {
             _dialogs.Notify(target.Name, result.ErrorMessage ?? Strings.Common_UnknownError);
         }
@@ -2944,6 +2956,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     {
         OnPropertyChanged(nameof(IconSize));
         OnPropertyChanged(nameof(ShowsNumberCaptions));
+        OnPropertyChanged(nameof(ShowsFaceCaptions));
         OnPropertyChanged(nameof(CellPadding));
         OnPropertyChanged(nameof(ShowLabels));
         OnPropertyChanged(nameof(DoubleClickToLaunch));

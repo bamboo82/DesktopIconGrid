@@ -73,7 +73,11 @@ public sealed class GaugeState : ObservableObject
     /// </summary>
     public bool CaptionIsName { get; init; }
 
-    public GaugeStyle Style { get; }
+    /// <summary>Changes only for a plugin's tile, whose face may be a text now and a gauge then; told by the next <see cref="Update"/>.</summary>
+    public GaugeStyle Style { get; internal set; }
+
+    /// <summary>A plugin's tile (0.21.0 plan 56): what it draws beside this gauge. Its texts are of any length, so they are fitted.</summary>
+    public PluginTileLook? Plugin { get; init; }
 
     public bool IsRing => Style == GaugeStyle.Ring;
 
@@ -164,7 +168,7 @@ public sealed class GaugeState : ObservableObject
     public string Label => _labelText ?? (_percent is { } p ? $"{Math.Round(p).ToString(CultureInfo.CurrentCulture)}%" : "…");
 
     /// <summary>The number style's text size: smaller for a longer text (a command tile's first line), so more of it fits.</summary>
-    public double LabelFontSize => Label.Length switch
+    public double LabelFontSize => Plugin is not null ? (Label.Contains('\n') ? 27 : 42) : Label.Length switch
     {
         <= 4 => 42,
         <= 6 => 32,
@@ -177,7 +181,17 @@ public sealed class GaugeState : ObservableObject
     /// characters may be up to 160 wide and is then made smaller to fit ("100%" is 109 wide at 42, release check N1); a
     /// longer text, already at the smallest size, is cut at 98 rather than shrunk until it cannot be read (N4).
     /// </summary>
-    public double LabelMaxWidth => Label.Length <= 9 ? 160 : 98;
+    public double LabelMaxWidth => Plugin is not null ? 98 * LabelFontSize / SmallestFaceText : Label.Length <= 9 ? 160 : 98;
+
+    /// <summary>A plugin's text is made smaller to fit down to this, in the tile's 100 units, and then cut.</summary>
+    private const double SmallestFaceText = 16;
+
+    /// <summary>The ring's and the bar's text size without a look: 26 and 22; a plugin's text made smaller to fit, down to 12.</summary>
+    public double PlainLabelSize => (IsRing ? 26 : 22) is var size && Plugin is null ? size
+        : Math.Max(12, LookFonts.FitSize(Label, size, PlainLabelWidth, UiFonts.BarFontFamily(), IsRing ? FontWeights.SemiBold : FontWeights.Normal));
+
+    /// <summary>Where the ring's and the bar's text is cut: only a plugin's.</summary>
+    public double PlainLabelWidth => Plugin is null ? double.PositiveInfinity : IsRing ? RingTextWidth : BarTextWidth;
 
     /// <summary>
     /// The colour from something other than the percentage (a command tile's exit code); <see langword="null"/> uses the

@@ -65,20 +65,6 @@ internal sealed record PluginBuildCopy(string Folder, PluginManifest Manifest, s
         }
     }
 
-    /// <summary>The manifest lying in a build folder, or <see langword="null"/>.</summary>
-    public static PluginManifest? ManifestOf(string source)
-    {
-        try
-        {
-            var file = new FileInfo(Path.Combine(source, PluginManifest.FileName));
-            return file.LinkTarget is null && file.Length <= PluginManifest.MaxBytes ? PluginManifest.Parse(File.ReadAllBytes(file.FullName)) : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PluginException)
-        {
-            return null;
-        }
-    }
-
     public static void Delete(string folder)
     {
         try

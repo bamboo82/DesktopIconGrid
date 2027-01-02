@@ -1,0 +1,209 @@
+<UserControl x:Class="DesktopIconGrid.Views.PluginFaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:DesktopIconGrid.Views"
+             IsTabStop="False" Focusable="False" IsHitTestVisible="False">
+  <!-- What a plugin's tile draws beside the built-in gauge (0.21.0 plan 56, PluginTileLook). Its data is the item; this is made only for
+       plugins' tiles. Captions are drawn from 40 px icons on, as a number's are, also where the names show: a plugin's caption is no name. -->
+  <UserControl.Resources>
+    <Style x:Key="FaceText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="Foreground" Value="{DynamicResource Theme.Foreground}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <!-- A caption takes the name look's font, bold and colour, as a gauge's caption does -->
+    <Style x:Key="FaceCaption" TargetType="TextBlock" BasedOn="{StaticResource FaceText}">
+      <Setter Property="MaxWidth" Value="96" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Gauge.CaptionLook.HasFont}" Value="True">
+          <Setter Property="FontFamily" Value="{Binding Gauge.CaptionLook.Family}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Gauge.NameLook.HasBold}" Value="True">
+          <Setter Property="FontWeight" Value="{Binding Gauge.NameLook.Weight}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Gauge.CaptionLook.HasColor}" Value="True">
+          <Setter Property="Foreground" Value="{Binding Gauge.CaptionLook.TextBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <Grid>
+    <!-- Starting: the puzzle piece; grey while nothing runs for the tile -->
+    <Viewbox x:Name="Puzzle" Stretch="Uniform" Effect="{DynamicResource Theme.TextEdge}"
+             Visibility="{Binding PluginLook.IsPuzzle, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+      <Grid Width="24" Height="24">
+        <Path Data="M9 4.5a2 2 0 014 0V6h4v4h1.5a2 2 0 010 4H17v5h-4.5v-1.5a2 2 0 00-4 0V19H4v-5h1.5a2 2 0 000-4H4V6h5z"
+              StrokeThickness="1.4" StrokeLineJoin="Round">
+          <Path.RenderTransform>
+            <TranslateTransform X="0.4" Y="1.2" />
+          </Path.RenderTransform>
+          <Path.Style>
+            <Style TargetType="Path">
+              <Setter Property="Stroke" Value="{DynamicResource Theme.Foreground}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding PluginLook.IsGrey}" Value="True">
+                  <Setter Property="Stroke" Value="{DynamicResource Theme.MissingCaption}" />
+                  <Setter Property="Opacity" Value="{DynamicResource Theme.MissingCaptionOpacity}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Path.Style>
+        </Path>
+      </Grid>
+    </Viewbox>
+
+    <!-- The face's glyph, as a text icon without a tile; a little smaller over a caption -->
+    <views:TextIconTile x:Name="FaceGlyph" Icon="{Binding PluginLook.Glyph}" TileSize="{Binding Root.IconSize}" RenderTransformOrigin="0.5,0.08"
+                        Visibility="{Binding PluginLook.HasGlyph, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+      <views:TextIconTile.Style>
+        <Style TargetType="views:TextIconTile">
+          <Style.Triggers>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding PluginLook.HasCaption}" Value="True" />
+                <Condition Binding="{Binding Root.ShowsFaceCaptions}" Value="True" />
+              </MultiDataTrigger.Conditions>
+              <Setter Property="RenderTransform">
+                <Setter.Value>
+                  <ScaleTransform ScaleX="0.8" ScaleY="0.8" />
+                </Setter.Value>
+              </Setter>
+            </MultiDataTrigger>
+          </Style.Triggers>
+        </Style>
+      </views:TextIconTile.Style>
+    </views:TextIconTile>
+
+    <!-- The face's picture, whole; a text over its lower part on the bar's background -->
+    <Image x:Name="FacePicture" Source="{Binding PluginLook.Picture}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" />
+    <Viewbox Stretch="Uniform" Visibility="{Binding PluginLook.HasPicture, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+      <Grid Width="100" Height="100">
+        <Grid VerticalAlignment="Bottom">
+          <Border x:Name="Scrim" Background="{DynamicResource Theme.Background}" Opacity="0.72" CornerRadius="6">
+            <Border.Style>
+              <Style TargetType="Border">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding PluginLook.HasPictureText}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding PluginLook.HasCaption}" Value="True" />
+                      <Condition Binding="{Binding Root.ShowsFaceCaptions}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                  </MultiDataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+          </Border>
+          <StackPanel Margin="3,1">
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="94" MaxHeight="52"
+                     Visibility="{Binding PluginLook.HasPictureText, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+              <TextBlock x:Name="PictureText" Text="{Binding PluginLook.PictureText}" MaxWidth="220">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource FaceText}">
+                    <Setter Property="FontSize" Value="30" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Gauge.Look.HasFont}" Value="True">
+                        <Setter Property="FontFamily" Value="{Binding Gauge.Look.Family}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Gauge.Look.HasBold}" Value="True">
+                        <Setter Property="FontWeight" Value="{Binding Gauge.Look.Weight}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Gauge.Look.HasSize}" Value="True">
+                        <Setter Property="FontSize" Value="{Binding Gauge.Look.Size}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Gauge.IsNeutral}" Value="False">
+                        <Setter Property="Foreground" Value="{Binding Gauge.LevelBrush}" />
+                      </DataTrigger>
+                      <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                          <Condition Binding="{Binding Gauge.Look.HasColor}" Value="True" />
+                          <Condition Binding="{Binding Gauge.IsAlarm}" Value="False" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Foreground" Value="{Binding Gauge.Look.TextBrush}" />
+                      </MultiDataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </Viewbox>
+            <TextBlock x:Name="PictureCaption" Text="{Binding PluginLook.Caption}" FontSize="17" MaxWidth="94">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource FaceCaption}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Style.Triggers>
+                    <MultiDataTrigger>
+                      <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding PluginLook.HasCaption}" Value="True" />
+                        <Condition Binding="{Binding Root.ShowsFaceCaptions}" Value="True" />
+                      </MultiDataTrigger.Conditions>
+                      <Setter Property="Visibility" Value="Visible" />
+                    </MultiDataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Viewbox>
+
+    <!-- The caption under a text or a glyph, and in a ring under its text. A bar's is the gauge's own, a picture's is above. -->
+    <Viewbox Stretch="Uniform">
+      <Viewbox.Style>
+        <Style TargetType="Viewbox">
+          <Setter Property="Visibility" Value="Collapsed" />
+          <Style.Triggers>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding PluginLook.HasCaption}" Value="True" />
+                <Condition Binding="{Binding PluginLook.HasPicture}" Value="False" />
+                <Condition Binding="{Binding Root.ShowsFaceCaptions}" Value="True" />
+                <Condition Binding="{Binding Gauge.IsBar}" Value="False" />
+              </MultiDataTrigger.Conditions>
+              <Setter Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Viewbox.Style>
+      <Grid Width="100" Height="100">
+        <TextBlock x:Name="FaceCaptionText" Text="{Binding PluginLook.Caption}" VerticalAlignment="Bottom" Effect="{DynamicResource Theme.GaugeTextEdge}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource FaceCaption}">
+              <Setter Property="FontSize" Value="20" />
+              <Setter Property="Margin" Value="0,0,0,2" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Gauge.IsRing}" Value="True">
+                  <Setter Property="FontSize" Value="14" />
+                  <Setter Property="Margin" Value="0,0,0,17" />
+                  <Setter Property="MaxWidth" Value="46" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </Grid>
+    </Viewbox>
+
+    <!-- 開發模式 -->
+    <Rectangle x:Name="DevelopmentOutline" Margin="-2" RadiusX="4" RadiusY="4" Stroke="{DynamicResource Theme.Accent}" StrokeThickness="1" StrokeDashArray="4 3"
+               Visibility="{Binding PluginLook.IsDevelopment, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+
+    <!-- The marks, where a missing shortcut has its "?" and as large. Fixed colours with a mark that stands out from each. -->
+    <Canvas x:Name="WaitsMark" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-3,0"
+            Visibility="{Binding PluginLook.IsWaiting, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+      <Path Data="M6 0a6 6 0 010 12a6 6 0 010-12z" Fill="#FFF5A623" />
+      <Path Data="M6 2.9V6.7M6 9V9.05" Stroke="#FF1A1A1A" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+    </Canvas>
+    <Canvas x:Name="StoppedMark" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-3,0"
+            Visibility="{Binding PluginLook.IsStopped, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+      <Path Data="M6 0a6 6 0 010 12a6 6 0 010-12z" Fill="#FFE5484D" />
+      <Path Data="M3.9 3.9L8.1 8.1M8.1 3.9L3.9 8.1" Stroke="White" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+    </Canvas>
+  </Grid>
+</UserControl>

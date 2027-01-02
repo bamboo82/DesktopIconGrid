@@ -5820,6 +5820,321 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No plugin runs while the bar runs as administrator.
+        /// </summary>
+        public static string Plugin_Administrator {
+            get {
+                return ResourceManager.GetString("Plugin_Administrator", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Approve.
+        /// </summary>
+        public static string Plugin_ApproveButton {
+            get {
+                return ResourceManager.GetString("Plugin_ApproveButton", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to From the build folder: {0}.
+        /// </summary>
+        public static string Plugin_ApproveFolder {
+            get {
+                return ResourceManager.GetString("Plugin_ApproveFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The icon "{0}" came with the bar from elsewhere (sync, a restore or an import). [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugin_ApproveIntro {
+            get {
+                return ResourceManager.GetString("Plugin_ApproveIntro", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Icon: {0} ({1}).
+        /// </summary>
+        public static string Plugin_ApproveKind {
+            get {
+                return ResourceManager.GetString("Plugin_ApproveKind", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No settings.
+        /// </summary>
+        public static string Plugin_ApproveNone {
+            get {
+                return ResourceManager.GetString("Plugin_ApproveNone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Plugin: {0} ({1}).
+        /// </summary>
+        public static string Plugin_ApprovePlugin {
+            get {
+                return ResourceManager.GetString("Plugin_ApprovePlugin", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use these settings on this PC?.
+        /// </summary>
+        public static string Plugin_ApproveTitle {
+            get {
+                return ResourceManager.GetString("Plugin_ApproveTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Its settings hold characters that cannot be shown, so they cannot be approved. R [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugin_CannotBeShown {
+            get {
+                return ResourceManager.GetString("Plugin_CannotBeShown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The files of the plugin "{0}" are not the approved ones, so it was not started. [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugin_Changed {
+            get {
+                return ResourceManager.GetString("Plugin_Changed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Write it as #RRGGBB.
+        /// </summary>
+        public static string Plugin_ColorForm {
+            get {
+                return ResourceManager.GetString("Plugin_ColorForm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to From a build folder (development).
+        /// </summary>
+        public static string Plugin_Development {
+            get {
+                return ResourceManager.GetString("Plugin_Development", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin "{0}" is turned off.
+        /// </summary>
+        public static string Plugin_Disabled {
+            get {
+                return ResourceManager.GetString("Plugin_Disabled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The text is too long for a plugin ({0} characters at most).
+        /// </summary>
+        public static string Plugin_DroppedTooLong {
+            get {
+                return ResourceManager.GetString("Plugin_DroppedTooLong", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Forget.
+        /// </summary>
+        public static string Plugin_Forget {
+            get {
+                return ResourceManager.GetString("Plugin_Forget", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No plugin runs: the bar was not started from its own exe.
+        /// </summary>
+        public static string Plugin_NoHost {
+            get {
+                return ResourceManager.GetString("Plugin_NoHost", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This icon has no settings..
+        /// </summary>
+        public static string Plugin_NoSettings {
+            get {
+                return ResourceManager.GetString("Plugin_NoSettings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin "{0}" on this PC does not have this icon.
+        /// </summary>
+        public static string Plugin_NoSuchKind {
+            get {
+                return ResourceManager.GetString("Plugin_NoSuchKind", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not a number.
+        /// </summary>
+        public static string Plugin_NotANumber {
+            get {
+                return ResourceManager.GetString("Plugin_NotANumber", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This PC does not have the plugin "{0}".
+        /// </summary>
+        public static string Plugin_NotHere {
+            get {
+                return ResourceManager.GetString("Plugin_NotHere", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to At least {0}.
+        /// </summary>
+        public static string Plugin_NumberAtLeast {
+            get {
+                return ResourceManager.GetString("Plugin_NumberAtLeast", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to At most {0}.
+        /// </summary>
+        public static string Plugin_NumberAtMost {
+            get {
+                return ResourceManager.GetString("Plugin_NumberAtMost", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to From {0} to {1}.
+        /// </summary>
+        public static string Plugin_NumberBetween {
+            get {
+                return ResourceManager.GetString("Plugin_NumberBetween", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The settings can be changed while the plugin runs on this PC..
+        /// </summary>
+        public static string Plugin_OnlyWhileRunning {
+            get {
+                return ResourceManager.GetString("Plugin_OnlyWhileRunning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to All plugins are paused.
+        /// </summary>
+        public static string Plugin_Paused {
+            get {
+                return ResourceManager.GetString("Plugin_Paused", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to "{0}" could not be remembered on this PC..
+        /// </summary>
+        public static string Plugin_SecretNotKept {
+            get {
+                return ResourceManager.GetString("Plugin_SecretNotKept", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Settings:.
+        /// </summary>
+        public static string Plugin_Settings {
+            get {
+                return ResourceManager.GetString("Plugin_Settings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The settings are too long together.
+        /// </summary>
+        public static string Plugin_SettingsTooLong {
+            get {
+                return ResourceManager.GetString("Plugin_SettingsTooLong", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin is starting….
+        /// </summary>
+        public static string Plugin_Starting {
+            get {
+                return ResourceManager.GetString("Plugin_Starting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin "{0}" stopped after errors. Click to see its log..
+        /// </summary>
+        public static string Plugin_Stopped {
+            get {
+                return ResourceManager.GetString("Plugin_Stopped", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It holds characters that cannot be shown.
+        /// </summary>
+        public static string Plugin_TextNotShowable {
+            get {
+                return ResourceManager.GetString("Plugin_TextNotShowable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This icon's settings are too long for a plugin.
+        /// </summary>
+        public static string Plugin_TooLong {
+            get {
+                return ResourceManager.GetString("Plugin_TooLong", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin "{0}" waits for your approval on this PC.
+        /// </summary>
+        public static string Plugin_Waiting {
+            get {
+                return ResourceManager.GetString("Plugin_Waiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This icon's settings came from elsewhere and wait for your approval on this PC. [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugin_WaitingSettings {
+            get {
+                return ResourceManager.GetString("Plugin_WaitingSettings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Forgotten when you choose OK.
+        /// </summary>
+        public static string Plugin_WillBeForgotten {
+            get {
+                return ResourceManager.GetString("Plugin_WillBeForgotten", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Back to all icons.
         /// </summary>
         public static string Pointer_BackName {

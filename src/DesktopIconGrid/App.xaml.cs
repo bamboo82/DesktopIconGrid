@@ -67,17 +67,21 @@ public partial class App : Application
 
         try
         {
-            var (commands, error) = BarCommands.Parse(e.Args);
+            var args = e.Args;
+#if DEBUG
+            args = PluginDevelopment.Take(args);
+#endif
+            var (commands, error) = BarCommands.Parse(args);
             if (error is not null)
             {
                 // The parser's texts are in the language in force when it ran, so read once more in the bar's own.
                 ApplySavedLanguage();
-                Tell(string.Format(Strings.Commands_Invalid, BarCommands.Parse(e.Args).Error ?? error));
+                Tell(string.Format(Strings.Commands_Invalid, BarCommands.Parse(args).Error ?? error));
                 Shutdown(2);
                 return;
             }
 
-            Start(startHidden: e.Args.Any(a => string.Equals(a, StartupRegistration.HiddenArgument, StringComparison.OrdinalIgnoreCase)), commands);
+            Start(startHidden: args.Any(a => string.Equals(a, StartupRegistration.HiddenArgument, StringComparison.OrdinalIgnoreCase)), commands);
         }
         catch (Exception ex)
         {
@@ -344,6 +348,8 @@ public partial class App : Application
         drives.Load();
         drives.ForAdministrators = new AdminDrives(drives, new AdminHelper(AppPaths.DataDirectory), Dispatcher); // plan 53: off until the user's word and Windows' question
 
+        // 0.21.0 plan 56: every plugin's tile, which follows its plugin by itself.
+        var pluginTiles = new PluginTileHandler(owner, Dispatcher) { ShowLog = dialogs.ShowPluginLog, AskApproval = dialogs.ConfirmApproval, Notify = dialogs.Inform };
         var specialIcons = new SpecialIconRegistry([
             new CpuUsageHandler(_monitor, owner),
             new DiskUsageHandler(_monitor, owner),
@@ -361,7 +367,10 @@ public partial class App : Application
             new DriveMappingHandler(drives, () => dialogs.ShowDrives(drives)), // 0.20.0 plan 52
             new VoiceHandler(() => (MainWindow as MainWindow)?.ListenForVoice(), () => (MainWindow as MainWindow)?.VoiceLanguageInUse),
             new ComputerHandler(_neighbors, () => syncService.Settings.DeviceId, owner, pcSends, dialogs.ShowConnectionLog), // added from the Neighbors map only (0.18.0 plan 42 WP3)
-        ]);
+        ])
+        {
+            ForPlugins = pluginTiles,
+        };
         var launcher = new LaunchService(_tracker, dialogs);
         _windows = new WindowSwitcher();
         var viewModel = new LauncherViewModel(
@@ -586,8 +595,10 @@ public partial class App : Application
             await drives.ForAdministrators.BeginAsync(); // the same ones for programs run as administrator, when that is on
         });
 
-        // 0.21.0 plan 56: the plugins whose tiles are on the bar, each in a process of its own, once the bar shows. In work: no tile is drawn yet.
+        // 0.21.0 plan 56: the plugins whose tiles are on the bar, each in a process of its own, once the bar shows.
         _plugins = new PluginHosts(viewModel, syncService, trust, (title, text) => dialogs.Inform(title, text), Dispatcher, AppPaths.DataDirectory, PluginHosts.HostProgram(Environment.ProcessPath), Elevation.IsElevated());
+        pluginTiles.Use(_plugins);
+        _plugins.OffersChanged += (_, _) => specialIcons.PluginKinds = [.. _plugins.Offers.Select(offer => new PluginKindHandler(pluginTiles, offer))];
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, _plugins.Begin);
         ListenForShowRequests(window);
         _inbox.Start();

@@ -237,10 +237,11 @@
                   <Path Data="{Binding ArcGeometry}" Stroke="{Binding LevelBrush}" StrokeThickness="12"
                         StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                   <!-- The gauge's text in the theme's colour takes the bar's edge while it is see-through, in the box's units (review 38 T2) -->
-                  <TextBlock x:Name="RingText" Text="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <TextBlock x:Name="RingText" Text="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             MaxWidth="{Binding PlainLabelWidth}" TextTrimming="CharacterEllipsis">
                     <TextBlock.Style>
                       <Style TargetType="TextBlock" BasedOn="{StaticResource GaugeValueLook}">
-                        <Setter Property="FontSize" Value="26" />
+                        <Setter Property="FontSize" Value="{Binding PlainLabelSize}" />
                         <Setter Property="FontWeight" Value="SemiBold" />
                         <Setter Property="Foreground" Value="{DynamicResource Theme.Foreground}" />
                         <Setter Property="Effect" Value="{DynamicResource Theme.GaugeTextEdge}" />
@@ -270,10 +271,11 @@
                       <Border Grid.Column="0" Background="{Binding LevelBrush}" CornerRadius="6" />
                     </Grid>
                   </Border>
-                  <TextBlock x:Name="BarText" Text="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2">
+                  <TextBlock x:Name="BarText" Text="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"
+                             MaxWidth="{Binding PlainLabelWidth}" TextTrimming="CharacterEllipsis">
                     <TextBlock.Style>
                       <Style TargetType="TextBlock" BasedOn="{StaticResource GaugeValueLook}">
-                        <Setter Property="FontSize" Value="22" />
+                        <Setter Property="FontSize" Value="{Binding PlainLabelSize}" />
                         <Setter Property="Foreground" Value="{DynamicResource Theme.Foreground}" />
                         <Setter Property="Effect" Value="{DynamicResource Theme.GaugeTextEdge}" />
                       </Style>
@@ -294,6 +296,17 @@
                           <DataTrigger Binding="{Binding DataContext.Root.ShowsNumberCaptions, RelativeSource={RelativeSource AncestorType=Viewbox}}" Value="False">
                             <Setter Property="Margin" Value="0" />
                           </DataTrigger>
+                          <!-- A plugin's text stands over a caption only when the plugin gave one (0.21.0 plan 56) -->
+                          <DataTrigger Binding="{Binding Plugin.HasCaption}" Value="False">
+                            <Setter Property="Margin" Value="0" />
+                          </DataTrigger>
+                          <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                              <Condition Binding="{Binding Plugin.HasCaption}" Value="True" />
+                              <Condition Binding="{Binding DataContext.Root.ShowsFaceCaptions, RelativeSource={RelativeSource AncestorType=Viewbox}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Margin" Value="0,0,0,24" />
+                          </MultiDataTrigger>
                           <!-- Up or down in the tile's units, outside the box's own scale (0.15.0 WP7b) -->
                           <DataTrigger Binding="{Binding Look.HasShift}" Value="True">
                             <Setter Property="RenderTransform" Value="{Binding Look.Shift}" />
@@ -301,7 +314,7 @@
                         </Style.Triggers>
                       </Style>
                     </Viewbox.Style>
-                    <TextBlock x:Name="NumberText" Text="{Binding Label}" TextTrimming="CharacterEllipsis" MaxWidth="{Binding LabelMaxWidth}">
+                    <TextBlock x:Name="NumberText" Text="{Binding Label}" TextTrimming="CharacterEllipsis" TextAlignment="Center" MaxWidth="{Binding LabelMaxWidth}">
                       <!-- A value in the neutral grey (the clock's time) has an edge of its own; green, orange and red need none.
                            A look's colour is the normal state's: orange and red still win (0.15.0 WP7b). -->
                       <TextBlock.Style>
@@ -418,6 +431,25 @@
                 </Grid>
               </Grid>
             </Viewbox>
+            <!-- A plugin's tile (0.21.0 plan 56): what it draws beside the gauge, made only for such a tile -->
+            <ContentControl Focusable="False" IsTabStop="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+              <ContentControl.Style>
+                <Style TargetType="ContentControl">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding ShowsPluginLook}" Value="True">
+                      <Setter Property="Content" Value="{Binding}" />
+                      <Setter Property="ContentTemplate">
+                        <Setter.Value>
+                          <DataTemplate>
+                            <views:PluginFaceView />
+                          </DataTemplate>
+                        </Setter.Value>
+                      </Setter>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </ContentControl.Style>
+            </ContentControl>
             <Ellipse Width="8" Height="8"
                      Fill="{StaticResource BadgeBrush}"
                      Stroke="#80000000" StrokeThickness="1"

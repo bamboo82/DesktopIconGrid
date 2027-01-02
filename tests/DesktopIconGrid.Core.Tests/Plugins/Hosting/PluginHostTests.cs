@@ -95,6 +95,23 @@ public sealed class PluginHostTests : IDisposable
     }
 
     [Fact]
+    public void A_view_says_which_plugin_it_is_and_a_typed_secret_is_told_as_changed_settings()
+    {
+        var early = _world.AddTile("plugin:com.example.test/shows");
+        _world.Runner.Begin();
+        _world.UntilState(early, PluginTileState.NotInstalled);
+        Assert.Null(_world.Runner.ViewOf(early).Manifest);
+        Assert.True(_world.Runner.Knows(early));
+        Assert.False(_world.Runner.Knows(Guid.NewGuid()));
+
+        var tile = Run("keys");
+        _world.UntilText(tile, "None");
+        Assert.Equal(("com.example.test", null), (_world.Runner.ViewOf(tile).Manifest!.Id, _world.Runner.ViewOf(tile).BuildFolder));
+        _world.Runner.SecretsChanged(tile);
+        _world.UntilText(tile, "do keys"); // what the test plugin shows when its settings changed
+    }
+
+    [Fact]
     public void What_a_call_throws_is_in_the_log_and_the_plugin_runs_on()
     {
         var tile = Run("throw");

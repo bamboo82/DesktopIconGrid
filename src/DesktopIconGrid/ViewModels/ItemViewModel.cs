@@ -295,6 +295,12 @@ public sealed class ItemViewModel : ObservableObject
     /// <summary>Live gauge of a monitor icon; <see langword="null"/> for other items.</summary>
     public GaugeState? Gauge => _gauge;
 
+    /// <summary>What a plugin's tile draws beside its gauge (0.21.0 plan 56); <see langword="null"/> for every other item.</summary>
+    public PluginTileLook? PluginLook => _gauge?.Plugin;
+
+    /// <summary>As <see cref="ShowsGauge"/>: an icon the user chose takes the face's place.</summary>
+    public bool ShowsPluginLook => PluginLook is not null && !Model.HasCustomIcon && DrawnTextIcon is null;
+
     public bool ShowsGauge => _gauge is { IsVisible: true } && !Model.HasCustomIcon && DrawnTextIcon is null;
 
     /// <summary>
@@ -354,7 +360,7 @@ public sealed class ItemViewModel : ObservableObject
     /// <summary>The text icon is drawn over the item's picture, which shows as it does without one (0.14.0 WP6).</summary>
     public bool TextIsOverImage => HasTextIcon && DrawnTextIcon!.OverImage;
 
-    public bool ShowsImage => (!HasTextIcon || TextIsOverImage) && !ShowsGauge;
+    public bool ShowsImage => (!HasTextIcon || TextIsOverImage) && !ShowsGauge && !ShowsPluginLook;
 
     /// <summary>True when files dropped on this icon are handled by it: opened with a shortcut's program, or taken by a special icon.</summary>
     public bool AcceptsDroppedFiles => Model switch
@@ -363,6 +369,9 @@ public sealed class ItemViewModel : ObservableObject
         SpecialIconItem special => SpecialHandler.AcceptsFileDrops(special),
         _ => false,
     };
+
+    /// <summary>A text dropped on the icon means something to it (a plugin's tile).</summary>
+    public bool AcceptsDroppedText => Model is SpecialIconItem special && SpecialHandler.AcceptsTextDrops(special);
 
     /// <summary>True when the item sits in the root list (so a group may be created next to it).</summary>
     public bool IsAtRoot
@@ -513,7 +522,7 @@ public sealed class ItemViewModel : ObservableObject
     }
 
     /// <summary>False when the icon is drawn as text or a gauge and no image is needed.</summary>
-    public bool NeedsImage => (!HasTextIcon || TextIsOverImage) && !ShowsGauge;
+    public bool NeedsImage => (!HasTextIcon || TextIsOverImage) && !ShowsGauge && !ShowsPluginLook;
 
     public void LoadImage() => Root.LoadImageAsync(this);
 
@@ -545,6 +554,8 @@ public sealed class ItemViewModel : ObservableObject
 
         ApplyTextLook();
         OnPropertyChanged(nameof(Gauge));
+        OnPropertyChanged(nameof(PluginLook));
+        OnPropertyChanged(nameof(ShowsPluginLook));
         OnPropertyChanged(nameof(ShowsGauge));
         OnPropertyChanged(nameof(ShowsImage));
     }

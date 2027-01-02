@@ -3836,4 +3836,109 @@ A bar that could be read from them is also under Restore an earlier layout… in
   <data name="Sync_HeldHere" xml:space="preserve">
     <value>Not uploaded: something was wrong with the layout file at a start, and you have not yet said that this bar is the right one. Load your settings copy, or save this bar as your settings copy.</value>
   </data>
+  <data name="Plugin_Starting" xml:space="preserve">
+    <value>The plugin is starting…</value>
+  </data>
+  <data name="Plugin_NotHere" xml:space="preserve">
+    <value>This PC does not have the plugin "{0}"</value>
+  </data>
+  <data name="Plugin_Waiting" xml:space="preserve">
+    <value>The plugin "{0}" waits for your approval on this PC</value>
+  </data>
+  <data name="Plugin_WaitingSettings" xml:space="preserve">
+    <value>This icon's settings came from elsewhere and wait for your approval on this PC. Click to see them.</value>
+  </data>
+  <data name="Plugin_Disabled" xml:space="preserve">
+    <value>The plugin "{0}" is turned off</value>
+  </data>
+  <data name="Plugin_Paused" xml:space="preserve">
+    <value>All plugins are paused</value>
+  </data>
+  <data name="Plugin_Administrator" xml:space="preserve">
+    <value>No plugin runs while the bar runs as administrator</value>
+  </data>
+  <data name="Plugin_NoHost" xml:space="preserve">
+    <value>No plugin runs: the bar was not started from its own exe</value>
+  </data>
+  <data name="Plugin_Stopped" xml:space="preserve">
+    <value>The plugin "{0}" stopped after errors. Click to see its log.</value>
+  </data>
+  <data name="Plugin_Changed" xml:space="preserve">
+    <value>The files of the plugin "{0}" are not the approved ones, so it was not started. Click to see its log.</value>
+  </data>
+  <data name="Plugin_NoSuchKind" xml:space="preserve">
+    <value>The plugin "{0}" on this PC does not have this icon</value>
+  </data>
+  <data name="Plugin_TooLong" xml:space="preserve">
+    <value>This icon's settings are too long for a plugin</value>
+  </data>
+  <data name="Plugin_Development" xml:space="preserve">
+    <value>From a build folder (development)</value>
+  </data>
+  <data name="Plugin_ApproveTitle" xml:space="preserve">
+    <value>Use these settings on this PC?</value>
+  </data>
+  <data name="Plugin_ApproveIntro" xml:space="preserve">
+    <value>The icon "{0}" came with the bar from elsewhere (sync, a restore or an import). Its settings decide what the plugin does. Once approved, the plugin gets exactly the settings below; any later change needs a new approval.</value>
+  </data>
+  <data name="Plugin_ApproveButton" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="Plugin_ApprovePlugin" xml:space="preserve">
+    <value>Plugin: {0} ({1})</value>
+  </data>
+  <data name="Plugin_ApproveKind" xml:space="preserve">
+    <value>Icon: {0} ({1})</value>
+  </data>
+  <data name="Plugin_ApproveFolder" xml:space="preserve">
+    <value>From the build folder: {0}</value>
+  </data>
+  <data name="Plugin_ApproveNone" xml:space="preserve">
+    <value>No settings</value>
+  </data>
+  <data name="Plugin_CannotBeShown" xml:space="preserve">
+    <value>Its settings hold characters that cannot be shown, so they cannot be approved. Remove the icon, or type its settings again on the PC it came from.</value>
+  </data>
+  <data name="Plugin_Settings" xml:space="preserve">
+    <value>Settings:</value>
+  </data>
+  <data name="Plugin_OnlyWhileRunning" xml:space="preserve">
+    <value>The settings can be changed while the plugin runs on this PC.</value>
+  </data>
+  <data name="Plugin_NoSettings" xml:space="preserve">
+    <value>This icon has no settings.</value>
+  </data>
+  <data name="Plugin_Forget" xml:space="preserve">
+    <value>Forget</value>
+  </data>
+  <data name="Plugin_WillBeForgotten" xml:space="preserve">
+    <value>Forgotten when you choose OK</value>
+  </data>
+  <data name="Plugin_SecretNotKept" xml:space="preserve">
+    <value>"{0}" could not be remembered on this PC.</value>
+  </data>
+  <data name="Plugin_NotANumber" xml:space="preserve">
+    <value>Not a number</value>
+  </data>
+  <data name="Plugin_NumberBetween" xml:space="preserve">
+    <value>From {0} to {1}</value>
+  </data>
+  <data name="Plugin_NumberAtLeast" xml:space="preserve">
+    <value>At least {0}</value>
+  </data>
+  <data name="Plugin_NumberAtMost" xml:space="preserve">
+    <value>At most {0}</value>
+  </data>
+  <data name="Plugin_TextNotShowable" xml:space="preserve">
+    <value>It holds characters that cannot be shown</value>
+  </data>
+  <data name="Plugin_ColorForm" xml:space="preserve">
+    <value>Write it as #RRGGBB</value>
+  </data>
+  <data name="Plugin_SettingsTooLong" xml:space="preserve">
+    <value>The settings are too long together</value>
+  </data>
+  <data name="Plugin_DroppedTooLong" xml:space="preserve">
+    <value>The text is too long for a plugin ({0} characters at most)</value>
+  </data>
 </root>

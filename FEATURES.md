@@ -1030,8 +1030,8 @@ default, makes the same drives in the elevated one:
 
 ### 2.8 Plugins (in work, plan 56)
 
-A plugin is a .NET class library somebody else wrote that fills tiles on the bar. **Nothing of it can be seen or chosen in the app yet**:
-no window, no menu line, no drawn tile. What exists:
+A plugin is a .NET class library somebody else wrote that fills tiles on the bar. **Nothing of it can be chosen in the app yet**: no window
+and no menu line. A bar with a plugin's tile, which nobody can add so far, draws it. What exists:
 
 - **The package** (`.digplugin`): `plugin.json` and `lib\`, with a limit for everything in it, a SHA-256 over the files, and an installed
   folder that is never changed. Installing approves nothing. An approval is this PC's, in `plugin-trust.json`; a tile whose kind *acts*
@@ -1042,6 +1042,20 @@ no window, no menu line, no drawn tile. What exists:
   double click in Explorer would.
 - **How often a plugin may ask in a minute:** the names on the bar 30 times, a start 10, something to open 10, a notice 5, a secret 120.
   A host that sends more than one of the bar's own ever would is ended.
+- **The tile.** A gauge is the bar's own (a ring, a bar or a number, chosen in Properties) with the face's text in it; else a picture, whole,
+  with the text over its lower part; else a glyph; else the text fills the tile, in two lines where that lets it be larger. The caption
+  shows from 40 px icons on. Tone uses the gauges' colours; 文字外觀… works as on the clock. Pictures come as pixels; nothing is decoded.
+- **A tile without a face** is a puzzle piece: plain while its plugin starts; grey when the plugin is not here, is turned off, paused, or cannot
+  run on this bar; grey with an amber **!** while the plugin or the tile's settings wait for approval; grey with a red **×** when it stopped
+  or its files changed. The tooltip says which. The tile keeps its name, place, looks and settings through all of it, and follows its
+  plugin without being made anew.
+- **A click** goes to the plugin with Ctrl, Shift and Alt, each click by itself: *Double-click to launch* and the guard against a second
+  click do not apply. So do the wheel, files and text dropped or pasted, and the plugin's own menu lines, which stand at the top of the tile's
+  menu. On a tile whose settings wait, a click opens the approval window with everything the approval covers; on a stopped one, the
+  log at that plugin.
+- **Properties** show the plugin's form (text, number, choice, tick, colour, secret), and without the running plugin the settings as they are, read-only.
+  What was not touched is not written. Settings typed here are approved here; those that arrived still wait. A secret's box is never
+  filled back (已記住).
 - **The host.** Each plugin runs in a process of its own, which is the bar's exe with `--plugin-host`, started only when a tile of an
   approved, enabled plugin is on the bar and its installed files are still what was approved. It talks to the bar through two pipes;
   every message is checked on both ends. **The process has the user's own rights**: what a plugin does outside the contract is not

@@ -3836,4 +3836,109 @@ SHA-256：{3}
   <data name="Sync_HeldHere" xml:space="preserve">
     <value>未上傳：啟動時版面配置檔有問題，而您還沒有確認這就是正確的工具列。請載入您的設定備份，或將這個工具列儲存為您的設定備份。</value>
   </data>
+  <data name="Plugin_Starting" xml:space="preserve">
+    <value>插件正在啟動…</value>
+  </data>
+  <data name="Plugin_NotHere" xml:space="preserve">
+    <value>這台電腦沒有插件「{0}」</value>
+  </data>
+  <data name="Plugin_Waiting" xml:space="preserve">
+    <value>插件「{0}」等待在這台電腦核准</value>
+  </data>
+  <data name="Plugin_WaitingSettings" xml:space="preserve">
+    <value>這個圖示的設定是從別處來的，等待在這台電腦核准。按一下查看。</value>
+  </data>
+  <data name="Plugin_Disabled" xml:space="preserve">
+    <value>插件「{0}」已停用</value>
+  </data>
+  <data name="Plugin_Paused" xml:space="preserve">
+    <value>所有插件已暫停</value>
+  </data>
+  <data name="Plugin_Administrator" xml:space="preserve">
+    <value>列以系統管理員身分執行時不執行插件</value>
+  </data>
+  <data name="Plugin_NoHost" xml:space="preserve">
+    <value>列不是從自己的程式檔啟動的，所以不執行插件</value>
+  </data>
+  <data name="Plugin_Stopped" xml:space="preserve">
+    <value>插件「{0}」因錯誤而停止。按一下查看記錄。</value>
+  </data>
+  <data name="Plugin_Changed" xml:space="preserve">
+    <value>插件「{0}」的檔案和核准的不同，所以沒有啟動。按一下查看記錄。</value>
+  </data>
+  <data name="Plugin_NoSuchKind" xml:space="preserve">
+    <value>這台電腦的插件「{0}」沒有這種圖示</value>
+  </data>
+  <data name="Plugin_TooLong" xml:space="preserve">
+    <value>這個圖示的設定太長，不能交給插件</value>
+  </data>
+  <data name="Plugin_Development" xml:space="preserve">
+    <value>從建置資料夾執行（開發模式）</value>
+  </data>
+  <data name="Plugin_ApproveTitle" xml:space="preserve">
+    <value>要在這台電腦使用這些設定嗎？</value>
+  </data>
+  <data name="Plugin_ApproveIntro" xml:space="preserve">
+    <value>圖示「{0}」是隨列從別處而來（同步、還原或匯入）。它的設定會決定插件做什麼。核准後，插件會得到和下方完全相同的設定；之後的任何變更都需要重新核准。</value>
+  </data>
+  <data name="Plugin_ApproveButton" xml:space="preserve">
+    <value>核准</value>
+  </data>
+  <data name="Plugin_ApprovePlugin" xml:space="preserve">
+    <value>插件：{0}（{1}）</value>
+  </data>
+  <data name="Plugin_ApproveKind" xml:space="preserve">
+    <value>圖示：{0}（{1}）</value>
+  </data>
+  <data name="Plugin_ApproveFolder" xml:space="preserve">
+    <value>來自建置資料夾：{0}</value>
+  </data>
+  <data name="Plugin_ApproveNone" xml:space="preserve">
+    <value>沒有設定</value>
+  </data>
+  <data name="Plugin_CannotBeShown" xml:space="preserve">
+    <value>它的設定含有無法顯示的字元，所以不能核准。請移除這個圖示，或在它原本的電腦上重新輸入設定。</value>
+  </data>
+  <data name="Plugin_Settings" xml:space="preserve">
+    <value>設定：</value>
+  </data>
+  <data name="Plugin_OnlyWhileRunning" xml:space="preserve">
+    <value>插件在這台電腦執行時才能變更設定。</value>
+  </data>
+  <data name="Plugin_NoSettings" xml:space="preserve">
+    <value>這個圖示沒有設定。</value>
+  </data>
+  <data name="Plugin_Forget" xml:space="preserve">
+    <value>忘記</value>
+  </data>
+  <data name="Plugin_WillBeForgotten" xml:space="preserve">
+    <value>按「確定」後忘記</value>
+  </data>
+  <data name="Plugin_SecretNotKept" xml:space="preserve">
+    <value>無法在這台電腦記住「{0}」。</value>
+  </data>
+  <data name="Plugin_NotANumber" xml:space="preserve">
+    <value>不是數字</value>
+  </data>
+  <data name="Plugin_NumberBetween" xml:space="preserve">
+    <value>{0} 到 {1}</value>
+  </data>
+  <data name="Plugin_NumberAtLeast" xml:space="preserve">
+    <value>最少 {0}</value>
+  </data>
+  <data name="Plugin_NumberAtMost" xml:space="preserve">
+    <value>最多 {0}</value>
+  </data>
+  <data name="Plugin_TextNotShowable" xml:space="preserve">
+    <value>含有無法顯示的字元</value>
+  </data>
+  <data name="Plugin_ColorForm" xml:space="preserve">
+    <value>請寫成 #RRGGBB</value>
+  </data>
+  <data name="Plugin_SettingsTooLong" xml:space="preserve">
+    <value>全部設定加起來太長</value>
+  </data>
+  <data name="Plugin_DroppedTooLong" xml:space="preserve">
+    <value>文字太長，插件最多接受 {0} 個字元</value>
+  </data>
 </root>
