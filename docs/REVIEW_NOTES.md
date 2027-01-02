@@ -41,6 +41,8 @@ Code `076f122` and `813fdd3`, run 416 green: 2469 Core and 1039 App tests, 21 te
 
 **Found by the tests:** the first run failed because the code took an injected answer of the Properties window the wrong way round. The real window was read correctly; both are one expression now.
 
+**Run 417 failed on an older test**, with the code of the green run 416: `Of_many_faces_a_few_are_shown_and_the_last_one_is` began to listen after the click, so on a fast run the faces had all come and it counted none. It listens from before the click now, counts only the burst's faces, and has the same limits. The program was right: a face is stored before it is told of.
+
 **Not tested:** "changed", "stopped", "administrator", "no host", "unknown kind" and "too long" are given to the tile by the test, not reached with a real host; the click that opens the log; a drop with the mouse through the grid (the tests begin at the view model); a paste; the colour picker from a form; the approval window's own look with these texts; High Contrast, a see-through bar, other DPI; English and zh-Hans on a screen.
 
 ---

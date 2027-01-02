@@ -160,11 +160,19 @@ public sealed class PluginHostTests : IDisposable
     [Fact]
     public void Of_many_faces_a_few_are_shown_and_the_last_one_is()
     {
+        // Listened to from before the click: the faces may all have come when it returns.
         var shown = 0;
+        _world.Runner.TileChanged += id =>
+        {
+            if (_world.Runner.ViewOf(id).Face?.Text?.StartsWith("face ", StringComparison.Ordinal) == true)
+            {
+                Interlocked.Increment(ref shown);
+            }
+        };
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var tile = Run("faces:500");
-        _world.Runner.TileChanged += id => shown += id == tile ? 1 : 0;
         _world.UntilText(tile, "face 500");
+        _world.Until(() => Volatile.Read(ref shown) > 0, () => "no change was told"); // a face is there just before it is told of
         Assert.InRange(shown, 1, 4 + (int)(4 * watch.Elapsed.TotalSeconds)); // four a second, however slow this machine is
     }
 
