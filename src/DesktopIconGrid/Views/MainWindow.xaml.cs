@@ -189,6 +189,7 @@ public partial class MainWindow : Window
             OpenDrives = letter => OpenDrives?.Invoke(letter),
             ConnectDrive = id => _ = _viewModel.ConnectDriveThenStartAsync(id),
             OpenPluginLog = id => OpenPluginLog?.Invoke(id),
+            OpenPlugins = file => OpenPlugins?.Invoke(file),
         };
         _tray.BalloonClicked += (_, notice) => notices.Act(notice); // where the notice leads (0.12.0 WP1)
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -201,6 +202,9 @@ public partial class MainWindow : Window
 
     /// <summary>Opens the log at a plugin's lines (0.21.0 plan 56); the app gives it.</summary>
     public Action<string?>? OpenPluginLog { get; set; }
+
+    /// <summary>Opens the window 插件 at a package (0.21.0 plan 56); the app gives it.</summary>
+    public Action<string?>? OpenPlugins { get; set; }
 
     /// <summary>A second after Windows last reported a drive that came or went.</summary>
     public event EventHandler? DrivesSettled;

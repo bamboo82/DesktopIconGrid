@@ -36,6 +36,9 @@ public enum NoticeTarget
 
     /// <summary>The log at the plugin whose id is in <see cref="Notice.Path"/> (0.21.0 plan 56).</summary>
     PluginLog,
+
+    /// <summary>The window 插件 at the package whose file is <see cref="Notice.Path"/> (0.21.0 plan 56).</summary>
+    Plugins,
 }
 
 /// <summary>

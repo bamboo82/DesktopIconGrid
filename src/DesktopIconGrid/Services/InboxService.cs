@@ -84,6 +84,9 @@ public sealed class InboxService : IDisposable, IReceiving, IDirectInbox
     /// <summary>How often the other PCs are listed to follow their names: a look every minute would list Drive as often.</summary>
     internal static TimeSpan FollowEvery { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>Where plugins sent by other PCs wait (0.21.0 plan 56).</summary>
+    public Core.Plugins.PluginInbox? Plugins { get; set; }
+
     private DateTime _followedAt = DateTime.MinValue;
     private bool _following;
 

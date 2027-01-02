@@ -122,6 +122,18 @@ public sealed class SyncViewModel : ObservableObject
         }
     }
 
+    /// <summary>The same tick as in the window 插件 (0.21.0 plan 56), which does what follows from it.</summary>
+    public bool SharePlugins
+    {
+        get => Settings.SharePlugins;
+        set
+        {
+            Settings.SharePlugins = value;
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
     public bool CheckAtStartup
     {
         get => Settings.CheckAtStartup;

@@ -18,6 +18,9 @@ public sealed class NoticeActions(Action openLog, Action openSync, Action openSe
     /// <summary>Opens the log at a plugin's lines (0.21.0 plan 56).</summary>
     internal Action<string?> OpenPluginLog { get; init; } = _ => { };
 
+    /// <summary>Opens the window 插件 at a package (0.21.0 plan 56).</summary>
+    internal Action<string?> OpenPlugins { get; init; } = _ => { };
+
     internal Func<string, bool> FileExists { get; init; } = File.Exists;
 
     internal Func<string, bool> DirectoryExists { get; init; } = Directory.Exists;
@@ -59,6 +62,9 @@ public sealed class NoticeActions(Action openLog, Action openSync, Action openSe
                 break;
             case NoticeTarget.PluginLog:
                 OpenPluginLog(notice.Path);
+                break;
+            case NoticeTarget.Plugins:
+                OpenPlugins(notice.Path);
                 break;
         }
     }

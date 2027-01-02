@@ -79,6 +79,49 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
         }
     }
 
+    /// <summary>
+    /// An installed plugin's package to a PC that is online, as a plugin: it waits there to be approved and lands in no folder of the
+    /// user's (0.21.0 plan 56). The window that asked tells how it ended.
+    /// </summary>
+    /// <returns>Why it did not go; <see langword="null"/> when it did.</returns>
+    public async Task<string?> SendPluginAsync(string peerId, string shownName, string package, string name)
+    {
+        if (direct(peerId) is not { } transfers)
+        {
+            return Strings.Computer_NotReachable;
+        }
+
+        using var cancel = new CancellationTokenSource();
+        var row = Shown?.BeginSending(peerId, shownName, name, isFolder: false, 1, SizeOf(package), cancel.Cancel);
+        var progress = new Throttled(done =>
+        {
+            if (row is not null)
+            {
+                Shown!.Sending(row, done, 0);
+            }
+        }, dispatcher);
+        var outcome = FileSendOutcome.Failed;
+        try
+        {
+            var result = await Task.Run(() => transfers.SendPluginAsync(package, name, progress, cancel.Token));
+            outcome = result.Outcome;
+            return outcome switch
+            {
+                FileSendOutcome.Sent => null,
+                FileSendOutcome.TooOld => string.Format(Strings.Plugins_SendTooOld, shownName),
+                FileSendOutcome.Cancelled => Strings.Plugins_SendCancelled,
+                _ => Problem(result) ?? Strings.Computer_ProblemNotKept,
+            };
+        }
+        finally
+        {
+            if (row is not null)
+            {
+                Shown!.EndSending(row, outcome);
+            }
+        }
+    }
+
     /// <param name="shownName">The PC's name as the icon shows it, for the notices.</param>
     /// <param name="title">The notice's title: the icon's own name where it is not the PC's (a Send to PC icon).</param>
     public async Task<LaunchResult> SendAsync(string peerId, string shownName, IReadOnlyList<string> paths, string? title = null)
@@ -390,6 +433,7 @@ public sealed class PcSends(Func<string, FileTransfers?> direct, IReceiving rece
             (FileSendOutcome.Refused, FileMessages.Off) => Strings.SendTo_ProblemDirectOff, // the setting counts at once here, no minute to wait (plan 51 WP2)
             (FileSendOutcome.Refused, FileMessages.TooLarge) => Strings.SendTo_ProblemTooLarge,
             (FileSendOutcome.Refused, FileMessages.NoRoom) => Strings.Computer_ProblemNoRoom,
+            (FileSendOutcome.Refused or FileSendOutcome.Failed, FileMessages.Full) => Strings.Plugins_PeerFull,
             (FileSendOutcome.Refused, FileMessages.Bad) => Strings.Computer_ProblemBad,
             (FileSendOutcome.Refused or FileSendOutcome.Failed, FileMessages.Disk) => Strings.Computer_ProblemDisk,
             (FileSendOutcome.Failed, FileMessages.Hash or FileMessages.Size) => Strings.Computer_ProblemDamaged,

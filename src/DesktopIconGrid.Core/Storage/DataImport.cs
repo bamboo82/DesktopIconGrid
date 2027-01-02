@@ -19,7 +19,7 @@ public sealed record DataImportResult(IReadOnlyList<string> Copied, IReadOnlyLis
 /// copy or one PC: <c>command-trust.json</c> (approvals are given where a command runs), the Google sign-in,
 /// <c>sync.json</c> (its link to an account or a folder, and the device id: two copies must not be one device),
 /// <c>this-pc.json</c>, <c>drives.json</c> and <c>accounts.json</c> (a PC's own drives and passwords, plan 52), <c>phones.json</c> (the phones paired with a PC, plan 55), the plugins and
-/// what is known of them (<c>plugins\</c>, <c>plugin-trust.json</c>, <c>plugin-arrivals.json</c>, <c>plugin-data\</c>, <c>plugin-cache\</c>, <c>plugin-secrets.json</c>, plan 56), the logs, the layout's history and the Drive cache. A bar that is held (<see cref="LayoutStorage.IsUnconfirmed"/>) is held in the
+/// what is known of them (<c>plugins\</c>, <c>plugin-trust.json</c>, <c>plugin-arrivals.json</c>, <c>plugin-inbox\</c>, <c>plugin-data\</c>, <c>plugin-cache\</c>, <c>plugin-secrets.json</c>, plan 56), the logs, the layout's history and the Drive cache. A bar that is held (<see cref="LayoutStorage.IsUnconfirmed"/>) is held in the
 /// target too, and brings the files found at its starts along in the history: a copy is no answer to the question whether it is the
 /// right bar (review 86). Everything is prepared in a folder of its own in the target first, and only then changes places with what is
 /// there; a step that fails takes the ones before it back (review 87). A file already in the target is renamed

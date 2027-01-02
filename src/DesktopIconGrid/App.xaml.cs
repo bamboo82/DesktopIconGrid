@@ -15,6 +15,7 @@ using DesktopIconGrid.Core;
 using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Fonts;
 using DesktopIconGrid.Core.Models;
+using DesktopIconGrid.Core.Plugins;
 using DesktopIconGrid.Core.Storage;
 using DesktopIconGrid.Core.Sync;
 using DesktopIconGrid.Resources;
@@ -45,6 +46,7 @@ public partial class App : Application
     private SystemMonitor? _monitor;
     private SyncCoordinator? _sync;
     private PluginHosts? _plugins;
+    private PluginExchange? _pluginExchange;
     private WindowSwitcher? _windows;
     private Func<bool>? _fluentDialogsSetting;
 
@@ -612,9 +614,23 @@ public partial class App : Application
             specialIcons.PluginKinds = [.. _plugins.Offers.Select(offer => new PluginKindHandler(pluginTiles, offer))];
             specialIcons.PluginsWaiting = _plugins.Waiting;
         };
-        var pluginDesk = new PluginDesk(_plugins, viewModel);
+
+        // Plugins between this PC and the others: the folders it searches, the sync place, and the direct connection.
+        var pluginInbox = new PluginInbox(AppPaths.DataDirectory, new PluginArrivals(Path.Combine(AppPaths.DataDirectory, PluginArrivals.FileName)))
+        {
+            NameOfPc = id => FolderInbox.ShownName(_inbox.NameOfPc?.Invoke(id), id),
+        };
+        pluginInbox.Sweep(withParts: true); // before a connection is made
+        _pluginExchange = new PluginExchange(_plugins, viewModel, syncService, pluginInbox, dialogs.Show, Dispatcher) { Peers = new DirectPluginPeers(_direct, _neighbors, pcSends) };
+        _inbox.Plugins = pluginInbox;
+        var pluginDesk = new PluginDesk(_plugins, viewModel, _pluginExchange);
         viewModel.ShowPlugins = id => dialogs.ShowPlugins(pluginDesk, id);
-        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, _plugins.Begin);
+        window.OpenPlugins = file => dialogs.ShowPlugins(pluginDesk, null, file);
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+        {
+            _plugins.Begin();
+            _pluginExchange.Begin();
+        });
         ListenForShowRequests(window);
         _inbox.Start();
         _neighbors.Start();
@@ -684,6 +700,7 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.TimeChanged -= OnTimeChanged;
         _commandPipe?.Dispose();
+        _pluginExchange?.Dispose();
         _plugins?.Dispose();
         _inbox?.Dispose();
         _transfers?.Dispose();

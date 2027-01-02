@@ -79,7 +79,8 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
     /// The window 插件 (0.21.0 plan 56), one at a time: asked for again it comes forward, at the plugin with <paramref name="id"/> when one
     /// is given. One that stood before a dialog opened over the bar is disabled with the bar, so it is opened anew beside the dialog.
     /// </summary>
-    internal void ShowPlugins(PluginDesk desk, string? id)
+    /// <param name="file">A package to choose instead, which a notice is about.</param>
+    internal void ShowPlugins(PluginDesk desk, string? id, string? file = null)
     {
         if (_pluginsWindow is { IsLoaded: true, IsEnabledNow: false } standing)
         {
@@ -108,6 +109,10 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         if (id is not null && _pluginsWindow.ViewModel.IsIdle) // what it is doing is about the plugin that is chosen
         {
             _pluginsWindow.ViewModel.Select(id);
+        }
+        else if (file is not null && _pluginsWindow.ViewModel.IsIdle)
+        {
+            _pluginsWindow.ViewModel.SelectFile(file);
         }
 
         if (_pluginsWindow.WindowState == WindowState.Minimized)

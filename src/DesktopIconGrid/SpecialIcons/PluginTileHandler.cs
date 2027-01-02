@@ -101,6 +101,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
         ArgumentNullException.ThrowIfNull(hosts);
         _hosts = hosts;
         hosts.Runner.TileChanged += OnTileChanged;
+        hosts.FoundChanged += (_, _) => _sessions.Values.SelectMany(sessions => sessions).ToList().ForEach(session => session.ShowAgain());
         Draw(_sessions.Keys);
     }
 
@@ -135,7 +136,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
         return view?.State switch
         {
             null or PluginTileState.Starting => Strings.Plugin_Starting,
-            PluginTileState.NotInstalled => string.Format(Strings.Plugin_NotHere, name),
+            PluginTileState.NotInstalled => string.Format(PluginTile.Parse(item.Kind) is { } missing && _hosts?.Found.Contains(missing.Id) == true ? Strings.Plugin_NotHereOffered : Strings.Plugin_NotHere, name),
             PluginTileState.WaitsForPlugin => string.Format(Strings.Plugin_Waiting, name),
             PluginTileState.WaitsForSettings => Strings.Plugin_WaitingSettings,
             PluginTileState.NoSuchKind => string.Format(Strings.Plugin_NoSuchKind, name),
@@ -538,6 +539,16 @@ internal sealed class PluginTileSession
     }
 
     public GaugeState State { get; }
+
+    /// <summary>For a tooltip that may say something else now: only that of a plugin that is not here does.</summary>
+    public void ShowAgain()
+    {
+        if (_shown is { State: PluginTileState.NotInstalled } view)
+        {
+            _isShown = false;
+            Show(view);
+        }
+    }
 
     public void Show(PluginTileView? view)
     {

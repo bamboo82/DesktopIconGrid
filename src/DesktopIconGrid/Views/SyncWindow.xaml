@@ -180,6 +180,7 @@
             <TextBlock Text="{Binding LinkedText}" Margin="0,12,0,0" TextWrapping="Wrap" />
             <CheckBox ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Sync_AutoUpload}" IsChecked="{Binding AutoUpload}" Margin="0,8,0,0" />
             <CheckBox ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Sync_OfferNewer}" IsChecked="{Binding CheckAtStartup}" Margin="0,4,0,0" />
+            <CheckBox x:Name="SharePluginsBox" ContentTemplate="{StaticResource WrappingLabel}" Content="{x:Static r:Strings.Plugins_Share}" ToolTip="{x:Static r:Strings.Plugins_ShareTip}" IsChecked="{Binding SharePlugins}" Margin="0,4,0,0" />
             <Button Content="{x:Static r:Strings.Sync_UnlinkDevice}" Padding="10,3" HorizontalAlignment="Left" Margin="0,8,0,0" Command="{Binding UnlinkCommand}" />
           </StackPanel>
         </GroupBox>

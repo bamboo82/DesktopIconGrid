@@ -6027,6 +6027,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This PC does not have the plugin “{0}”, but its file is here. Click to install i [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugin_NotHereOffered {
+            get {
+                return ResourceManager.GetString("Plugin_NotHereOffered", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to At least {0}.
         /// </summary>
         public static string Plugin_NumberAtLeast {
@@ -6225,6 +6234,33 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Search a folder….
+        /// </summary>
+        public static string Plugins_AddFolder {
+            get {
+                return ResourceManager.GetString("Plugins_AddFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Lists the plugin files in a folder, a network one too, under Can be installed. T [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_AddFolderTip {
+            get {
+                return ResourceManager.GetString("Plugins_AddFolderTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose a folder that has plugin files.
+        /// </summary>
+        public static string Plugins_AddFolderTitle {
+            get {
+                return ResourceManager.GetString("Plugins_AddFolderTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Add to the bar.
         /// </summary>
         public static string Plugins_AddTile {
@@ -6288,6 +6324,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Plugin from {0}.
+        /// </summary>
+        public static string Plugins_ArrivedTitle {
+            get {
+                return ResourceManager.GetString("Plugins_ArrivedTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Can be installed.
         /// </summary>
         public static string Plugins_Available {
@@ -6329,6 +6374,24 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_DataShared {
             get {
                 return ResourceManager.GetString("Plugins_DataShared", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Delete from the sync place….
+        /// </summary>
+        public static string Plugins_DeleteShared {
+            get {
+                return ResourceManager.GetString("Plugins_DeleteShared", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Delete “{0}” {1} from the sync place? [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_DeleteSharedQuestion {
+            get {
+                return ResourceManager.GetString("Plugins_DeleteSharedQuestion", resourceCulture);
             }
         }
 
@@ -6423,6 +6486,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Icons.
+        /// </summary>
+        public static string Plugins_FactIcons {
+            get {
+                return ResourceManager.GetString("Plugins_FactIcons", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Identifier.
         /// </summary>
         public static string Plugins_FactId {
@@ -6437,6 +6509,15 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_FactInstalled {
             get {
                 return ResourceManager.GetString("Plugins_FactInstalled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Note.
+        /// </summary>
+        public static string Plugins_FactNote {
+            get {
+                return ResourceManager.GetString("Plugins_FactNote", resourceCulture);
             }
         }
 
@@ -6522,6 +6603,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} found; there are more than are looked at.
+        /// </summary>
+        public static string Plugins_FolderCut {
+            get {
+                return ResourceManager.GetString("Plugins_FolderCut", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to There is no plugin in this folder now..
         /// </summary>
         public static string Plugins_FolderEmpty {
@@ -6540,11 +6630,29 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} found.
+        /// </summary>
+        public static string Plugins_FolderFound {
+            get {
+                return ResourceManager.GetString("Plugins_FolderFound", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The folder, or one it is in, is a link to somewhere else..
         /// </summary>
         public static string Plugins_FolderLink {
             get {
                 return ResourceManager.GetString("Plugins_FolderLink", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Looking….
+        /// </summary>
+        public static string Plugins_FolderLooking {
+            get {
+                return ResourceManager.GetString("Plugins_FolderLooking", resourceCulture);
             }
         }
 
@@ -6558,11 +6666,47 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Cannot be read.
+        /// </summary>
+        public static string Plugins_FolderNotReadable {
+            get {
+                return ResourceManager.GetString("Plugins_FolderNotReadable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to This is a folder, not a finished plugin file. Whatever is built into it from now [rest of string was truncated]";.
         /// </summary>
         public static string Plugins_FolderNote {
             get {
                 return ResourceManager.GetString("Plugins_FolderNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Nothing found.
+        /// </summary>
+        public static string Plugins_FolderNothing {
+            get {
+                return ResourceManager.GetString("Plugins_FolderNothing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Did not answer in time.
+        /// </summary>
+        public static string Plugins_FolderTooSlow {
+            get {
+                return ResourceManager.GetString("Plugins_FolderTooSlow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Searched folders.
+        /// </summary>
+        public static string Plugins_Folders {
+            get {
+                return ResourceManager.GetString("Plugins_Folders", resourceCulture);
             }
         }
 
@@ -6594,6 +6738,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This one was found in {0} and was never approved on this PC..
+        /// </summary>
+        public static string Plugins_FromFolderNote {
+            get {
+                return ResourceManager.GetString("Plugins_FromFolderNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to For a plugin you are writing: it runs from the folder your build writes to, and [rest of string was truncated]";.
         /// </summary>
         public static string Plugins_FromFolderTip {
@@ -6608,6 +6761,42 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_FromFolderTitle {
             get {
                 return ResourceManager.GetString("Plugins_FromFolderTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to From {0}.
+        /// </summary>
+        public static string Plugins_FromPc {
+            get {
+                return ResourceManager.GetString("Plugins_FromPc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This one was sent by {0} and was never approved on this PC..
+        /// </summary>
+        public static string Plugins_FromPcNote {
+            get {
+                return ResourceManager.GetString("Plugins_FromPcNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to From sync.
+        /// </summary>
+        public static string Plugins_FromSync {
+            get {
+                return ResourceManager.GetString("Plugins_FromSync", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This one came through the sync place and was never approved on this PC..
+        /// </summary>
+        public static string Plugins_FromSyncNote {
+            get {
+                return ResourceManager.GetString("Plugins_FromSyncNote", resourceCulture);
             }
         }
 
@@ -6738,6 +6927,33 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Missing for icons on the bar.
+        /// </summary>
+        public static string Plugins_Missing {
+            get {
+                return ResourceManager.GetString("Plugins_Missing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin of these icons is not on this PC, and no file of it was found. On a P [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_MissingNowhere {
+            get {
+                return ResourceManager.GetString("Plugins_MissingNowhere", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin of these icons is not on this PC, but its file is here ({0})..
+        /// </summary>
+        public static string Plugins_MissingOffered {
+            get {
+                return ResourceManager.GetString("Plugins_MissingOffered", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to There is no plugin on this PC. Install one from a file: choose it with the butto [rest of string was truncated]";.
         /// </summary>
         public static string Plugins_None {
@@ -6752,6 +6968,33 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_NotAPluginFile {
             get {
                 return ResourceManager.GetString("Plugins_NotAPluginFile", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to “{0}” was not sent to {1}: {2}.
+        /// </summary>
+        public static string Plugins_NotSent {
+            get {
+                return ResourceManager.GetString("Plugins_NotSent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to and {0} more.
+        /// </summary>
+        public static string Plugins_NoticeMore {
+            get {
+                return ResourceManager.GetString("Plugins_NoticeMore", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} {1}. Nothing is installed yet. Click to look at it..
+        /// </summary>
+        public static string Plugins_NoticeText {
+            get {
+                return ResourceManager.GetString("Plugins_NoticeText", resourceCulture);
             }
         }
 
@@ -6788,6 +7031,15 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_PauseAll {
             get {
                 return ResourceManager.GetString("Plugins_PauseAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to as many plugins wait there as may..
+        /// </summary>
+        public static string Plugins_PeerFull {
+            get {
+                return ResourceManager.GetString("Plugins_PeerFull", resourceCulture);
             }
         }
 
@@ -6936,6 +7188,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Stop searching this folder.
+        /// </summary>
+        public static string Plugins_RemoveFolder {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The plugin stops and is no longer loaded from this build folder. The files in th [rest of string was truncated]";.
         /// </summary>
         public static string Plugins_RemoveFolderEffect {
@@ -6963,6 +7224,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Delete….
+        /// </summary>
+        public static string Plugins_RemoveReceived {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveReceived", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Delete “{0}” {1}, which {2} sent?.
+        /// </summary>
+        public static string Plugins_RemoveReceivedQuestion {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveReceivedQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Remove plugin.
         /// </summary>
         public static string Plugins_RemoveTitle {
@@ -6977,6 +7256,15 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_Restart {
             get {
                 return ResourceManager.GetString("Plugins_Restart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Review and update….
+        /// </summary>
+        public static string Plugins_ReviewUpdate {
+            get {
+                return ResourceManager.GetString("Plugins_ReviewUpdate", resourceCulture);
             }
         }
 
@@ -7008,6 +7296,123 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Send to PC.
+        /// </summary>
+        public static string Plugins_Send {
+            get {
+                return ResourceManager.GetString("Plugins_Send", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to cancelled..
+        /// </summary>
+        public static string Plugins_SendCancelled {
+            get {
+                return ResourceManager.GetString("Plugins_SendCancelled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No other PC is connected directly now.
+        /// </summary>
+        public static string Plugins_SendNobody {
+            get {
+                return ResourceManager.GetString("Plugins_SendNobody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} (needs 0.21.0 or later).
+        /// </summary>
+        public static string Plugins_SendTooOld {
+            get {
+                return ResourceManager.GetString("Plugins_SendTooOld", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sending “{0}” to {1}….
+        /// </summary>
+        public static string Plugins_Sending {
+            get {
+                return ResourceManager.GetString("Plugins_Sending", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to “{0}” was sent to {1}. It waits there until it is approved..
+        /// </summary>
+        public static string Plugins_Sent {
+            get {
+                return ResourceManager.GetString("Plugins_Sent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sync the files of installed plugins.
+        /// </summary>
+        public static string Plugins_Share {
+            get {
+                return ResourceManager.GetString("Plugins_Share", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The sync place could not be used for the plugins. The log says more..
+        /// </summary>
+        public static string Plugins_ShareFailed {
+            get {
+                return ResourceManager.GetString("Plugins_ShareFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Set up sync first: a folder or Google Drive..
+        /// </summary>
+        public static string Plugins_ShareNoPlace {
+            get {
+                return ResourceManager.GetString("Plugins_ShareNoPlace", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not put into the sync place, which is full (at most {0} MB of plugins): {1}.
+        /// </summary>
+        public static string Plugins_ShareNoRoom {
+            get {
+                return ResourceManager.GetString("Plugins_ShareNoRoom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Puts the files of the plugins approved here into the sync place and lists what t [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_ShareTip {
+            get {
+                return ResourceManager.GetString("Plugins_ShareTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Deleted from the sync place..
+        /// </summary>
+        public static string Plugins_SharedDeleted {
+            get {
+                return ResourceManager.GetString("Plugins_SharedDeleted", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to New plugin in the sync place.
+        /// </summary>
+        public static string Plugins_SharedTitle {
+            get {
+                return ResourceManager.GetString("Plugins_SharedTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Its files cannot be read.
         /// </summary>
         public static string Plugins_StateBroken {
@@ -7031,6 +7436,15 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_StateDisabled {
             get {
                 return ResourceManager.GetString("Plugins_StateDisabled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not on this PC · {0} icons on the bar.
+        /// </summary>
+        public static string Plugins_StateMissing {
+            get {
+                return ResourceManager.GetString("Plugins_StateMissing", resourceCulture);
             }
         }
 
@@ -7143,6 +7557,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Sync place.
+        /// </summary>
+        public static string Plugins_SyncPlace {
+            get {
+                return ResourceManager.GetString("Plugins_SyncPlace", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to files dropped or pasted on its icon.
         /// </summary>
         public static string Plugins_TakesFiles {
@@ -7197,6 +7620,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Not added: {0} folders are searched already. Remove one first..
+        /// </summary>
+        public static string Plugins_TooManySearched {
+            get {
+                return ResourceManager.GetString("Plugins_TooManySearched", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Approved until the program ends: the approval could not be kept on this PC..
         /// </summary>
         public static string Plugins_UntilExit {
@@ -7211,6 +7643,15 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_Update {
             get {
                 return ResourceManager.GetString("Plugins_Update", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Version {0} can be installed ({1}). It has to be approved on this PC again..
+        /// </summary>
+        public static string Plugins_UpdateFound {
+            get {
+                return ResourceManager.GetString("Plugins_UpdateFound", resourceCulture);
             }
         }
 

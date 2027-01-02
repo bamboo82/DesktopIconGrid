@@ -77,6 +77,30 @@ public sealed record PluginRowData(
 
     public Brush LetterBrush { get; init; } = PluginsViewModel.BrushOf(null);
 
+    /// <summary>Found somewhere and not given here as a file: what the first button installs.</summary>
+    public FoundPlugin? Found { get; init; }
+
+    /// <summary>A newer version of this installed one.</summary>
+    public FoundPlugin? Update { get; init; }
+
+    public bool HasUpdate => Update is not null;
+
+    /// <summary>Its package in the sync place.</summary>
+    public SharedPluginFile? Shared { get; init; }
+
+    /// <summary>Where it waits, of one that another PC sent.</summary>
+    public string? Received { get; init; }
+
+    /// <summary>A searched folder, which is no plugin.</summary>
+    public string? SearchedFolder { get; init; }
+
+    /// <summary>A line over the details that is no problem.</summary>
+    public string? Hint { get; init; }
+
+    public bool HasHint => Hint is not null;
+
+    public bool CanRemove { get; init; } = true;
+
     public bool HasBadge => Badge is not null;
 
     public bool HasVersion => Version.Length > 0;
@@ -96,7 +120,7 @@ public sealed record PluginRowData(
 
     public string FilesText => string.Join(Environment.NewLine, (Files ?? []).Select(file => $"{ShowableText.Mend(file.Path, "\uFFFD")}  {PluginsViewModel.SizeText(file.Size)}"));
 
-    public string Group => IsInstalled ? Strings.Plugins_Installed : Strings.Plugins_Available;
+    public string Group { get; init; } = IsInstalled ? Strings.Plugins_Installed : Strings.Plugins_Available;
 
     /// <summary>What a screen reader says for the row.</summary>
     public string Spoken => string.Join(", ", new[] { Name, Version, Badge, State }.Where(part => !string.IsNullOrEmpty(part)));
@@ -136,18 +160,24 @@ internal sealed class PluginsViewModel : ObservableObject
     private int _looks;
     private string? _wanted;
     private string? _wantedFile;
+    private bool _wantsInstalled;
+    private string? _wantedPackage;
     private string _seen = string.Empty;
 
     public PluginsViewModel(PluginDesk desk)
     {
         _desk = desk ?? throw new ArgumentNullException(nameof(desk));
         RowsView = new ListCollectionView(Rows);
-        RowsView.GroupDescriptions!.Add(new PropertyGroupDescription(nameof(PluginListRow.Group)) { GroupNames = { Strings.Plugins_Installed, Strings.Plugins_Available } }); // in this order, whichever comes first
+        RowsView.GroupDescriptions!.Add(new PropertyGroupDescription(nameof(PluginListRow.Group)) { GroupNames = { Strings.Plugins_Installed, Strings.Plugins_Missing, Strings.Plugins_Available, Strings.Plugins_Folders } }); // in this order, whichever comes first
         desk.Hosts.OffersChanged += OnOffersChanged;
         desk.Hosts.Trust.Changed += OnTrustChanged;
         desk.Bar.LocalChanged += OnChanged;
         desk.Bar.LayoutReplaced += OnBarChanged;
         desk.Bar.LayoutChanged += OnBarChanged;
+        if (desk.Exchange is { } exchange)
+        {
+            exchange.Changed += OnExchangeChanged;
+        }
     }
 
     /// <summary>Shows the approval window.</summary>
@@ -207,6 +237,30 @@ internal sealed class PluginsViewModel : ObservableObject
         }
     }
 
+    /// <summary>同步已安裝的插件檔.</summary>
+    public bool IsSharing
+    {
+        get => _desk.Exchange?.IsSharing == true;
+        set
+        {
+            if (_desk.Exchange is { } exchange)
+            {
+                exchange.IsSharing = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool ShowsSharing => _desk.Exchange is not null;
+
+    public bool CanShare => _desk.Exchange?.CanShare == true;
+
+    public string ShareTip => CanShare ? Strings.Plugins_ShareTip : Strings.Plugins_ShareNoPlace;
+
+    public string? SharingProblem => IsSharing ? _desk.Exchange?.SharingProblem : null;
+
+    public bool HasSharingProblem => SharingProblem is not null;
+
     public string Status
     {
         get => _status;
@@ -253,9 +307,21 @@ internal sealed class PluginsViewModel : ObservableObject
 
     public bool CanShowLog => Data is { IsInstalled: true, Id: not null };
 
-    public bool CanRemove => Data is not null;
+    public bool CanRemove => Data is { CanRemove: true };
 
-    public string RemoveText => Data is { IsInstalled: false } ? Strings.Plugins_RemoveFromList : Strings.Plugins_Remove;
+    /// <summary>An installed one's package can be taken out of the sync place, and stays here.</summary>
+    public bool CanDeleteShared => Data is { IsInstalled: true, Shared: not null };
+
+    public bool CanSend => _desk.Exchange?.Peers is not null && Data is { IsInstalled: true, Known.IsApproved: true };
+
+    public string RemoveText => Data switch
+    {
+        { IsInstalled: true } or null => Strings.Plugins_Remove,
+        { SearchedFolder: not null } => Strings.Plugins_RemoveFolder,
+        { Shared: not null } => Strings.Plugins_DeleteShared,
+        { Received: not null } => Strings.Plugins_RemoveReceived,
+        _ => Strings.Plugins_RemoveFromList,
+    };
 
     public void Close()
     {
@@ -265,17 +331,128 @@ internal sealed class PluginsViewModel : ObservableObject
         _desk.Bar.LocalChanged -= OnChanged;
         _desk.Bar.LayoutReplaced -= OnBarChanged;
         _desk.Bar.LayoutChanged -= OnBarChanged;
+        if (_desk.Exchange is { } exchange)
+        {
+            exchange.Changed -= OnExchangeChanged;
+        }
     }
 
     /// <summary>Chooses the plugin with this id, as soon as it is found.</summary>
     public void Select(string id)
     {
-        _wanted = id;
+        (_wanted, _wantsInstalled) = (id, false);
         if (_isLooked)
         {
             TakeWanted();
         }
     }
+
+    /// <summary>Chooses the package with this path, as soon as it is found.</summary>
+    public void SelectFile(string path)
+    {
+        _wantedPackage = path;
+        if (_isLooked)
+        {
+            TakeWanted();
+        }
+    }
+
+    /// <summary>Looks into the other places too: when the window opens, with F5, and once in a while.</summary>
+    public async Task SearchAsync()
+    {
+        if (_desk.Exchange is { } exchange && !_isClosed)
+        {
+            await exchange.LookAsync(withFolders: true, isSeen: true);
+            await exchange.ShareAsync();
+        }
+    }
+
+    /// <summary>搜尋資料夾….</summary>
+    public async Task SearchFolderAsync(string folder)
+    {
+        if (!_desk.AddSearchedFolder(folder))
+        {
+            Say(string.Format(Strings.Plugins_TooManySearched, PluginScan.MaxFolders), isFailure: true);
+            return;
+        }
+
+        Say(string.Empty);
+        await RefreshAsync();
+        Selected = Rows.FirstOrDefault(row => row.Key == SearchKey(folder)) ?? Selected;
+        await SearchAsync();
+    }
+
+    /// <summary>The PCs the chosen plugin can go to now.</summary>
+    public IReadOnlyList<PluginPeer> Peers() => _desk.Exchange?.Peers?.Now() ?? [];
+
+    /// <summary>傳送到電腦. Goes on beside everything else, also with the window closed: then a notice says when it failed.</summary>
+    public async Task SendAsync(PluginPeer peer)
+    {
+        ArgumentNullException.ThrowIfNull(peer);
+        if (!CanSend || Data is not { Known: { } known } data)
+        {
+            return;
+        }
+
+        Say(string.Format(Strings.Plugins_Sending, data.Name, peer.Name));
+        var problem = await _desk.SendAsync(known, peer);
+        var text = problem is null ? string.Format(Strings.Plugins_Sent, data.Name, peer.Name) : string.Format(Strings.Plugins_NotSent, data.Name, peer.Name, problem);
+        if (!_isClosed)
+        {
+            Say(text, isFailure: problem is not null);
+        }
+        else if (problem is not null)
+        {
+            _desk.Hosts.ShowNotice?.Invoke(Notice.Warning(peer.Name, text));
+        }
+    }
+
+    /// <summary>檢視並更新….</summary>
+    public Task UpdateAsync() => DoAsync(async () =>
+    {
+        if (Data?.Update is { } update && _desk.CanInstall)
+        {
+            Tell(await InstallAsync(update), update.FilePath);
+        }
+    });
+
+    /// <summary>從同步位置刪除…, of an installed one.</summary>
+    public Task DeleteSharedAsync() => DoAsync(async () =>
+    {
+        if (CanDeleteShared)
+        {
+            await DeleteSharedAsync(Data!);
+        }
+    });
+
+    private async Task DeleteSharedAsync(PluginRowData data)
+    {
+        if (!_isClosed && Confirm(Strings.Plugins_Title, string.Format(Strings.Plugins_DeleteSharedQuestion, data.Name, data.Version)))
+        {
+            var problem = await _desk.Exchange!.DeleteSharedAsync(data.Shared!);
+            Say(problem ?? Strings.Plugins_SharedDeleted, isFailure: problem is not null);
+        }
+    }
+
+    private Task<PluginResult> InstallAsync(FoundPlugin found) => _look.Found.Contains(found)
+        ? _desk.InstallAsync(found.FilePath, Ask, AskOlder)
+        : _desk.InstallFoundAsync(found, question => Ask(question with { Note = NoteOf(found) }), AskOlder);
+
+    private static string SourceOf(FoundPlugin found, string? pc) => found.Place.Kind switch
+    {
+        PluginPlaceKind.Sync => Strings.Plugins_FromSync,
+        PluginPlaceKind.Received => string.Format(Strings.Plugins_FromPc, pc ?? "?"),
+        _ => Mended(found.FilePath),
+    };
+
+    private string NoteOf(FoundPlugin found) => found.Place.Kind switch
+    {
+        PluginPlaceKind.Sync => Strings.Plugins_FromSyncNote,
+        PluginPlaceKind.Received => string.Format(Strings.Plugins_FromPcNote, PcOf(found) ?? "?"),
+        _ => string.Format(Strings.Plugins_FromFolderNote, Mended(found.Place.Folder)),
+    };
+
+    private string? PcOf(FoundPlugin found) => found.Hash is { } hash ? _desk.Exchange?.Inbox.Arrivals.Of(hash)?.Pc : null;
 
     /// <summary>Reads everything anew; the last question's answer counts.</summary>
     public async Task RefreshAsync()
@@ -402,6 +579,7 @@ internal sealed class PluginsViewModel : ObservableObject
         {
             { Known: { } known } => await _desk.ApproveInstalledAsync(known, Ask, AskOlder),
             { BuildFolder: { } folder } => await _desk.ApproveFolderAsync(folder, Ask),
+            { Found: { } found } => await InstallAsync(found),
             _ => await _desk.InstallAsync(data.Path!, Ask, AskOlder),
         }, data.Path ?? data.Name);
     });
@@ -452,7 +630,7 @@ internal sealed class PluginsViewModel : ObservableObject
     /// <summary>移除…: a file of the list goes at once, as nothing of it is here; an installed one after the question.</summary>
     public Task RemoveAsync() => DoAsync(async () =>
     {
-        if (Data is not { } data)
+        if (Data is not { CanRemove: true } data)
         {
             return;
         }
@@ -467,6 +645,23 @@ internal sealed class PluginsViewModel : ObservableObject
                     Tell(new PluginResult(PluginDone.StillApproved), data.Name);
                     return;
                 }
+            }
+            else if (data.SearchedFolder is { } searched)
+            {
+                _desk.RemoveSearchedFolder(searched);
+            }
+            else if (data.Shared is not null)
+            {
+                await DeleteSharedAsync(data);
+            }
+            else if (data.Received is { } received)
+            {
+                if (data.Found is { } found && !Confirm(Strings.Plugins_Title, string.Format(Strings.Plugins_RemoveReceivedQuestion, data.Name, data.Version, PcOf(found) ?? "?")))
+                {
+                    return;
+                }
+
+                await _desk.Exchange!.RemoveReceivedAsync(received);
             }
             else if (data.Path is { } path)
             {
@@ -571,6 +766,8 @@ internal sealed class PluginsViewModel : ObservableObject
         return brush;
     }
 
+    private static string SearchKey(string folder) => "search:" + folder.ToUpperInvariant();
+
     private static string FileKey(string path) => "file:" + path.ToUpperInvariant();
 
     private bool Ask(PluginToApprove question) => !_isClosed && AskApproval(question);
@@ -620,7 +817,7 @@ internal sealed class PluginsViewModel : ObservableObject
         what = Mended(what);
         if (result is { IsDone: true, Id: { } id })
         {
-            Select(id);
+            (_wanted, _wantsInstalled) = (id, true); // with the next look, which has it: until then the list knows only its file
         }
 
         var (text, isFailure) = result.Done switch
@@ -661,12 +858,26 @@ internal sealed class PluginsViewModel : ObservableObject
 
     private void OnBarChanged(object? sender, EventArgs e) => Tick();
 
+    private void OnExchangeChanged(object? sender, EventArgs e)
+    {
+        foreach (var name in new[] { nameof(IsSharing), nameof(CanShare), nameof(ShareTip), nameof(SharingProblem), nameof(HasSharingProblem) })
+        {
+            OnPropertyChanged(name);
+        }
+
+        if (_isLooked && !_isClosed)
+        {
+            Show();
+            TakeWanted();
+        }
+    }
+
     private void RaiseDetails()
     {
         foreach (var name in new[]
         {
             nameof(Data), nameof(HasSelection), nameof(ShowsNothing), nameof(StepText), nameof(HasStep), nameof(HasSwitch), nameof(SwitchText), nameof(CanRestart), nameof(CanExport), nameof(CanShowLog), nameof(CanRemove),
-            nameof(RemoveText),
+            nameof(RemoveText), nameof(CanSend), nameof(CanDeleteShared),
         })
         {
             OnPropertyChanged(name);
@@ -684,11 +895,24 @@ internal sealed class PluginsViewModel : ObservableObject
             }
         }
 
-        if (_wanted is { } wanted && SelectNow(wanted))
+        if (_wantedPackage is { } package)
+        {
+            if (Rows.FirstOrDefault(row => row.Key == FileKey(package)) is { } row)
+            {
+                _wantedPackage = null;
+                Selected = row;
+            }
+            else if (_desk.Exchange?.IsLooking != true)
+            {
+                _wantedPackage = null; // installed or gone meanwhile
+            }
+        }
+
+        if (_wanted is { } wanted && SelectNow(wanted, _wantsInstalled))
         {
             _wanted = null;
         }
-        else if (_wanted is { } missing && !_isBusy)
+        else if (_wanted is { } missing && !_isBusy && !_wantsInstalled)
         {
             _wanted = null;
             Say(string.Format(Strings.Plugin_NotHere, missing));
@@ -700,9 +924,9 @@ internal sealed class PluginsViewModel : ObservableObject
         }
     }
 
-    private bool SelectNow(string id)
+    private bool SelectNow(string id, bool isInstalled = false)
     {
-        if ((Rows.FirstOrDefault(row => row.Data.Id == id && row.Data.IsInstalled) ?? Rows.FirstOrDefault(row => row.Data.Id == id)) is not { } row)
+        if ((Rows.FirstOrDefault(row => row.Data.Id == id && row.Data.IsInstalled) ?? Rows.FirstOrDefault(row => row.Data.Id == id && !isInstalled)) is not { } row)
         {
             return false;
         }
@@ -723,7 +947,8 @@ internal sealed class PluginsViewModel : ObservableObject
         _seen = SeenNow();
         var hosts = _desk.Hosts;
         var situation = new PluginSituation(IsPaused || hosts.IsAdministrator || !hosts.HasProgram, (_desk.Bar.Local.DisabledPlugins ?? []).ToHashSet(StringComparer.Ordinal), hosts.Runner.Runs);
-        var catalog = PluginCatalog.Make(_look.Known, _look.Folders, _look.Found, situation, new PluginArrivals(null));
+        var exchange = _desk.Exchange;
+        var catalog = PluginCatalog.Make(_look.Known, _look.Folders, _look.Found.Concat(exchange?.Found ?? []), situation, exchange?.Inbox.Arrivals ?? new PluginArrivals(null));
         var tiles = CountTiles();
         var rows = new List<(string Key, PluginRowData Data)>();
         foreach (var entry in catalog.Installed.Where(entry => entry.BuildFolder is null || entry.State != PluginState.Waiting))
@@ -759,13 +984,35 @@ internal sealed class PluginsViewModel : ObservableObject
                 PluginRelation.New => (null, PluginStep.Install),
                 _ => (null, PluginStep.Update),
             };
-            rows.Add((FileKey(entry.Found.FilePath), ManifestRow(entry.Found.Manifest, entry.Found.FilePath, badge, step) with { Hash = entry.Found.Hash }));
+            var row = ManifestRow(entry.Found.Manifest, entry.Found.FilePath, badge, step) with { Hash = entry.Found.Hash };
+            if (!_look.Found.Contains(entry.Found))
+            {
+                row = row with
+                {
+                    Found = entry.Found,
+                    State = SourceOf(entry.Found, entry.FromPc),
+                    Facts = [.. row.Facts, new PluginFact(Strings.Plugins_FactNote, NoteOf(entry.Found))],
+                    Shared = entry.Found.Shared,
+                    Received = entry.Found.Place.Kind == PluginPlaceKind.Received ? entry.Found.FilePath : null,
+                    CanRemove = entry.Found.Place.Kind != PluginPlaceKind.Folder,
+                };
+            }
+
+            rows.Add((FileKey(entry.Found.FilePath), row));
         }
 
         foreach (var file in _look.Refused)
         {
             rows.Add((FileKey(file.FilePath), Unreadable(file.FilePath, ProblemText(file.Problem))));
         }
+
+        foreach (var file in exchange?.Refused ?? [])
+        {
+            rows.Add((FileKey(file.FilePath), Unreadable(file.FilePath, ProblemText(file.Problem)) with { Shared = file.Shared, Received = file.Place.Kind == PluginPlaceKind.Received ? file.FilePath : null, CanRemove = file.Place.Kind != PluginPlaceKind.Folder }));
+        }
+
+        AddMissing(rows, catalog);
+        AddSearched(rows);
 
         rows = [.. rows.DistinctBy(row => row.Key)];
         var keys = rows.Select(row => row.Key).ToHashSet(StringComparer.Ordinal);
@@ -808,6 +1055,56 @@ internal sealed class PluginsViewModel : ObservableObject
         RaiseDetails();
     }
 
+    /// <summary>The plugins whose tiles came with the bar, from another PC, and which are not here.</summary>
+    private void AddMissing(List<(string Key, PluginRowData Data)> rows, PluginCatalog catalog)
+    {
+        var here = rows.Where(row => row.Data.IsInstalled).Select(row => row.Data.Id).Concat(_look.Folders.Select(folder => folder.Manifest.Id)).ToHashSet(StringComparer.Ordinal);
+        foreach (var tiles in PluginBarItems.TilesOf(_desk.Bar.Model).Select(tile => (Tile: tile, Kind: PluginTile.Parse(tile.Kind))).Where(tile => tile.Kind is not null && !here.Contains(tile.Kind.Id)).GroupBy(tile => tile.Kind!.Id).OrderBy(group => group.Key, StringComparer.Ordinal))
+        {
+            var offered = catalog.Available.FirstOrDefault(entry => entry.Found.Manifest.Id == tiles.Key); // the newest stands first
+            var names = string.Join(Strings.Plugins_ListSeparator, tiles.Select(tile => Mended(tile.Tile.Name)).Distinct(StringComparer.CurrentCulture).Take(10));
+            rows.Add(("missing:" + tiles.Key, new PluginRowData(
+                false, offered?.Found.Manifest.Name.For(CultureInfo.CurrentUICulture) ?? names, offered?.Found.Manifest.Version.ToString() ?? string.Empty, string.Format(Strings.Plugins_StateMissing, tiles.Count()), PluginDot.Off, null,
+                tiles.Key, offered?.Found.FilePath, offered is null ? PluginStep.None : PluginStep.Install,
+                [new PluginFact(Strings.Plugins_FactId, tiles.Key), new PluginFact(Strings.Plugins_FactIcons, names)], [])
+            {
+                Group = Strings.Plugins_Missing,
+                Found = offered?.Found,
+                Hint = offered is null ? Strings.Plugins_MissingNowhere : string.Format(Strings.Plugins_MissingOffered, SourceOf(offered.Found, offered.FromPc)),
+                CanRemove = false,
+                LetterBrush = BrushOf(tiles.Key),
+            }));
+        }
+    }
+
+    private void AddSearched(List<(string Key, PluginRowData Data)> rows)
+    {
+        if (_desk.Exchange is not { } exchange)
+        {
+            return;
+        }
+
+        if (exchange.IsSharing)
+        {
+            rows.Add(("search:", Row(exchange.Shared, Strings.Plugins_SyncPlace, exchange.Shared?.Place.Folder) with { CanRemove = false }));
+        }
+
+        rows.AddRange((_desk.Bar.Local.PluginFolders ?? []).Select(folder => (SearchKey(folder), Row(exchange.FolderAt(folder), Mended(folder), folder) with { SearchedFolder = folder })));
+
+        static PluginRowData Row(PluginPlaceResult? result, string name, string? folder)
+        {
+            var (state, dot) = result switch
+            {
+                null => (Strings.Plugins_FolderLooking, PluginDot.Off),
+                { State: PluginPlaceState.TooSlow } => (Strings.Plugins_FolderTooSlow, PluginDot.Bad),
+                { State: not PluginPlaceState.Looked } => (Strings.Plugins_FolderNotReadable, PluginDot.Bad),
+                { Found.Count: 0 } => (Strings.Plugins_FolderNothing, PluginDot.None),
+                _ => (string.Format(result.IsCut ? Strings.Plugins_FolderCut : Strings.Plugins_FolderFound, result.Found.Count), PluginDot.None),
+            };
+            return new PluginRowData(false, name, string.Empty, state, dot, null, null, folder, PluginStep.None, folder is null ? [] : [new PluginFact(Strings.Plugins_FactFrom, Mended(folder))], []) { Group = Strings.Plugins_Folders };
+        }
+    }
+
     private PluginRowData InstalledRow(PluginEntry entry, Dictionary<PluginTile, int> tiles)
     {
         var manifest = entry.Manifest;
@@ -826,6 +1123,7 @@ internal sealed class PluginsViewModel : ObservableObject
             _ when isBuilt => (Strings.Plugins_StateRunningBuilt, PluginDot.Good),
             _ => (string.Format(Strings.Plugins_StateRunning, count), PluginDot.Good),
         };
+        var update = entry.State == PluginState.Waiting ? null : entry.Update;
         var details = _look.Places.GetValueOrDefault(entry.BuildFolder ?? entry.Installed!.Place.Folder);
         var facts = FactsOf(manifest);
         facts.Add(isBuilt ? new PluginFact(Strings.Plugins_FactFolder, Mended(entry.BuildFolder!)) : new PluginFact(Strings.Plugins_FactInstalled, details?.Made?.ToString("g", CultureInfo.CurrentCulture) ?? string.Empty));
@@ -836,7 +1134,7 @@ internal sealed class PluginsViewModel : ObservableObject
 
         var lastLine = entry.State == PluginState.Stopped ? _desk.Hosts.Runner.LastLinesOf(manifest.Id).LastOrDefault(line => line.Length > 0) : null;
         return new PluginRowData(
-            true, manifest.Name.For(culture), manifest.Version.ToString(), state, dot, isBuilt ? Strings.Plugins_BadgeDevelopment : null, manifest.Id, entry.BuildFolder ?? entry.Installed!.Place.Folder,
+            true, manifest.Name.For(culture), manifest.Version.ToString(), state, dot, isBuilt ? Strings.Plugins_BadgeDevelopment : update is not null ? Strings.Plugins_BadgeUpdate : null, manifest.Id, entry.BuildFolder ?? entry.Installed!.Place.Folder,
             entry.State == PluginState.Waiting ? PluginStep.Approve : PluginStep.None,
             facts,
             entry.State == PluginState.Waiting ? [] :
@@ -853,6 +1151,9 @@ internal sealed class PluginsViewModel : ObservableObject
                 _ => null,
             },
             Known = isBuilt ? null : entry.Installed,
+            Update = update,
+            Hint = update is null ? null : string.Format(Strings.Plugins_UpdateFound, update.Manifest.Version, SourceOf(update, PcOf(update))),
+            Shared = isBuilt ? null : _desk.Exchange?.SharedOf(entry.Installed!.Hash),
             BuildFolder = entry.BuildFolder,
             SharesData = isBuilt && entry.Installed is not null,
             Files = details is null ? null : [.. details.Files.Select(file => new PluginFileLine(file.Path, file.Size, PluginFileChange.None))],

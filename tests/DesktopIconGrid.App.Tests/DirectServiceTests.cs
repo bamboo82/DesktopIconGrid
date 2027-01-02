@@ -969,6 +969,81 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         }
     }
 
+    /// <summary>0.21.0 plan 56: an installed plugin over the real connection, into the plugins' own inbox there, until that is full.</summary>
+    [Fact]
+    public void A_plugin_goes_directly_waits_there_in_its_own_place_and_a_full_one_refuses()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var quiet = (DirectService.FolderQuiet, DirectService.TickEvery);
+        DirectService.FolderQuiet = TimeSpan.FromMilliseconds(200);
+        DirectService.TickEvery = TimeSpan.FromMilliseconds(500);
+        var a = NewPc("Study");
+        var b = NewPc("Laptop");
+        a.Neighbors.List.Add(new NeighborCard(b.Id, "Laptop", [], DateTimeOffset.UtcNow));
+        b.Neighbors.List.Add(new NeighborCard(a.Id, "Study", [], DateTimeOffset.UtcNow));
+        var into = Path.Combine(_folder, "received");
+        using var mine = new PluginWorld(wpf);
+        using var theirs = new PluginWorld(wpf);
+        var arrivals = theirs.UseExchange(syncFolder: null).Inbox;
+        arrivals.NameOfPc = id => id.Equals(a.Id, StringComparison.OrdinalIgnoreCase) ? "Study" : "?";
+        var inbox = new TakingInbox(into) { Plugins = arrivals };
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                foreach (var pc in new[] { a, b })
+                {
+                    pc.Service = new DirectService(Sync(pc.Settings), pc.Neighbors, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                    pc.Service.Start();
+                }
+
+                b.Service!.Inbox = inbox;
+                var sends = new PcSends(a.Service!.Files, new NoReceiving(), new RecordingDialogs(), System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                _ = mine.UseExchange(syncFolder: null, new DirectPluginPeers(a.Service, a.Neighbors, sends));
+            });
+            var approval = mine.Install(Core.Tests.Plugins.Hosting.BuiltPlugins.Sample, isApproved: true);
+            mine.Begin();
+            theirs.Begin();
+            Assert.True(Until(() => Holds(() => a.Service!.IsOnline(b.Id) && b.Service!.IsOnline(a.Id))), "the two PCs did not come online");
+
+            var here = new PluginsWindowTests.Shown(wpf, mine);
+            here.Until(view => view.CanSend, "it cannot be sent");
+            PluginPeer? peer = null;
+            wpf.Invoke(() => peer = Assert.Single(here.View.Peers()));
+            Assert.Equal((b.Id.ToUpperInvariant(), "Laptop", true), (peer!.Id.ToUpperInvariant(), peer.Name, peer.Takes));
+            here.Do(view => view.SendAsync(peer));
+            Assert.False(here.View.IsFailure, here.View.Status);
+            Assert.Equal(approval.Hash, PluginsWindowTests.HashOf(Assert.Single(Directory.GetFiles(arrivals.Folder))));
+            Assert.False(Directory.Exists(into)); // not the receive folder
+            Assert.Empty(inbox.Delivered);
+            Assert.Empty(theirs.Hosts.Store.List());
+            theirs.Until(() => theirs.Notices.Count == 1, "it is not told of");
+            Assert.Equal(string.Format(Strings.Plugins_ArrivedTitle, "Study"), theirs.Notices[0].Title);
+
+            File.Delete(Assert.Single(Directory.GetFiles(arrivals.Folder)));
+            for (var i = 0; i < Core.Plugins.PluginInbox.MaxWaiting; i++)
+            {
+                File.WriteAllText(Path.Combine(arrivals.Folder, i + Core.Plugins.PluginPackage.Extension), "x");
+            }
+
+            here.Do(view => view.SendAsync(peer));
+            Assert.Equal(string.Format(Strings.Plugins_NotSent, here.View.Data!.Name, "Laptop", Strings.Plugins_PeerFull), here.View.Status);
+        }
+        finally
+        {
+            (DirectService.FolderQuiet, DirectService.TickEvery) = quiet;
+            wpf.Invoke(() =>
+            {
+                a.Service?.Dispose();
+                b.Service?.Dispose();
+            });
+        }
+    }
+
     private Pc NewPc(string name) => new()
     {
         Settings = new SyncSettings { SyncFolder = _folder, DeviceName = name, DirectConnect = true, StunServer = string.Empty },
@@ -1009,6 +1084,8 @@ public sealed class DirectServiceTests(WpfThread wpf) : IDisposable
         public List<(string Path, string From)> Delivered { get; } = [];
 
         public bool Receives => true;
+
+        public Core.Plugins.PluginInbox? Plugins { get; init; }
 
         public (string Folder, string? FellBackFrom) Target() => (folder, null);
 

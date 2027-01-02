@@ -17,6 +17,7 @@ public partial class PluginsWindow : Window
 {
     private readonly PluginDesk _desk;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _searches = new() { Interval = TimeSpan.FromMinutes(10) };
     private readonly WindowSize _own;
     private int _questions;
 
@@ -42,17 +43,22 @@ public partial class PluginsWindow : Window
             ShowLog = id => ShowLog?.Invoke(id),
         };
         DataContext = ViewModel;
+        SendButton.Content = Strings.Plugins_Send + " \u25BE";
         _timer.Tick += (_, _) => ViewModel.Tick();
+        _searches.Tick += async (_, _) => await ViewModel.SearchAsync();
         Loaded += async (_, _) =>
         {
             _timer.Start();
-            await ViewModel.RefreshAsync();
+            _searches.Start();
+            await ViewModel.RefreshAsync(); // what is here, at once; the other places may take their time
             FocusSelected();
+            await ViewModel.SearchAsync();
         };
         Closing += (_, _) => KeepSize();
         Closed += (_, _) =>
         {
             _timer.Stop();
+            _searches.Stop();
             ViewModel.Close();
         };
     }
@@ -138,6 +144,46 @@ public partial class PluginsWindow : Window
         }
     }
 
+    private async void Search_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = Strings.Plugins_AddFolderTitle, Multiselect = false };
+        if (Ask(() => dialog.ShowDialog(this)) == true)
+        {
+            await ViewModel.SearchFolderAsync(dialog.FolderName);
+        }
+    }
+
+    private void Send_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = SendMenu();
+        menu.PlacementTarget = SendButton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>The PCs that are connected now; one that cannot take a plugin says why.</summary>
+    internal ContextMenu SendMenu()
+    {
+        var menu = new ContextMenu();
+        foreach (var peer in ViewModel.Peers())
+        {
+            var item = new MenuItem { Header = new TextBlock { Text = peer.Takes ? peer.Name : string.Format(Strings.Plugins_SendTooOld, peer.Name) }, IsEnabled = peer.Takes };
+            item.Click += async (_, _) => await ViewModel.SendAsync(peer);
+            menu.Items.Add(item);
+        }
+
+        if (menu.Items.Count == 0)
+        {
+            menu.Items.Add(new MenuItem { Header = Strings.Plugins_SendNobody, IsEnabled = false });
+        }
+
+        return menu;
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e) => await ViewModel.UpdateAsync();
+
+    private async void DeleteShared_Click(object sender, RoutedEventArgs e) => await ViewModel.DeleteSharedAsync();
+
     private async void Step_Click(object sender, RoutedEventArgs e) => await ViewModel.StepAsync();
 
     private void Switch_Click(object sender, RoutedEventArgs e) => ViewModel.Switch();
@@ -178,6 +224,7 @@ public partial class PluginsWindow : Window
         {
             e.Handled = true;
             await ViewModel.RefreshAsync();
+            await ViewModel.SearchAsync();
         }
         else if (e.Key == Key.Delete && PluginRows.IsKeyboardFocusWithin && ViewModel.CanRemove)
         {

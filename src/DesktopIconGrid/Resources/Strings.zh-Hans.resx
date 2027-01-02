@@ -4326,4 +4326,153 @@ SHA-256：{1}</value>
   <data name="Plugins_FilesHeader" xml:space="preserve">
     <value>文件（{0}）</value>
   </data>
+  <data name="Plugins_AddFolder" xml:space="preserve">
+    <value>搜索文件夹…</value>
+  </data>
+  <data name="Plugins_AddFolderTip" xml:space="preserve">
+    <value>把文件夹里的插件文件列在“可安装”，网络文件夹也可以。只会查看，不会安装。</value>
+  </data>
+  <data name="Plugins_AddFolderTitle" xml:space="preserve">
+    <value>选择放插件文件的文件夹</value>
+  </data>
+  <data name="Plugins_Folders" xml:space="preserve">
+    <value>搜索的文件夹</value>
+  </data>
+  <data name="Plugins_Missing" xml:space="preserve">
+    <value>栏上的图标缺少的插件</value>
+  </data>
+  <data name="Plugins_FolderFound" xml:space="preserve">
+    <value>找到 {0} 个</value>
+  </data>
+  <data name="Plugins_FolderCut" xml:space="preserve">
+    <value>找到 {0} 个；文件太多，没有全部查看</value>
+  </data>
+  <data name="Plugins_FolderLooking" xml:space="preserve">
+    <value>正在寻找…</value>
+  </data>
+  <data name="Plugins_FolderNotReadable" xml:space="preserve">
+    <value>无法读取</value>
+  </data>
+  <data name="Plugins_FolderTooSlow" xml:space="preserve">
+    <value>没有及时响应</value>
+  </data>
+  <data name="Plugins_RemoveFolder" xml:space="preserve">
+    <value>不再搜索这个文件夹</value>
+  </data>
+  <data name="Plugins_TooManySearched" xml:space="preserve">
+    <value>没有添加：已经搜索 {0} 个文件夹。请先移除一个。</value>
+  </data>
+  <data name="Plugins_SyncPlace" xml:space="preserve">
+    <value>同步位置</value>
+  </data>
+  <data name="Plugins_FromSync" xml:space="preserve">
+    <value>来自同步</value>
+  </data>
+  <data name="Plugins_FromPc" xml:space="preserve">
+    <value>来自 {0}</value>
+  </data>
+  <data name="Plugins_FromSyncNote" xml:space="preserve">
+    <value>这一份是从同步位置来的，没有在这台电脑批准过。</value>
+  </data>
+  <data name="Plugins_FromPcNote" xml:space="preserve">
+    <value>这一份是 {0} 传来的，没有在这台电脑批准过。</value>
+  </data>
+  <data name="Plugins_FromFolderNote" xml:space="preserve">
+    <value>这一份是在 {0} 找到的，没有在这台电脑批准过。</value>
+  </data>
+  <data name="Plugins_FactNote" xml:space="preserve">
+    <value>注意</value>
+  </data>
+  <data name="Plugins_Share" xml:space="preserve">
+    <value>同步已安装的插件文件</value>
+  </data>
+  <data name="Plugins_ShareTip" xml:space="preserve">
+    <value>把这台电脑批准的插件文件放到同步位置，并列出其他电脑放的。每台电脑都要自己批准。数据、密码和批准记录不会放上去。</value>
+  </data>
+  <data name="Plugins_ShareNoPlace" xml:space="preserve">
+    <value>请先设置同步：文件夹或 Google 云端硬盘。</value>
+  </data>
+  <data name="Plugins_ShareNoRoom" xml:space="preserve">
+    <value>没有放到同步位置，因为满了（插件最多 {0} MB）：{1}</value>
+  </data>
+  <data name="Plugins_ShareFailed" xml:space="preserve">
+    <value>无法使用同步位置的插件。日志会说明原因。</value>
+  </data>
+  <data name="Plugins_DeleteShared" xml:space="preserve">
+    <value>从同步位置删除…</value>
+  </data>
+  <data name="Plugins_DeleteSharedQuestion" xml:space="preserve">
+    <value>要从同步位置删除“{0}”{1} 吗？
+
+还没有它的电脑就不能再从那里安装。已经安装的电脑不受影响。</value>
+  </data>
+  <data name="Plugins_SharedDeleted" xml:space="preserve">
+    <value>已从同步位置删除。</value>
+  </data>
+  <data name="Plugins_RemoveReceived" xml:space="preserve">
+    <value>删除…</value>
+  </data>
+  <data name="Plugins_RemoveReceivedQuestion" xml:space="preserve">
+    <value>要删除 {2} 传来的“{0}”{1} 吗？</value>
+  </data>
+  <data name="Plugins_UpdateFound" xml:space="preserve">
+    <value>有新版本 {0}（{1}）。更新要在这台电脑重新批准。</value>
+  </data>
+  <data name="Plugins_ReviewUpdate" xml:space="preserve">
+    <value>查看并更新…</value>
+  </data>
+  <data name="Plugins_Send" xml:space="preserve">
+    <value>发送到电脑</value>
+  </data>
+  <data name="Plugins_SendNobody" xml:space="preserve">
+    <value>现在没有其他电脑直接连接</value>
+  </data>
+  <data name="Plugins_SendTooOld" xml:space="preserve">
+    <value>{0}（需要 0.21.0 或更新的版本）</value>
+  </data>
+  <data name="Plugins_Sending" xml:space="preserve">
+    <value>正在把“{0}”发送到 {1}…</value>
+  </data>
+  <data name="Plugins_Sent" xml:space="preserve">
+    <value>“{0}”已发送到 {1}，在那里等待批准。</value>
+  </data>
+  <data name="Plugins_NotSent" xml:space="preserve">
+    <value>“{0}”没有发送到 {1}：{2}</value>
+  </data>
+  <data name="Plugins_PeerFull" xml:space="preserve">
+    <value>那里等待的插件已达上限。</value>
+  </data>
+  <data name="Plugins_StateMissing" xml:space="preserve">
+    <value>这台电脑没有 · 栏上 {0} 个图标</value>
+  </data>
+  <data name="Plugins_MissingOffered" xml:space="preserve">
+    <value>这台电脑没有这些图标的插件，但有它的插件文件（{0}）。</value>
+  </data>
+  <data name="Plugins_MissingNowhere" xml:space="preserve">
+    <value>这台电脑没有这些图标的插件，也没有找到它的插件文件。请在有它的电脑上发送过来，或导出成文件。在那之前，图标会保留它们的设置。</value>
+  </data>
+  <data name="Plugins_FactIcons" xml:space="preserve">
+    <value>图标</value>
+  </data>
+  <data name="Plugins_ArrivedTitle" xml:space="preserve">
+    <value>{0} 发来插件</value>
+  </data>
+  <data name="Plugins_SharedTitle" xml:space="preserve">
+    <value>同步位置有新插件</value>
+  </data>
+  <data name="Plugins_NoticeText" xml:space="preserve">
+    <value>{0} {1}。还没有安装。单击查看。</value>
+  </data>
+  <data name="Plugins_NoticeMore" xml:space="preserve">
+    <value>还有 {0} 个</value>
+  </data>
+  <data name="Plugin_NotHereOffered" xml:space="preserve">
+    <value>这台电脑没有插件“{0}”，但有它的插件文件。单击去安装。</value>
+  </data>
+  <data name="Plugins_SendCancelled" xml:space="preserve">
+    <value>已取消。</value>
+  </data>
+  <data name="Plugins_FolderNothing" xml:space="preserve">
+    <value>没有找到插件</value>
+  </data>
 </root>

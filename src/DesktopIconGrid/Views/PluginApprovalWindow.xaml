@@ -39,6 +39,7 @@
         <Border x:Name="WarningBox" Margin="0,12,0,0" Padding="10,8" BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource ErrorTextBrush}">
           <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="{DynamicResource ErrorTextBrush}"><Run Text="{x:Static r:Strings.Plugins_WarningStart}" FontWeight="Bold" /><Run x:Name="WarningRest" /></TextBlock>
         </Border>
+        <TextBlock x:Name="SourceNote" Margin="0,10,0,0" TextWrapping="Wrap" FontWeight="SemiBold" Visibility="Collapsed" />
         <TextBlock x:Name="FolderNote" Margin="0,10,0,0" TextWrapping="Wrap" FontWeight="SemiBold" Text="{x:Static r:Strings.Plugins_FolderNote}" Visibility="Collapsed" />
 
         <Grid Margin="0,12,0,0">

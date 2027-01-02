@@ -46,6 +46,8 @@ public partial class PluginApprovalWindow : Window
         FromLabel.Text = question.IsFolder ? Strings.Plugins_FactFolder : Strings.Plugins_FactFrom;
         FromText.Text = Mended(question.From);
         FolderNote.Visibility = question.IsFolder ? Visibility.Visible : Visibility.Collapsed;
+        SourceNote.Text = question.Note ?? string.Empty;
+        SourceNote.Visibility = question.Note is null ? Visibility.Collapsed : Visibility.Visible;
         HashLabel.Visibility = HashPart.Visibility = question.IsFolder ? Visibility.Collapsed : Visibility.Visible;
         HashText.Text = question.Hash is { } hash ? PluginsViewModel.GroupsOf(hash) : string.Empty;
         UsesText.Text = PluginsViewModel.UsesText(manifest);

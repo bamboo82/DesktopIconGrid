@@ -88,7 +88,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         Assert.Empty(world.Hosts.Store.List());
         Assert.False(Directory.Exists(data));
         Assert.Null(world.SecretOf(tile, "code"));
-        window.Until(view => view.Rows.Count == 0 && !view.IsFailure, "it is still listed");
+        window.Until(view => view.Rows.Count == 1 && view.Rows[0].Data is { IsInstalled: false, Id: SampleId, Step: PluginStep.None } row && row.Group == Strings.Plugins_Missing && !view.IsFailure, "it is still listed"); // the tile asks for it
         Assert.Single(world.Bar.Model.Items); // the tile keeps its place
     }
 
@@ -728,21 +728,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
                     Picture(window, $"{window.GetType().Name}-{language}-{scale * 100:0}{(isFluent ? "-fluent" : string.Empty)}");
                 }
 
-                foreach (var window in windows)
-                {
-                    var root = (FrameworkElement)window.Content;
-                    var buttons = PluginWorld.Descendants(root).OfType<Button>().Where(button => button.IsVisible && button.Content is string).ToList();
-                    Assert.NotEmpty(buttons);
-                    Assert.All(buttons, button =>
-                    {
-                        var place = button.TransformToAncestor(root).TransformBounds(new Rect(button.RenderSize));
-                        Assert.True(place.Left >= -0.5 && place.Right <= root.ActualWidth + 0.5 && place.Bottom <= root.ActualHeight + 0.5, $"{window.GetType().Name}: {button.Content} is at {place} of {root.RenderSize}");
-                        var text = PluginWorld.Descendants(button).OfType<TextBlock>().First();
-                        var whole = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
-                        whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                        Assert.True(text.ActualWidth >= whole.DesiredSize.Width - 1.5, $"{window.GetType().Name}: {button.Content} is cut");
-                    });
-                }
+                windows.ForEach(ButtonsAreWhole);
             });
         }
         finally
@@ -758,8 +744,25 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         }
     }
 
+    /// <summary>On the WPF thread, laid out.</summary>
+    internal static void ButtonsAreWhole(Window window)
+    {
+        var root = (FrameworkElement)window.Content;
+        var buttons = PluginWorld.Descendants(root).OfType<Button>().Where(button => button.IsVisible && button.Content is string).ToList();
+        Assert.NotEmpty(buttons);
+        Assert.All(buttons, button =>
+        {
+            var place = button.TransformToAncestor(root).TransformBounds(new Rect(button.RenderSize));
+            Assert.True(place.Left >= -0.5 && place.Right <= root.ActualWidth + 0.5 && place.Bottom <= root.ActualHeight + 0.5, $"{window.GetType().Name}: {button.Content} is at {place} of {root.RenderSize}");
+            var text = PluginWorld.Descendants(button).OfType<TextBlock>().First();
+            var whole = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+            whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(text.ActualWidth >= whole.DesiredSize.Width - 1.5, $"{window.GetType().Name}: {button.Content} is cut");
+        });
+    }
+
     /// <summary>Goes with the test results, for somebody to look at; only where CI runs.</summary>
-    private static void Picture(Window window, string name)
+    internal static void Picture(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } place)
         {
@@ -844,9 +847,9 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         }
     }
 
-    private static string HashOf(string file) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file)));
+    internal static string HashOf(string file) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file)));
 
-    private static string Pack(PluginWorld world, string build, string name, string? version = null, params (string Path, string Text)[] more)
+    internal static string Pack(PluginWorld world, string build, string name, string? version = null, params (string Path, string Text)[] more)
     {
         var folder = Directory.CreateDirectory(Path.Combine(world.Folder, "pack-" + name)).FullName;
         CopyFolder(build, folder);
@@ -867,7 +870,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
     }
 
     /// <summary>The window's work with the questions answered here. Its members are called from the test's thread.</summary>
-    private sealed class Shown
+    internal sealed class Shown
     {
         private readonly WpfThread _wpf;
         private readonly PluginWorld _world;
@@ -876,7 +879,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         {
             (_wpf, _world) = (wpf, world);
             PluginsViewModel? made = null;
-            wpf.Invoke(() => made = new PluginsViewModel(new PluginDesk(world.Hosts, world.Bar.ViewModel))
+            wpf.Invoke(() => made = new PluginsViewModel(world.Desk)
             {
                 AskApproval = question =>
                 {

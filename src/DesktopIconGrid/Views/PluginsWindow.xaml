@@ -89,9 +89,16 @@
   <!-- 0.21.0 plan 56: the plugins of this PC -->
   <DockPanel Margin="14">
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-      <CheckBox x:Name="PauseBox" DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Content="{x:Static r:Strings.Plugins_PauseAll}" IsChecked="{Binding IsPaused}" />
-      <WrapPanel>
+      <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center">
+        <CheckBox x:Name="PauseBox" Content="{x:Static r:Strings.Plugins_PauseAll}" IsChecked="{Binding IsPaused}" />
+        <CheckBox x:Name="ShareBox" Margin="0,4,0,0" Content="{x:Static r:Strings.Plugins_Share}" IsChecked="{Binding IsSharing}" IsEnabled="{Binding CanShare}"
+                  ToolTip="{Binding ShareTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ShareTip}"
+                  Visibility="{Binding ShowsSharing, Converter={StaticResource BoolToVisibility}}" />
+      </StackPanel>
+      <WrapPanel VerticalAlignment="Center">
         <Button x:Name="FileButton" Content="{x:Static r:Strings.Plugins_FromFile}" Padding="12,4" Margin="0,0,8,0" IsEnabled="{Binding CanInstall}" Click="File_Click" />
+        <Button x:Name="SearchButton" Content="{x:Static r:Strings.Plugins_AddFolder}" Padding="12,4" Margin="0,0,8,0" ToolTip="{x:Static r:Strings.Plugins_AddFolderTip}" Click="Search_Click"
+                Visibility="{Binding ShowsSharing, Converter={StaticResource BoolToVisibility}}" />
         <Button x:Name="FolderButton" Content="{x:Static r:Strings.Plugins_FromFolder}" Padding="12,4" ToolTip="{x:Static r:Strings.Plugins_FromFolderTip}" IsEnabled="{Binding CanInstall}" Click="Folder_Click" />
       </WrapPanel>
     </DockPanel>
@@ -100,6 +107,9 @@
             Visibility="{Binding HasBanner, Converter={StaticResource BoolToVisibility}}">
       <TextBlock x:Name="BannerText" Text="{Binding Banner}" TextWrapping="Wrap" />
     </Border>
+
+    <TextBlock x:Name="SharingText" DockPanel.Dock="Top" Margin="0,0,0,10" Text="{Binding SharingProblem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorTextBrush}"
+               Visibility="{Binding HasSharingProblem, Converter={StaticResource BoolToVisibility}}" />
 
     <TextBox x:Name="StatusText" DockPanel.Dock="Bottom" Text="{Binding Status, Mode=OneWay}" Margin="0,10,0,0"
              MaxHeight="90" VerticalScrollBarVisibility="Auto" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{x:Static r:Strings.Plugins_StatusName}"
@@ -163,10 +173,15 @@
 
       <DockPanel x:Name="Details" Grid.Column="2" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
         <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+          <Button x:Name="SendButton" Padding="12,4" Margin="0,6,8,0" Click="Send_Click" AutomationProperties.Name="{x:Static r:Strings.Plugins_Send}"
+                  Visibility="{Binding CanSend, Converter={StaticResource BoolToVisibility}}" />
           <Button x:Name="ExportButton" Padding="12,4" Margin="0,6,8,0" Content="{x:Static r:Strings.Plugins_Export}" ToolTip="{x:Static r:Strings.Plugins_ExportTip}" IsEnabled="{Binding IsIdle}" Click="Export_Click"
                   Visibility="{Binding CanExport, Converter={StaticResource BoolToVisibility}}" />
           <Button x:Name="LogButton" Padding="12,4" Margin="0,6,8,0" Content="{x:Static r:Strings.Plugins_Log}" Click="Log_Click" Visibility="{Binding CanShowLog, Converter={StaticResource BoolToVisibility}}" />
-          <Button x:Name="RemoveButton" Padding="12,4" Margin="0,6,8,0" Content="{Binding RemoveText}" Foreground="{DynamicResource ErrorTextBrush}" IsEnabled="{Binding IsIdle}" Click="Remove_Click" />
+          <Button x:Name="DeleteSharedButton" Padding="12,4" Margin="0,6,8,0" Content="{x:Static r:Strings.Plugins_DeleteShared}" IsEnabled="{Binding IsIdle}" Click="DeleteShared_Click"
+                  Visibility="{Binding CanDeleteShared, Converter={StaticResource BoolToVisibility}}" />
+          <Button x:Name="RemoveButton" Padding="12,4" Margin="0,6,8,0" Content="{Binding RemoveText}" Foreground="{DynamicResource ErrorTextBrush}" IsEnabled="{Binding IsIdle}" Click="Remove_Click"
+                  Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
         </WrapPanel>
 
         <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
@@ -189,6 +204,14 @@
 
             <Border x:Name="ProblemBox" Margin="0,12,0,0" Padding="10,7" BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource ErrorTextBrush}" Visibility="{Binding Data.HasProblem, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
               <TextBlock Text="{Binding Data.Problem}" TextWrapping="Wrap" />
+            </Border>
+
+            <Border x:Name="HintBox" Margin="0,12,0,0" Padding="10,7" BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource BadgeBrush}" Visibility="{Binding Data.HasHint, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
+              <DockPanel>
+                <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="{x:Static r:Strings.Plugins_ReviewUpdate}" Padding="12,4" Margin="10,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding CanInstall}" Click="Update_Click"
+                        Visibility="{Binding Data.HasUpdate, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding Data.Hint}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </DockPanel>
             </Border>
 
             <TextBlock x:Name="DescriptionText" Margin="0,12,0,0" Text="{Binding Data.Description}" TextWrapping="Wrap" Visibility="{Binding Data.HasDescription, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibility}}" />

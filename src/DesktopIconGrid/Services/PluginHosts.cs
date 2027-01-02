@@ -68,6 +68,12 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
     /// <summary>Raised on the bar's thread when <see cref="Offers"/> changed.</summary>
     public event EventHandler? OffersChanged;
 
+    /// <summary>Raised on the bar's thread when <see cref="Found"/> changed.</summary>
+    public event EventHandler? FoundChanged;
+
+    /// <summary>The ids of which a package was found that could be installed (<see cref="PluginExchange"/>).</summary>
+    public IReadOnlySet<string> Found { get; private set; } = new HashSet<string>();
+
     /// <summary>The kinds of which a tile can be added: those of plugins that are approved and would run now.</summary>
     public IReadOnlyList<PluginOffer> Offers { get; private set; } = [];
 
@@ -110,6 +116,16 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
 
     /// <summary>The bar's exe; <see langword="null"/> when it runs as <c>dotnet DesktopIconGrid.dll</c>, whose process is no host.</summary>
     internal static string? HostProgram(string? processPath) => Path.GetFileNameWithoutExtension(processPath)?.Equals("dotnet", StringComparison.OrdinalIgnoreCase) == false ? processPath : null;
+
+    internal void SetFound(IEnumerable<string> ids)
+    {
+        var found = ids.ToHashSet(StringComparer.Ordinal);
+        if (!found.SetEquals(Found))
+        {
+            Found = found;
+            FoundChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     /// <summary>Once the bar shows.</summary>
     public void Begin()

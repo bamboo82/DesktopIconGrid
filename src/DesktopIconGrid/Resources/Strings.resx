@@ -4326,4 +4326,153 @@ SHA-256: {1}</value>
   <data name="Plugins_FilesHeader" xml:space="preserve">
     <value>Files ({0})</value>
   </data>
+  <data name="Plugins_AddFolder" xml:space="preserve">
+    <value>Search a folder…</value>
+  </data>
+  <data name="Plugins_AddFolderTip" xml:space="preserve">
+    <value>Lists the plugin files in a folder, a network one too, under Can be installed. They are only looked at.</value>
+  </data>
+  <data name="Plugins_AddFolderTitle" xml:space="preserve">
+    <value>Choose a folder that has plugin files</value>
+  </data>
+  <data name="Plugins_Folders" xml:space="preserve">
+    <value>Searched folders</value>
+  </data>
+  <data name="Plugins_Missing" xml:space="preserve">
+    <value>Missing for icons on the bar</value>
+  </data>
+  <data name="Plugins_FolderFound" xml:space="preserve">
+    <value>{0} found</value>
+  </data>
+  <data name="Plugins_FolderCut" xml:space="preserve">
+    <value>{0} found; there are more than are looked at</value>
+  </data>
+  <data name="Plugins_FolderLooking" xml:space="preserve">
+    <value>Looking…</value>
+  </data>
+  <data name="Plugins_FolderNotReadable" xml:space="preserve">
+    <value>Cannot be read</value>
+  </data>
+  <data name="Plugins_FolderTooSlow" xml:space="preserve">
+    <value>Did not answer in time</value>
+  </data>
+  <data name="Plugins_RemoveFolder" xml:space="preserve">
+    <value>Stop searching this folder</value>
+  </data>
+  <data name="Plugins_TooManySearched" xml:space="preserve">
+    <value>Not added: {0} folders are searched already. Remove one first.</value>
+  </data>
+  <data name="Plugins_SyncPlace" xml:space="preserve">
+    <value>Sync place</value>
+  </data>
+  <data name="Plugins_FromSync" xml:space="preserve">
+    <value>From sync</value>
+  </data>
+  <data name="Plugins_FromPc" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="Plugins_FromSyncNote" xml:space="preserve">
+    <value>This one came through the sync place and was never approved on this PC.</value>
+  </data>
+  <data name="Plugins_FromPcNote" xml:space="preserve">
+    <value>This one was sent by {0} and was never approved on this PC.</value>
+  </data>
+  <data name="Plugins_FromFolderNote" xml:space="preserve">
+    <value>This one was found in {0} and was never approved on this PC.</value>
+  </data>
+  <data name="Plugins_FactNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="Plugins_Share" xml:space="preserve">
+    <value>Sync the files of installed plugins</value>
+  </data>
+  <data name="Plugins_ShareTip" xml:space="preserve">
+    <value>Puts the files of the plugins approved here into the sync place and lists what the other PCs put there. Each PC approves for itself. No data, passwords or approvals go there.</value>
+  </data>
+  <data name="Plugins_ShareNoPlace" xml:space="preserve">
+    <value>Set up sync first: a folder or Google Drive.</value>
+  </data>
+  <data name="Plugins_ShareNoRoom" xml:space="preserve">
+    <value>Not put into the sync place, which is full (at most {0} MB of plugins): {1}</value>
+  </data>
+  <data name="Plugins_ShareFailed" xml:space="preserve">
+    <value>The sync place could not be used for the plugins. The log says more.</value>
+  </data>
+  <data name="Plugins_DeleteShared" xml:space="preserve">
+    <value>Delete from the sync place…</value>
+  </data>
+  <data name="Plugins_DeleteSharedQuestion" xml:space="preserve">
+    <value>Delete “{0}” {1} from the sync place?
+
+PCs that do not have it can then no longer install it from there. Where it is installed, it stays.</value>
+  </data>
+  <data name="Plugins_SharedDeleted" xml:space="preserve">
+    <value>Deleted from the sync place.</value>
+  </data>
+  <data name="Plugins_RemoveReceived" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="Plugins_RemoveReceivedQuestion" xml:space="preserve">
+    <value>Delete “{0}” {1}, which {2} sent?</value>
+  </data>
+  <data name="Plugins_UpdateFound" xml:space="preserve">
+    <value>Version {0} can be installed ({1}). It has to be approved on this PC again.</value>
+  </data>
+  <data name="Plugins_ReviewUpdate" xml:space="preserve">
+    <value>Review and update…</value>
+  </data>
+  <data name="Plugins_Send" xml:space="preserve">
+    <value>Send to PC</value>
+  </data>
+  <data name="Plugins_SendNobody" xml:space="preserve">
+    <value>No other PC is connected directly now</value>
+  </data>
+  <data name="Plugins_SendTooOld" xml:space="preserve">
+    <value>{0} (needs 0.21.0 or later)</value>
+  </data>
+  <data name="Plugins_Sending" xml:space="preserve">
+    <value>Sending “{0}” to {1}…</value>
+  </data>
+  <data name="Plugins_Sent" xml:space="preserve">
+    <value>“{0}” was sent to {1}. It waits there until it is approved.</value>
+  </data>
+  <data name="Plugins_NotSent" xml:space="preserve">
+    <value>“{0}” was not sent to {1}: {2}</value>
+  </data>
+  <data name="Plugins_PeerFull" xml:space="preserve">
+    <value>as many plugins wait there as may.</value>
+  </data>
+  <data name="Plugins_StateMissing" xml:space="preserve">
+    <value>Not on this PC · {0} icons on the bar</value>
+  </data>
+  <data name="Plugins_MissingOffered" xml:space="preserve">
+    <value>The plugin of these icons is not on this PC, but its file is here ({0}).</value>
+  </data>
+  <data name="Plugins_MissingNowhere" xml:space="preserve">
+    <value>The plugin of these icons is not on this PC, and no file of it was found. On a PC that has it, send it here or export it as a file. The icons keep their settings until then.</value>
+  </data>
+  <data name="Plugins_FactIcons" xml:space="preserve">
+    <value>Icons</value>
+  </data>
+  <data name="Plugins_ArrivedTitle" xml:space="preserve">
+    <value>Plugin from {0}</value>
+  </data>
+  <data name="Plugins_SharedTitle" xml:space="preserve">
+    <value>New plugin in the sync place</value>
+  </data>
+  <data name="Plugins_NoticeText" xml:space="preserve">
+    <value>{0} {1}. Nothing is installed yet. Click to look at it.</value>
+  </data>
+  <data name="Plugins_NoticeMore" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="Plugin_NotHereOffered" xml:space="preserve">
+    <value>This PC does not have the plugin “{0}”, but its file is here. Click to install it.</value>
+  </data>
+  <data name="Plugins_SendCancelled" xml:space="preserve">
+    <value>cancelled.</value>
+  </data>
+  <data name="Plugins_FolderNothing" xml:space="preserve">
+    <value>Nothing found</value>
+  </data>
 </root>

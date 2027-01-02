@@ -24,7 +24,7 @@ internal sealed class PluginWorld : IDisposable
     {
         _wpf = wpf;
         Folder = Directory.CreateTempSubdirectory("dig-tiles-").FullName;
-        (PluginTileHandler, TestBar, PluginHosts, Window)? made = null;
+        (PluginTileHandler, TestBar, PluginHosts, Window, Core.Sync.SyncService)? made = null;
         wpf.Invoke(() =>
         {
             TestBar? bar = null;
@@ -49,9 +49,27 @@ internal sealed class PluginWorld : IDisposable
             };
             var window = new Window { Width = 700, Height = 700, Content = new IconGridControl { DataContext = bar.ViewModel.RootItems } };
             window.Show();
-            made = (handler, bar, hosts, window);
+            made = (handler, bar, hosts, window, sync);
         });
-        (Handler, Bar, Hosts, Window) = made!.Value;
+        (Handler, Bar, Hosts, Window, _service) = made!.Value;
+    }
+
+    private readonly Core.Sync.SyncService _service;
+
+    /// <summary>Where this PC's bar looks beyond itself, once a test asks for it.</summary>
+    public PluginExchange? Exchange { get; private set; }
+
+    public PluginDesk Desk => new(Hosts, Bar.ViewModel, Exchange);
+
+    /// <summary>What the exchange told of.</summary>
+    public List<Notice> Notices { get; } = [];
+
+    /// <summary>As the app makes it, with a sync folder or none.</summary>
+    public PluginExchange UseExchange(string? syncFolder, IPluginPeers? peers = null)
+    {
+        Sync.SyncFolder = syncFolder;
+        _wpf.Invoke(() => Exchange = new PluginExchange(Hosts, Bar.ViewModel, _service, new PluginInbox(Folder, new PluginArrivals(Path.Combine(Folder, PluginArrivals.FileName))), Notices.Add, Dispatcher.CurrentDispatcher) { Peers = peers });
+        return Exchange!;
     }
 
     public string Folder { get; }
@@ -218,6 +236,7 @@ internal sealed class PluginWorld : IDisposable
         _wpf.Invoke(() =>
         {
             Window.Close();
+            Exchange?.Dispose();
             Hosts.Dispose();
             Bar.Dispose();
         });

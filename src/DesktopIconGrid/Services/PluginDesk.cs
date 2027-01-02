@@ -4,6 +4,7 @@ using DesktopIconGrid.Core.Plugins;
 using DesktopIconGrid.Core.Plugins.Hosting;
 using DesktopIconGrid.Core.SpecialIcons;
 using DesktopIconGrid.Core.Storage;
+using DesktopIconGrid.Resources;
 using DesktopIconGrid.ViewModels;
 
 namespace DesktopIconGrid.Services;
@@ -38,6 +39,9 @@ public sealed record PluginFileLine(string Path, long Size, PluginFileChange Cha
 public sealed record PluginToApprove(PluginManifest Manifest, string From, string? Hash, IReadOnlyList<PluginFileLine> Files, PluginVersion? Before)
 {
     public bool IsFolder => Hash is null;
+
+    /// <summary>A line about where it came from, for one nobody chose as a file here.</summary>
+    public string? Note { get; init; }
 }
 
 public enum PluginDone
@@ -78,7 +82,7 @@ public sealed record PluginResult(PluginDone Done, PluginProblem? Problem = null
 /// What the window 插件 does, without the window (0.21.0 plan 56): looks, installs, approves, turns off, removes, exports. Called on the
 /// bar's thread; files are read and written on others. The questions are asked on the bar's thread in between, by what the caller gives.
 /// </summary>
-internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
+internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, PluginExchange? exchange = null)
 {
     private readonly PluginScan _scan = new(hosts.Store.App);
     private readonly List<string> _files = [];
@@ -86,6 +90,9 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
     public PluginHosts Hosts => hosts;
 
     public LauncherViewModel Bar => bar;
+
+    /// <summary>What other places have; tests of the rest have none.</summary>
+    public PluginExchange? Exchange => exchange;
 
     /// <summary>As administrator the bar runs no plugin and installs none: what is approved then would be by a program with more rights than the user's.</summary>
     public bool CanInstall => !hosts.IsAdministrator;
@@ -141,7 +148,8 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
     /// </summary>
     /// <param name="ask">Shows the approval window.</param>
     /// <param name="askOlder">Asked once more for a version lower than the approved one.</param>
-    public async Task<PluginResult> InstallAsync(string path, Func<PluginToApprove, bool> ask, Func<PluginToApprove, bool> askOlder)
+    /// <param name="from">Where it is from, when <paramref name="path"/> is a copy made for this.</param>
+    public async Task<PluginResult> InstallAsync(string path, Func<PluginToApprove, bool> ask, Func<PluginToApprove, bool> askOlder, string? from = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (!CanInstall)
@@ -162,7 +170,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
 
             var before = others.Where(plugin => plugin.IsApproved).MaxBy(plugin => plugin.Place.Version);
             made = wasHere && before is null ? null : copied.Plugin; // one that waits by itself stays; beside an approved one nobody would see it
-            var question = new PluginToApprove(manifest, path, copied.Approval.Hash, lines, before?.Place.Version);
+            var question = new PluginToApprove(manifest, from ?? path, copied.Approval.Hash, lines, before?.Place.Version);
             if (!ask(question) || (before is not null && before.Place.Version > manifest.Version && !askOlder(question)))
             {
                 return new PluginResult(PluginDone.Cancelled, Id: id);
@@ -201,12 +209,12 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             }
 
             RemoveFile(path);
-            AppLog.Default.Info("Plugins", $"{id} {manifest.Version} is approved on this PC ({copied.Approval.Hash}), from {Mended(path)}");
+            AppLog.Default.Info("Plugins", $"{id} {manifest.Version} is approved on this PC ({copied.Approval.Hash}), from {Mended(from ?? path)}");
             return new PluginResult(approved == PluginApproved.UntilExit ? PluginDone.UntilExit : PluginDone.Done, Id: id);
         }
         catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
         {
-            return Failed(path, ex);
+            return Failed(from ?? path, ex);
         }
         finally
         {
@@ -214,6 +222,101 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             {
                 await Task.Run(() => hosts.Store.Remove(left)); // whatever ended it before the approval
             }
+        }
+    }
+
+    /// <summary>
+    /// Installs one that was found, as <see cref="InstallAsync"/>, from a copy made now: what its name says must be in it, and what is asked
+    /// about is what was copied, whatever the file becomes meanwhile.
+    /// </summary>
+    public async Task<PluginResult> InstallFoundAsync(FoundPlugin found, Func<PluginToApprove, bool> ask, Func<PluginToApprove, bool> askOlder)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        if (!CanInstall)
+        {
+            return new PluginResult(PluginDone.Cancelled);
+        }
+
+        var temporary = Directory.CreateTempSubdirectory("dig-plugin-").FullName;
+        try
+        {
+            var copy = Path.Combine(temporary, "package" + PluginPackage.Extension);
+            if (found.Shared is { } shared)
+            {
+                await exchange!.FetchAsync(shared, copy);
+            }
+            else
+            {
+                await Task.Run(() => File.Copy(found.FilePath, copy));
+            }
+
+            await Task.Run(() =>
+            {
+                using var package = PluginPackage.Open(copy);
+                if (!PluginPackage.IsNameOf(found.Shared?.Name ?? Path.GetFileName(found.FilePath), package.Manifest, package.Hash, found.Place.Kind == PluginPlaceKind.Sync))
+                {
+                    throw new PluginException(PluginProblem.NameIsNotContent, package.Hash);
+                }
+            });
+            var result = await InstallAsync(copy, ask, askOlder, found.FilePath);
+            if ((result.IsDone || result.Done == PluginDone.AlreadyHere) && found.Place.Kind == PluginPlaceKind.Received)
+            {
+                await exchange!.RemoveReceivedAsync(found.FilePath);
+            }
+
+            return result;
+        }
+        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
+        {
+            return Failed(found.FilePath, ex);
+        }
+        finally
+        {
+            await Task.Run(() => Delete(temporary));
+        }
+    }
+
+    /// <summary>Adds a folder to those that are searched; false when there are as many as may be.</summary>
+    public bool AddSearchedFolder(string folder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        var before = bar.Local.PluginFolders ?? [];
+        if (before.Contains(folder, StringComparer.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (before.Count >= PluginScan.MaxFolders)
+        {
+            return false;
+        }
+
+        Change(local => local.PluginFolders = [.. before, folder]);
+        return true;
+    }
+
+    public void RemoveSearchedFolder(string folder) =>
+        Change(local => local.PluginFolders = local.PluginFolders?.Where(other => !other.Equals(folder, StringComparison.OrdinalIgnoreCase)).ToList());
+
+    /// <summary>傳送到電腦: the kept package, while it is still the approved one.</summary>
+    /// <returns>Why it did not go, in words; <see langword="null"/> when it did.</returns>
+    public async Task<string?> SendAsync(KnownPlugin plugin, PluginPeer peer)
+    {
+        ArgumentNullException.ThrowIfNull(plugin);
+        PluginPackage package;
+        try
+        {
+            package = await Task.Run(() => PluginStore.OpenPackage(plugin.Place, plugin.Hash));
+        }
+        catch (PluginException ex)
+        {
+            AppLog.Default.Warning("Plugins", $"{plugin.Place.Id} is not sent: {ex.Message}");
+            return Strings.Plugins_ProblemKeptChanged;
+        }
+
+        using (package) // held: nobody writes to it meanwhile
+        {
+            return await exchange!.Peers!.SendAsync(peer, plugin.Place.PackageFile, PluginPackage.SharedName(package.Manifest, package.Hash));
         }
     }
 
@@ -226,7 +329,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
         {
             var copy = Path.Combine(temporary, Path.GetFileName(plugin.Place.PackageFile));
             await Task.Run(() => File.Copy(plugin.Place.PackageFile, copy));
-            return await InstallAsync(copy, question => ask(question with { From = plugin.Place.PackageFile }), askOlder);
+            return await InstallAsync(copy, ask, askOlder, plugin.Place.PackageFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
