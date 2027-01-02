@@ -39,8 +39,9 @@ public interface ISharedPlugins
     /// <summary>Copies a package to <paramref name="target"/>; a longer one than a package may be ends with <see cref="PluginProblem.TooLarge"/>.</summary>
     Task FetchAsync(SharedPluginFile file, Stream target, CancellationToken cancellationToken);
 
-    /// <summary>Deletes it with every other of its name.</summary>
-    Task DeleteAsync(SharedPluginFile file, CancellationToken cancellationToken);
+    /// <summary>Deletes it with every other of its name; or, of one that is not what its name says, it and those.</summary>
+    /// <param name="lies">For one that is refused: the files that were found not to be what their name says. What else has its name may be the real one, and stays (review 94 Y2).</param>
+    Task DeleteAsync(SharedPluginFile file, IReadOnlyCollection<SharedPluginFile>? lies, CancellationToken cancellationToken);
 }
 
 /// <summary>What an upload of this PC's packages did.</summary>
@@ -248,15 +249,16 @@ public sealed class FolderSharedPlugins(string syncFolder) : ISharedPlugins
         }
     }, cancellationToken);
 
-    public Task FetchAsync(SharedPluginFile file, Stream target, CancellationToken cancellationToken) => Task.Run(async () =>
+    internal Func<FileInfo, FileAttributes> AttributesOf { get; set; } = file => file.Attributes;
+
+    public Task FetchAsync(SharedPluginFile file, Stream target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        await using var from = new FileStream(PathOf(file.Name), FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-        await using var limited = new LimitedStream(target);
-        await from.CopyToAsync(limited, cancellationToken).ConfigureAwait(false);
-    }, cancellationToken);
+        return Task.Run(() => PluginScan.CopyAsync(PathOf(file.Name), target, AttributesOf, cancellationToken), cancellationToken);
+    }
 
-    public Task DeleteAsync(SharedPluginFile file, CancellationToken cancellationToken) => Task.Run(() =>
+    /// <summary>A folder has one file of a name.</summary>
+    public Task DeleteAsync(SharedPluginFile file, IReadOnlyCollection<SharedPluginFile>? lies, CancellationToken cancellationToken) => Task.Run(() =>
     {
         ArgumentNullException.ThrowIfNull(file);
         SyncFolderIsThere();
@@ -363,10 +365,10 @@ public sealed class DriveSharedPlugins(IDriveFiles files, string? account) : ISh
         await files.DownloadAsync(file.Locator, limited, progress: null, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task DeleteAsync(SharedPluginFile file, CancellationToken cancellationToken)
+    public async Task DeleteAsync(SharedPluginFile file, IReadOnlyCollection<SharedPluginFile>? lies, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        foreach (var one in (await ListAsync(cancellationToken).ConfigureAwait(false)).Where(one => one.Name == file.Name || one.Locator == file.Locator))
+        foreach (var one in (await ListAsync(cancellationToken).ConfigureAwait(false)).Where(one => one.Locator == file.Locator || (one.Name == file.Name && (lies is null || lies.Any(lie => lie.Locator == one.Locator)))))
         {
             await files.DeleteEntryAsync(one.Locator, cancellationToken).ConfigureAwait(false);
         }

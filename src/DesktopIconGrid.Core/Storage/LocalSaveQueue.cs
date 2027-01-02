@@ -42,7 +42,15 @@ public sealed class LocalSaveQueue(Func<LocalSettings, bool> save, Action failed
             work = _work;
         }
 
-        return work.Wait(atMost);
+        try
+        {
+            return work.Wait(atMost);
+        }
+        catch (AggregateException ex)
+        {
+            AppLog.Default.Error("Settings", "This PC's settings could not be saved", ex); // the end of the program goes on
+            return false;
+        }
     }
 
     private void Write()
@@ -74,7 +82,14 @@ public sealed class LocalSaveQueue(Func<LocalSettings, bool> save, Action failed
             HasFailed = !isKept;
             if (!isKept)
             {
-                failed();
+                try
+                {
+                    failed();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    AppLog.Default.Error("Settings", "Nobody could be told that this PC's settings were not saved", ex); // what comes next is still written (review 94 Y5)
+                }
             }
         }
     }

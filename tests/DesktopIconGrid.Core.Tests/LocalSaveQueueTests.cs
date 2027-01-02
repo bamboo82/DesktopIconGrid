@@ -47,6 +47,19 @@ public sealed class LocalSaveQueueTests
         Assert.Equal((1, false), (told, queue.HasFailed));
     }
 
+    /// <summary>Review 94 Y5.</summary>
+    [Fact]
+    public void Trouble_with_telling_keeps_nothing_later_from_being_written()
+    {
+        var written = 0;
+        var queue = new LocalSaveQueue(_ => ++written > 1, () => throw new InvalidOperationException("nobody is there"));
+        queue.Add(new LocalSettings());
+        Assert.True(queue.Finish(Long));
+        queue.Add(new LocalSettings());
+        Assert.True(queue.Finish(Long));
+        Assert.Equal((2, false), (written, queue.HasFailed));
+    }
+
     [Theory]
     [InlineData(@"C:\Users\somebody\AppData\Local\Plugins", 60, @"C:\Users\somebody\AppData\Local\Plugins")]
     [InlineData(@"C:\Users\somebody\AppData\Local\Plugins", 20, @"C:\Users\so…\Plugins")]

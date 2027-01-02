@@ -1051,7 +1051,7 @@ opens, from a folder that is searched, from the sync place, from another PC, or 
     plugins* is ticked on this PC (in this window or in the Sync window; off by default). Then the packages of this PC's approved plugins are put there as they were
     installed, never their data, passwords or approvals; at most 50 MB each and 500 MB together. A package's name says its version and the start of its SHA-256, and one whose
     content is another is refused before the question, and the PC that has the real one puts it in its place. *Delete from the sync place…* takes one away for all
-    PCs, after a question; it stays installed, and no PC puts it back by itself, also not after the tick was taken away and set again. Under the tick is how much of the 500 MB is used. Removing a plugin from a PC leaves its package there.
+    PCs, after a question (of one that is not what its name says only that file goes, not the real one); it stays installed, and no PC puts it back by itself, also not after the tick was taken away and set again. Under the tick is how much of the 500 MB is used. Removing a plugin from a PC leaves its package there.
   - *Another PC*: *Send to PC ▾* lists the PCs that are connected directly, and sends the kept package while it is still the approved one. There it waits in
     `plugin-inbox\` in the bar's data folder, not in the receive folder, while that PC takes files: at most 20, dropped after 30 days. One that
     waits already is not taken again and keeps its age. A PC before 0.21.0 cannot take one.

@@ -118,7 +118,8 @@ A plugin that runs from a build folder is exported first: only installed plugins
 
 - **Through the sync place.** Tick *Sync the files of installed plugins* on both PCs. Yours is then listed there under *Can be installed*, as *From sync*.
   For an update, raise `version` in `plugin.json` and install the new file on your PC: the others show *Update*.
-- **Directly.** *Send to PC ▾* while the other PC is connected directly (*Settings ▸ Send to PC*) and takes files. It gets a notice.
+- **Directly.** *Send to PC ▾* while the other PC is connected directly (*Settings ▸ Send to PC*) and takes files. It gets a notice, once for each file
+  from each PC: one that was deleted there and is sent again is listed without one.
 - **From a folder.** Put the file into a folder both can reach, and add that on the other PC with *Search a folder…*.
 - **By hand.** *Export plugin file…* writes one `.digplugin` file and shows its SHA-256. There: *Install from a file…*.
 

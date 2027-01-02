@@ -313,30 +313,37 @@ public sealed class PluginScan(PluginVersion app)
     /// </summary>
     public async Task CopyAsync(string path, string target, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var file = new FileInfo(path);
-        if (!file.Exists || file.LinkTarget is not null)
-        {
-            throw new PluginException(PluginProblem.NotReadable, file.Name);
-        }
-
-        if ((AttributesOf(file) & OnlineOnly) != 0)
-        {
-            throw new PluginException(PluginProblem.OnlineOnly, file.Name);
-        }
-
+        ArgumentException.ThrowIfNullOrWhiteSpace(target);
         try
         {
             await using var to = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            await using var limited = new LimitedStream(to);
-            await using var from = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-            await from.CopyToAsync(limited, cancellationToken).ConfigureAwait(false);
+            await CopyAsync(path, to, AttributesOf, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
             File.Delete(target);
             throw;
         }
+    }
+
+    /// <summary>The one copy of a package's file, for the sync folder too (review 94 Y4).</summary>
+    internal static async Task CopyAsync(string path, Stream target, Func<FileInfo, FileAttributes> attributesOf, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var file = new FileInfo(path);
+        if (!file.Exists || Sync.FileLinks.IsLink(file))
+        {
+            throw new PluginException(PluginProblem.NotReadable, file.Name);
+        }
+
+        if ((attributesOf(file) & OnlineOnly) != 0)
+        {
+            throw new PluginException(PluginProblem.OnlineOnly, file.Name);
+        }
+
+        await using var limited = new LimitedStream(target);
+        await using var from = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+        await from.CopyToAsync(limited, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A package that is not on a disk of this PC: what was read of it is remembered as a file's is, by its id, its size and its date.</summary>

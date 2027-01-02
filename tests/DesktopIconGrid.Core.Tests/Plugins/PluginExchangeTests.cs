@@ -109,7 +109,7 @@ public sealed class PluginExchangeTests : IDisposable
         Assert.Equal(package, fetched.ToArray());
 
         // Deleted by someone, it does not come back by itself; a later version goes up.
-        await place.DeleteAsync(listed, CancellationToken.None);
+        await place.DeleteAsync(listed, lies: null, CancellationToken.None);
         Assert.Empty(await place.ListAsync(CancellationToken.None));
         Assert.Equal(0, (await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, up.Seen, CancellationToken.None)).Uploaded);
         Assert.Empty(await place.ListAsync(CancellationToken.None));
@@ -172,9 +172,9 @@ public sealed class PluginExchangeTests : IDisposable
         Assert.Null(Assert.Single(catalog.Installed).Update);
 
         var outside = new SharedPluginFile("../outside.digplugin", "x", 1, null);
-        await Assert.ThrowsAsync<PluginException>(() => place.DeleteAsync(outside, CancellationToken.None));
+        await Assert.ThrowsAsync<PluginException>(() => place.DeleteAsync(outside, lies: null, CancellationToken.None));
         await Assert.ThrowsAsync<PluginException>(() => place.FetchAsync(outside, Stream.Null, CancellationToken.None));
-        await Assert.ThrowsAsync<PluginException>(() => place.DeleteAsync(new SharedPluginFile("layout.json", "x", 1, null), CancellationToken.None));
+        await Assert.ThrowsAsync<PluginException>(() => place.DeleteAsync(new SharedPluginFile("layout.json", "x", 1, null), lies: null, CancellationToken.None));
     }
 
     [Fact]
@@ -376,7 +376,7 @@ public sealed class PluginExchangeTests : IDisposable
             using var fetched = new MemoryStream();
             await place.FetchAsync(only, fetched, CancellationToken.None);
             Assert.Equal(real, fetched.ToArray());
-            await place.DeleteAsync(only, CancellationToken.None);
+            await place.DeleteAsync(only, lies: null, CancellationToken.None);
         }
 
         Plant(Encoding.UTF8.GetBytes("junk"));
@@ -423,12 +423,64 @@ public sealed class PluginExchangeTests : IDisposable
         await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None);
         var both = await place.ListAsync(CancellationToken.None);
         Assert.Equal(2, both.Count); // the other PC's is the later one, and that PC takes it away
-        await place.DeleteAsync(both[0], CancellationToken.None);
+        await place.DeleteAsync(both[0], lies: null, CancellationToken.None);
         Assert.Empty(await place.ListAsync(CancellationToken.None));
 
         isOlder = true;
         await SharedPlugins.UploadAsync(place, new PluginScan(App), a.Known, [], CancellationToken.None);
         Assert.Equal(DateTimeOffset.UnixEpoch, Assert.Single(await place.ListAsync(CancellationToken.None)).Modified);
+    }
+
+    /// <summary>Review 94 Y2.</summary>
+    [Fact]
+    public async Task Deleting_what_only_has_the_name_leaves_the_real_one_on_Drive()
+    {
+        var drive = new MemoryDrive();
+        var folder = drive.PlantFolder("app", "plugins", DateTimeOffset.UnixEpoch);
+        var place = new DriveSharedPlugins(drive, "me");
+        var name = NameOf(Package());
+        drive.Plant(folder, name, Version("1.2.0", "forged"));
+        drive.Plant(folder, name, RandomOf(100)); // no package at all
+        drive.Plant(folder, name, Package());
+        var scan = new PluginScan(App);
+        var forged = (await place.LookAsync(scan, Long, CancellationToken.None)).Found.Single(one => one.Shared!.Size == Version("1.2.0", "forged").Length && one.Shared.Locator != Real());
+        using (var opened = PluginPackage.Open(new MemoryStream(Version("1.2.0", "forged"))))
+        {
+            scan.Learn(forged.Shared!, opened.Manifest, opened.Hash);
+        }
+
+        var refused = (await place.LookAsync(scan, Long, CancellationToken.None)).Refused;
+        SharedPluginFile[] lies = [.. refused.Where(one => one.Problem == PluginProblem.NameIsNotContent).Select(one => one.Shared!)];
+        Assert.Equal([forged.Shared!], lies);
+        var junk = refused.Single(one => one.Problem != PluginProblem.NameIsNotContent).Shared!;
+        await place.DeleteAsync(junk, [], CancellationToken.None); // alone
+        Assert.Equal(2, (await place.ListAsync(CancellationToken.None)).Count);
+        await place.DeleteAsync(forged.Shared!, lies, CancellationToken.None);
+        Assert.Equal(Real(), Assert.Single(await place.ListAsync(CancellationToken.None)).Locator);
+
+        string Real() => place.ListAsync(CancellationToken.None).GetAwaiter().GetResult().Last().Locator; // planted last
+    }
+
+    /// <summary>Review 94 Y4: the sync folder's file goes through the same copy.</summary>
+    [Fact]
+    public async Task A_sync_folders_file_that_is_only_online_or_a_link_is_not_fetched()
+    {
+        var sync = Directory.CreateDirectory(Path.Combine(_root, "sync")).FullName;
+        var real = Write(Path.Combine(sync, "plugins"), NameOf(Package()), Package());
+        var place = new FolderSharedPlugins(sync);
+        var listed = Assert.Single(await place.ListAsync(CancellationToken.None));
+        place.AttributesOf = _ => (FileAttributes)0x400000;
+        using var target = new MemoryStream();
+        Assert.Equal(PluginProblem.OnlineOnly, (await Assert.ThrowsAsync<PluginException>(() => place.FetchAsync(listed, target, CancellationToken.None))).Problem);
+        place.AttributesOf = file => file.Attributes;
+        if (!OperatingSystem.IsWindows()) // a link needs a right there
+        {
+            File.Move(real, real + ".away");
+            File.CreateSymbolicLink(real, real + ".away");
+            Assert.Equal(PluginProblem.NotReadable, (await Assert.ThrowsAsync<PluginException>(() => place.FetchAsync(listed, target, CancellationToken.None))).Problem);
+        }
+
+        Assert.Equal(0, target.Length);
     }
 
     /// <summary>Review 93 X2.</summary>

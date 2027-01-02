@@ -315,6 +315,9 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         window.RemoveAnswer = true;
         window.Until(view => view.IsIdle && view.Data is { IsInstalled: true, Id: SampleId }, "it is not chosen");
         var name = window.View.Data!.Name;
+        Directory.Delete(trust + ".tmp");
+        world.Hosts.Trust.Approve(Assert.Single(world.Hosts.Trust.Approvals)); // written down after all: one that never was cannot stay behind (review 94 Y1)
+        Directory.CreateDirectory(trust + ".tmp");
         window.Do(view => view.RemoveAsync());
         Assert.Equal(string.Format(Strings.Plugins_StillApproved, name), window.View.Status);
         Assert.Single(world.Hosts.Store.List());

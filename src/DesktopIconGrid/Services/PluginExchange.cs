@@ -235,9 +235,13 @@ internal sealed class PluginExchange : IDisposable
             return Strings.Plugins_ShareNoPlace;
         }
 
+        // One that is refused says nothing of the package it has the name of: that one stays, and is not noted as deleted.
+        var refused = _shared?.Refused ?? [];
+        var isRefused = refused.Any(one => one.Shared?.Locator == file.Locator);
+        List<SharedPluginFile>? lies = isRefused ? [.. refused.Where(one => one.Problem == PluginProblem.NameIsNotContent).Select(one => one.Shared).OfType<SharedPluginFile>()] : null;
         try
         {
-            await Task.Run(() => place.DeleteAsync(file, CancellationToken.None));
+            await Task.Run(() => place.DeleteAsync(file, lies, CancellationToken.None));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -245,28 +249,39 @@ internal sealed class PluginExchange : IDisposable
             return ex.Message;
         }
 
-        // One that only had the name of a package says nothing of the package.
-        var isKept = file.ClaimedHash is not { } hash || _shared?.Refused.Any(refused => refused.Shared?.Locator == file.Locator) == true || See(place, [hash]);
+        var isKept = file.ClaimedHash is not { } hash || isRefused || See(place, [hash]);
 
         AppLog.Default.Info("Plugins", $"{Core.SpecialIcons.ShowableText.Mend(file.Name, "\uFFFD")} was deleted from the sync place");
         await SharedAsync(isSeen: true);
         return isKept ? null : Strings.Plugins_SharedDeletedUnsaved;
     }
 
-    /// <summary>What was found is not what its name says: the next look knows, and the list shows it.</summary>
+    /// <summary>What was found is not what its name says: the next look knows, and the list shows it. Trouble with that look is only logged: the finding counts.</summary>
     /// <param name="manifest">What the copy that was fetched is, with its hash.</param>
     public async Task FoundOutAsync(FoundPlugin found, PluginManifest manifest, string hash)
     {
-        if (found.Shared is { } shared && shared.Locator != found.FilePath)
+        try
         {
-            _scan.Learn(shared, manifest, hash);
-        }
-        else
-        {
-            await _scan.ReadWholeAsync(found).WaitAsync(FolderTime);
-        }
+            if (found.Shared is { } shared && shared.Locator != found.FilePath)
+            {
+                _scan.Learn(shared, manifest, hash);
+            }
+            else
+            {
+                await _scan.ReadWholeAsync(found).WaitAsync(FolderTime);
+            }
 
-        await (found.Place.Kind == PluginPlaceKind.Sync ? SharedAsync(isSeen: true) : FoldersAsync());
+            await (found.Place.Kind switch
+            {
+                PluginPlaceKind.Sync => SharedAsync(isSeen: true),
+                PluginPlaceKind.Received => ReceivedAsync(),
+                _ => FoldersAsync(),
+            });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Default.Warning("Plugins", $"The list could not be read anew: {ex.Message}");
+        }
     }
 
     /// <summary>A copy of a file of a searched folder or of the inbox, for an install.</summary>

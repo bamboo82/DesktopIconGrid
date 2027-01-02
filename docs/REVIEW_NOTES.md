@@ -9,6 +9,30 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (281) — Review 94: Y1–Y5
+
+Core 2513 of 2513 here; the App tests run in CI (run 436 or the next on this commit).
+
+**Y1.** `PluginTrust` keeps what the file holds (`_inFile`: as read, then as last written) in place of a mark per entry. A removal that cannot be written fails only when
+the file holds such an approval. That also covers the case a mark would miss: approved and saved, approved again without being saved, then removed; the older one
+is still in the file. Test for both.
+**Y2.** `DeleteAsync` takes the files known to be lies. For a red row that is the row's own id and those of its name found not to be their name; anything else of that
+name stays, a second damaged file too. A row that is not red still takes every file of the name. Test with `MemoryDrive`: a forgery, junk and the real one under one name.
+**Y3.** A received package's list is read anew, so its row is red at once (test in the window). Trouble with that second look is caught and logged, and the
+`NameIsNotContent` result stands; that catch has no test.
+**Y4.** One bounded copy, the static `PluginScan.CopyAsync`, for the sync folder too: links and online-only files are refused. A sync folder whose client keeps files
+online only thus says so (「這個檔案只在線上…」) at the install as it does in the list, where such a fetch downloaded the file before. Tests for both; the link one runs on Linux only, as Windows asks a right for making one.
+**Y5.** `failed()` is caught and logged, the queue goes on; `Finish` returns false where the writing task ended with an exception. Test for the first.
+
+**Tests changed, not only added:** in `PluginsWindowTests` the step for `Plugins_StillApproved` first lets the approval be written. It had asserted that text for an approval
+that never was in the file, which is Y1's fault itself. The removal now succeeds there, rightly. Calls of `DeleteAsync` have the new argument.
+Last time's two `Assert.Empty` → `DoesNotContain` should have been named in entry 280: a second plugin stays installed in that test since X8.
+
+`docs/PLUGINS.md` says that a file deleted there and sent again by the same PC comes without a notice; `FEATURES.md` has Y2's rule.
+
+WAIT for the owner's try: no release commit, no version change. The pad rows (entry 264) stay open.
+
+---
 ## 2027-01-02 (280) — Review 93: X1–X9, the look points, and the dialogs' buttons
 
 Commits `a0ea15b`, `b578019`, `6f1251f`, `b0ff7d4` (X1–X9 and LOOK) and `b8f4e8a` (the button style alone). Run 434 on `b8f4e8a`:

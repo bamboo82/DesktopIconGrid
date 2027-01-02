@@ -306,6 +306,14 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
         Arrive("two", "2.0.0");
         window.Until(view => view.Data is { IsInstalled: true, Update: not null }, "the update is not offered");
         wpf.Invoke(() => window.View.Selected = window.View.Rows.Single(row => row.Data.Received is not null));
+
+        // Changed while it waits: refused, and its row is red at once (review 94 Y3).
+        File.Copy(Pack(world, BuiltPlugins.Sample, "changed", "2.0.0", ("lib/extra.txt", "another content")), Assert.Single(Directory.GetFiles(exchange.Inbox.Folder)), overwrite: true);
+        var asked = window.Asked.Count;
+        window.Do(view => view.StepAsync());
+        Assert.Equal(asked, window.Asked.Count);
+        Assert.Contains(Strings.Plugins_ProblemBroken, window.View.Status, StringComparison.Ordinal);
+        window.Until(view => view.Data is { Step: PluginStep.None, HasProblem: true, Received: not null } && view.CanRemove, "the changed one is not refused in the list");
         window.ConfirmAnswer = false;
         window.Do(view => view.RemoveAsync());
         Assert.Single(Directory.GetFiles(exchange.Inbox.Folder));

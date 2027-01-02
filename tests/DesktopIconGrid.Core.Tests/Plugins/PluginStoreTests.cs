@@ -309,6 +309,27 @@ public sealed class PluginStoreTests : IDisposable
         Assert.Throws<ArgumentException>(() => trust.Approve(Of(1) with { Files = new Dictionary<string, string> { ["../a"] = new('0', 64) } }));
     }
 
+    /// <summary>Review 94 Y1.</summary>
+    [Fact]
+    public void Only_an_approval_that_is_in_the_file_can_stay_behind_in_it()
+    {
+        var trust = new PluginTrust(TrustFile);
+        Assert.Equal(PluginApproved.Kept, trust.Approve(Of(0)));
+        Directory.CreateDirectory(TrustFile + ".tmp"); // nothing can be written
+        Assert.Equal(PluginApproved.UntilExit, trust.Approve(Of(1)));
+        Assert.True(trust.RemovePackage(Of(1).Hash)); // an update took its place
+        Assert.True(trust.RemovePackage(Of(1).Hash)); // and it is installed again
+
+        Assert.Equal(PluginApproved.UntilExit, trust.Approve(Of(0))); // the same one again: the older approval is still there
+        Assert.False(trust.RemovePackage(Of(0).Hash));
+        Assert.False(trust.RemovePackage(Of(0).Hash));
+        Assert.Null(trust.ApprovalOf(Of(0).Hash));
+        Assert.NotNull(new PluginTrust(TrustFile).ApprovalOf(Of(0).Hash));
+        Directory.Delete(TrustFile + ".tmp");
+        Assert.True(trust.RemovePackage(Of(0).Hash));
+        Assert.Empty(new PluginTrust(TrustFile).Approvals);
+    }
+
     [Fact]
     public void Of_more_in_a_file_the_newest_are_kept()
     {
