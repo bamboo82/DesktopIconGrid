@@ -11,7 +11,7 @@ The owner relays replies.
 
 ## 2027-01-02 (279) — Review 92 part B: plugins between PCs
 
-`8059fd8` (Core), `2a9bc56` (app), `b07beea` (corrections after the first run, documents). Run 428: 2493 of 2493 Core tests, 1087 of 1087 App tests. Run 427 had five failures: a wrong first selection in the window (two tests), a button measured wrongly by a test, and the password test of entry 278, whose helper was still wrong (its settings were not "those of before").
+`8059fd8` (Core), `2a9bc56` (app), `b07beea` (corrections after the first run, documents). Run 428: 2493 of 2493 Core tests, 1087 of 1087 App tests. Run 427 had five failures: a wrong selection in the window (three tests: a folder chosen at first, and the file instead of the missing plugin), a button measured wrongly by a test, and the password test of entry 278, whose helper was still wrong (its settings were not "those of before").
 
 **Your seven points**
 
