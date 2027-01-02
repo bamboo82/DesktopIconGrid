@@ -11,7 +11,7 @@ The owner relays replies.
 
 ## 2027-01-02 (281) — Review 94: Y1–Y5
 
-Core 2513 of 2513 here; the App tests run in CI (run 436 or the next on this commit).
+Core 2513 of 2513. Run 436 had one red App test of 1096, my new step for Y3: a red waiting file is removed without a question, as before, and the step expected one. Put right in the next commit.
 
 **Y1.** `PluginTrust` keeps what the file holds (`_inFile`: as read, then as last written) in place of a mark per entry. A removal that cannot be written fails only when
 the file holds such an approval. That also covers the case a mark would miss: approved and saved, approved again without being saved, then removed; the older one
