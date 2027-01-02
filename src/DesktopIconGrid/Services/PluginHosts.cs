@@ -247,10 +247,10 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
 
     private PluginChoices ChoicesNow() => new(_bar.Local.PluginsPaused is true, (_bar.Local.DisabledPlugins ?? []).ToHashSet(StringComparer.Ordinal), [.. _bar.Local.PluginBuildFolders ?? []]);
 
-    private static readonly TimeSpan StopNoticeEvery = TimeSpan.FromMinutes(10);
+    internal TimeSpan StopNoticeEvery { get; set; } = TimeSpan.FromMinutes(10);
 
     /// <summary>A plugin that was stopped for good is told of, and only once in a while: one that is tried again and again fails again and again.</summary>
-    private void OnPluginStopped(PluginManifest plugin) => _dispatcher.BeginInvoke(() =>
+    internal void OnPluginStopped(PluginManifest plugin) => _dispatcher.BeginInvoke(() =>
     {
         if (_stopNotices.TryGetValue(plugin.Id, out var last) && Stopwatch.GetElapsedTime(last) < StopNoticeEvery)
         {

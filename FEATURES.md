@@ -1030,8 +1030,30 @@ default, makes the same drives in the elevated one:
 
 ### 2.8 Plugins (in work, plan 56)
 
-A plugin is a .NET class library somebody else wrote that fills tiles on the bar. **Nothing of it can be chosen in the app yet**: no window
-and no menu line. A bar with a plugin's tile, which nobody can add so far, draws it. What exists:
+A plugin is a .NET class library that fills tiles on the bar: one the user wrote, or got from somebody they trust. **On this PC alone so
+far**: a plugin comes as a file the user opens, or as the build folder of one they are writing. How to write one is in `docs/PLUGINS.md`.
+
+- **The menu.** *Add special icon* ends with *Add plugin* (the kinds of each approved plugin under its name; a plugin with one kind is one
+  line; one that waits is grey with "(waiting for approval)" and opens the window) and *Manage plugins…*; without a plugin with *Manage
+  plugins…* alone. The tray menu's settings group has the same two, and *Settings → General* a link.
+- **The window 插件** (980 × 760, its size kept on this PC; one at a time): the list with *Installed* and *Can be installed*, the details, and the buttons.
+  *Install from a file…* with one file goes on to the approval; several files, or files dropped on the window, are listed under *Can be installed*
+  until the program ends. A file that is no plugin, is damaged, needs a newer bar or is older than what is installed is listed with its reason.
+  *Load from a build folder…*, *Export plugin file…* (one file for another PC, with its SHA-256), *Turn off* / *Turn on*, *Restart* of a stopped one,
+  *Remove…*, *Pause all plugins*, and *Log*, which opens the log viewer at that plugin. F5 reads everything again, Delete is *Remove…*. The plugin's own
+  picture is drawn only once it is approved; before, the first letter of its name.
+- **Approving.** The window 核准插件 says what an approval means, and shows name, version, id, what the plugin says of its author, the whole
+  SHA-256 in groups of four, each file with its size, and what of the bar and of the user's input it uses. *Approve* can be pressed once the end of the file list
+  was in view, or after 2 seconds when all of it is; *Cancel* is the default, and Enter never approves. An update shows both versions and marks the
+  files that are new, changed or gone. The package is copied into the bar's own store before the question, so what was shown is what is approved and run,
+  whatever becomes of the file meanwhile. *Cancel* leaves nothing behind.
+- **Updating** stops the plugin, puts the new version in its place and starts it again; the tiles stay, and so do their settings, secrets and data. An
+  older version is asked about once more.
+- **Removing** takes the approval and the files. Its data folder and its secrets go only with the tick for it, which is not set. Its tiles stay as puzzle pieces.
+- **As administrator** the window opens and says why no plugin runs; nothing is installed or approved then. Turning off and removing work.
+- **A notice** tells when a plugin stopped after its failures, at most once in 10 minutes for each; a click opens the log at it.
+
+What is behind it:
 
 - **The package** (`.digplugin`): `plugin.json` and `lib\`, with a limit for everything in it, a SHA-256 over the files, and an installed
   folder that is never changed. Installing approves nothing. An approval is this PC's, in `plugin-trust.json`; a tile whose kind *acts*
@@ -1052,7 +1074,7 @@ and no menu line. A bar with a plugin's tile, which nobody can add so far, draws
 - **A click** goes to the plugin with Ctrl, Shift and Alt, each click by itself: *Double-click to launch* and the guard against a second
   click do not apply. The wheel, files and text, dropped or pasted, go to it only where the kind in `plugin.json` has them in `takes`;
   else they do what they do on any icon. The plugin's own menu lines are in a submenu with its name, first in the tile's menu. On a tile whose settings wait, a click opens the approval window with everything the approval covers; on a stopped one, the
-  log at that plugin.
+  log at that plugin; on one whose plugin is not here, waits for approval or is turned off, the window 插件 at it.
 - **Properties** show the plugin's form (text, number, choice, tick, colour, secret), and without the running plugin the settings as they are, read-only.
   What was not touched is not written. Settings typed here are approved here; those that arrived still wait. A secret's box is never
   filled back (已記住). The plugin is told of one OK once, settings and secrets together: it gets no secret with the settings of before it, nor the
@@ -1067,7 +1089,9 @@ and no menu line. A bar with a plugin's tile, which nobody can add so far, draws
   The bar goes on in each case. What a plugin started ends with it; what the bar opened for it stays.
 - **No plugin runs** while plugins are paused on this PC, while the bar runs as administrator, or when the bar was started as
   `dotnet DesktopIconGrid.dll` instead of from its exe.
-- **開發模式:** a plugin runs from a copy of its build folder, once that folder is approved on this PC, and starts again after each build.
+- **開發模式:** a plugin runs from a copy of its build folder, once that folder is approved on this PC, and starts again after each build,
+  **without a new question**: its approval window says so. Refused, with the reason: a network path, a drive that is not built in, a folder in or around the
+  sync folder, the receive folder or Downloads, one reached through a link, and one without a built plugin in it.
 - **Secrets** typed into a tile's form are in `plugin-secrets.json`, DPAPI-protected for this Windows user, as the drives' passwords are
   (§2.7). Never in the layout, in sync, or in a log. A tile's go when it has left the bar and can no longer be put back with *Undo*.
 - **This PC's alone**, in `this-pc.json`: the plugins turned off, the pause, the folders searched and the build folders.
@@ -1075,7 +1099,7 @@ and no menu line. A bar with a plugin's tile, which nobody can add so far, draws
   not. A plugin's lines are in a file of their own, `logs\plugins\<id>\plugin.log` (1 MB and the one before), at most 20 a second and
   3000 an hour. The bar's lines about it are in both files.
 
-`samples/ClockWords` is a small plugin in three languages that uses most of the contract. The tests pack it and run it.
+`samples/ClockWords` is a small plugin in three languages that uses most of the contract. The tests pack it, install it and run it.
 
 ## 3. Grid interactions
 

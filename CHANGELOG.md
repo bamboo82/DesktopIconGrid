@@ -5,6 +5,13 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [0.21.0] – in progress
 
+### Added
+
+- **Plugins**: tiles that somebody else's program fills, on this PC. *Add special icon* ▸ *Manage plugins…* opens the new window *Plugins*, which installs a
+  `.digplugin` file, updates, turns off, exports and removes one, and runs one you are writing straight from its build folder. A plugin is a program with all
+  your rights: nothing of it runs before you approved exactly that file on this PC, and every other file is asked about again. Each runs in a process
+  of its own, so one that hangs or crashes does not take the bar with it. Writing one: `docs/PLUGINS.md`, with a sample in `samples/ClockWords`.
+
 ### Changed
 
 - The text of a command tile may no longer hold characters that do not show: invisible tag characters, letters that are

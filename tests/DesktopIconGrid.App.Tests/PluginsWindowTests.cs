@@ -205,8 +205,9 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         Assert.True(Assert.Single(window.Asked) is { IsFolder: true, Hash: null } asked && asked.From == folder);
         Assert.Equal([folder], world.Bar.ViewModel.Local.PluginBuildFolders);
         window.Until(view => view.Data is { IsInstalled: true, Id: SampleId } data && data.BuildFolder == folder && data.Badge == Strings.Plugins_BadgeDevelopment, "it is not listed");
-        var tile = world.Add(new SpecialIconItem { Name = "Time", Kind = Words });
-        wpf.Invoke(() => world.Bar.ViewModel.SaveNow());
+        window.Until(view => view.Data!.Kinds.Count == 2 && view.Data.Kinds.All(kind => kind.CanAdd), "its kinds cannot be added");
+        wpf.Invoke(() => window.View.AddTile(window.View.Data!.Kinds[0]));
+        var tile = Assert.IsType<SpecialIconItem>(Assert.Single(world.Bar.Model.Items));
         world.UntilFace(tile);
 
         var exported = Path.Combine(world.Folder, "exported.digplugin");
@@ -438,6 +439,142 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         {
             Assert.NotEmpty(PluginsViewModel.ProblemText(problem));
         }
+    }
+
+    [Fact]
+    public void A_plugin_that_stopped_is_told_of_once_in_a_while_and_each_by_itself()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new PluginWorld(wpf);
+        var told = new List<Notice>();
+        world.Hosts.ShowNotice = told.Add;
+        var sample = PluginManifest.Parse(File.ReadAllBytes(Path.Combine(BuiltPlugins.Sample, "plugin.json")));
+        var test = PluginManifest.Parse(File.ReadAllBytes(Path.Combine(BuiltPlugins.Test, "plugin.json")));
+        foreach (var plugin in new[] { sample, sample, test })
+        {
+            world.Hosts.OnPluginStopped(plugin);
+        }
+
+        wpf.Settle();
+        Assert.Equal([(NoticeTarget.PluginLog, SampleId), (NoticeTarget.PluginLog, TestId)], told.Select(notice => (notice.Target, notice.Path)));
+        world.Hosts.StopNoticeEvery = TimeSpan.Zero;
+        world.Hosts.OnPluginStopped(sample);
+        wpf.Settle();
+        Assert.Equal(3, told.Count);
+    }
+
+    [Theory]
+    [InlineData("en-US", 1.0, false)]
+    [InlineData("zh-Hant", 1.0, false)]
+    [InlineData("zh-Hans", 1.0, false)]
+    [InlineData("zh-Hant", 1.0, true)]
+    [InlineData("en-US", 1.5, true)]
+    [InlineData("zh-Hant", 1.5, false)]
+    public void Every_button_of_the_three_windows_is_whole_and_in_sight(string language, double scale, bool isFluent)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var before = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture;
+        var ofThread = before;
+        using var world = new PluginWorld(wpf);
+        world.Install(BuiltPlugins.Sample, isApproved: true);
+        world.Begin();
+        var file = Pack(world, BuiltPlugins.Sample, "later", "2.0.0", ("lib/new.txt", "new"));
+        var windows = new List<Window>();
+        var wasFluent = DialogTheme.UseFluent;
+        try
+        {
+            PluginsWindow? plugins = null;
+            wpf.Invoke(() =>
+            {
+                ofThread = Thread.CurrentThread.CurrentUICulture;
+                Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = new System.Globalization.CultureInfo(language);
+                UiFonts.Configure(null, null, scale);
+                DialogTheme.Configure(isFluent);
+                plugins = new PluginsWindow(new PluginDesk(world.Hosts, world.Bar.ViewModel));
+                windows.Add(plugins);
+                plugins.Show();
+                _ = plugins.ViewModel.DropFilesAsync([file]);
+            });
+            world.Until(() => plugins!.ViewModel.Rows.Count == 2 && plugins.ViewModel.IsIdle, "the two are not listed");
+            wpf.Invoke(() => plugins!.ViewModel.Select(SampleId));
+            world.Until(() => plugins!.ViewModel.Data is { IsInstalled: true, Kinds.Count: 2 } data && data.Kinds.All(kind => kind.CanAdd), "its details are not there");
+            wpf.Invoke(() =>
+            {
+                var manifest = plugins!.ViewModel.Data!.Known!.Manifest;
+                windows.Add(new PluginApprovalWindow(new PluginToApprove(manifest with { Uses = Enum.GetValues<PluginUse>() }, file, HashOf(file),
+                    [.. Enumerable.Range(0, 30).Select(i => new PluginFileLine($"lib/Some.Library.Number{i}.dll", 1234567 * i, (PluginFileChange)(i % 4)))], PluginVersion.Parse("0.9.0"))));
+                windows.Add(new PluginRemoveWindow(manifest.Name.For(new System.Globalization.CultureInfo(language)), isFolder: false));
+                windows.Skip(1).ToList().ForEach(window => window.Show());
+            });
+            wpf.Settle();
+            wpf.Invoke(() =>
+            {
+                foreach (var window in windows)
+                {
+                    window.UpdateLayout();
+                    Picture(window, $"{window.GetType().Name}-{language}-{scale * 100:0}{(isFluent ? "-fluent" : string.Empty)}");
+                }
+
+                foreach (var window in windows)
+                {
+                    var root = (FrameworkElement)window.Content;
+                    var buttons = PluginWorld.Descendants(root).OfType<Button>().Where(button => button.IsVisible && button.Content is string).ToList();
+                    Assert.NotEmpty(buttons);
+                    Assert.All(buttons, button =>
+                    {
+                        var place = button.TransformToAncestor(root).TransformBounds(new Rect(button.RenderSize));
+                        Assert.True(place.Left >= -0.5 && place.Right <= root.ActualWidth + 0.5 && place.Bottom <= root.ActualHeight + 0.5, $"{window.GetType().Name}: {button.Content} is at {place} of {root.RenderSize}");
+                        var text = PluginWorld.Descendants(button).OfType<TextBlock>().First();
+                        var whole = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+                        whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        Assert.True(text.ActualWidth >= whole.DesiredSize.Width - 1.5, $"{window.GetType().Name}: {button.Content} is cut");
+                    });
+                }
+            });
+        }
+        finally
+        {
+            wpf.Invoke(() =>
+            {
+                windows.ForEach(window => window.Close());
+                UiFonts.Configure(null);
+                DialogTheme.Configure(wasFluent);
+                Thread.CurrentThread.CurrentUICulture = ofThread!;
+                System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = before;
+            });
+        }
+    }
+
+    /// <summary>Goes with the test results, for somebody to look at; only where CI runs.</summary>
+    private static void Picture(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } place)
+        {
+            return;
+        }
+
+        var root = (FrameworkElement)window.Content;
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        var ground = new System.Windows.Media.DrawingVisual();
+        using (var context = ground.RenderOpen())
+        {
+            context.DrawRectangle(window.Background ?? System.Windows.Media.Brushes.White, null, new Rect(0, 0, window.ActualWidth, window.ActualHeight));
+        }
+
+        bitmap.Render(ground);
+        bitmap.Render(root);
+        var folder = Directory.CreateDirectory(Path.Combine(place, "TestResults", "pictures")).FullName;
+        using var stream = File.Create(Path.Combine(folder, name + ".png"));
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(bitmap) } };
+        encoder.Save(stream);
     }
 
     private static string HashOf(string file) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file)));
