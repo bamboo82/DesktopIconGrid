@@ -213,8 +213,14 @@ public sealed class PluginStoreTests : IDisposable
         {
             plugin = Install(Package()).Plugin;
             var held = new FileStream(Path.Combine(plugin.Folder, "plugin.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var timer = new Timer(_ => held.Dispose(), null, 150, Timeout.Infinite);
+            var letGo = new Thread(() =>
+            {
+                Thread.Sleep(150);
+                held.Dispose();
+            }); // of its own: a timer waits for a free thread, which comes too late while many tests run
+            letGo.Start();
             Assert.True(_store.Remove(plugin));
+            letGo.Join();
         }
     }
 

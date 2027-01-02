@@ -156,7 +156,7 @@
               <ContentPresenter Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource PluginPicture}" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock x:Name="RowName" TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Version, Mode=OneWay}" /></TextBlock>
-                <TextBlock x:Name="RowPath" TextTrimming="CharacterEllipsis" views:PathText.Path="{Binding Data.SearchedFolder}" FontWeight="SemiBold" ToolTip="{Binding Data.SearchedFolder}" Visibility="Collapsed" />
+                <TextBlock x:Name="RowPath" TextTrimming="CharacterEllipsis" views:PathText.Path="{Binding SearchedFolder}" FontWeight="SemiBold" ToolTip="{Binding SearchedFolder}" Visibility="Collapsed" />
                 <DockPanel Margin="0,2,0,0">
                   <Ellipse Style="{StaticResource StateDot}" />
                   <TextBlock Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
