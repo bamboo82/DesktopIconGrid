@@ -122,6 +122,11 @@ After removing or editing a key in the `.resx` files, run `python3 -I tools/gen_
   - the elevated run only makes and removes drive letters from this user's list, treats that list as untrusted, starts
     nothing, and touches no letter it did not make;
   - passwords follow plan 52's rules there too.
+- The layout files (0.21.0; the owner's word, 2027-01-02):
+  - one rule, at the top of `LayoutStorage`. At a start that is not clean every file found is in the history or put
+    aside, and named, before anything is written; the bar is held until the user confirms it;
+  - `LayoutStateTests` and `DataImportCutShortTests` hold the code to it in every state and after every single file
+    operation: change the rule there first, never a case of theirs to get green.
 
 ## State
 
