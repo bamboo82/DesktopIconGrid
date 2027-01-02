@@ -714,6 +714,7 @@
           </Grid.ColumnDefinitions>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
 
           <!-- Language -->
@@ -724,6 +725,14 @@
                       AutomationProperties.Name="{x:Static r:Strings.Settings_LanguageName}" />
             <TextBlock Style="{StaticResource DialogHint}" Margin="0,6,0,0" Text="{x:Static r:Strings.Settings_LanguageHint}" />
           </StackPanel>
+
+          <!-- Plugins (0.21.0 plan 56): the way to their window, which opens beside this one and keeps its choices by itself -->
+          <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource DialogLabel}" Text="{x:Static r:Strings.Plugins_Title}" Margin="0,0,12,10"
+                     Visibility="{Binding HasPlugins, Converter={StaticResource BoolToVisibility}}" />
+          <TextBlock x:Name="PluginsRow" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" VerticalAlignment="Center"
+                     Visibility="{Binding HasPlugins, Converter={StaticResource BoolToVisibility}}">
+            <Hyperlink x:Name="PluginsLink" Click="Plugins_Click"><Run Text="{x:Static r:Strings.Plugins_Manage}" /></Hyperlink>
+          </TextBlock>
         </Grid>
       </ScrollViewer>
 

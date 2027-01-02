@@ -199,6 +199,9 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
 
     public SpecialIconRegistry SpecialIcons { get; }
 
+    /// <summary>Opens the window 插件 (0.21.0 plan 56): at the plugin with this id, or as it is. The host gives it.</summary>
+    public Action<string?>? ShowPlugins { get; set; }
+
     public ItemListViewModel RootItems { get; }
 
     public IReadOnlyList<SpecialItemSection> SpecialItemSections { get; }
@@ -2509,6 +2512,7 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
             return;
         }
 
+        edited.Local.TakePluginsFrom(Local); // the window 插件 can be open over the dialog, and keeps its own there
         ApplyLocalSettings(edited.Local); // first: ApplySettings' SettingsChanged registers the hotkeys from it
         if (LayoutGeneration == opened)
         {

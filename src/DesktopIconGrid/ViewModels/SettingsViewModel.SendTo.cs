@@ -75,6 +75,11 @@ public sealed partial class SettingsViewModel
     /// </summary>
     internal Action? OpenNames { get; set; }
 
+    /// <summary>Opens the window 插件 beside the dialog (0.21.0 plan 56); none in tests.</summary>
+    internal Action? OpenPlugins { get; set; }
+
+    public bool HasPlugins => OpenPlugins is not null;
+
     /// <summary>
     /// The Neighbors map on the tab (0.18.0 plan 42 WP2); none in tests that do not give one, and then the group shows
     /// only its switch. The dialog service makes it and disposes of it when the window closes.

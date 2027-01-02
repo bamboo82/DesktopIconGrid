@@ -6180,6 +6180,1005 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add plugin.
+        /// </summary>
+        public static string Plugins_Add {
+            get {
+                return ResourceManager.GetString("Plugins_Add", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add to the bar.
+        /// </summary>
+        public static string Plugins_AddTile {
+            get {
+                return ResourceManager.GetString("Plugins_AddTile", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The bar runs as administrator. Then no plugin runs and none can be installed. St [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_Administrator {
+            get {
+                return ResourceManager.GetString("Plugins_Administrator", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This very plugin is installed and approved already..
+        /// </summary>
+        public static string Plugins_AlreadyHere {
+            get {
+                return ResourceManager.GetString("Plugins_AlreadyHere", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Approve….
+        /// </summary>
+        public static string Plugins_Approve {
+            get {
+                return ResourceManager.GetString("Plugins_Approve", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Approve.
+        /// </summary>
+        public static string Plugins_ApproveButton {
+            get {
+                return ResourceManager.GetString("Plugins_ApproveButton", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Its icons.
+        /// </summary>
+        public static string Plugins_ApproveKinds {
+            get {
+                return ResourceManager.GetString("Plugins_ApproveKinds", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Approve a plugin.
+        /// </summary>
+        public static string Plugins_ApproveTitle {
+            get {
+                return ResourceManager.GetString("Plugins_ApproveTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Can be installed.
+        /// </summary>
+        public static string Plugins_Available {
+            get {
+                return ResourceManager.GetString("Plugins_Available", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Development.
+        /// </summary>
+        public static string Plugins_BadgeDevelopment {
+            get {
+                return ResourceManager.GetString("Plugins_BadgeDevelopment", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Update.
+        /// </summary>
+        public static string Plugins_BadgeUpdate {
+            get {
+                return ResourceManager.GetString("Plugins_BadgeUpdate", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Removed. Some of its data or passwords could not be deleted; the log says which..
+        /// </summary>
+        public static string Plugins_DataLeft {
+            get {
+                return ResourceManager.GetString("Plugins_DataLeft", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Turn off.
+        /// </summary>
+        public static string Plugins_Disable {
+            get {
+                return ResourceManager.GetString("Plugins_Disable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Turn on.
+        /// </summary>
+        public static string Plugins_Enable {
+            get {
+                return ResourceManager.GetString("Plugins_Enable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Export plugin file….
+        /// </summary>
+        public static string Plugins_Export {
+            get {
+                return ResourceManager.GetString("Plugins_Export", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Writes the plugin into one file for another PC and shows its SHA-256..
+        /// </summary>
+        public static string Plugins_ExportTip {
+            get {
+                return ResourceManager.GetString("Plugins_ExportTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Export plugin file.
+        /// </summary>
+        public static string Plugins_ExportTitle {
+            get {
+                return ResourceManager.GetString("Plugins_ExportTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Exported to {0} [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_Exported {
+            get {
+                return ResourceManager.GetString("Plugins_Exported", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Author.
+        /// </summary>
+        public static string Plugins_FactAuthor {
+            get {
+                return ResourceManager.GetString("Plugins_FactAuthor", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Files.
+        /// </summary>
+        public static string Plugins_FactFiles {
+            get {
+                return ResourceManager.GetString("Plugins_FactFiles", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Build folder.
+        /// </summary>
+        public static string Plugins_FactFolder {
+            get {
+                return ResourceManager.GetString("Plugins_FactFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to From.
+        /// </summary>
+        public static string Plugins_FactFrom {
+            get {
+                return ResourceManager.GetString("Plugins_FactFrom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Identifier.
+        /// </summary>
+        public static string Plugins_FactId {
+            get {
+                return ResourceManager.GetString("Plugins_FactId", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Installed.
+        /// </summary>
+        public static string Plugins_FactInstalled {
+            get {
+                return ResourceManager.GetString("Plugins_FactInstalled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to What it uses of the bar.
+        /// </summary>
+        public static string Plugins_FactUses {
+            get {
+                return ResourceManager.GetString("Plugins_FactUses", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to changed.
+        /// </summary>
+        public static string Plugins_FileChanged {
+            get {
+                return ResourceManager.GetString("Plugins_FileChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to gone.
+        /// </summary>
+        public static string Plugins_FileGone {
+            get {
+                return ResourceManager.GetString("Plugins_FileGone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to new.
+        /// </summary>
+        public static string Plugins_FileNew {
+            get {
+                return ResourceManager.GetString("Plugins_FileNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Plugin files.
+        /// </summary>
+        public static string Plugins_FileType {
+            get {
+                return ResourceManager.GetString("Plugins_FileType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Files in it ({0}, {1} in all).
+        /// </summary>
+        public static string Plugins_Files {
+            get {
+                return ResourceManager.GetString("Plugins_Files", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} differ from {1}.
+        /// </summary>
+        public static string Plugins_FilesChanged {
+            get {
+                return ResourceManager.GetString("Plugins_FilesChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There is no plugin in this folder now..
+        /// </summary>
+        public static string Plugins_FolderEmpty {
+            get {
+                return ResourceManager.GetString("Plugins_FolderEmpty", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Files from elsewhere arrive there (the sync folder, the receive folder or Downlo [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_FolderFilesArrive {
+            get {
+                return ResourceManager.GetString("Plugins_FolderFilesArrive", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The folder, or one it is in, is a link to somewhere else..
+        /// </summary>
+        public static string Plugins_FolderLink {
+            get {
+                return ResourceManager.GetString("Plugins_FolderLink", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The folder must be on a drive that is built into this PC: no stick, no network d [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_FolderNotFixed {
+            get {
+                return ResourceManager.GetString("Plugins_FolderNotFixed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This is a folder, not a finished plugin file. Whatever is built into it from now [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_FolderNote {
+            get {
+                return ResourceManager.GetString("Plugins_FolderNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Install from a file….
+        /// </summary>
+        public static string Plugins_FromFile {
+            get {
+                return ResourceManager.GetString("Plugins_FromFile", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose plugin files.
+        /// </summary>
+        public static string Plugins_FromFileTitle {
+            get {
+                return ResourceManager.GetString("Plugins_FromFileTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Load from a build folder….
+        /// </summary>
+        public static string Plugins_FromFolder {
+            get {
+                return ResourceManager.GetString("Plugins_FromFolder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to For a plugin you are writing: it runs from the folder your build writes to, and [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_FromFolderTip {
+            get {
+                return ResourceManager.GetString("Plugins_FromFolderTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose the folder with plugin.json and lib.
+        /// </summary>
+        public static string Plugins_FromFolderTitle {
+            get {
+                return ResourceManager.GetString("Plugins_FromFolderTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to On the PC that made this plugin, the window Plugins shows the same characters. O [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_HashHint {
+            get {
+                return ResourceManager.GetString("Plugins_HashHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to “{0}” was not removed: one of its files is in use. Try again in a moment..
+        /// </summary>
+        public static string Plugins_InUse {
+            get {
+                return ResourceManager.GetString("Plugins_InUse", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Install….
+        /// </summary>
+        public static string Plugins_Install {
+            get {
+                return ResourceManager.GetString("Plugins_Install", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Install older version….
+        /// </summary>
+        public static string Plugins_InstallOlder {
+            get {
+                return ResourceManager.GetString("Plugins_InstallOlder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Installed.
+        /// </summary>
+        public static string Plugins_Installed {
+            get {
+                return ResourceManager.GetString("Plugins_Installed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to its settings decide what it does: one that comes from another PC needs an approv [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_KindActs {
+            get {
+                return ResourceManager.GetString("Plugins_KindActs", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to its settings only change what it shows.
+        /// </summary>
+        public static string Plugins_KindShows {
+            get {
+                return ResourceManager.GetString("Plugins_KindShows", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Icons this plugin adds.
+        /// </summary>
+        public static string Plugins_Kinds {
+            get {
+                return ResourceManager.GetString("Plugins_Kinds", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Plugins.
+        /// </summary>
+        public static string Plugins_List {
+            get {
+                return ResourceManager.GetString("Plugins_List", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to , .
+        /// </summary>
+        public static string Plugins_ListSeparator {
+            get {
+                return ResourceManager.GetString("Plugins_ListSeparator", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Log.
+        /// </summary>
+        public static string Plugins_Log {
+            get {
+                return ResourceManager.GetString("Plugins_Log", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Looking for plugins….
+        /// </summary>
+        public static string Plugins_Looking {
+            get {
+                return ResourceManager.GetString("Plugins_Looking", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Manage plugins….
+        /// </summary>
+        public static string Plugins_Manage {
+            get {
+                return ResourceManager.GetString("Plugins_Manage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} (waiting for approval).
+        /// </summary>
+        public static string Plugins_MenuWaiting {
+            get {
+                return ResourceManager.GetString("Plugins_MenuWaiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There is no plugin on this PC. Install one from a file: choose it with the butto [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_None {
+            get {
+                return ResourceManager.GetString("Plugins_None", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to That is no plugin file. A plugin file ends with {0}..
+        /// </summary>
+        public static string Plugins_NotAPluginFile {
+            get {
+                return ResourceManager.GetString("Plugins_NotAPluginFile", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Replace “{0}” {1} by the older version {2}?.
+        /// </summary>
+        public static string Plugins_OlderQuestion {
+            get {
+                return ResourceManager.GetString("Plugins_OlderQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Older version: {0} → {1}.
+        /// </summary>
+        public static string Plugins_OlderVersions {
+            get {
+                return ResourceManager.GetString("Plugins_OlderVersions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} on the bar.
+        /// </summary>
+        public static string Plugins_OnBar {
+            get {
+                return ResourceManager.GetString("Plugins_OnBar", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pause all plugins.
+        /// </summary>
+        public static string Plugins_PauseAll {
+            get {
+                return ResourceManager.GetString("Plugins_PauseAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Its plugin.json has a mistake. The log says where..
+        /// </summary>
+        public static string Plugins_ProblemBadManifest {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemBadManifest", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The file is damaged or is no plugin..
+        /// </summary>
+        public static string Plugins_ProblemBroken {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemBroken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Its files are not the approved ones any more. Remove it and install it again..
+        /// </summary>
+        public static string Plugins_ProblemChanged {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It needs a newer version of Desktop Icon Grid..
+        /// </summary>
+        public static string Plugins_ProblemNewerBar {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemNewerBar", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The program plugin.json names is not in lib. Choose the folder your build writes [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_ProblemNoAssembly {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemNoAssembly", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There is no plugin.json in it. Choose the folder your build writes to, for examp [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_ProblemNoManifest {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemNoManifest", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It cannot be opened: it is gone, or another program has it open..
+        /// </summary>
+        public static string Plugins_ProblemNotReadable {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemNotReadable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The file is kept online only. Make it available on this PC first..
+        /// </summary>
+        public static string Plugins_ProblemOnlineOnly {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemOnlineOnly", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Another package of this version is installed. Remove that one first..
+        /// </summary>
+        public static string Plugins_ProblemPlaceTaken {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemPlaceTaken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It is too large, or has too many files..
+        /// </summary>
+        public static string Plugins_ProblemTooLarge {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemTooLarge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove….
+        /// </summary>
+        public static string Plugins_Remove {
+            get {
+                return ResourceManager.GetString("Plugins_Remove", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Also delete the data it keeps in the folder the bar gives it, and the passwords [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_RemoveData {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveData", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin stops and its installed files are deleted from this PC. Its icons sta [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_RemoveEffect {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveEffect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin stops and is no longer loaded from this build folder. The files in th [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_RemoveFolderEffect {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveFolderEffect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Take off the list.
+        /// </summary>
+        public static string Plugins_RemoveFromList {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveFromList", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove “{0}”?.
+        /// </summary>
+        public static string Plugins_RemoveQuestion {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove plugin.
+        /// </summary>
+        public static string Plugins_RemoveTitle {
+            get {
+                return ResourceManager.GetString("Plugins_RemoveTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Restart.
+        /// </summary>
+        public static string Plugins_Restart {
+            get {
+                return ResourceManager.GetString("Plugins_Restart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Version {0}, with other content than the installed {0}.
+        /// </summary>
+        public static string Plugins_SameVersion {
+            get {
+                return ResourceManager.GetString("Plugins_SameVersion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} (as it says itself).
+        /// </summary>
+        public static string Plugins_SaysItself {
+            get {
+                return ResourceManager.GetString("Plugins_SaysItself", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Scroll the list of files to its end to enable “Approve”..
+        /// </summary>
+        public static string Plugins_ScrollToApprove {
+            get {
+                return ResourceManager.GetString("Plugins_ScrollToApprove", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Its files cannot be read.
+        /// </summary>
+        public static string Plugins_StateBroken {
+            get {
+                return ResourceManager.GetString("Plugins_StateBroken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not started: its files changed.
+        /// </summary>
+        public static string Plugins_StateChanged {
+            get {
+                return ResourceManager.GetString("Plugins_StateChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Turned off.
+        /// </summary>
+        public static string Plugins_StateDisabled {
+            get {
+                return ResourceManager.GetString("Plugins_StateDisabled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Approved · none of its icons is on the bar.
+        /// </summary>
+        public static string Plugins_StateNoTiles {
+            get {
+                return ResourceManager.GetString("Plugins_StateNoTiles", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Paused.
+        /// </summary>
+        public static string Plugins_StatePaused {
+            get {
+                return ResourceManager.GetString("Plugins_StatePaused", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Running · {0} on the bar.
+        /// </summary>
+        public static string Plugins_StateRunning {
+            get {
+                return ResourceManager.GetString("Plugins_StateRunning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Running · from the build folder.
+        /// </summary>
+        public static string Plugins_StateRunningBuilt {
+            get {
+                return ResourceManager.GetString("Plugins_StateRunningBuilt", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Starting….
+        /// </summary>
+        public static string Plugins_StateStarting {
+            get {
+                return ResourceManager.GetString("Plugins_StateStarting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Stopped (error).
+        /// </summary>
+        public static string Plugins_StateStopped {
+            get {
+                return ResourceManager.GetString("Plugins_StateStopped", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Waiting for approval.
+        /// </summary>
+        public static string Plugins_StateWaiting {
+            get {
+                return ResourceManager.GetString("Plugins_StateWaiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Result.
+        /// </summary>
+        public static string Plugins_StatusName {
+            get {
+                return ResourceManager.GetString("Plugins_StatusName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It failed several times and is not started again by itself. Click to see the log [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_StoppedText {
+            get {
+                return ResourceManager.GetString("Plugins_StoppedText", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The plugin “{0}” has stopped.
+        /// </summary>
+        public static string Plugins_StoppedTitle {
+            get {
+                return ResourceManager.GetString("Plugins_StoppedTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to files dropped or pasted on its icon.
+        /// </summary>
+        public static string Plugins_TakesFiles {
+            get {
+                return ResourceManager.GetString("Plugins_TakesFiles", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to text dropped or pasted on its icon.
+        /// </summary>
+        public static string Plugins_TakesText {
+            get {
+                return ResourceManager.GetString("Plugins_TakesText", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the mouse wheel over its icon.
+        /// </summary>
+        public static string Plugins_TakesWheel {
+            get {
+                return ResourceManager.GetString("Plugins_TakesWheel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Plugins.
+        /// </summary>
+        public static string Plugins_Title {
+            get {
+                return ResourceManager.GetString("Plugins_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Nothing was installed: this PC has {0} approved plugins already. Remove one firs [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_TooManyApprovals {
+            get {
+                return ResourceManager.GetString("Plugins_TooManyApprovals", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not loaded: there are {0} build folders already. Remove one first..
+        /// </summary>
+        public static string Plugins_TooManyFolders {
+            get {
+                return ResourceManager.GetString("Plugins_TooManyFolders", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Approved until the program ends: the approval could not be kept on this PC..
+        /// </summary>
+        public static string Plugins_UntilExit {
+            get {
+                return ResourceManager.GetString("Plugins_UntilExit", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Update….
+        /// </summary>
+        public static string Plugins_Update {
+            get {
+                return ResourceManager.GetString("Plugins_Update", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Update: {0} → {1}.
+        /// </summary>
+        public static string Plugins_UpdateVersions {
+            get {
+                return ResourceManager.GetString("Plugins_UpdateVersions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to starts items of the bar.
+        /// </summary>
+        public static string Plugins_UsesLaunch {
+            get {
+                return ResourceManager.GetString("Plugins_UsesLaunch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to nothing.
+        /// </summary>
+        public static string Plugins_UsesNothing {
+            get {
+                return ResourceManager.GetString("Plugins_UsesNothing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to notices.
+        /// </summary>
+        public static string Plugins_UsesNotices {
+            get {
+                return ResourceManager.GetString("Plugins_UsesNotices", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to reads the names on the bar.
+        /// </summary>
+        public static string Plugins_UsesRead {
+            get {
+                return ResourceManager.GetString("Plugins_UsesRead", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Version {0}.
+        /// </summary>
+        public static string Plugins_Version {
+            get {
+                return ResourceManager.GetString("Plugins_Version", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to  Once approved, it can do anything on this PC that you can do, and read your fil [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_WarningRest {
+            get {
+                return ResourceManager.GetString("Plugins_WarningRest", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A plugin is a program..
+        /// </summary>
+        public static string Plugins_WarningStart {
+            get {
+                return ResourceManager.GetString("Plugins_WarningStart", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Back to all icons.
         /// </summary>
         public static string Pointer_BackName {

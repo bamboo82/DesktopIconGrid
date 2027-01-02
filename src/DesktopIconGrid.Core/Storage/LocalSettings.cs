@@ -48,9 +48,19 @@ public sealed class LocalSettings
     /// <summary>The build folders plugins run from in 開發模式; each runs only while it is approved (<see cref="Plugins.PluginTrust"/>).</summary>
     public List<string>? PluginBuildFolders { get; set; }
 
+    /// <summary>The size the window 插件 was left at; <see langword="null"/> is its own.</summary>
+    public WindowSize? PluginsWindow { get; set; }
+
     /// <summary>Properties written by a newer version, kept through a save.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+    /// <summary>What the window 插件 keeps here, as <paramref name="now"/> has it: for settings that were open beside it.</summary>
+    public void TakePluginsFrom(LocalSettings now)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        (DisabledPlugins, PluginsPaused, PluginFolders, PluginBuildFolders, PluginsWindow) = (now.DisabledPlugins, now.PluginsPaused, now.PluginFolders, now.PluginBuildFolders, now.PluginsWindow);
+    }
 
     public LocalSettings Clone() => new()
     {
@@ -62,6 +72,7 @@ public sealed class LocalSettings
         PluginsPaused = PluginsPaused,
         PluginFolders = PluginFolders is null ? null : [.. PluginFolders],
         PluginBuildFolders = PluginBuildFolders is null ? null : [.. PluginBuildFolders],
+        PluginsWindow = PluginsWindow,
         ExtensionData = ExtensionData is null ? null : new Dictionary<string, JsonElement>(ExtensionData),
     };
 
@@ -94,6 +105,7 @@ public sealed class LocalSettings
         PluginsPaused = PluginsPaused is true ? true : null;
         PluginFolders = Folders(PluginFolders);
         PluginBuildFolders = Folders(PluginBuildFolders);
+        PluginsWindow = PluginsWindow is { Width: > 0 and <= 20000, Height: > 0 and <= 20000 } ? PluginsWindow : null;
     }
 
     private static List<string>? Folders(List<string>? folders) =>
@@ -103,6 +115,9 @@ public sealed class LocalSettings
 
     private const int MaxFolderLength = 1000;
 }
+
+/// <summary>A window's size in WPF's units, at the dialogs' text size 100 %.</summary>
+public sealed record WindowSize(int Width, int Height);
 
 /// <summary>
 /// Reads and writes <see cref="LocalSettings"/>, one set per PC, by <see cref="ThisDevice.Id"/> as

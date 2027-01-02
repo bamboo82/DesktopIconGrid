@@ -1,0 +1,445 @@
+using System.IO;
+using DesktopIconGrid.Core.Diagnostics;
+using DesktopIconGrid.Core.Plugins;
+using DesktopIconGrid.Core.Plugins.Hosting;
+using DesktopIconGrid.Core.Storage;
+using DesktopIconGrid.ViewModels;
+
+namespace DesktopIconGrid.Services;
+
+/// <summary>What there is, as one look found it.</summary>
+/// <param name="Broken">Installed, but neither the files nor the package say any more what they are.</param>
+/// <param name="EmptyFolders">Build folders this PC has in its list, and in which no plugin lies now.</param>
+/// <param name="Found">Files the user gave since the program started, read whole.</param>
+public sealed record PluginLook(
+    IReadOnlyList<KnownPlugin> Known, IReadOnlyList<InstalledPlugin> Broken, IReadOnlyList<BuildFolderPlugin> Folders, IReadOnlyList<string> EmptyFolders,
+    IReadOnlyList<FoundPlugin> Found, IReadOnlyList<RefusedPluginFile> Refused);
+
+/// <summary>What a file of an update is to the version it takes the place of.</summary>
+public enum PluginFileChange
+{
+    None,
+    New,
+    Changed,
+    Gone,
+}
+
+public sealed record PluginFileLine(string Path, long Size, PluginFileChange Change);
+
+/// <summary>Everything the approval window shows. What is approved is this and nothing read later.</summary>
+/// <param name="From">The file or folder the user gave.</param>
+/// <param name="Hash">The package's whole SHA-256; <see langword="null"/> for a build folder, whose files may change with each build.</param>
+/// <param name="Before">The version that is approved now, and goes.</param>
+public sealed record PluginToApprove(PluginManifest Manifest, string From, string? Hash, IReadOnlyList<PluginFileLine> Files, PluginVersion? Before)
+{
+    public bool IsFolder => Hash is null;
+}
+
+public enum PluginDone
+{
+    Done,
+
+    /// <summary>The user said no, and nothing is different from before.</summary>
+    Cancelled,
+
+    /// <summary>Approved, and only until the program ends (<see cref="PluginApproved.UntilExit"/>).</summary>
+    UntilExit,
+
+    /// <summary>This very package is installed and approved already.</summary>
+    AlreadyHere,
+    TooManyApprovals,
+    TooManyFolders,
+
+    /// <summary>A file of it is still in use.</summary>
+    InUse,
+
+    /// <summary>It is removed, but not all of its data or its passwords.</summary>
+    DataLeft,
+    Refused,
+    Failed,
+}
+
+/// <param name="Folder">Why a build folder is refused.</param>
+/// <param name="Detail">Windows' words, or what the refusal is about.</param>
+public sealed record PluginResult(PluginDone Done, PluginProblem? Problem = null, PluginFolderProblem? Folder = null, string? Detail = null, string? Id = null)
+{
+    public bool IsDone => Done is PluginDone.Done or PluginDone.UntilExit or PluginDone.DataLeft;
+}
+
+/// <summary>
+/// What the window 插件 does, without the window (0.21.0 plan 56): looks, installs, approves, turns off, removes, exports. Called on the
+/// bar's thread; files are read and written on others. The questions are asked on the bar's thread in between, by what the caller gives.
+/// </summary>
+internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
+{
+    private readonly PluginScan _scan = new(hosts.Store.App);
+    private readonly List<string> _files = [];
+
+    public PluginHosts Hosts => hosts;
+
+    public LauncherViewModel Bar => bar;
+
+    /// <summary>As administrator the bar runs no plugin and installs none: what is approved then would be by a program with more rights than the user's.</summary>
+    public bool CanInstall => !hosts.IsAdministrator;
+
+    /// <summary>Takes files into the list of those that can be installed, until the program ends.</summary>
+    public void AddFiles(IEnumerable<string> paths)
+    {
+        foreach (var path in paths.Where(path => !_files.Contains(path, StringComparer.OrdinalIgnoreCase)))
+        {
+            _files.Insert(0, path);
+        }
+
+        if (_files.Count > PluginScan.MaxPackages)
+        {
+            _files.RemoveRange(PluginScan.MaxPackages, _files.Count - PluginScan.MaxPackages);
+        }
+    }
+
+    public void RemoveFile(string path) => _files.RemoveAll(file => file.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+    public async Task<PluginLook> LookAsync()
+    {
+        var folders = bar.Local.PluginBuildFolders ?? [];
+        var rules = hosts.RulesNow();
+        var reads = Task.WhenAll(_files.Select(path => _scan.ReadFileAsync(path)).ToList());
+        var (known, broken, built, empty) = await Task.Run(() =>
+        {
+            var broken = new List<InstalledPlugin>();
+            IReadOnlyList<KnownPlugin> known = [];
+            try
+            {
+                known = PluginCatalog.Known(hosts.Store, hosts.Trust, broken);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Default.Error("Plugins", "What is installed could not be read", ex);
+            }
+
+            var built = folders.Select(folder => (Folder: folder, Manifest: PluginBuildFolder.ManifestOf(folder))).ToList();
+            return (known, broken,
+                built.Where(entry => entry.Manifest is not null).Select(entry => new BuildFolderPlugin(entry.Folder, entry.Manifest!, hosts.Trust.IsFolderApproved(entry.Folder, entry.Manifest!.Id, rules))).ToList(),
+                built.Where(entry => entry.Manifest is null).Select(entry => entry.Folder).ToList());
+        });
+        var files = await reads;
+        return new PluginLook(known, broken, built, empty, [.. files.Select(file => file.Found).OfType<FoundPlugin>()], [.. files.Select(file => file.Refused).OfType<RefusedPluginFile>()]);
+    }
+
+    /// <summary>
+    /// Copies the package into the store, asks with what lies there, and with a yes puts it in the place of the version before. With a
+    /// no the copy goes again, so that nothing waits that nobody wants.
+    /// </summary>
+    /// <param name="ask">Shows the approval window.</param>
+    /// <param name="askOlder">Asked once more for a version lower than the approved one.</param>
+    public async Task<PluginResult> InstallAsync(string path, Func<PluginToApprove, bool> ask, Func<PluginToApprove, bool> askOlder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!CanInstall)
+        {
+            return new PluginResult(PluginDone.Cancelled);
+        }
+
+        try
+        {
+            var (copied, others, lines, manifest, wasHere) = await Task.Run(() => Copy(path));
+            var id = copied.Plugin.Id;
+            if (wasHere && hosts.Trust.ApprovalOf(copied.Approval.Hash) is not null)
+            {
+                hosts.Runner.Refresh(); // a changed file of it was put right
+                return new PluginResult(PluginDone.AlreadyHere, Id: id);
+            }
+
+            var before = others.Where(plugin => plugin.IsApproved).MaxBy(plugin => plugin.Place.Version);
+            var question = new PluginToApprove(manifest, path, copied.Approval.Hash, lines, before?.Place.Version);
+            if (!ask(question) || (before is not null && before.Place.Version > manifest.Version && !askOlder(question)))
+            {
+                if (!wasHere)
+                {
+                    await Task.Run(() => hosts.Store.Remove(copied.Plugin));
+                }
+
+                return new PluginResult(PluginDone.Cancelled, Id: id);
+            }
+
+            PluginApproved approved;
+            using (await hosts.Runner.HoldAsync(id)) // its host ends, and only the new one starts after this
+            {
+                approved = await Task.Run(() =>
+                {
+                    var result = hosts.Trust.Approve(copied.Approval);
+                    if (result == PluginApproved.Full && before is not null && hosts.Trust.RemovePackage(before.Hash))
+                    {
+                        result = hosts.Trust.Approve(copied.Approval); // it takes that one's place
+                    }
+
+                    if (result == PluginApproved.Full)
+                    {
+                        if (!wasHere)
+                        {
+                            hosts.Store.Remove(copied.Plugin);
+                        }
+
+                        return result;
+                    }
+
+                    foreach (var other in others)
+                    {
+                        hosts.Trust.RemovePackage(other.Hash);
+                        if (!hosts.Store.Remove(other.Place))
+                        {
+                            AppLog.Default.Warning("Plugins", $"{other.Place.Folder} is no longer used and could not be removed");
+                        }
+                    }
+
+                    return result;
+                });
+            }
+
+            if (approved == PluginApproved.Full)
+            {
+                return new PluginResult(PluginDone.TooManyApprovals, Id: id);
+            }
+
+            RemoveFile(path);
+            AppLog.Default.Info("Plugins", $"{id} {manifest.Version} is approved on this PC ({copied.Approval.Hash}), from {path}");
+            return new PluginResult(approved == PluginApproved.UntilExit ? PluginDone.UntilExit : PluginDone.Done, Id: id);
+        }
+        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
+        {
+            return Failed(path, ex);
+        }
+    }
+
+    /// <summary>Approves an installed package that waits, as <see cref="InstallAsync"/>: from a copy of the package kept beside it, which it puts there again.</summary>
+    public async Task<PluginResult> ApproveInstalledAsync(KnownPlugin plugin, Func<PluginToApprove, bool> ask, Func<PluginToApprove, bool> askOlder)
+    {
+        ArgumentNullException.ThrowIfNull(plugin);
+        var temporary = Directory.CreateTempSubdirectory("dig-plugin-").FullName;
+        try
+        {
+            var copy = Path.Combine(temporary, Path.GetFileName(plugin.Place.PackageFile));
+            await Task.Run(() => File.Copy(plugin.Place.PackageFile, copy));
+            return await InstallAsync(copy, question => ask(question with { From = plugin.Place.PackageFile }), askOlder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Failed(plugin.Place.PackageFile, ex);
+        }
+        finally
+        {
+            Delete(temporary);
+        }
+    }
+
+    /// <summary>開發模式: approves a build folder, whatever is built into it from then on.</summary>
+    public async Task<PluginResult> ApproveFolderAsync(string folder, Func<PluginToApprove, bool> ask)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        if (!CanInstall)
+        {
+            return new PluginResult(PluginDone.Cancelled);
+        }
+
+        try
+        {
+            var rules = hosts.RulesNow();
+            var question = await Task.Run(() => LookAtFolder(folder, rules));
+            var id = question.Manifest.Id;
+            var others = (bar.Local.PluginBuildFolders ?? []).Where(other => !other.Equals(question.From, StringComparison.OrdinalIgnoreCase) && PluginBuildFolder.ManifestOf(other)?.Id != id).ToList();
+            if (others.Count >= PluginScan.MaxPlaces)
+            {
+                return new PluginResult(PluginDone.TooManyFolders, Id: id);
+            }
+
+            if (!ask(question))
+            {
+                return new PluginResult(PluginDone.Cancelled, Id: id);
+            }
+
+            var approved = await Task.Run(() => hosts.Trust.ApproveFolder(question.From, id, rules));
+            if (approved == PluginApproved.Full)
+            {
+                return new PluginResult(PluginDone.TooManyApprovals, Id: id);
+            }
+
+            Change(local => local.PluginBuildFolders = [question.From, .. others]); // one folder for a plugin: the last one chosen
+            AppLog.Default.Info("Plugins", $"{id} runs from {question.From}, which is approved on this PC, after every build without a question");
+            return new PluginResult(approved == PluginApproved.UntilExit ? PluginDone.UntilExit : PluginDone.Done, Id: id);
+        }
+        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
+        {
+            return Failed(folder, ex);
+        }
+    }
+
+    public void SetEnabled(string id, bool isEnabled) => Change(local =>
+    {
+        var disabled = (local.DisabledPlugins ?? []).Where(other => other != id);
+        local.DisabledPlugins = isEnabled ? [.. disabled] : [id, .. disabled];
+    });
+
+    public void SetPaused(bool isPaused) => Change(local => local.PluginsPaused = isPaused);
+
+    /// <summary>
+    /// Ends a plugin and removes it from this PC; its tiles stay on the bar. One that runs from a build folder leaves that folder as it is,
+    /// and an installed one of the same id runs again.
+    /// </summary>
+    /// <param name="withData">Also what it keeps in the folder the bar gives it, and the passwords kept for it.</param>
+    public async Task<PluginResult> RemoveAsync(string id, string? buildFolder, bool withData)
+    {
+        if (!PluginManifest.IsId(id))
+        {
+            throw new ArgumentException("no plugin id", nameof(id));
+        }
+
+        try
+        {
+            var isAllGone = true;
+            using (await hosts.Runner.HoldAsync(id))
+            {
+                if (buildFolder is not null)
+                {
+                    RemoveFolder(buildFolder);
+                }
+                else if (!await Task.Run(() => hosts.Store.Remove(id) && (hosts.Trust.RemovePlugin(id, hosts.TileTrust) || true))) // a list that cannot be written has said so
+                {
+                    return new PluginResult(PluginDone.InUse, Id: id);
+                }
+                else if (bar.Local.DisabledPlugins?.Contains(id) == true)
+                {
+                    SetEnabled(id, isEnabled: true); // one that is installed later begins anew
+                }
+
+                if (withData)
+                {
+                    isAllGone = await Task.Run(() => hosts.Secrets.ForgetPlugin(id) & Delete(Path.Combine(hosts.DataDirectory, PluginRunner.DataName, id)));
+                }
+            }
+
+            AppLog.Default.Info("Plugins", $"{id} was removed{(buildFolder is null ? string.Empty : $" from {buildFolder}")}{(withData ? ", with its data" : string.Empty)}");
+            return new PluginResult(isAllGone ? PluginDone.Done : PluginDone.DataLeft, Id: id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Failed(id, ex);
+        }
+    }
+
+    /// <summary>Takes a build folder off this PC's list, and its approval away.</summary>
+    public void RemoveFolder(string folder)
+    {
+        try
+        {
+            hosts.Trust.RemoveFolder(folder);
+        }
+        catch (PluginException)
+        {
+            // It is no folder that could have been approved.
+        }
+
+        Change(local => local.PluginBuildFolders = local.PluginBuildFolders?.Where(other => !other.Equals(folder, StringComparison.OrdinalIgnoreCase)).ToList());
+    }
+
+    /// <summary>
+    /// Writes a plugin's package for another PC: the kept one, or for a build folder one made now, which is the same to the byte for the
+    /// same files.
+    /// </summary>
+    /// <param name="askWhere">Gets the name to propose and the SHA-256; <see langword="null"/> cancels.</param>
+    public async Task<PluginResult> ExportAsync(KnownPlugin? installed, string? buildFolder, Func<string, string, string?> askWhere)
+    {
+        var temporary = Directory.CreateTempSubdirectory("dig-plugin-").FullName;
+        var source = buildFolder ?? installed?.Place.PackageFile ?? throw new ArgumentException("neither installed nor built", nameof(installed));
+        try
+        {
+            var copy = Path.Combine(temporary, "package");
+            var (name, hash) = await Task.Run(() =>
+            {
+                if (buildFolder is not null)
+                {
+                    PluginPacker.Pack(buildFolder, copy);
+                }
+                else
+                {
+                    File.Copy(source, copy);
+                }
+
+                using var package = PluginPackage.Open(copy);
+                return buildFolder is null && package.Hash != installed!.Hash
+                    ? throw new PluginException(PluginProblem.Changed, source)
+                    : (PluginPackage.SharedName(package.Manifest, package.Hash), package.Hash);
+            });
+            if (askWhere(name, hash) is not { } target)
+            {
+                return new PluginResult(PluginDone.Cancelled);
+            }
+
+            await Task.Run(() => File.Copy(copy, target, overwrite: true));
+            AppLog.Default.Info("Plugins", $"{source} was exported to {target} ({hash})");
+            return new PluginResult(PluginDone.Done, Detail: hash);
+        }
+        catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
+        {
+            return Failed(source, ex);
+        }
+        finally
+        {
+            Delete(temporary);
+        }
+    }
+
+    /// <summary>A change of this PC's own settings.</summary>
+    public void Change(Action<LocalSettings> change)
+    {
+        var local = bar.Local.Clone();
+        change(local);
+        bar.ApplyLocalSettings(local);
+    }
+
+    private ((InstalledPlugin Plugin, PluginApproval Approval) Copied, List<KnownPlugin> Others, List<PluginFileLine> Lines, PluginManifest Manifest, bool WasHere) Copy(string path)
+    {
+        using var package = PluginPackage.Open(path);
+        var places = hosts.Store.List();
+        var copied = hosts.Store.Install(package);
+        var others = PluginCatalog.Known(hosts.Store, hosts.Trust).Where(plugin => plugin.Place.Id == copied.Plugin.Id && plugin.Place.Folder != copied.Plugin.Folder).ToList();
+        var before = others.Where(plugin => plugin.IsApproved).MaxBy(plugin => plugin.Place.Version);
+        var files = before is null ? null : hosts.Trust.ApprovalOf(before.Hash)?.Files;
+        var lines = package.Files.Select(file => new PluginFileLine(file.Path, file.Size,
+            files is null ? PluginFileChange.None
+            : !files.TryGetValue(file.Path, out var hash) ? PluginFileChange.New
+            : hash.Equals(copied.Approval.Files[file.Path], StringComparison.OrdinalIgnoreCase) ? PluginFileChange.None : PluginFileChange.Changed));
+        var gone = files?.Keys.Where(file => !copied.Approval.Files.ContainsKey(file)).Select(file => new PluginFileLine(file, 0, PluginFileChange.Gone)) ?? [];
+        return (copied, others, [.. lines.Concat(gone).OrderBy(line => line.Path, StringComparer.Ordinal)], package.Manifest, places.Any(place => place.Folder == copied.Plugin.Folder));
+    }
+
+    private PluginToApprove LookAtFolder(string folder, PluginFolderRules rules)
+    {
+        var (path, manifest, files) = PluginBuildFolder.Read(folder, rules, hosts.Store.App);
+        return new PluginToApprove(manifest, path, null, [.. files.Select(file => new PluginFileLine(file.Path, file.Size, PluginFileChange.None))], null);
+    }
+
+    private static PluginResult Failed(string what, Exception ex)
+    {
+        AppLog.Default.Warning("Plugins", $"{what}: {ex.Message}");
+        return ex is PluginException refused ? new PluginResult(PluginDone.Refused, refused.Problem, refused.Folder, refused.Detail) : new PluginResult(PluginDone.Failed, Detail: ex.Message);
+    }
+
+    /// <summary>Whether the folder is gone.</summary>
+    private static bool Delete(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // there was none
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Default.Warning("Plugins", $"{folder} could not be deleted: {ex.Message}");
+            return false;
+        }
+
+        return true;
+    }
+}

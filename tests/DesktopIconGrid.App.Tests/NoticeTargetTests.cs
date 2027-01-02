@@ -27,6 +27,7 @@ public class NoticeTargetTests
             DirectoryExists = directoryExists ?? (_ => false),
             OpenDrives = letter => done.Add($"drives {letter}"),
             ConnectDrive = id => done.Add($"connect {id}"),
+            OpenPluginLog = id => done.Add($"plugin log {id}"),
         };
         return (actions, done);
     }
@@ -36,6 +37,7 @@ public class NoticeTargetTests
     [InlineData(NoticeTarget.Sync, "sync")]
     [InlineData(NoticeTarget.Settings, "settings")]
     [InlineData(NoticeTarget.Bar, "bar")]
+    [InlineData(NoticeTarget.PluginLog, "plugin log ")]
     public void A_click_goes_where_the_notice_says(NoticeTarget target, string done)
     {
         var (actions, log) = Actions();

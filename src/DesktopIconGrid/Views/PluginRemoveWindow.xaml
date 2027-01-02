@@ -1,0 +1,22 @@
+<Window x:Class="DesktopIconGrid.Views.PluginRemoveWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:DesktopIconGrid.Resources"
+        Title="{x:Static r:Strings.Plugins_RemoveTitle}"
+        Width="460"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Icon="{StaticResource AppIconImage}"
+        FocusManager.FocusedElement="{Binding ElementName=CancelButton}">
+  <StackPanel Margin="14">
+    <TextBlock x:Name="QuestionText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <TextBlock x:Name="EffectText" TextWrapping="Wrap" Margin="0,8,0,0" />
+    <CheckBox x:Name="DataBox" Margin="0,14,0,0" Content="{x:Static r:Strings.Plugins_RemoveData}" ContentTemplate="{StaticResource WrappingLabel}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+      <Button x:Name="RemoveButton" Content="{x:Static r:Strings.Common_Remove}" Style="{StaticResource DialogButton}" Foreground="{DynamicResource ErrorTextBrush}" Click="Remove_Click" />
+      <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsDefault="True" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

@@ -44,6 +44,23 @@ public enum PluginProblem
     Changed,
 }
 
+/// <summary>Why a folder is refused as a build folder, for the window's words (<see cref="PluginProblem.FolderNotAllowed"/>).</summary>
+public enum PluginFolderProblem
+{
+    /// <summary>A share, a relative path, or a form that says no drive letter.</summary>
+    NoPathOnDrive,
+
+    /// <summary>A stick, a network drive, a disc.</summary>
+    NoFixedDrive,
+
+    /// <summary>In, or around, the sync place, the receive folder or Downloads.</summary>
+    FilesArrive,
+
+    /// <summary>It, or a folder it is in, is a link to somewhere else.</summary>
+    Link,
+    NotReadable,
+}
+
 /// <summary>A refusal: why, and for the log which part.</summary>
 /// <param name="detail">May be a stranger's text: it is kept without what would mislead in a log, and cut.</param>
 public sealed class PluginException(PluginProblem problem, string detail) : Exception($"{problem}: {DirectStory.Printable(detail, MaxDetail)}")
@@ -53,4 +70,7 @@ public sealed class PluginException(PluginProblem problem, string detail) : Exce
     public PluginProblem Problem { get; } = problem;
 
     public string Detail { get; } = DirectStory.Printable(detail, MaxDetail);
+
+    /// <summary>With <see cref="PluginProblem.FolderNotAllowed"/>.</summary>
+    public PluginFolderProblem? Folder { get; init; }
 }

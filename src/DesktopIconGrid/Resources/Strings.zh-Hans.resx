@@ -3956,4 +3956,338 @@ SHA-256：{3}
   <data name="Plugin_DroppedTooLarge" xml:space="preserve">
     <value>没有接受：文件太多，无法一次告诉插件。</value>
   </data>
+  <data name="Plugins_Title" xml:space="preserve">
+    <value>插件</value>
+  </data>
+  <data name="Plugins_Add" xml:space="preserve">
+    <value>添加插件</value>
+  </data>
+  <data name="Plugins_Manage" xml:space="preserve">
+    <value>管理插件…</value>
+  </data>
+  <data name="Plugins_MenuWaiting" xml:space="preserve">
+    <value>{0}（等待批准）</value>
+  </data>
+  <data name="Plugins_FromFile" xml:space="preserve">
+    <value>从文件安装…</value>
+  </data>
+  <data name="Plugins_FromFileTitle" xml:space="preserve">
+    <value>选择插件文件</value>
+  </data>
+  <data name="Plugins_FromFolder" xml:space="preserve">
+    <value>从生成文件夹加载…</value>
+  </data>
+  <data name="Plugins_FromFolderTip" xml:space="preserve">
+    <value>给你正在编写的插件用：直接从生成输出的文件夹运行，每次生成后重新启动。</value>
+  </data>
+  <data name="Plugins_FromFolderTitle" xml:space="preserve">
+    <value>选择有 plugin.json 和 lib 的文件夹</value>
+  </data>
+  <data name="Plugins_FileType" xml:space="preserve">
+    <value>插件文件</value>
+  </data>
+  <data name="Plugins_PauseAll" xml:space="preserve">
+    <value>暂停所有插件</value>
+  </data>
+  <data name="Plugins_Installed" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="Plugins_Available" xml:space="preserve">
+    <value>可安装</value>
+  </data>
+  <data name="Plugins_List" xml:space="preserve">
+    <value>插件列表</value>
+  </data>
+  <data name="Plugins_StatusName" xml:space="preserve">
+    <value>结果</value>
+  </data>
+  <data name="Plugins_Looking" xml:space="preserve">
+    <value>正在查找插件…</value>
+  </data>
+  <data name="Plugins_None" xml:space="preserve">
+    <value>这台电脑没有插件。可以从文件安装：用上方的按钮选择，或把文件拖放到此窗口。</value>
+  </data>
+  <data name="Plugins_Administrator" xml:space="preserve">
+    <value>栏正以管理员身份运行，此时不运行插件，也不能安装。要使用插件，请不要用管理员身份启动栏。</value>
+  </data>
+  <data name="Plugins_StateRunning" xml:space="preserve">
+    <value>正在运行 · 栏上 {0} 个图标</value>
+  </data>
+  <data name="Plugins_StateRunningBuilt" xml:space="preserve">
+    <value>正在运行 · 来自生成文件夹</value>
+  </data>
+  <data name="Plugins_StateNoTiles" xml:space="preserve">
+    <value>已批准 · 栏上没有它的图标</value>
+  </data>
+  <data name="Plugins_StateStarting" xml:space="preserve">
+    <value>正在启动…</value>
+  </data>
+  <data name="Plugins_StateWaiting" xml:space="preserve">
+    <value>等待批准</value>
+  </data>
+  <data name="Plugins_StateDisabled" xml:space="preserve">
+    <value>已停用</value>
+  </data>
+  <data name="Plugins_StatePaused" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="Plugins_StateStopped" xml:space="preserve">
+    <value>已停止（错误）</value>
+  </data>
+  <data name="Plugins_StateChanged" xml:space="preserve">
+    <value>未启动：文件和批准的不同</value>
+  </data>
+  <data name="Plugins_StateBroken" xml:space="preserve">
+    <value>文件无法读取</value>
+  </data>
+  <data name="Plugins_BadgeUpdate" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Plugins_BadgeDevelopment" xml:space="preserve">
+    <value>开发模式</value>
+  </data>
+  <data name="Plugins_Install" xml:space="preserve">
+    <value>安装…</value>
+  </data>
+  <data name="Plugins_Update" xml:space="preserve">
+    <value>更新…</value>
+  </data>
+  <data name="Plugins_InstallOlder" xml:space="preserve">
+    <value>安装较旧的版本…</value>
+  </data>
+  <data name="Plugins_Approve" xml:space="preserve">
+    <value>批准…</value>
+  </data>
+  <data name="Plugins_Disable" xml:space="preserve">
+    <value>停用</value>
+  </data>
+  <data name="Plugins_Enable" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Plugins_Restart" xml:space="preserve">
+    <value>重新启动</value>
+  </data>
+  <data name="Plugins_Export" xml:space="preserve">
+    <value>导出插件文件…</value>
+  </data>
+  <data name="Plugins_ExportTip" xml:space="preserve">
+    <value>把插件写成一个文件给别的电脑用，并显示它的 SHA-256。</value>
+  </data>
+  <data name="Plugins_ExportTitle" xml:space="preserve">
+    <value>导出插件文件</value>
+  </data>
+  <data name="Plugins_Exported" xml:space="preserve">
+    <value>已导出到 {0}
+SHA-256：{1}</value>
+  </data>
+  <data name="Plugins_Log" xml:space="preserve">
+    <value>日志</value>
+  </data>
+  <data name="Plugins_Remove" xml:space="preserve">
+    <value>移除…</value>
+  </data>
+  <data name="Plugins_RemoveFromList" xml:space="preserve">
+    <value>从列表移除</value>
+  </data>
+  <data name="Plugins_Kinds" xml:space="preserve">
+    <value>此插件添加的图标</value>
+  </data>
+  <data name="Plugins_AddTile" xml:space="preserve">
+    <value>添加到栏上</value>
+  </data>
+  <data name="Plugins_OnBar" xml:space="preserve">
+    <value>栏上 {0} 个</value>
+  </data>
+  <data name="Plugins_FactAuthor" xml:space="preserve">
+    <value>作者</value>
+  </data>
+  <data name="Plugins_SaysItself" xml:space="preserve">
+    <value>{0}（它自己写的）</value>
+  </data>
+  <data name="Plugins_FactId" xml:space="preserve">
+    <value>标识符</value>
+  </data>
+  <data name="Plugins_FactUses" xml:space="preserve">
+    <value>会用到栏的</value>
+  </data>
+  <data name="Plugins_FactFolder" xml:space="preserve">
+    <value>生成文件夹</value>
+  </data>
+  <data name="Plugins_FactInstalled" xml:space="preserve">
+    <value>安装于</value>
+  </data>
+  <data name="Plugins_FactFiles" xml:space="preserve">
+    <value>文件</value>
+  </data>
+  <data name="Plugins_FactFrom" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Plugins_UsesRead" xml:space="preserve">
+    <value>读取栏上的名称</value>
+  </data>
+  <data name="Plugins_UsesLaunch" xml:space="preserve">
+    <value>启动栏上的项目</value>
+  </data>
+  <data name="Plugins_UsesNotices" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="Plugins_TakesWheel" xml:space="preserve">
+    <value>在它的图标上转动的鼠标滚轮</value>
+  </data>
+  <data name="Plugins_TakesFiles" xml:space="preserve">
+    <value>拖放或粘贴到它的图标上的文件</value>
+  </data>
+  <data name="Plugins_TakesText" xml:space="preserve">
+    <value>拖放或粘贴到它的图标上的文本</value>
+  </data>
+  <data name="Plugins_UsesNothing" xml:space="preserve">
+    <value>没有</value>
+  </data>
+  <data name="Plugins_ListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="Plugins_NotAPluginFile" xml:space="preserve">
+    <value>那不是插件文件。插件文件的扩展名是 {0}。</value>
+  </data>
+  <data name="Plugins_ProblemOnlineOnly" xml:space="preserve">
+    <value>此文件仅联机可用，请先让它在这台电脑上可用。</value>
+  </data>
+  <data name="Plugins_ProblemTooLarge" xml:space="preserve">
+    <value>太大，或文件太多。</value>
+  </data>
+  <data name="Plugins_ProblemBroken" xml:space="preserve">
+    <value>文件已损坏，或不是插件。</value>
+  </data>
+  <data name="Plugins_ProblemNoManifest" xml:space="preserve">
+    <value>里面没有 plugin.json。请选择生成输出的文件夹，例如 bin\plugin\Debug。</value>
+  </data>
+  <data name="Plugins_ProblemBadManifest" xml:space="preserve">
+    <value>它的 plugin.json 有错误。日志会说明在哪里。</value>
+  </data>
+  <data name="Plugins_ProblemNewerBar" xml:space="preserve">
+    <value>它需要较新版本的 Desktop Icon Grid。</value>
+  </data>
+  <data name="Plugins_ProblemNoAssembly" xml:space="preserve">
+    <value>lib 里没有 plugin.json 写的程序文件。请选择生成输出的文件夹，例如 bin\plugin\Debug。</value>
+  </data>
+  <data name="Plugins_ProblemPlaceTaken" xml:space="preserve">
+    <value>已经安装了此版本的另一份。请先移除那一份。</value>
+  </data>
+  <data name="Plugins_ProblemChanged" xml:space="preserve">
+    <value>它的文件和批准的不同了。请移除后再安装一次。</value>
+  </data>
+  <data name="Plugins_ProblemNotReadable" xml:space="preserve">
+    <value>无法打开：文件已经不在，或另一个程序正在使用。</value>
+  </data>
+  <data name="Plugins_FolderFilesArrive" xml:space="preserve">
+    <value>那里会收到别处来的文件（同步文件夹、接收文件夹或下载，或包含它们的文件夹）。收到的东西会不经询问就运行，所以不允许。</value>
+  </data>
+  <data name="Plugins_FolderLink" xml:space="preserve">
+    <value>此文件夹，或它所在的文件夹，是指向别处的链接。</value>
+  </data>
+  <data name="Plugins_FolderNotFixed" xml:space="preserve">
+    <value>文件夹必须在这台电脑内置的驱动器上，不能在 U 盘或网络驱动器上。</value>
+  </data>
+  <data name="Plugins_FolderEmpty" xml:space="preserve">
+    <value>此文件夹里现在没有插件。</value>
+  </data>
+  <data name="Plugins_UntilExit" xml:space="preserve">
+    <value>批准到程序结束为止：无法在这台电脑记住此次批准。</value>
+  </data>
+  <data name="Plugins_AlreadyHere" xml:space="preserve">
+    <value>这一份插件已经安装并批准。</value>
+  </data>
+  <data name="Plugins_TooManyApprovals" xml:space="preserve">
+    <value>未安装：这台电脑已经批准了 {0} 个插件。请先移除一个。</value>
+  </data>
+  <data name="Plugins_TooManyFolders" xml:space="preserve">
+    <value>未加载：已经有 {0} 个生成文件夹。请先移除一个。</value>
+  </data>
+  <data name="Plugins_InUse" xml:space="preserve">
+    <value>未移除“{0}”：它的文件正在使用中。请稍后再试。</value>
+  </data>
+  <data name="Plugins_DataLeft" xml:space="preserve">
+    <value>已移除，但它的部分数据或密码无法删除；日志会说明是哪些。</value>
+  </data>
+  <data name="Plugins_OlderQuestion" xml:space="preserve">
+    <value>要用较旧的版本 {2} 替换“{0}”{1} 吗？</value>
+  </data>
+  <data name="Plugins_ApproveTitle" xml:space="preserve">
+    <value>批准插件</value>
+  </data>
+  <data name="Plugins_ApproveButton" xml:space="preserve">
+    <value>批准</value>
+  </data>
+  <data name="Plugins_WarningStart" xml:space="preserve">
+    <value>插件是程序。</value>
+  </data>
+  <data name="Plugins_WarningRest" xml:space="preserve">
+    <value>批准之后，它能在这台电脑做你能做的任何事，包括读取你的文件和这台电脑记住的密码。只批准你自己做的、而且确定是这一份的插件。</value>
+  </data>
+  <data name="Plugins_FolderNote" xml:space="preserve">
+    <value>这是文件夹，不是做好的插件文件。之后每次生成到里面的内容，都会直接运行，不再询问。</value>
+  </data>
+  <data name="Plugins_Version" xml:space="preserve">
+    <value>版本 {0}</value>
+  </data>
+  <data name="Plugins_SameVersion" xml:space="preserve">
+    <value>版本 {0}，内容和已安装的 {0} 不同</value>
+  </data>
+  <data name="Plugins_UpdateVersions" xml:space="preserve">
+    <value>更新：{0} → {1}</value>
+  </data>
+  <data name="Plugins_OlderVersions" xml:space="preserve">
+    <value>较旧的版本：{0} → {1}</value>
+  </data>
+  <data name="Plugins_HashHint" xml:space="preserve">
+    <value>在做出此插件的电脑上，“插件”窗口会显示同一串。两边相同，才是同一份。</value>
+  </data>
+  <data name="Plugins_ApproveKinds" xml:space="preserve">
+    <value>添加的图标</value>
+  </data>
+  <data name="Plugins_KindShows" xml:space="preserve">
+    <value>设置只影响显示</value>
+  </data>
+  <data name="Plugins_KindActs" xml:space="preserve">
+    <value>设置会决定它做什么：从别的电脑来的这种图标，还要另外批准</value>
+  </data>
+  <data name="Plugins_Files" xml:space="preserve">
+    <value>里面的文件（{0} 个，共 {1}）</value>
+  </data>
+  <data name="Plugins_FilesChanged" xml:space="preserve">
+    <value>和 {1} 不同的有 {0} 个</value>
+  </data>
+  <data name="Plugins_FileNew" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="Plugins_FileChanged" xml:space="preserve">
+    <value>更改</value>
+  </data>
+  <data name="Plugins_FileGone" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="Plugins_ScrollToApprove" xml:space="preserve">
+    <value>把文件列表滚动到底，才能点击“批准”。</value>
+  </data>
+  <data name="Plugins_RemoveTitle" xml:space="preserve">
+    <value>移除插件</value>
+  </data>
+  <data name="Plugins_RemoveQuestion" xml:space="preserve">
+    <value>移除“{0}”？</value>
+  </data>
+  <data name="Plugins_RemoveEffect" xml:space="preserve">
+    <value>插件会停止，安装的文件会从这台电脑删除。它的图标会留在栏上变成灰色，再安装就回来。其他电脑不受影响。</value>
+  </data>
+  <data name="Plugins_RemoveFolderEffect" xml:space="preserve">
+    <value>插件会停止，不再从此生成文件夹加载。文件夹里的文件不会动。</value>
+  </data>
+  <data name="Plugins_RemoveData" xml:space="preserve">
+    <value>同时删除它存在栏给它的文件夹里的数据，和它记住的密码</value>
+  </data>
+  <data name="Plugins_StoppedTitle" xml:space="preserve">
+    <value>插件“{0}”已停止</value>
+  </data>
+  <data name="Plugins_StoppedText" xml:space="preserve">
+    <value>它失败了几次，不会再自动启动。单击查看日志。</value>
+  </data>
 </root>

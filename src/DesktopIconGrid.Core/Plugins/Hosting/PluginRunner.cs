@@ -166,6 +166,9 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     /// <summary>What <see cref="ViewOf"/> gives for this tile changed. Raised on any thread, at most a few times a second a tile.</summary>
     public event Action<Guid>? TileChanged;
 
+    /// <summary>A plugin failed too often and is not started again by itself. Raised on the runner's thread.</summary>
+    public event Action<PluginManifest>? PluginStopped;
+
     /// <summary>How each plugin that has tiles on the bar runs; for <see cref="PluginSituation"/>.</summary>
     public IReadOnlyDictionary<string, PluginRun> Runs => _runs;
 
@@ -888,6 +891,11 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
         {
             plugin.Phase = Phase.Stopped;
             plugin.Log.Bar($"Stopped after {MostRestarts} restarts in {RestartWindow.TotalMinutes:0} minutes: {why}", isProblem: true);
+            if ((plugin.Manifest ?? plugin.Described) is { } manifest)
+            {
+                PluginStopped?.Invoke(manifest);
+            }
+
             return;
         }
 

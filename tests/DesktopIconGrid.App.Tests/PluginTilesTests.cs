@@ -24,6 +24,8 @@ using Xunit.Abstractions;
 
 namespace DesktopIconGrid.App.Tests;
 
+using World = PluginWorld;
+
 /// <summary>Plugins' tiles on a bar that is drawn (0.21.0 plan 56, review 90 B), with the real host, the sample and the test plugin.</summary>
 [Collection(WpfWindowsCollection.Name)]
 public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
@@ -90,7 +92,8 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
 
         var approval = world.Install(BuiltPlugins.Sample, isApproved: false);
         world.ExpectPuzzle(tile, isGrey: true, PluginMark.Waits, string.Format(Strings.Plugin_Waiting, world.Name(approval)));
-        world.Click(tile); // for now only the log
+        world.Click(tile);
+        Assert.Equal([SampleId], world.PluginsAsked); // the window, at it
         Assert.Empty(world.Bar.Dialogs.ApprovalsShown);
 
         world.Hosts.Trust.Approve(approval);
@@ -688,215 +691,5 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         Assert.False(Directory.Exists(world.Hosts.Store.Root));
         Assert.False(Directory.Exists(Path.Combine(world.Folder, PluginRunner.DataName)));
         wpf.Invoke(() => Assert.Empty(World.Descendants(world.Window).OfType<PluginFaceView>()));
-    }
-
-    /// <summary>The Debug build's switch to look at tiles before the window 插件 exists is not in what is released.</summary>
-    [Fact]
-    public void The_developers_switch_is_in_no_Release_build()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-#if DEBUG
-        const bool isThere = true;
-#else
-        const bool isThere = false;
-#endif
-        var program = typeof(PluginHosts).Assembly;
-        Assert.Equal(isThere, program.GetType("DesktopIconGrid.Services.PluginDevelopment") is not null);
-        Assert.Equal(isThere, File.ReadAllBytes(program.Location).AsSpan().IndexOf(Encoding.Unicode.GetBytes("--plugin-dev")) >= 0);
-        Assert.Equal(isThere, File.ReadAllBytes(program.Location).AsSpan().IndexOf(Encoding.Unicode.GetBytes("（開發）")) >= 0);
-    }
-
-    /// <summary>A bar in a window on the WPF thread, with its plugins. Its members are called from the test's thread, unless they say else.</summary>
-    private sealed class World : IDisposable
-    {
-        private readonly WpfThread _wpf;
-
-        public World(WpfThread wpf)
-        {
-            _wpf = wpf;
-            Folder = Directory.CreateTempSubdirectory("dig-tiles-").FullName;
-            (PluginTileHandler, TestBar, PluginHosts, Window)? made = null;
-            wpf.Invoke(() =>
-            {
-                TestBar? bar = null;
-                var handler = new PluginTileHandler(() => null, Dispatcher.CurrentDispatcher)
-                {
-                    AskApproval = (title, intro, details, button) => bar!.Dialogs.ConfirmApproval(title, intro, details, button),
-                    Notify = (title, text) => bar!.Dialogs.Inform(title, text),
-                    ShowWindow = viewModel => Answer(viewModel),
-                };
-                bar = new TestBar(Folder, new LauncherModel(), forPlugins: handler);
-                Resize(bar, 48); // at which captions are drawn
-                var settings = new Core.Sync.SyncSettings();
-                var auth = new Core.Sync.GoogleAuthorization(new HttpClient(), new Core.Sync.InMemoryTokenStore(), () => settings.Credentials, _ => Task.CompletedTask);
-                var sync = new Core.Sync.SyncService(auth, new SyncWindowStates.EmptyDrive(), settings, () => { });
-                var hosts = new PluginHosts(bar.ViewModel, sync, TileTrust, (_, _) => { }, Dispatcher.CurrentDispatcher, Folder, Path.Combine(AppContext.BaseDirectory, "DesktopIconGrid.exe"), isAdministrator: false);
-                handler.Use(hosts);
-                var window = new Window { Width = 700, Height = 700, Content = new IconGridControl { DataContext = bar.ViewModel.RootItems } };
-                window.Show();
-                made = (handler, bar, hosts, window);
-            });
-            (Handler, Bar, Hosts, Window) = made!.Value;
-        }
-
-        public string Folder { get; }
-
-        public CommandTrust TileTrust { get; } = new(null);
-
-        public PluginTileHandler Handler { get; }
-
-        public TestBar Bar { get; }
-
-        public PluginHosts Hosts { get; }
-
-        public Window Window { get; }
-
-        /// <summary>What the user does with the next Properties; on the WPF thread.</summary>
-        public Func<PluginTileViewModel, bool> Answer { get; set; } = _ => false;
-
-        public static IEnumerable<DependencyObject> Descendants(DependencyObject root) =>
-            Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root)).Select(i => VisualTreeHelper.GetChild(root, i)).SelectMany(child => Descendants(child).Prepend(child));
-
-        /// <summary>On the WPF thread.</summary>
-        public static void Resize(TestBar bar, int iconSize)
-        {
-            var settings = bar.Model.Settings.Clone();
-            settings.IconSize = iconSize;
-            bar.ViewModel.ApplySettings(settings);
-        }
-
-        public static IEnumerable<DependencyObject> Ancestors(DependencyObject element)
-        {
-            for (var node = VisualTreeHelper.GetParent(element); node is not null; node = VisualTreeHelper.GetParent(node))
-            {
-                yield return node;
-            }
-        }
-
-        public void Begin() => _wpf.Invoke(Hosts.Begin);
-
-        public void Settle() => _wpf.Settle();
-
-        public SpecialIconItem Add(SpecialIconItem tile)
-        {
-            _wpf.Invoke(() =>
-            {
-                Bar.Model.Add(tile);
-                Bar.ViewModel.RootItems.Sync();
-            });
-            return tile;
-        }
-
-        public PluginApproval Install(string build, bool isApproved)
-        {
-            var file = Path.Combine(Folder, Guid.NewGuid().ToString("N") + PluginPackage.Extension);
-            PluginPacker.Pack(build, file);
-            using var package = PluginPackage.Open(file);
-            var approval = Hosts.Store.Install(package).Approval;
-            if (isApproved)
-            {
-                Hosts.Trust.Approve(approval);
-            }
-
-            Hosts.Runner.Refresh();
-            return approval;
-        }
-
-        public string Name(PluginApproval approval) => PluginCatalog.Known(Hosts.Store, Hosts.Trust).First(plugin => plugin.Place.Id == approval.Id).Manifest.Name.For(System.Globalization.CultureInfo.CurrentUICulture);
-
-        /// <summary>As the window 插件 will: its approvals, then its host, then its files. On any thread.</summary>
-        public void Remove(string id)
-        {
-            Hosts.Trust.RemovePlugin(id, TileTrust);
-            Hosts.Runner.Refresh();
-            for (var end = Environment.TickCount64 + 30_000; !Hosts.Store.Remove(id) || Hosts.Store.List().Any(plugin => plugin.Id == id); Thread.Sleep(50))
-            {
-                Assert.True(Environment.TickCount64 < end, "its files are still in use");
-            }
-
-            Hosts.Runner.Refresh();
-        }
-
-        public string CopyOf(string build)
-        {
-            var target = Directory.CreateDirectory(Path.Combine(Folder, "build")).FullName;
-            foreach (var file in Directory.GetFiles(build, "*", SearchOption.AllDirectories))
-            {
-                var copy = Path.Combine(target, Path.GetRelativePath(build, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-                File.Copy(file, copy);
-            }
-
-            return target;
-        }
-
-        public void Approve(SpecialIconItem tile) => TileTrust.ApprovePluginTile(PluginTile.Parse(tile.Kind)!.HashOf(tile.Settings, null)!, PluginTile.Parse(tile.Kind)!.Id);
-
-        public void Change(Action<LocalSettings> change) => _wpf.Invoke(() =>
-        {
-            var local = Bar.ViewModel.Local.Clone();
-            change(local);
-            Bar.ViewModel.ApplyLocalSettings(local);
-        });
-
-        public IEnumerable<string> Offered(string id) => Hosts.Offers.Where(offer => offer.Manifest.Id == id).Select(offer => offer.Tile.ToString());
-
-        public void Click(SpecialIconItem tile) => _wpf.Invoke(() => Bar.ViewModel.ActivateAndReport(Item(tile), null, ActivationModifiers.None));
-
-        public ItemViewModel Item(SpecialIconItem tile) => Bar.ViewModel.RootItems.Items.Single(item => item.Id == tile.Id);
-
-        /// <summary>The item as it is now: an edit puts another in its place.</summary>
-        public SpecialIconItem Model(SpecialIconItem tile) => (SpecialIconItem)Item(tile).Model;
-
-        /// <summary>On the WPF thread.</summary>
-        public PluginFaceView ViewOf(SpecialIconItem tile) => Descendants(Window).OfType<PluginFaceView>().Single(view => view.DataContext is ItemViewModel item && item.Id == tile.Id);
-
-        public string? TextOf(SpecialIconItem tile) => Item(tile) is { ShowsGauge: true } item ? item.Gauge!.LabelText?.Replace('\n', ' ') : null;
-
-        public void UntilText(SpecialIconItem tile, string text) => Until(() => TextOf(tile) == text, $"no {text}");
-
-        public void UntilFace(SpecialIconItem tile) => Until(() => Item(tile).PluginLook is { IsPuzzle: false }, $"{tile.Name} has no face");
-
-        public void ExpectPuzzle(SpecialIconItem tile, bool isGrey, PluginMark mark, string toolTip) => Until(
-            () => Item(tile) is { ShowsGauge: false, ShowsImage: false, PluginLook: { IsPuzzle: true } look } item && look.IsGrey == isGrey && look.Mark == mark && item.ToolTipText == $"{item.Name}\n{toolTip}",
-            $"{tile.Name} does not say: {toolTip}");
-
-        public void Until(Func<bool> isSo, string what)
-        {
-            for (var end = Environment.TickCount64 + 30_000; ; Thread.Sleep(10))
-            {
-                var isNow = false;
-                _wpf.Invoke(() => isNow = isSo());
-                if (isNow)
-                {
-                    return;
-                }
-
-                Assert.True(Environment.TickCount64 < end, what);
-                _wpf.Settle();
-            }
-        }
-
-        public void Dispose()
-        {
-            _wpf.Invoke(() =>
-            {
-                Window.Close();
-                Hosts.Dispose();
-                Bar.Dispose();
-            });
-            try
-            {
-                Directory.Delete(Folder, recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // the machine is thrown away
-            }
-        }
     }
 }

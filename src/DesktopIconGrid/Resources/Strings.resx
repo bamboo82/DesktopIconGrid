@@ -3956,4 +3956,338 @@ A bar that could be read from them is also under Restore an earlier layout… in
   <data name="Plugin_DroppedTooLarge" xml:space="preserve">
     <value>Not taken: these are more files than a plugin can be told of at once.</value>
   </data>
+  <data name="Plugins_Title" xml:space="preserve">
+    <value>Plugins</value>
+  </data>
+  <data name="Plugins_Add" xml:space="preserve">
+    <value>Add plugin</value>
+  </data>
+  <data name="Plugins_Manage" xml:space="preserve">
+    <value>Manage plugins…</value>
+  </data>
+  <data name="Plugins_MenuWaiting" xml:space="preserve">
+    <value>{0} (waiting for approval)</value>
+  </data>
+  <data name="Plugins_FromFile" xml:space="preserve">
+    <value>Install from a file…</value>
+  </data>
+  <data name="Plugins_FromFileTitle" xml:space="preserve">
+    <value>Choose plugin files</value>
+  </data>
+  <data name="Plugins_FromFolder" xml:space="preserve">
+    <value>Load from a build folder…</value>
+  </data>
+  <data name="Plugins_FromFolderTip" xml:space="preserve">
+    <value>For a plugin you are writing: it runs from the folder your build writes to, and starts again after every build.</value>
+  </data>
+  <data name="Plugins_FromFolderTitle" xml:space="preserve">
+    <value>Choose the folder with plugin.json and lib</value>
+  </data>
+  <data name="Plugins_FileType" xml:space="preserve">
+    <value>Plugin files</value>
+  </data>
+  <data name="Plugins_PauseAll" xml:space="preserve">
+    <value>Pause all plugins</value>
+  </data>
+  <data name="Plugins_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Plugins_Available" xml:space="preserve">
+    <value>Can be installed</value>
+  </data>
+  <data name="Plugins_List" xml:space="preserve">
+    <value>Plugins</value>
+  </data>
+  <data name="Plugins_StatusName" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Plugins_Looking" xml:space="preserve">
+    <value>Looking for plugins…</value>
+  </data>
+  <data name="Plugins_None" xml:space="preserve">
+    <value>There is no plugin on this PC. Install one from a file: choose it with the button, or drop it on this window.</value>
+  </data>
+  <data name="Plugins_Administrator" xml:space="preserve">
+    <value>The bar runs as administrator. Then no plugin runs and none can be installed. Start the bar without administrator rights to use plugins.</value>
+  </data>
+  <data name="Plugins_StateRunning" xml:space="preserve">
+    <value>Running · {0} on the bar</value>
+  </data>
+  <data name="Plugins_StateRunningBuilt" xml:space="preserve">
+    <value>Running · from the build folder</value>
+  </data>
+  <data name="Plugins_StateNoTiles" xml:space="preserve">
+    <value>Approved · none of its icons is on the bar</value>
+  </data>
+  <data name="Plugins_StateStarting" xml:space="preserve">
+    <value>Starting…</value>
+  </data>
+  <data name="Plugins_StateWaiting" xml:space="preserve">
+    <value>Waiting for approval</value>
+  </data>
+  <data name="Plugins_StateDisabled" xml:space="preserve">
+    <value>Turned off</value>
+  </data>
+  <data name="Plugins_StatePaused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="Plugins_StateStopped" xml:space="preserve">
+    <value>Stopped (error)</value>
+  </data>
+  <data name="Plugins_StateChanged" xml:space="preserve">
+    <value>Not started: its files changed</value>
+  </data>
+  <data name="Plugins_StateBroken" xml:space="preserve">
+    <value>Its files cannot be read</value>
+  </data>
+  <data name="Plugins_BadgeUpdate" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Plugins_BadgeDevelopment" xml:space="preserve">
+    <value>Development</value>
+  </data>
+  <data name="Plugins_Install" xml:space="preserve">
+    <value>Install…</value>
+  </data>
+  <data name="Plugins_Update" xml:space="preserve">
+    <value>Update…</value>
+  </data>
+  <data name="Plugins_InstallOlder" xml:space="preserve">
+    <value>Install older version…</value>
+  </data>
+  <data name="Plugins_Approve" xml:space="preserve">
+    <value>Approve…</value>
+  </data>
+  <data name="Plugins_Disable" xml:space="preserve">
+    <value>Turn off</value>
+  </data>
+  <data name="Plugins_Enable" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
+  <data name="Plugins_Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="Plugins_Export" xml:space="preserve">
+    <value>Export plugin file…</value>
+  </data>
+  <data name="Plugins_ExportTip" xml:space="preserve">
+    <value>Writes the plugin into one file for another PC and shows its SHA-256.</value>
+  </data>
+  <data name="Plugins_ExportTitle" xml:space="preserve">
+    <value>Export plugin file</value>
+  </data>
+  <data name="Plugins_Exported" xml:space="preserve">
+    <value>Exported to {0}
+SHA-256: {1}</value>
+  </data>
+  <data name="Plugins_Log" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="Plugins_Remove" xml:space="preserve">
+    <value>Remove…</value>
+  </data>
+  <data name="Plugins_RemoveFromList" xml:space="preserve">
+    <value>Take off the list</value>
+  </data>
+  <data name="Plugins_Kinds" xml:space="preserve">
+    <value>Icons this plugin adds</value>
+  </data>
+  <data name="Plugins_AddTile" xml:space="preserve">
+    <value>Add to the bar</value>
+  </data>
+  <data name="Plugins_OnBar" xml:space="preserve">
+    <value>{0} on the bar</value>
+  </data>
+  <data name="Plugins_FactAuthor" xml:space="preserve">
+    <value>Author</value>
+  </data>
+  <data name="Plugins_SaysItself" xml:space="preserve">
+    <value>{0} (as it says itself)</value>
+  </data>
+  <data name="Plugins_FactId" xml:space="preserve">
+    <value>Identifier</value>
+  </data>
+  <data name="Plugins_FactUses" xml:space="preserve">
+    <value>What it uses of the bar</value>
+  </data>
+  <data name="Plugins_FactFolder" xml:space="preserve">
+    <value>Build folder</value>
+  </data>
+  <data name="Plugins_FactInstalled" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Plugins_FactFiles" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="Plugins_FactFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Plugins_UsesRead" xml:space="preserve">
+    <value>reads the names on the bar</value>
+  </data>
+  <data name="Plugins_UsesLaunch" xml:space="preserve">
+    <value>starts items of the bar</value>
+  </data>
+  <data name="Plugins_UsesNotices" xml:space="preserve">
+    <value>notices</value>
+  </data>
+  <data name="Plugins_TakesWheel" xml:space="preserve">
+    <value>the mouse wheel over its icon</value>
+  </data>
+  <data name="Plugins_TakesFiles" xml:space="preserve">
+    <value>files dropped or pasted on its icon</value>
+  </data>
+  <data name="Plugins_TakesText" xml:space="preserve">
+    <value>text dropped or pasted on its icon</value>
+  </data>
+  <data name="Plugins_UsesNothing" xml:space="preserve">
+    <value>nothing</value>
+  </data>
+  <data name="Plugins_ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="Plugins_NotAPluginFile" xml:space="preserve">
+    <value>That is no plugin file. A plugin file ends with {0}.</value>
+  </data>
+  <data name="Plugins_ProblemOnlineOnly" xml:space="preserve">
+    <value>The file is kept online only. Make it available on this PC first.</value>
+  </data>
+  <data name="Plugins_ProblemTooLarge" xml:space="preserve">
+    <value>It is too large, or has too many files.</value>
+  </data>
+  <data name="Plugins_ProblemBroken" xml:space="preserve">
+    <value>The file is damaged or is no plugin.</value>
+  </data>
+  <data name="Plugins_ProblemNoManifest" xml:space="preserve">
+    <value>There is no plugin.json in it. Choose the folder your build writes to, for example bin\plugin\Debug.</value>
+  </data>
+  <data name="Plugins_ProblemBadManifest" xml:space="preserve">
+    <value>Its plugin.json has a mistake. The log says where.</value>
+  </data>
+  <data name="Plugins_ProblemNewerBar" xml:space="preserve">
+    <value>It needs a newer version of Desktop Icon Grid.</value>
+  </data>
+  <data name="Plugins_ProblemNoAssembly" xml:space="preserve">
+    <value>The program plugin.json names is not in lib. Choose the folder your build writes to, for example bin\plugin\Debug.</value>
+  </data>
+  <data name="Plugins_ProblemPlaceTaken" xml:space="preserve">
+    <value>Another package of this version is installed. Remove that one first.</value>
+  </data>
+  <data name="Plugins_ProblemChanged" xml:space="preserve">
+    <value>Its files are not the approved ones any more. Remove it and install it again.</value>
+  </data>
+  <data name="Plugins_ProblemNotReadable" xml:space="preserve">
+    <value>It cannot be opened: it is gone, or another program has it open.</value>
+  </data>
+  <data name="Plugins_FolderFilesArrive" xml:space="preserve">
+    <value>Files from elsewhere arrive there (the sync folder, the receive folder or Downloads, or a folder around one of them). Whatever arrives would run without a question, so such a folder is not allowed.</value>
+  </data>
+  <data name="Plugins_FolderLink" xml:space="preserve">
+    <value>The folder, or one it is in, is a link to somewhere else.</value>
+  </data>
+  <data name="Plugins_FolderNotFixed" xml:space="preserve">
+    <value>The folder must be on a drive that is built into this PC: no stick, no network drive.</value>
+  </data>
+  <data name="Plugins_FolderEmpty" xml:space="preserve">
+    <value>There is no plugin in this folder now.</value>
+  </data>
+  <data name="Plugins_UntilExit" xml:space="preserve">
+    <value>Approved until the program ends: the approval could not be kept on this PC.</value>
+  </data>
+  <data name="Plugins_AlreadyHere" xml:space="preserve">
+    <value>This very plugin is installed and approved already.</value>
+  </data>
+  <data name="Plugins_TooManyApprovals" xml:space="preserve">
+    <value>Nothing was installed: this PC has {0} approved plugins already. Remove one first.</value>
+  </data>
+  <data name="Plugins_TooManyFolders" xml:space="preserve">
+    <value>Not loaded: there are {0} build folders already. Remove one first.</value>
+  </data>
+  <data name="Plugins_InUse" xml:space="preserve">
+    <value>“{0}” was not removed: one of its files is in use. Try again in a moment.</value>
+  </data>
+  <data name="Plugins_DataLeft" xml:space="preserve">
+    <value>Removed. Some of its data or passwords could not be deleted; the log says which.</value>
+  </data>
+  <data name="Plugins_OlderQuestion" xml:space="preserve">
+    <value>Replace “{0}” {1} by the older version {2}?</value>
+  </data>
+  <data name="Plugins_ApproveTitle" xml:space="preserve">
+    <value>Approve a plugin</value>
+  </data>
+  <data name="Plugins_ApproveButton" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="Plugins_WarningStart" xml:space="preserve">
+    <value>A plugin is a program.</value>
+  </data>
+  <data name="Plugins_WarningRest" xml:space="preserve">
+    <value> Once approved, it can do anything on this PC that you can do, and read your files and the passwords this PC remembers. Approve only a plugin you made yourself, and only when you are sure it is that one.</value>
+  </data>
+  <data name="Plugins_FolderNote" xml:space="preserve">
+    <value>This is a folder, not a finished plugin file. Whatever is built into it from now on runs without a new question.</value>
+  </data>
+  <data name="Plugins_Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="Plugins_SameVersion" xml:space="preserve">
+    <value>Version {0}, with other content than the installed {0}</value>
+  </data>
+  <data name="Plugins_UpdateVersions" xml:space="preserve">
+    <value>Update: {0} → {1}</value>
+  </data>
+  <data name="Plugins_OlderVersions" xml:space="preserve">
+    <value>Older version: {0} → {1}</value>
+  </data>
+  <data name="Plugins_HashHint" xml:space="preserve">
+    <value>On the PC that made this plugin, the window Plugins shows the same characters. Only when both are the same is it the same file.</value>
+  </data>
+  <data name="Plugins_ApproveKinds" xml:space="preserve">
+    <value>Its icons</value>
+  </data>
+  <data name="Plugins_KindShows" xml:space="preserve">
+    <value>its settings only change what it shows</value>
+  </data>
+  <data name="Plugins_KindActs" xml:space="preserve">
+    <value>its settings decide what it does: one that comes from another PC needs an approval of its own</value>
+  </data>
+  <data name="Plugins_Files" xml:space="preserve">
+    <value>Files in it ({0}, {1} in all)</value>
+  </data>
+  <data name="Plugins_FilesChanged" xml:space="preserve">
+    <value>{0} differ from {1}</value>
+  </data>
+  <data name="Plugins_FileNew" xml:space="preserve">
+    <value>new</value>
+  </data>
+  <data name="Plugins_FileChanged" xml:space="preserve">
+    <value>changed</value>
+  </data>
+  <data name="Plugins_FileGone" xml:space="preserve">
+    <value>gone</value>
+  </data>
+  <data name="Plugins_ScrollToApprove" xml:space="preserve">
+    <value>Scroll the list of files to its end to enable “Approve”.</value>
+  </data>
+  <data name="Plugins_RemoveTitle" xml:space="preserve">
+    <value>Remove plugin</value>
+  </data>
+  <data name="Plugins_RemoveQuestion" xml:space="preserve">
+    <value>Remove “{0}”?</value>
+  </data>
+  <data name="Plugins_RemoveEffect" xml:space="preserve">
+    <value>The plugin stops and its installed files are deleted from this PC. Its icons stay on the bar in grey, and work again when it is installed again. Other PCs are not affected.</value>
+  </data>
+  <data name="Plugins_RemoveFolderEffect" xml:space="preserve">
+    <value>The plugin stops and is no longer loaded from this build folder. The files in the folder stay as they are.</value>
+  </data>
+  <data name="Plugins_RemoveData" xml:space="preserve">
+    <value>Also delete the data it keeps in the folder the bar gives it, and the passwords it remembered</value>
+  </data>
+  <data name="Plugins_StoppedTitle" xml:space="preserve">
+    <value>The plugin “{0}” has stopped</value>
+  </data>
+  <data name="Plugins_StoppedText" xml:space="preserve">
+    <value>It failed several times and is not started again by itself. Click to see the log.</value>
+  </data>
 </root>

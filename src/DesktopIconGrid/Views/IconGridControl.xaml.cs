@@ -1032,32 +1032,21 @@ public partial class IconGridControl : UserControl
         }
 
         host.Items.Clear();
-        Add(host, List.Root.SpecialIcons.Handlers.Where(handler => handler.IsOffered));
-#if DEBUG
-        if (Services.PluginDevelopment.Folder is not null)
+        foreach (var handler in List.Root.SpecialIcons.Handlers.Where(handler => handler.IsOffered))
         {
-            var development = new MenuItem { Header = Services.PluginDevelopment.MenuText };
-            Add(development, List.Root.SpecialIcons.PluginKinds);
-            development.IsEnabled = development.Items.Count > 0;
-            host.Items.Add(development);
+            host.Items.Add(TrayMenuHost.ItemOf(new TrayMenuEntry(handler.DisplayName, () => onPick(handler), ToolTip: handler.Description)));
         }
-#endif
-        host.IsEnabled = host.Items.Count > 0;
 
-        void Add(MenuItem menuItem, IEnumerable<ISpecialIconHandler> handlers)
+        if (List.Root.ShowPlugins is { } showPlugins)
         {
-            foreach (var handler in handlers)
+            host.Items.Add(new Separator());
+            foreach (var entry in PluginMenu.Entries(List.Root.SpecialIcons, onPick, showPlugins))
             {
-                var entry = new MenuItem
-                {
-                    Header = handler.DisplayName.Replace("_", "__", StringComparison.Ordinal),
-                    ToolTip = handler.Description,
-                };
-                var captured = handler;
-                entry.Click += (_, _) => onPick(captured);
-                menuItem.Items.Add(entry);
+                host.Items.Add(TrayMenuHost.ItemOf(entry));
             }
         }
+
+        host.IsEnabled = host.Items.Count > 0;
     }
 
     private void PopulateWindowsItems(ContextMenu menu, Action<SpecialItemDefinition> onPick)

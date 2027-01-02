@@ -44,6 +44,9 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
     /// <summary>Opens the log on one plugin's lines.</summary>
     public Action<string>? ShowLog { get; init; }
 
+    /// <summary>Opens the window 插件 at one plugin.</summary>
+    public Action<string>? ShowPlugins { get; init; }
+
     /// <summary>Asks whether arrived settings may be used: title, introduction, everything the approval covers, the button's text. Cancel is the default.</summary>
     public required Func<string, string, string, string, bool> AskApproval { get; init; }
 
@@ -100,12 +103,6 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
         hosts.Runner.TileChanged += OnTileChanged;
         Draw(_sessions.Keys);
     }
-
-    /// <summary>
-    /// The window 插件 at one plugin. It comes with the next part of plan 56, and this is the one place to open it from; until then only
-    /// the log says that it was asked for.
-    /// </summary>
-    public void OpenPlugins(string id) => AppLog.Default.Info("Plugins", $"The plugins window was asked for, at {id}");
 
     public SpecialIconItem CreateItem() => new() { Name = DisplayName };
 
@@ -182,7 +179,7 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
                 ShowLog?.Invoke(kind.Id);
                 return LaunchResult.Cancelled;
             default:
-                OpenPlugins(kind.Id);
+                ShowPlugins?.Invoke(kind.Id);
                 return LaunchResult.Cancelled;
         }
     }

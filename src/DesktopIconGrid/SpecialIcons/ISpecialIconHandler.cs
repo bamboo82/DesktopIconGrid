@@ -157,6 +157,9 @@ public sealed class SpecialIconRegistry
     /// <summary>The plugins' kinds of which a tile can be added now; a menu asks when it opens.</summary>
     public IReadOnlyList<ISpecialIconHandler> PluginKinds { get; set; } = [];
 
+    /// <summary>The plugins that wait for their approval, for the same menu.</summary>
+    public IReadOnlyList<Core.Plugins.PluginManifest> PluginsWaiting { get; set; } = [];
+
     public ISpecialIconHandler Resolve(string? kind) =>
         kind is null ? UnknownSpecialIconHandler.Instance
         : _handlers.TryGetValue(kind.Trim(), out var handler) ? handler

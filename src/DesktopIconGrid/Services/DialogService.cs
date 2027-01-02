@@ -73,6 +73,49 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         _drivesWindow.Activate();
     }
 
+    private PluginsWindow? _pluginsWindow;
+
+    /// <summary>
+    /// The window 插件 (0.21.0 plan 56), one at a time: asked for again it comes forward, at the plugin with <paramref name="id"/> when one
+    /// is given. One that stood before a dialog opened over the bar is disabled with the bar, so it is opened anew beside the dialog.
+    /// </summary>
+    internal void ShowPlugins(PluginDesk desk, string? id)
+    {
+        if (_pluginsWindow is { IsLoaded: true, IsEnabledNow: false } standing)
+        {
+            if (standing.IsAsking)
+            {
+                return; // its own question is open over it
+            }
+
+            standing.Close();
+        }
+
+        if (_pluginsWindow is not { IsLoaded: true })
+        {
+            _pluginsWindow = new PluginsWindow(desk) { Owner = Application.Current?.MainWindow is { IsLoaded: true } main ? main : null, ShowLog = ShowPluginLog };
+            if (_pluginsWindow.Owner is null)
+            {
+                _pluginsWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen; // the bar waits in the tray
+            }
+
+            _pluginsWindow.Closed += (_, _) => _pluginsWindow = null;
+            _pluginsWindow.Show();
+        }
+
+        if (id is not null)
+        {
+            _pluginsWindow.ViewModel.Select(id);
+        }
+
+        if (_pluginsWindow.WindowState == WindowState.Minimized)
+        {
+            _pluginsWindow.WindowState = WindowState.Normal;
+        }
+
+        _pluginsWindow.Activate();
+    }
+
     public void ShowAppLog()
     {
         if (_logWindow is { IsLoaded: true })
@@ -180,6 +223,7 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         };
         if (names is not null)
         {
+            viewModel.OpenPlugins = names.ShowPlugins is { } plugins ? () => plugins(null) : null;
             viewModel.OpenNames = () => ShowNameTable(names, window, startInAlsoSay: true); // over Settings, which waits (plan 41 WP6)
         }
 

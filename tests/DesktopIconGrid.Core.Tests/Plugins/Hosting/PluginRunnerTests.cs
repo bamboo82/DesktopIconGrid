@@ -285,8 +285,11 @@ public sealed class PluginRunnerTests : IDisposable
     public void A_host_that_fails_is_started_again_three_times_in_ten_minutes_and_then_no_more()
     {
         var (process, tile) = Running();
+        var told = new List<string>();
+        _world.Runner.PluginStopped += plugin => told.Add(plugin.Id);
         for (var i = 0; i < PluginRunner.MostRestarts; i++)
         {
+            Assert.Empty(told);
             process.Say(new HostLog(true, $"last words {i}"));
             process.Crash();
             _world.Until(() => _world.Lines().Count(line => line.Contains("is started again: its process ended (code 7)", StringComparison.Ordinal)) == i + 1, () => "no failure was seen");
@@ -295,6 +298,7 @@ public sealed class PluginRunnerTests : IDisposable
 
         process.Crash();
         _world.UntilState(tile, PluginTileState.Stopped);
+        Assert.Equal([TestId], told); // the bar says so once
         Advance(3600);
         NoneStarts();
         Assert.Equal(PluginRun.Stopped, _world.Runner.Runs[TestId]);

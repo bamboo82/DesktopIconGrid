@@ -280,6 +280,12 @@ public sealed class PluginStoreTests : IDisposable
             Assert.Equal(PluginProblem.FolderNotAllowed, Refused(build, new PluginFolderRules(new FakeDrives(type), [])));
         }
 
+        PluginFolderProblem? Why(string folder, PluginFolderRules rules) => Assert.Throws<PluginException>(() => PluginBuildFolder.Check(folder, rules)).Folder;
+        Assert.Equal(
+            (PluginFolderProblem.NoPathOnDrive, PluginFolderProblem.NoFixedDrive, PluginFolderProblem.FilesArrive),
+            (Why(@"\\server\share", Anywhere), Why(build, new PluginFolderRules(new FakeDrives(DriveType.Removable), [])), Why(build, new PluginFolderRules(new FakeDrives(), [build]))));
+        Assert.Equal(PluginProblem.NoManifest, ProblemOf(() => PluginBuildFolder.Read(build, Anywhere, new PluginVersion(9, 0, 0))));
+
         PluginFolderRules Arriving(params string[] folders) => new(new FakeDrives(), folders);
         Assert.Equal(PluginProblem.FolderNotAllowed, Refused(build, Arriving(Path.Combine(_data, "sync")))); // in it
         Assert.Equal(PluginProblem.FolderNotAllowed, Refused(build, Arriving("", build.ToUpperInvariant() + Path.DirectorySeparatorChar))); // it itself

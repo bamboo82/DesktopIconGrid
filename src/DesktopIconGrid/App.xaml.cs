@@ -68,9 +68,6 @@ public partial class App : Application
         try
         {
             var args = e.Args;
-#if DEBUG
-            args = PluginDevelopment.Take(args);
-#endif
             var (commands, error) = BarCommands.Parse(args);
             if (error is not null)
             {
@@ -349,7 +346,13 @@ public partial class App : Application
         drives.ForAdministrators = new AdminDrives(drives, new AdminHelper(AppPaths.DataDirectory), Dispatcher); // plan 53: off until the user's word and Windows' question
 
         // 0.21.0 plan 56: every plugin's tile, which follows its plugin by itself.
-        var pluginTiles = new PluginTileHandler(owner, Dispatcher) { ShowLog = dialogs.ShowPluginLog, AskApproval = dialogs.ConfirmApproval, Notify = dialogs.Inform };
+        var pluginTiles = new PluginTileHandler(owner, Dispatcher) 
+        {
+            ShowLog = dialogs.ShowPluginLog,
+            ShowPlugins = id => bar?.ShowPlugins?.Invoke(id),
+            AskApproval = dialogs.ConfirmApproval,
+            Notify = dialogs.Inform,
+        };
         var specialIcons = new SpecialIconRegistry([
             new CpuUsageHandler(_monitor, owner),
             new DiskUsageHandler(_monitor, owner),
@@ -558,7 +561,13 @@ public partial class App : Application
             syncService.Settings.DirectConnect,
             syncService.Settings.StunServer,
             syncService.Settings.ShowTransfers);
-        var window = new MainWindow(viewModel) { Inbox = _inbox, OpenDrives = letter => dialogs.ShowDrives(drives, letter) };
+        var window = new MainWindow(viewModel) { Inbox = _inbox, OpenDrives = letter => dialogs.ShowDrives(drives, letter), OpenPluginLog = id =>
+        {
+            if (id is not null)
+            {
+                dialogs.ShowPluginLog(id);
+            }
+        } };
         window.DrivesSettled += (_, _) => _ = drives.RefreshAsync(); // one made or removed by other software
         MainWindow = window;
         SessionEnding += (_, _) => window.EndSession(); // sign-out or shutdown: what waits is written first (review 28 U1)
@@ -596,9 +605,15 @@ public partial class App : Application
         });
 
         // 0.21.0 plan 56: the plugins whose tiles are on the bar, each in a process of its own, once the bar shows.
-        _plugins = new PluginHosts(viewModel, syncService, trust, (title, text) => dialogs.Inform(title, text), Dispatcher, AppPaths.DataDirectory, PluginHosts.HostProgram(Environment.ProcessPath), Elevation.IsElevated());
+        _plugins = new PluginHosts(viewModel, syncService, trust, (title, text) => dialogs.Inform(title, text), Dispatcher, AppPaths.DataDirectory, PluginHosts.HostProgram(Environment.ProcessPath), Elevation.IsElevated()) { ShowNotice = dialogs.Show };
         pluginTiles.Use(_plugins);
-        _plugins.OffersChanged += (_, _) => specialIcons.PluginKinds = [.. _plugins.Offers.Select(offer => new PluginKindHandler(pluginTiles, offer))];
+        _plugins.OffersChanged += (_, _) =>
+        {
+            specialIcons.PluginKinds = [.. _plugins.Offers.Select(offer => new PluginKindHandler(pluginTiles, offer))];
+            specialIcons.PluginsWaiting = _plugins.Waiting;
+        };
+        var pluginDesk = new PluginDesk(_plugins, viewModel);
+        viewModel.ShowPlugins = id => dialogs.ShowPlugins(pluginDesk, id);
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, _plugins.Begin);
         ListenForShowRequests(window);
         _inbox.Start();

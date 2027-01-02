@@ -15,6 +15,9 @@ public sealed class NoticeActions(Action openLog, Action openSync, Action openSe
     /// <summary>Connects a grey tile's drive and starts the tile, by its id (0.20.0 plan 52 WP4).</summary>
     internal Action<string?> ConnectDrive { get; init; } = _ => { };
 
+    /// <summary>Opens the log at a plugin's lines (0.21.0 plan 56).</summary>
+    internal Action<string?> OpenPluginLog { get; init; } = _ => { };
+
     internal Func<string, bool> FileExists { get; init; } = File.Exists;
 
     internal Func<string, bool> DirectoryExists { get; init; } = Directory.Exists;
@@ -53,6 +56,9 @@ public sealed class NoticeActions(Action openLog, Action openSync, Action openSe
                 break;
             case NoticeTarget.ConnectDrive:
                 ConnectDrive(notice.Path);
+                break;
+            case NoticeTarget.PluginLog:
+                OpenPluginLog(notice.Path);
                 break;
         }
     }

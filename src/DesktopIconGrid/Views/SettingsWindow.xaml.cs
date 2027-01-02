@@ -374,6 +374,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>The names table over this one, for voice launch's phrases (0.17.0 plan 41 WP6).</summary>
+    private void Plugins_Click(object sender, RoutedEventArgs e) => ViewModel?.OpenPlugins?.Invoke();
+
     private void EditVoicePhrases_Click(object sender, RoutedEventArgs e) => ViewModel?.OpenNames?.Invoke();
 
     /// <summary>The Sync window over this one; then the tab says how sync is set up now (0.14.0 WP5).</summary>

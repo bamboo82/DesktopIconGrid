@@ -33,6 +33,9 @@ public enum NoticeTarget
 
     /// <summary>Connects the drive of the grey tile whose id is in <see cref="Notice.Path"/> and starts it (0.20.0 plan 52 WP4).</summary>
     ConnectDrive,
+
+    /// <summary>The log at the plugin whose id is in <see cref="Notice.Path"/> (0.21.0 plan 56).</summary>
+    PluginLog,
 }
 
 /// <summary>

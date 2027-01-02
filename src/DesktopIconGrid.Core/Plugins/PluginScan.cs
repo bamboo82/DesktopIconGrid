@@ -112,11 +112,23 @@ public sealed class PluginScan(PluginVersion app)
     public Task<(FoundPlugin? Found, RefusedPluginFile? Refused)> ReadWholeAsync(FoundPlugin found, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(found);
+        return ReadWholeAsync(found.Place, found.FilePath, cancellationToken);
+    }
+
+    /// <summary>Reads one file whole that the user gave by name, wherever it is.</summary>
+    public Task<(FoundPlugin? Found, RefusedPluginFile? Refused)> ReadFileAsync(string path, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return ReadWholeAsync(new PluginPlace(Path.GetDirectoryName(path) ?? string.Empty, PluginPlaceKind.Folder), path, cancellationToken);
+    }
+
+    private Task<(FoundPlugin? Found, RefusedPluginFile? Refused)> ReadWholeAsync(PluginPlace place, string path, CancellationToken cancellationToken)
+    {
         return Task.Run<(FoundPlugin?, RefusedPluginFile?)>(() =>
         {
             try
             {
-                var file = new FileInfo(found.FilePath);
+                var file = new FileInfo(path);
                 if (!file.Exists || file.LinkTarget is not null)
                 {
                     throw new PluginException(PluginProblem.NotReadable, file.Name); // gone since the look, or a link now
@@ -128,22 +140,27 @@ public sealed class PluginScan(PluginVersion app)
                 }
 
                 var (size, written) = (file.Length, file.LastWriteTimeUtc);
-                using var package = PluginPackage.Open(found.FilePath);
-                if (!PluginPackage.IsNameOf(file.Name, package.Manifest, package.Hash, found.Place.Kind == PluginPlaceKind.Sync))
+                using var package = PluginPackage.Open(path);
+                if (!PluginPackage.IsNameOf(file.Name, package.Manifest, package.Hash, place.Kind == PluginPlaceKind.Sync))
                 {
                     throw new PluginException(PluginProblem.NameIsNotContent, package.Hash);
                 }
 
-                _remembered[found.FilePath] = new Remembered(size, written, package.Hash, package.Manifest, null, string.Empty);
-                return (found with { Size = size, Hash = package.Hash, Manifest = package.Manifest }, null);
+                if (!package.Manifest.RunsOn(app))
+                {
+                    throw new PluginException(PluginProblem.NeedsNewerBar, $"api {package.Manifest.Api}, minApp {package.Manifest.MinApp}");
+                }
+
+                _remembered[path] = new Remembered(size, written, package.Hash, package.Manifest, null, string.Empty);
+                return (new FoundPlugin(place, path, size, package.Hash, PluginPackage.ClaimOf(file.Name)?.Hash, package.Manifest), null);
             }
             catch (PluginException ex)
             {
-                return (null, new RefusedPluginFile(found.Place, found.FilePath, ex.Problem, ex.Detail));
+                return (null, new RefusedPluginFile(place, path, ex.Problem, ex.Detail));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return (null, new RefusedPluginFile(found.Place, found.FilePath, PluginProblem.NotReadable, new PluginException(PluginProblem.NotReadable, ex.Message).Detail));
+                return (null, new RefusedPluginFile(place, path, PluginProblem.NotReadable, new PluginException(PluginProblem.NotReadable, ex.Message).Detail));
             }
         }, cancellationToken);
     }

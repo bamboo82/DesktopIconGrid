@@ -29,6 +29,43 @@ public sealed class TrayMenuHost : Window
         StaysOpen = false,
     };
 
+    /// <summary>The control for an entry, with its submenu; the bar's own menus draw their plugins with it too.</summary>
+    internal static Control ItemOf(TrayMenuEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (entry.IsSeparator)
+        {
+            return new Separator();
+        }
+
+        var item = new MenuItem
+        {
+            Header = entry.Text!.Replace("_", "__", StringComparison.Ordinal),
+            IsChecked = entry.IsChecked,
+            IsEnabled = entry.IsEnabled,
+            ToolTip = entry.ToolTip,
+        };
+        if (entry.IsDimmed && !SystemParameters.HighContrast)
+        {
+            item.Header = new TextBlock { Text = entry.Text, Opacity = 0.65 }; // its words say why; in High Contrast they alone do
+            System.Windows.Automation.AutomationProperties.SetName(item, entry.Text);
+        }
+
+        if (entry.Children is { } children)
+        {
+            foreach (var child in children)
+            {
+                item.Items.Add(ItemOf(child));
+            }
+        }
+        else if (entry.Execute is { } execute)
+        {
+            item.Click += (_, _) => execute();
+        }
+
+        return item;
+    }
+
     public TrayMenuHost()
     {
         Width = 0;
@@ -63,25 +100,7 @@ public sealed class TrayMenuHost : Window
         _menu.Items.Clear();
         foreach (var entry in entries)
         {
-            if (entry.IsSeparator)
-            {
-                _menu.Items.Add(new Separator());
-                continue;
-            }
-
-            var item = new MenuItem
-            {
-                Header = entry.Text!.Replace("_", "__", StringComparison.Ordinal),
-                IsChecked = entry.IsChecked,
-                IsEnabled = entry.IsEnabled,
-            };
-            var execute = entry.Execute;
-            if (execute is not null)
-            {
-                item.Click += (_, _) => execute();
-            }
-
-            _menu.Items.Add(item);
+            _menu.Items.Add(ItemOf(entry));
         }
 
         if (!IsVisible)

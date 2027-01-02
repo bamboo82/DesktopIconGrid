@@ -53,7 +53,7 @@ public static class PluginBuildFolder
         var path = Normal(folder);
         if (rules.Drives.TypeOf(path) != DriveType.Fixed)
         {
-            throw No("no fixed drive");
+            throw No(PluginFolderProblem.NoFixedDrive, "no fixed drive");
         }
 
         foreach (var arriving in rules.Arriving.Where(place => !string.IsNullOrWhiteSpace(place)))
@@ -70,7 +70,7 @@ public static class PluginBuildFolder
 
             if (IsIn(path, place) || IsIn(place, path))
             {
-                throw No($"files arrive in {place}");
+                throw No(PluginFolderProblem.FilesArrive, $"files arrive in {place}");
             }
         }
 
@@ -80,13 +80,52 @@ public static class PluginBuildFolder
             {
                 if (at.LinkTarget is not null)
                 {
-                    throw No($"{at.FullName} is a link");
+                    throw No(PluginFolderProblem.Link, $"{at.FullName} is a link");
                 }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw No(ex.Message);
+            throw No(PluginFolderProblem.NotReadable, ex.Message);
+        }
+    }
+
+    /// <summary>A folder that could be approved, as it is now: its path in one form, its manifest and its files.</summary>
+    /// <exception cref="PluginException">It may not be one, or no plugin this bar could run lies in it.</exception>
+    public static (string Path, PluginManifest Manifest, IReadOnlyList<PluginFile> Files) Read(string folder, PluginFolderRules rules, PluginVersion app)
+    {
+        Check(folder, rules);
+        var path = Normal(folder);
+        try
+        {
+            var file = new FileInfo(Path.Combine(path, PluginManifest.FileName));
+            if (!file.Exists || file.LinkTarget is not null)
+            {
+                throw new PluginException(PluginProblem.NoManifest, path);
+            }
+
+            if (file.Length > PluginManifest.MaxBytes)
+            {
+                throw new PluginException(PluginProblem.TooLarge, PluginManifest.FileName);
+            }
+
+            var manifest = PluginManifest.Parse(File.ReadAllBytes(file.FullName)); // here with its reason, which ManifestOf keeps to itself
+            if (!manifest.RunsOn(app))
+            {
+                throw new PluginException(PluginProblem.NeedsNewerBar, $"api {manifest.Api}, minApp {manifest.MinApp}");
+            }
+
+            if (!File.Exists(Path.Combine(path, PluginPackage.LibraryFolder, manifest.Assembly)))
+            {
+                throw new PluginException(PluginProblem.NoAssembly, manifest.Assembly); // the project's folder, say, and not what was built
+            }
+
+            var files = PluginFolder.Files(path).Take(PluginPackage.MaxEntries + 1).Select(found => new PluginFile(found.Path, found.File.Length)).OrderBy(found => found.Path, StringComparer.Ordinal).ToList();
+            return files.Count <= PluginPackage.MaxEntries ? (path, manifest, files) : throw new PluginException(PluginProblem.TooManyEntries, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new PluginException(PluginProblem.NotReadable, ex.Message);
         }
     }
 
@@ -99,7 +138,7 @@ public static class PluginBuildFolder
         if (folder.StartsWith(@"\\", StringComparison.Ordinal) || folder.StartsWith("//", StringComparison.Ordinal)
             || (OperatingSystem.IsWindows() ? !isOnDrive : !Path.IsPathRooted(folder))) // elsewhere only for the tests
         {
-            throw No("no full path on a drive");
+            throw No(PluginFolderProblem.NoPathOnDrive, "no full path on a drive");
         }
 
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
@@ -109,5 +148,5 @@ public static class PluginBuildFolder
         path.Equals(folder, StringComparison.OrdinalIgnoreCase)
         || path.StartsWith(Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    private static PluginException No(string why) => new(PluginProblem.FolderNotAllowed, why);
+    private static PluginException No(PluginFolderProblem problem, string why) => new(PluginProblem.FolderNotAllowed, why) { Folder = problem };
 }

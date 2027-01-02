@@ -9,7 +9,9 @@ using DesktopIconGrid.Core.Models;
 namespace DesktopIconGrid.Services;
 
 /// <summary>One entry of the tray menu; <see cref="Separator"/> draws a line.</summary>
-public sealed record TrayMenuEntry(string? Text, Action? Execute = null, bool IsChecked = false, bool IsEnabled = true)
+/// <param name="Children">A submenu's entries; it has then no action of its own.</param>
+/// <param name="IsDimmed">In grey and still to be chosen: it leads to what has to be done first.</param>
+public sealed record TrayMenuEntry(string? Text, Action? Execute = null, bool IsChecked = false, bool IsEnabled = true, IReadOnlyList<TrayMenuEntry>? Children = null, string? ToolTip = null, bool IsDimmed = false)
 {
     public static readonly TrayMenuEntry Separator = new(Text: null);
 

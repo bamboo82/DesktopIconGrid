@@ -1,0 +1,237 @@
+<Window x:Class="DesktopIconGrid.Views.PluginsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:DesktopIconGrid.Resources"
+        xmlns:views="clr-namespace:DesktopIconGrid.Views"
+        Title="{x:Static r:Strings.Plugins_Title}"
+        Width="980"
+        Height="760"
+        MinWidth="720"
+        MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="True"
+        AllowDrop="True"
+        DragOver="Window_DragOver"
+        Drop="Window_Drop"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Icon="{StaticResource AppIconImage}">
+  <Window.Resources>
+    <Style x:Key="PluginRowStyle" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="8,7" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Data.Spoken}" />
+    </Style>
+
+    <!-- The package's picture once it is approved, else the first letter of its name -->
+    <DataTemplate x:Key="PluginPicture">
+      <Grid>
+        <Border x:Name="Letter" Background="{Binding LetterBrush}" CornerRadius="5">
+          <Viewbox Margin="6" Stretch="Uniform">
+            <views:DecorativeText Text="{Binding Letter}" Foreground="White" FontWeight="SemiBold" />
+          </Viewbox>
+        </Border>
+        <Image x:Name="Picture" Source="{Binding Icon}" Stretch="Uniform" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding HasIcon}" Value="True">
+          <Setter TargetName="Letter" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="Picture" Property="Visibility" Value="Visible" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- Text to be read, marked and copied, without a box: the look's own would draw one -->
+    <Style x:Key="PlainText" TargetType="TextBox">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Edge" Background="{TemplateBinding Background}" BorderThickness="0,0,0,1" BorderBrush="Transparent">
+              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Edge" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="StateDot" TargetType="Ellipse">
+      <Setter Property="Width" Value="8" />
+      <Setter Property="Height" Value="8" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,1,6,0" />
+      <Setter Property="Fill" Value="{DynamicResource SwatchBorderBrush}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Dot}" Value="None">
+          <Setter Property="Visibility" Value="Collapsed" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Dot}" Value="Good">
+          <Setter Property="Fill" Value="{DynamicResource RunningBadgeBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Dot}" Value="Waits">
+          <Setter Property="Fill" Value="{DynamicResource BadgeBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Dot}" Value="Bad">
+          <Setter Property="Fill" Value="{DynamicResource ErrorTextBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+
+  <!-- 0.21.0 plan 56: the plugins of this PC -->
+  <DockPanel Margin="14">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <CheckBox x:Name="PauseBox" DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Content="{x:Static r:Strings.Plugins_PauseAll}" IsChecked="{Binding IsPaused}" />
+      <WrapPanel>
+        <Button x:Name="FileButton" Content="{x:Static r:Strings.Plugins_FromFile}" Padding="12,4" Margin="0,0,8,0" IsEnabled="{Binding CanInstall}" Click="File_Click" />
+        <Button x:Name="FolderButton" Content="{x:Static r:Strings.Plugins_FromFolder}" Padding="12,4" ToolTip="{x:Static r:Strings.Plugins_FromFolderTip}" IsEnabled="{Binding CanInstall}" Click="Folder_Click" />
+      </WrapPanel>
+    </DockPanel>
+
+    <Border x:Name="BannerBox" DockPanel.Dock="Top" Margin="0,0,0,10" Padding="10,7" BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource WarningBrush}"
+            Visibility="{Binding HasBanner, Converter={StaticResource BoolToVisibility}}">
+      <TextBlock x:Name="BannerText" Text="{Binding Banner}" TextWrapping="Wrap" />
+    </Border>
+
+    <TextBox x:Name="StatusText" DockPanel.Dock="Bottom" Text="{Binding Status, Mode=OneWay}" Margin="0,10,0,0"
+             MaxHeight="90" VerticalScrollBarVisibility="Auto" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{x:Static r:Strings.Plugins_StatusName}"
+             Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}">
+      <TextBox.Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource PlainText}">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsFailure}" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </TextBox.Style>
+    </TextBox>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="310" />
+        <ColumnDefinition Width="14" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <ListBox x:Name="PluginRows" ItemsSource="{Binding RowsView}" SelectedItem="{Binding Selected}" SelectionMode="Single" IsSynchronizedWithCurrentItem="False"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="PluginRows_MouseDoubleClick"
+               AutomationProperties.Name="{x:Static r:Strings.Plugins_List}">
+        <ListBox.GroupStyle>
+          <GroupStyle HidesIfEmpty="True">
+            <GroupStyle.HeaderTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="8,8,0,4" />
+              </DataTemplate>
+            </GroupStyle.HeaderTemplate>
+          </GroupStyle>
+        </ListBox.GroupStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid DataContext="{Binding Data}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <ContentPresenter Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource PluginPicture}" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Version, Mode=OneWay}" /></TextBlock>
+                <DockPanel Margin="0,2,0,0">
+                  <Ellipse Style="{StaticResource StateDot}" />
+                  <TextBlock Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
+                </DockPanel>
+              </StackPanel>
+              <Border Grid.Column="2" Margin="8,0,0,0" Padding="6,1" VerticalAlignment="Top" BorderThickness="1" BorderBrush="{DynamicResource SwatchBorderBrush}" CornerRadius="3"
+                      Visibility="{Binding HasBadge, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding Badge}" FontSize="11" />
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <TextBlock x:Name="NothingText" Grid.Column="2" Text="{Binding NothingText}" TextWrapping="Wrap" Margin="4,8,0,0" Visibility="{Binding ShowsNothing, Converter={StaticResource BoolToVisibility}}" />
+
+      <DockPanel x:Name="Details" Grid.Column="2" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+          <Button x:Name="ExportButton" Padding="12,4" Margin="0,6,8,0" Content="{x:Static r:Strings.Plugins_Export}" ToolTip="{x:Static r:Strings.Plugins_ExportTip}" IsEnabled="{Binding IsIdle}" Click="Export_Click"
+                  Visibility="{Binding CanExport, Converter={StaticResource BoolToVisibility}}" />
+          <Button x:Name="LogButton" Padding="12,4" Margin="0,6,8,0" Content="{x:Static r:Strings.Plugins_Log}" Click="Log_Click" Visibility="{Binding CanShowLog, Converter={StaticResource BoolToVisibility}}" />
+          <Button x:Name="RemoveButton" Padding="12,4" Margin="0,6,8,0" Content="{Binding RemoveText}" Foreground="{DynamicResource ErrorTextBrush}" IsEnabled="{Binding IsIdle}" Click="Remove_Click" />
+        </WrapPanel>
+
+        <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <StackPanel Margin="0,0,8,0">
+            <DockPanel>
+              <ContentPresenter Width="56" Height="56" Margin="0,0,12,0" VerticalAlignment="Top" Content="{Binding Data}" ContentTemplate="{StaticResource PluginPicture}" />
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,2,0,0">
+                <Button x:Name="RestartButton" Content="{x:Static r:Strings.Plugins_Restart}" Padding="12,4" Margin="0,0,8,0" IsEnabled="{Binding IsIdle}" Click="Restart_Click" Visibility="{Binding CanRestart, Converter={StaticResource BoolToVisibility}}" />
+                <Button x:Name="SwitchButton" Content="{Binding SwitchText}" Padding="12,4" IsEnabled="{Binding IsIdle}" Click="Switch_Click" Visibility="{Binding HasSwitch, Converter={StaticResource BoolToVisibility}}" />
+                <Button x:Name="StepButton" Content="{Binding StepText}" Padding="12,4" FontWeight="SemiBold" IsEnabled="{Binding CanInstall}" Click="Step_Click" Visibility="{Binding HasStep, Converter={StaticResource BoolToVisibility}}" />
+              </StackPanel>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="NameText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"><Run Text="{Binding Data.Name, Mode=OneWay}" /> <Run Text="{Binding Data.Version, Mode=OneWay}" FontWeight="Normal" FontSize="14" /></TextBlock>
+                <DockPanel Margin="0,3,0,0" DataContext="{Binding Data}">
+                  <Ellipse Style="{StaticResource StateDot}" />
+                  <TextBlock x:Name="StateText" Text="{Binding State}" TextWrapping="Wrap" />
+                </DockPanel>
+              </StackPanel>
+            </DockPanel>
+
+            <Border x:Name="ProblemBox" Margin="0,12,0,0" Padding="10,7" BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource ErrorTextBrush}" Visibility="{Binding Data.HasProblem, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Text="{Binding Data.Problem}" TextWrapping="Wrap" />
+            </Border>
+
+            <TextBlock x:Name="DescriptionText" Margin="0,12,0,0" Text="{Binding Data.Description}" TextWrapping="Wrap" Visibility="{Binding Data.HasDescription, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibility}}" />
+
+            <StackPanel Margin="0,16,0,0" Visibility="{Binding Data.HasKinds, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Text="{x:Static r:Strings.Plugins_Kinds}" FontWeight="SemiBold" Margin="0,0,0,2" />
+              <ItemsControl x:Name="KindList" ItemsSource="{Binding Data.Kinds}" IsTabStop="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,6,0,0">
+                      <Button DockPanel.Dock="Right" Content="{x:Static r:Strings.Plugins_AddTile}" AutomationProperties.Name="{Binding AddName}" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center" IsEnabled="{Binding CanAdd}" Click="AddTile_Click" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding OnBar}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Opacity="0.8" Visibility="{Binding Description, Converter={StaticResource NullToCollapsed}}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <Border Margin="0,16,0,0" Padding="12,6,12,10" BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource SwatchBorderBrush}">
+              <ItemsControl x:Name="FactList" ItemsSource="{Binding Data.Facts}" IsTabStop="False" Grid.IsSharedSizeScope="True">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,5,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="FactLabels" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Label}" Margin="0,0,16,0" />
+                      <!-- A box, so that a path or a hash can be marked and copied -->
+                      <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" Style="{StaticResource PlainText}" Margin="-2,0,0,0"
+                               AutomationProperties.Name="{Binding Label}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>

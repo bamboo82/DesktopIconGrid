@@ -188,6 +188,7 @@ public partial class MainWindow : Window
         {
             OpenDrives = letter => OpenDrives?.Invoke(letter),
             ConnectDrive = id => _ = _viewModel.ConnectDriveThenStartAsync(id),
+            OpenPluginLog = id => OpenPluginLog?.Invoke(id),
         };
         _tray.BalloonClicked += (_, notice) => notices.Act(notice); // where the notice leads (0.12.0 WP1)
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -197,6 +198,9 @@ public partial class MainWindow : Window
 
     /// <summary>Opens the drive mapping window, on a letter's entry when one is given (0.20.0 plan 52 WP3); the app gives it.</summary>
     public Action<string?>? OpenDrives { get; set; }
+
+    /// <summary>Opens the log at a plugin's lines (0.21.0 plan 56); the app gives it.</summary>
+    public Action<string?>? OpenPluginLog { get; set; }
 
     /// <summary>A second after Windows last reported a drive that came or went.</summary>
     public event EventHandler? DrivesSettled;
@@ -260,6 +264,14 @@ public partial class MainWindow : Window
         yield return TrayMenuEntry.Separator;
         yield return new TrayMenuEntry(Strings.Menu_Settings, () => RunOnBar(() => _viewModel.OpenSettingsCommand.Execute(null)));
         yield return new TrayMenuEntry(Strings.Menu_Sync, () => RunOnBar(() => _viewModel.OpenSyncCommand.Execute(null)));
+        if (_viewModel.ShowPlugins is { } showPlugins)
+        {
+            foreach (var entry in SpecialIcons.PluginMenu.Entries(_viewModel.SpecialIcons, kind => RunOnBar(() => _viewModel.AddSpecialIcon(kind, _viewModel.RootItems, int.MaxValue)), showPlugins).Where(entry => !entry.IsSeparator))
+            {
+                yield return entry;
+            }
+        }
+
         yield return new TrayMenuEntry(Strings.Menu_LogViewer, () => _viewModel.OpenLogViewerCommand.Execute(null));
         yield return new TrayMenuEntry(Strings.Menu_RestoreLayout, () => RunOnBar(() => _viewModel.RestoreLayoutCommand.Execute(null)));
         yield return new TrayMenuEntry(Strings.Menu_OpenLayoutLocation, () => _viewModel.OpenLayoutFolderCommand.Execute(null));
