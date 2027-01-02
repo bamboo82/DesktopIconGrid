@@ -9,6 +9,44 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (275) — Review 89: the host's limits, answers and logs
+
+Code `97dab2c`, run 413 green: 2461 Core and 1006 App tests, 21 tests of the real process with the exe of each published form. `8cea665` changes two tests only. FEATURES §2.8 is brought up to date; nothing is to be seen in the app yet, so CHANGELOG has nothing. **Waiting now.**
+
+**Three things differ from what you asked or expected:** L11 (what the load context returns), L10 (`.Result` does not deadlock today) and M3 (which lines stay out of the bar's log).
+
+| | Answer |
+| --- | --- |
+| `OpenAsync` | As you described it. `PluginOpenTarget` decides what may be opened: an http or https address, or a full path of up to 2048 characters that exists; no device path, no alternate stream. Refused while a dialog is modal; 10 a minute; the log says what was opened. What a plugin starts itself stays in its job, and the contract's comment says so; `docs/PLUGINS.md` comes later. |
+| H1 | `IPluginBar.Items` is a snapshot the bar's thread makes when the layout changes. Only a launch, an open and a notice reach the dispatcher, each under its quota. Reads: 30 a minute. I added 120 a minute for secrets. The quotas are counted in the host and again in the bar (`PluginQuotas`). |
+| M1 | Every exception is caught and logged, and the plugin is always answered. |
+| M2 | Lines of the plugin's begin with `plugin> ` in the log and in `LastLinesOf`. The bar's own lines never begin with it and never hold a line break. |
+| M3 | `logs\plugins\<id>\plugin.log`, 1 MB and one before; 20 lines a second and 3000 an hour, the latter said once. In the log viewer it is that plugin's source, with room of its own. The bar's lines are in both files, **except** those a plugin can cause without end (a refused message, for one): they count against its budget and are in its own file only. |
+| M5 | A budget in `Listen`, measured over 5 s: 100 messages a second and 16 more for each tile, 4 MB and 2 more for each tile. Above it the host is failed. What waits to be sent to a host is limited to 16 MB. |
+| L1 | Five tries, 100 ms apart; read-only is cleared on our installed files; the log names the file. |
+| L2 | Any exception in a start is a failure, and a half-made process is ended. |
+| L3 | The pipe ends are not inheritable, except inside one lock that every start of the bar without the shell shares (`ProcessLauncher`). A start by the shell does not take the lock: a Windows test shows that it inherits nothing and that the other kind does. A second one starts 150 programs beside 20 hosts and finds no pipe held open. A source test refuses a `Process.Start` anywhere else. |
+| L4, L5 | All are told first, then waited for once. At the bar's end the UI thread waits 500 ms at most. |
+| L6 | A host held by a debugger at its start waits aside. |
+| L7 | A gap of more than 5 s between two ticks is a sleep: pings, the starting limit and the near-limit minute begin anew. Tested in each of the three. |
+| L8 | Too many items: half of them, again until they fit, with `IsCut`. Anything else too long: a "not done". The flag is on the wire only; the plugin's `GetItemsAsync` does not show it. |
+| L9 | Dropped, also one that was waiting for its time. |
+| L10 | A `Send` after the thread's end returns. `IBarPlugin` says never to use `.Result` or `.Wait()`. **But** on a call of the bar's it ends today, as the answers complete on another thread (there is a test); what deadlocks is a wait for the plugin's own async method. The comment stands as the rule. |
+| L11 | A satellite assembly that is not there gives null, and the fallback works: ClockWords has its texts in three languages, tested under zh-TW, zh-Hant, zh-CN, en and fr-FR. **Any other name still throws.** With null the runtime would go on to the host's own assemblies and hand the plugin the bar's Core and SIPSorcery. |
+| L12 | In FEATURES §2.8. |
+| L13 | A failed build copy removes its folder; settings are hashed only when they or the trust changed; packages are read again only at a refresh or a trust change; a hold for an unknown id starts no thread; under `dotnet DesktopIconGrid.dll` no plugin starts (state `NoHost`) and one line says why. |
+
+**How a deleted tile is told (L13):** its secrets go when the tile is in no place of the layout, that layout is saved, the bar is not held for the user's confirmation, and nothing is left to undo. A move keeps the id, so it never counts. It is asked at the start, when a plugin tile has gone, and when the undo ends.
+
+## Tests
+
+All those you listed are there. I then broke the code in eight places to see whether the tests notice: seven did. The eighth is the second check behind L9, for a tile taken in the very moment its waiting face is shown: no test reaches that moment. The ordinary case is tested.
+
+Two existing tests changed. `At_most_five_notices_and_ten_starts_a_minute` waits for the refusal and the ten starts instead of the last text, as a refusal no longer travels to the bar. `Of_many_faces_a_few_are_shown_and_the_last_one_is` counts four faces for each second that really passed; before, a slow machine failed it.
+
+**Not shown:** that the test of the 150 programs fails without the lock (I did not run it that way on Windows); a real sleep of the PC; a real debugger; anything on a screen.
+
+---
 ## 2027-01-02 (274) — Plan 56: the host, with your four additions
 
 Code `777c110` and `938b292`, run 411 green: 2412 Core and 996 App tests, and the tests of the real process again with the exe of each published form. **Waiting now.** Nothing can be seen in the app, so CHANGELOG has nothing; FEATURES has §2.8.
