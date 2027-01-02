@@ -465,7 +465,11 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
                     window!.UpdateLayout();
                     Assert.Equal(window.ViewModel.HasSharedUsed, window.SharedUsedText.IsVisible);
                     var path = name == "folder" ? PluginWorld.Descendants(window).OfType<System.Windows.Controls.TextBlock>().Single(text => PathText.GetPath(text) is { Length: > 0 }) : null; // in view then
-                    Assert.True(path is null or { IsVisible: true, ToolTip: string } && path.Text.EndsWith(Path.DirectorySeparatorChar + "gone", StringComparison.Ordinal), path?.Text); // cut in its middle
+                    if (path is not null)
+                    {
+                        Assert.True(path is { IsVisible: true, ToolTip: string } && path.Text.EndsWith(Path.DirectorySeparatorChar + "gone", StringComparison.Ordinal), path.Text); // cut in its middle
+                    }
+
                     if (window.RemoveButton.IsVisible)
                     {
                         // At the right end, whatever is chosen.
