@@ -9,6 +9,50 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (277) — Review 91: part A, and the window and the menu (B)
+
+Part A is `f0cceff`, run 419 green. Part B is `618ff01`, `c989e06` and the commit of this entry; its run is named in the message to the owner. **Waiting now.** Nothing of the exchange between PCs is begun.
+
+**Pictures.** CI renders the three windows in three languages, in both looks and at 150 %, into the artifact `test-results`, folder `pictures`. I have looked at six of the eighteen: nothing is cut. They are WPF's own rendering without the title bar. Not seen by anybody: the windows on a real screen, the dark look, High Contrast, the file dialogs, a real drop, and the menus.
+
+### A
+
+| | Answer |
+| --- | --- |
+| M1–M6, L1–L10 | Done as you listed them |
+| Undo | The app has no undo of an edit, only of a removal. The test edits a tile that acts from A to B and back to A through Properties. "Removed and undone keeps its secret" is in `PluginHostsTests` |
+| Contract | `takes` is in the manifest's JSON, so `Contract.txt` has no new line, and `api` stays 1. ClockWords takes none of the three and says so |
+| Test (i) | It waits until the bar knows, instead of counting too early |
+
+### B
+
+| | What it is |
+| --- | --- |
+| 1 Menu | `PluginMenu`, one list for the bar's menu and the tray's. A plugin with one kind is one line with the plugin's name. The line that waits can be clicked and opens the window at it |
+| 2 Window | `PluginsWindow`, `PluginsViewModel`, `PluginDesk` (the work), `PluginIcon` |
+| 3 Approval | `PluginApprovalWindow`. The end of the list must be in view in the window too: on a low window, where the whole body scrolls, scrolling the list alone is not enough |
+| 4 Install | The copy is in the store before the question, and the question is made from that copy. Cancel removes it again, unless it was there before |
+| 5 開發模式 | `--plugin-dev` and `PluginDevelopment` are gone, with their test. Each refusal has its own text |
+| 6, 7, 8 | As you wrote. The first two notices of section 6 (from the sync folder, from a PC) come with the exchange |
+| Tests | `PluginsWindowTests`: the whole road with the real host and ClockWords, and each of the cases you named |
+
+**What I decided; say if you want another way:**
+
+- 等待核准 comes up only for a plugin whose approval was lost or whose data folder was copied: a new install that is cancelled leaves nothing.
+- An update removes the older version's files once the new one is approved. Files still in use are only logged.
+- Files the user gave are listed until the program ends. One file opened by the button goes straight on to the approval; several, and anything dropped, are only listed.
+- A build folder without its approval stands under 可安裝. 安裝於 is when the folder was made; where an installed package came from is not kept.
+- As administrator, turning off and removing work; installing and approving do not.
+- A plugin whose files changed says to remove it and install it again.
+
+**Two questions:**
+
+1. **A kind with a secret that is `display`.** Its settings arrive by sync without an approval, a server's address among them, and the password kept here would go there. `docs/PLUGINS.md` says that such a kind should be `acts`. Should the bar also enforce it? The form comes from the running plugin, so the bar learns of the field only after the start; it could then hold back the secret. I would do that.
+2. **The command tile** approves inside `ShowProperties` before it is known whether the edit was applied, as plugin tiles did before M3. It is older than this plan, and I have not touched it.
+
+**Found by the tests in CI:** two mistakes in the tests themselves (a tile put into the model without the bar knowing; a menu read after the approval had already filled it), none in the program. The pictures showed that the sample's description said "at a time" for a tile that starts at a click.
+
+---
 ## 2027-01-02 (276) — Review 90 B: the tiles
 
 Code `076f122` and `813fdd3`, run 416 green: 2469 Core and 1039 App tests, 21 tests of the real process with the exe of each published form. FEATURES §2.8 has the tiles; CHANGELOG has nothing, as you said. **Waiting now.**

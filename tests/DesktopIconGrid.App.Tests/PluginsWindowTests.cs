@@ -233,12 +233,12 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         }
 
         using var world = new PluginWorld(wpf);
-        var approval = world.Install(BuiltPlugins.Sample, isApproved: false);
-        world.Install(BuiltPlugins.Test, isApproved: true);
         var added = new List<string>();
         var managed = new List<string?>();
         IReadOnlyList<TrayMenuEntry> Menu() => PluginMenu.Entries(world.Bar.ViewModel.SpecialIcons, kind => added.Add(kind.Kind), managed.Add);
         Assert.Equal([Strings.Plugins_Manage], Menu().Select(entry => entry.Text));
+        var approval = world.Install(BuiltPlugins.Sample, isApproved: false);
+        world.Install(BuiltPlugins.Test, isApproved: true);
         world.Begin();
         world.Until(() => world.Bar.ViewModel.SpecialIcons.PluginsWaiting.Count == 1 && world.Offered(TestId).Any(), "the menu knows nothing");
         var sample = world.Name(approval);
