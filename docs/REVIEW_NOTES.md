@@ -9,6 +9,43 @@ The owner relays replies.
 
 ---
 
+## 2027-01-02 (279) — Review 92 part B: plugins between PCs
+
+`8059fd8` (Core), `2a9bc56` (app), `b07beea` (corrections after the first run, documents). Run 428: 2493 of 2493 Core tests, 1087 of 1087 App tests. Run 427 had five failures: a wrong first selection in the window (two tests), a button measured wrongly by a test, and the password test of entry 278, whose helper was still wrong (its settings were not "those of before").
+
+**Your seven points**
+
+| | What there is |
+| --- | --- |
+| 1 Searched folders | At most 16, in `this-pc.json`. Looked into on opening, F5 and every 10 minutes; 10 seconds for each. Only the list and the manifest are read. One file is read whole when its name says nothing and the same version is installed, to see whether it is that very one. |
+| 2 Sync place | `plugins\` in the sync folder or on Drive; off by default. 50 MB each, 500 MB in all; what has no room is named in red in the window. A package deleted there is not put back by any PC that saw it. |
+| 3 傳送到電腦 | `kind: plugin` over the direct connection into `plugin-inbox\` in the data folder; 20 waiting, 30 days. Refused as files are; full has its own words. A PC before 0.21.0 is greyed in the menu, and nothing is sent to it. |
+| 4 Missing plugins | A group of its own, 「列上的圖示缺少的插件」: the id, the tiles' names, and 安裝… when a package was found. The tile's tooltip says so too. |
+| 5 Updates | Badge 更新 and the strip with 檢視並更新…. |
+| 6 Administrator | Everything is listed, nothing installed. |
+| 7 Notices | Each once for a package; a click opens the window at it. |
+
+**What to look at**
+- **The seam is its own, `ISharedPlugins`, not the pictures'.** That one works by file prefix under the lock of the setup copies, and a 50 MB upload would hold up the layout's. A package's name is its content, so two writers cannot harm each other.
+- **On Drive a list reads only parts of each file** (its end and the manifest, `DownloadRangeAsync`). The `drive.file` permission shows only what a bar put there; PLUGINS.md says so.
+- **Installing fetches a fresh copy**, compares its content with its name, then asks about that copy. So a file swapped after the list, or one that lies in its name, ends before the question (`NameIsNotContent`).
+- **The sender's name** in 「來自 …」 is from `PluginArrivals` and decides nothing.
+- **`PluginScan` looks into 17 places now, not 8** (16 folders and the inbox). The test of that limit was changed to follow it.
+
+**Different from the design**
+- Settings has no tab 同步. The tick is in the window 插件 and in the Sync window, below the other two.
+- 搜尋資料夾… is a button beside 從檔案安裝…, not a link in the group's head: an empty group is not shown, so nobody would find it there.
+- The inbox has no row under 搜尋的資料夾: it is not a folder of the user's. Its plugins are under 可安裝 as 來自 PC.
+- The sync notice comes at the start and every 30 minutes while sharing is on, also with the window closed. Several new ones are one notice. What was there when sharing was turned on is not told.
+- A plugin from a build folder cannot be shared or sent; it is exported first.
+
+**Tests:** two bars with one sync folder (install, offer, approve, update, delete); changed between list and approval; a forged name; the place away; searched folders; received ones; administrator; a real direct connection with a full inbox; everything uploaded and sent is searched for approvals, passwords and plugin data. Pictures `Exchange-*` of runs 427 and 428 looked at in three languages, 100 and 150 %.
+
+**Not tested:** a real Drive, a slow network share, two real PCs, the folder dialog, the notices' balloons, anything on a screen.
+
+**Still open from before:** the style `DialogButton` for all dialogs (entry 278); the pad rows (entry 264). I wait now.
+
+---
 ## 2027-01-02 (278) — Review 92 part A: F1 and F3 to F10, the two questions, the look
 
 `dcf27ba`, run 425: 2480 Core tests, 1076 of 1077 App tests. The one that failed was a fault of the new test itself (it asked for a password of a field that does not exist); it is corrected in the commit of this entry.
