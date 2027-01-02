@@ -91,7 +91,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
     private readonly List<string> _files = [];
 
     /// <summary>An approval from before could not be taken out of this PC's file, so nothing may be put where it counts.</summary>
-    private sealed class OldApprovalException : Exception;
+    private sealed class OldApprovalException(string name) : Exception(name);
 
     public PluginHosts Hosts => hosts;
 
@@ -218,9 +218,9 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
             AppLog.Default.Info("Plugins", $"{id} {manifest.Version} is approved on this PC ({copied.Approval.Hash}), from {Mended(from ?? path)}");
             return new PluginResult(approved == PluginApproved.UntilExit ? PluginDone.UntilExit : PluginDone.Done, Id: id);
         }
-        catch (OldApprovalException)
+        catch (OldApprovalException ex)
         {
-            return new PluginResult(PluginDone.OldApprovalStays);
+            return new PluginResult(PluginDone.OldApprovalStays, Detail: ex.Message);
         }
         catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
         {
@@ -558,7 +558,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar, Plugi
 
             if (!hosts.Trust.RemovePackage(package.Hash))
             {
-                throw new OldApprovalException();
+                throw new OldApprovalException(package.Manifest.Name.For(System.Globalization.CultureInfo.CurrentUICulture));
             }
         }
 

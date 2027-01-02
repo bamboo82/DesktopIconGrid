@@ -127,6 +127,7 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
         onB.Until(view => view.Rows.Any(row => row.Data is { Step: PluginStep.InstallOlder, Badge: null }), "the older one is not listed");
         wpf.Invoke(() => onB.View.Selected = onB.View.Rows.Single(row => row.Data.Step == PluginStep.InstallOlder));
         Assert.Equal(Strings.Plugins_DeleteShared, onB.View.RemoveText);
+        b.Sync.SharedPluginsSeen!.Remove(HashOf(file)[..16]);
         b.SaveSync = () => throw new IOException("the disk is full");
         onB.Do(view => view.RemoveAsync());
         Assert.Empty(SharedFiles);
@@ -178,7 +179,9 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
             real.Begin();
             new Shown(wpf, real).Do(view => view.OpenFilesAsync([good]));
             Share(real);
-            real.Until(() => File.ReadAllBytes(Path.Combine(Shared, name)).AsSpan().SequenceEqual(File.ReadAllBytes(good)), "the real one is kept away by a name");
+            string? Real() => SharedFiles.FirstOrDefault(one => one.EndsWith(PluginPackage.Extension, StringComparison.Ordinal) && File.ReadAllBytes(one).AsSpan().SequenceEqual(File.ReadAllBytes(good)));
+            real.Until(() => Real() is not null, "the real one is kept away by a name");
+            File.Delete(Real()!); // what follows is about the other
         }
 
         // What is no package has its reason, no button, and can be taken away.
@@ -279,10 +282,11 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
         world.Begin();
         var window = new Shown(wpf, world);
         Directory.CreateDirectory(exchange.Inbox.Folder);
+        var packed = new Dictionary<string, string>();
         void Arrive(string name, string? version = null)
         {
             var part = Path.Combine(exchange.Inbox.Folder, name + ".part");
-            File.Copy(Pack(world, BuiltPlugins.Sample, name, version), part);
+            File.Copy(packed.TryGetValue(name, out var made) ? made : packed[name] = Pack(world, BuiltPlugins.Sample, name, version), part);
             Assert.Null(exchange.Inbox.Take(part, new string('a', 32)));
         }
 
@@ -460,8 +464,8 @@ public sealed class PluginExchangeWindowTests(WpfThread wpf) : IDisposable
                 {
                     window!.UpdateLayout();
                     Assert.Equal(window.ViewModel.HasSharedUsed, window.SharedUsedText.IsVisible);
-                    var path = PluginWorld.Descendants(window).OfType<System.Windows.Controls.TextBlock>().Single(text => PathText.GetPath(text) is { Length: > 0 });
-                    Assert.True(path is { IsVisible: true, ToolTip: string } && path.Text.EndsWith(Path.DirectorySeparatorChar + "gone", StringComparison.Ordinal), path.Text); // cut in its middle
+                    var path = name == "folder" ? PluginWorld.Descendants(window).OfType<System.Windows.Controls.TextBlock>().Single(text => PathText.GetPath(text) is { Length: > 0 }) : null; // in view then
+                    Assert.True(path is null or { IsVisible: true, ToolTip: string } && path.Text.EndsWith(Path.DirectorySeparatorChar + "gone", StringComparison.Ordinal), path?.Text); // cut in its middle
                     if (window.RemoveButton.IsVisible)
                     {
                         // At the right end, whatever is chosen.

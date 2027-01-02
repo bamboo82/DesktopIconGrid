@@ -774,7 +774,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
     internal static void ButtonsAreWhole(Window window, bool withScrolled = true)
     {
         var root = (FrameworkElement)window.Content;
-        var buttons = PluginWorld.Descendants(root).OfType<Button>().Where(button => button.IsVisible && button.Content is string && (withScrolled || !PluginWorld.Ancestors(button).OfType<ScrollViewer>().Any())).ToList();
+        var buttons = PluginWorld.Descendants(root).OfType<Button>().Where(button => button.IsVisible && (button.Content is string or TextBlock { Text.Length: > 0 }) && (withScrolled || !PluginWorld.Ancestors(button).OfType<ScrollViewer>().Any())).ToList();
         Assert.NotEmpty(buttons);
         Assert.All(buttons, button =>
         {

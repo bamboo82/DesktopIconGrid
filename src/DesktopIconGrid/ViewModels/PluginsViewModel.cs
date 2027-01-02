@@ -845,7 +845,7 @@ internal sealed class PluginsViewModel : ObservableObject
             PluginDone.TooManyFolders => (string.Format(Strings.Plugins_TooManyFolders, PluginBuildFolder.MaxFolders), true),
             PluginDone.InUse => (string.Format(Strings.Plugins_InUse, what), true),
             PluginDone.StillApproved => (string.Format(Strings.Plugins_StillApproved, what), true),
-            PluginDone.OldApprovalStays => (string.Format(Strings.Plugins_OldApprovalStays, what), true),
+            PluginDone.OldApprovalStays => (string.Format(Strings.Plugins_OldApprovalStays, Mended(result.Detail ?? what)), true),
             PluginDone.DataLeft => (Strings.Plugins_DataLeft, true),
             PluginDone.Refused => ($"{what}\n{ProblemText(result.Problem ?? PluginProblem.NotReadable, result.Folder, what.EndsWith(PluginPackage.Extension, StringComparison.OrdinalIgnoreCase))}", true),
             PluginDone.Failed => ($"{what}\n{result.Detail}", true),

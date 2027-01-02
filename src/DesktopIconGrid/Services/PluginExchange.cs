@@ -422,21 +422,25 @@ internal sealed class PluginExchange : IDisposable
     private HashSet<string> SeenIn(ISharedPlugins place) =>
         _sync.Settings.SharedPluginsPlace == place.Key ? (_sync.Settings.SharedPluginsSeen ?? []).ToHashSet(StringComparer.Ordinal) : [];
 
+    private bool _isSeenUnsaved;
+
     /// <summary>Keeps in mind what was there: for this run in any case, and in the file unless that fails.</summary>
     private bool See(ISharedPlugins place, IEnumerable<string> hashes)
     {
         var before = SeenIn(place);
         var all = before.Union(hashes).ToList();
-        if (all.Count != before.Count || _sync.Settings.SharedPluginsPlace != place.Key)
+        if (all.Count != before.Count || _isSeenUnsaved || _sync.Settings.SharedPluginsPlace != place.Key)
         {
             (_sync.Settings.SharedPluginsPlace, _sync.Settings.SharedPluginsSeen) = (place.Key, [.. all.TakeLast(SharedPlugins.MaxSeen)]);
             try
             {
                 _sync.SaveSettings();
+                _isSeenUnsaved = false;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 AppLog.Default.Warning("Plugins", $"What is in the sync place could not be written down: {ex.Message}");
+                _isSeenUnsaved = true; // tried again with the next
                 return false;
             }
         }
