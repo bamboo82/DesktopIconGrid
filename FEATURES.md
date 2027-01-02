@@ -1030,8 +1030,8 @@ default, makes the same drives in the elevated one:
 
 ### 2.8 Plugins (in work, plan 56)
 
-A plugin is a .NET class library that fills tiles on the bar: one the user wrote, or got from somebody they trust. **On this PC alone so
-far**: a plugin comes as a file the user opens, or as the build folder of one they are writing. How to write one is in `docs/PLUGINS.md`.
+A plugin is a .NET class library that fills tiles on the bar: one the user wrote, or got from somebody they trust. It comes as a file the user
+opens, from a folder that is searched, from the sync place, from another PC, or as the build folder of one they are writing. How to write one is in `docs/PLUGINS.md`.
 
 - **The menu.** *Add special icon* ends with *Add plugin* (the kinds of each approved plugin under its name; a plugin with one kind is one
   line; one that waits is grey with "(waiting for approval)" and opens the window) and *Manage plugins…*; without a plugin with *Manage
@@ -1042,6 +1042,21 @@ far**: a plugin comes as a file the user opens, or as the build folder of one th
   *Load from a build folder…*, *Export plugin file…* (one file for another PC, with its SHA-256), *Turn off* / *Turn on*, *Restart* of a stopped one,
   *Remove…*, *Pause all plugins*, and *Log*, which opens the log viewer at that plugin. F5 reads everything again, Delete is *Remove…*. The plugin's own
   picture is drawn only once it is approved; before, the first letter of its name.
+- **Where packages are looked for.** When the window opens, with F5, and every 10 minutes while it is open. Only each package's list and manifest are
+  read, no picture and nothing unpacked. What is installed shows at once; a folder that has not answered after 10 seconds says so, and nothing waits for it.
+  Each package found is under *Can be installed* with where it is from, and its approval window says that it was never approved here.
+  - *Searched folders*: up to 16 that the user names (*Search a folder…*), network and synced ones too, this PC's alone. They are only read.
+  - *The sync place*: the folder `plugins` beside the setup copies, in the sync folder or on Google Drive, while *Sync the files of installed
+    plugins* is ticked on this PC (in this window or in the Sync window; off by default). Then the packages of this PC's approved plugins are put there as they were
+    installed, never their data, passwords or approvals; at most 50 MB each and 500 MB together. A package's name says its version and the start of its SHA-256, and one whose
+    content is another is refused before the question. *Delete from the sync place…* takes one away for all PCs, after a question; it stays installed, and no PC puts
+    it back by itself. Removing a plugin from a PC leaves its package there.
+  - *Another PC*: *Send to PC ▾* lists the PCs that are connected directly, and sends the kept package while it is still the approved one. There it waits in
+    `plugin-inbox\` in the bar's data folder, not in the receive folder, while that PC takes files: at most 20, dropped after 30 days. A PC before 0.21.0 cannot take one.
+- **A newer version** found in any of them shows *Update* at the installed plugin, with *Review and update…*. It is never installed by itself.
+- **Tiles whose plugin is not here** (a synced bar brings them) are listed as *Missing for icons on the bar*, with the package when one was found; the tile's tooltip says so too.
+- **Two notices**, each once for a package: one in the sync place that is new (looked for at the start and every 30 minutes while sharing is on; not for
+  what was there when it was turned on), and one that another PC sent. A click opens the window at it.
 - **Approving.** The window 核准插件 says what an approval means, and shows name, version, id, what the plugin says of its author, the whole
   SHA-256 in groups of four, each file with its size, and what of the bar and of the user's input it uses. *Approve* can be pressed once the end of the file list
   was in view, or after 2 seconds when all of it is; *Cancel* is the default, and Enter never approves. An update shows both versions and marks the
@@ -1050,7 +1065,7 @@ far**: a plugin comes as a file the user opens, or as the build folder of one th
 - **Updating** stops the plugin, puts the new version in its place and starts it again; the tiles stay, and so do their settings, secrets and data. An
   older version is asked about once more.
 - **Removing** takes the approval and the files. Its data folder and its secrets go only with the tick for it, which is not set. Its tiles stay as puzzle pieces.
-- **As administrator** the window opens and says why no plugin runs; nothing is installed or approved then. Turning off and removing work.
+- **As administrator** the window opens, lists everything and says why no plugin runs; nothing is installed or approved then. Turning off and removing work.
 - **A notice** tells when a plugin stopped after its failures, at most once in 10 minutes for each; a click opens the log at it.
 
 What is behind it:

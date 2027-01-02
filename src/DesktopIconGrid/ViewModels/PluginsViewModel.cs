@@ -920,7 +920,7 @@ internal sealed class PluginsViewModel : ObservableObject
 
         if (Selected is null && Rows.Count > 0)
         {
-            Selected = RowsView.GetItemAt(0) as PluginListRow;
+            Selected = RowsView.Cast<PluginListRow>().FirstOrDefault(row => row.Group != Strings.Plugins_Folders); // a folder is no plugin to begin with
         }
     }
 
@@ -975,6 +975,7 @@ internal sealed class PluginsViewModel : ObservableObject
             rows.Add(("folder:" + folder, Unreadable(folder, Strings.Plugins_FolderEmpty) with { BuildFolder = folder, Badge = Strings.Plugins_BadgeDevelopment }));
         }
 
+        AddMissing(rows, catalog); // before the files: a tile's plugin is asked for by its id, and this is its line
         foreach (var entry in catalog.Available)
         {
             var (badge, step) = entry.Relation switch
@@ -1011,7 +1012,6 @@ internal sealed class PluginsViewModel : ObservableObject
             rows.Add((FileKey(file.FilePath), Unreadable(file.FilePath, ProblemText(file.Problem)) with { Shared = file.Shared, Received = file.Place.Kind == PluginPlaceKind.Received ? file.FilePath : null, CanRemove = file.Place.Kind != PluginPlaceKind.Folder }));
         }
 
-        AddMissing(rows, catalog);
         AddSearched(rows);
 
         rows = [.. rows.DistinctBy(row => row.Key)];

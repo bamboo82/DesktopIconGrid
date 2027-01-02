@@ -347,7 +347,13 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         {
             var layout = world.Bar.ViewModel.ExportLayout();
             var settings = layout.Items.OfType<SpecialIconItem>().Single().Settings;
-            (settings["do"], settings["more"]) = (what, more);
+            settings["do"] = what;
+            settings.Remove("more");
+            if (more.Length > 0)
+            {
+                settings["more"] = more;
+            }
+
             world.Bar.ViewModel.ReplaceLayout(layout);
         });
     }

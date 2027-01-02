@@ -756,6 +756,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
             Assert.True(place.Left >= -0.5 && place.Right <= root.ActualWidth + 0.5 && place.Bottom <= root.ActualHeight + 0.5, $"{window.GetType().Name}: {button.Content} is at {place} of {root.RenderSize}");
             var text = PluginWorld.Descendants(button).OfType<TextBlock>().First();
             var whole = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+            System.Windows.Media.TextOptions.SetTextFormattingMode(whole, System.Windows.Media.TextOptions.GetTextFormattingMode(text)); // whole pixels are narrower
             whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Assert.True(text.ActualWidth >= whole.DesiredSize.Width - 1.5, $"{window.GetType().Name}: {button.Content} is cut");
         });

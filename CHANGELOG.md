@@ -11,6 +11,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   `.digplugin` file, updates, turns off, exports and removes one, and runs one you are writing straight from its build folder. A plugin is a program with all
   your rights: nothing of it runs before you approved exactly that file on this PC, and every other file is asked about again. Each runs in a process
   of its own, so one that hangs or crashes does not take the bar with it. Writing one: `docs/PLUGINS.md`, with a sample in `samples/ClockWords`.
+- **Plugins on your other PCs**: the window lists plugin files from folders you name (network folders too), from the sync place, and those another PC sent.
+  *Sync the files of installed plugins*, off until you tick it on a PC, puts the files of this PC's approved plugins into `plugins` in the sync
+  folder or on Google Drive. *Send to PC* sends one over the direct connection, where it waits apart from your received files. Nothing is installed by itself: each PC approves
+  for itself. A newer version shows *Update* at the installed plugin, and a tile whose plugin is missing says so and offers its file when there is one.
 
 ### Changed
 

@@ -19,7 +19,7 @@ A plugin is a .NET 10 class library that fills tiles of Desktop Icon Grid. This 
 3. In the bar: right-click ▸ *Add special icon* ▸ *Manage plugins…* ▸ *Load from a build folder…*, choose `bin\plugin\Debug` (not the project's folder), read
    what is asked and approve it. From then on every build runs by itself; the tile has a dashed outline.
 4. Add a tile: *Add to the bar* in that window, or *Add special icon* ▸ *Add plugin*.
-5. For another PC: *Export plugin file…* writes one `.digplugin` file and shows its SHA-256. There: *Install from a file…*, and compare the two.
+5. For another PC: see [below](#on-your-other-pcs).
 
 A build folder must be on a drive built into the PC, and neither in nor around the sync folder, the receive folder, Downloads or the bar's own data: whatever arrives there would run
 unasked. The bar cannot see everything: a folder that another program keeps in step with a cloud, or a USB disk that says it is built in, is not refused. Do not use one.
@@ -110,6 +110,20 @@ give the same file to the byte on any PC**, so its SHA-256 says which plugin it 
 - Set `<RuntimeIdentifier>win-x64</RuntimeIdentifier>` when a package you use brings native DLLs; otherwise those of every system come along.
 - The contract's own DLL is not in `lib\`: the bar has it (`Private="false"` in the sample's project).
 - Packages of your own may have other versions than the bar's; each plugin loads its own.
+
+## On your other PCs
+
+Each PC approves for itself, whichever way the file came. The approval window there shows the SHA-256; the window on the PC that made the plugin shows the same one.
+A plugin that runs from a build folder is exported first: only installed plugins are shared or sent.
+
+- **Through the sync place.** Tick *Sync the files of installed plugins* on both PCs. Yours is then listed there under *Can be installed*, as *From sync*.
+  For an update, raise `version` in `plugin.json` and install the new file on your PC: the others show *Update*.
+- **Directly.** *Send to PC ▾* while the other PC is connected directly (*Settings ▸ Send to PC*) and takes files. It gets a notice.
+- **From a folder.** Put the file into a folder both can reach, and add that on the other PC with *Search a folder…*.
+- **By hand.** *Export plugin file…* writes one `.digplugin` file and shows its SHA-256. There: *Install from a file…*.
+
+Settings of a tile travel with the bar's layout; passwords, and what the plugin keeps in its data folder, never do. On Google Drive the bar sees only what a bar put there: a
+file you upload in the browser is not listed.
 
 ## When something is wrong
 
