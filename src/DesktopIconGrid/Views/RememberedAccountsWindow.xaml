@@ -12,14 +12,14 @@
   <!-- 0.20.0 plan 52 WP3: servers and user names only; no password is ever shown -->
   <DockPanel Margin="14">
     <Button x:Name="CloseButton" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,12,0,0" Content="{x:Static r:Strings.Common_Close}"
-            Style="{StaticResource DialogButton}" IsCancel="True" IsDefault="True" Click="Close_Click" />
+            Style="{DynamicResource DialogButton}" IsCancel="True" IsDefault="True" Click="Close_Click" />
     <TextBlock x:Name="NoneText" DockPanel.Dock="Top" TextWrapping="Wrap" Text="{x:Static r:Strings.Drives_NoAccounts}" />
     <ScrollViewer x:Name="Body" MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <ItemsControl x:Name="AccountRows" IsTabStop="False">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <DockPanel Margin="0,4">
-              <Button DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Remove}" Style="{StaticResource DialogButton}" VerticalAlignment="Center"
+              <Button DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Remove}" Style="{DynamicResource DialogButton}" VerticalAlignment="Center"
                       Tag="{Binding Target}" AutomationProperties.Name="{Binding RemoveName}" Click="Remove_Click" />
               <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="{Binding Target}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />

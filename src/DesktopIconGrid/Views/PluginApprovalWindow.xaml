@@ -16,10 +16,9 @@
   <DockPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="14,8,14,14">
       <TextBlock x:Name="ScrollHint" Text="{x:Static r:Strings.Plugins_ScrollToApprove}" TextWrapping="Wrap" />
-      <!-- No DialogButton: a style of the program's own hides the Fluent look's -->
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-        <Button x:Name="ApproveButton" Content="{x:Static r:Strings.Plugins_ApproveButton}" MinWidth="84" Padding="12,4" Margin="8,0,0,0" IsEnabled="False" KeyboardNavigation.AcceptsReturn="False" Click="Approve_Click" />
-        <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" MinWidth="84" Padding="12,4" Margin="8,0,0,0" IsDefault="True" IsCancel="True" />
+        <Button x:Name="ApproveButton" Content="{x:Static r:Strings.Plugins_ApproveButton}" Style="{DynamicResource DialogButton}" IsEnabled="False" KeyboardNavigation.AcceptsReturn="False" Click="Approve_Click" />
+        <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsDefault="True" IsCancel="True" />
       </StackPanel>
     </StackPanel>
 

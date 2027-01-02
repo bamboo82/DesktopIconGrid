@@ -35,8 +35,8 @@
 
     <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-        <Button Content="{Binding AddText}" Style="{StaticResource DialogButton}" IsDefault="True" IsEnabled="{Binding CanAdd}" Click="Add_Click" />
-        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+        <Button Content="{Binding AddText}" Style="{DynamicResource DialogButton}" IsDefault="True" IsEnabled="{Binding CanAdd}" Click="Add_Click" />
+        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
       </StackPanel>
       <ProgressBar DockPanel.Dock="Left" Width="80" Height="4" Margin="0,0,8,0" IsIndeterminate="True"
                    Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />

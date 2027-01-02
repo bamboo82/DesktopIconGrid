@@ -156,10 +156,10 @@
       </TextBlock>
 
       <DockPanel LastChildFill="False" Margin="0,0,0,12">
-        <Button x:Name="AddButton" Content="{x:Static r:Strings.Drives_Add}" Style="{StaticResource DialogButton}" Margin="0" IsDefault="{Binding IsNewChosen}" IsEnabled="{Binding CanAdd}" Click="Add_Click" />
-        <Button x:Name="SaveButton" Content="{x:Static r:Strings.Common_Save}" Style="{StaticResource DialogButton}" IsEnabled="{Binding CanSave}" Click="Save_Click" />
-        <Button x:Name="RemoveButton" Content="{x:Static r:Strings.Common_Remove}" Style="{StaticResource DialogButton}" IsEnabled="{Binding CanRemove}" Click="Remove_Click" />
-        <Button x:Name="ConnectButton" DockPanel.Dock="Right" Content="{Binding ConnectText}" Style="{StaticResource DialogButton}" IsEnabled="{Binding CanConnect}" Click="Connect_Click" />
+        <Button x:Name="AddButton" Content="{x:Static r:Strings.Drives_Add}" Style="{DynamicResource DialogButton}" Margin="0" IsDefault="{Binding IsNewChosen}" IsEnabled="{Binding CanAdd}" Click="Add_Click" />
+        <Button x:Name="SaveButton" Content="{x:Static r:Strings.Common_Save}" Style="{DynamicResource DialogButton}" IsEnabled="{Binding CanSave}" Click="Save_Click" />
+        <Button x:Name="RemoveButton" Content="{x:Static r:Strings.Common_Remove}" Style="{DynamicResource DialogButton}" IsEnabled="{Binding CanRemove}" Click="Remove_Click" />
+        <Button x:Name="ConnectButton" DockPanel.Dock="Right" Content="{Binding ConnectText}" Style="{DynamicResource DialogButton}" IsEnabled="{Binding CanConnect}" Click="Connect_Click" />
       </DockPanel>
 
       <CheckBox x:Name="CreateAtStartBox" Margin="0,0,0,6" IsChecked="{Binding CreateAtStart}" Content="{x:Static r:Strings.Drives_CreateAtStart}" ContentTemplate="{StaticResource WrappingLabel}" />

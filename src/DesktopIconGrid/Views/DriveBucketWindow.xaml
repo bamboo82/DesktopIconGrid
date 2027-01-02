@@ -55,8 +55,8 @@
     <TextBlock Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="18" Margin="0,0,0,8" />
 
     <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
-      <Button Content="{x:Static r:Strings.Common_Save}" Style="{StaticResource DialogButton}" IsDefault="True" IsEnabled="{Binding CanSave}" Click="Save_Click" />
-      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+      <Button Content="{x:Static r:Strings.Common_Save}" Style="{DynamicResource DialogButton}" IsDefault="True" IsEnabled="{Binding CanSave}" Click="Save_Click" />
+      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
     </StackPanel>
   </Grid>
 </Window>

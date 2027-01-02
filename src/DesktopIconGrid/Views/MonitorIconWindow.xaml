@@ -47,11 +47,11 @@
 
     <!-- 文字外觀… at the left: the widget's own text in the text icon window, saved with OK here (0.15.0 WP7b) -->
     <DockPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,8,0,0" LastChildFill="False">
-      <Button x:Name="TextLookButton" DockPanel.Dock="Left" Content="{x:Static r:Strings.TextLook_Menu}" Style="{StaticResource DialogButton}"
+      <Button x:Name="TextLookButton" DockPanel.Dock="Left" Content="{x:Static r:Strings.TextLook_Menu}" Style="{DynamicResource DialogButton}"
               Margin="0" Click="TextLook_Click" />
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-        <Button Content="{x:Static r:Strings.Common_OK}" Style="{StaticResource DialogButton}" IsDefault="True" IsEnabled="{Binding CanSave}" Click="Ok_Click" />
-        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+        <Button Content="{x:Static r:Strings.Common_OK}" Style="{DynamicResource DialogButton}" IsDefault="True" IsEnabled="{Binding CanSave}" Click="Ok_Click" />
+        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
       </StackPanel>
     </DockPanel>
   </Grid>

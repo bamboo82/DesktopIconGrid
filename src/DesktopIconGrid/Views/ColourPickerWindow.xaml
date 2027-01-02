@@ -107,8 +107,8 @@
     <views:ColourSwatches Margin="0,10,0,0" MaxWidth="240" HorizontalAlignment="Left" Colours="{Binding Presets}" Selected="{Binding Hex}" Command="{Binding SelectPresetCommand}" />
 
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-      <Button Content="{x:Static r:Strings.Common_OK}" Style="{StaticResource DialogButton}" IsDefault="True" Click="Ok_Click" />
-      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+      <Button Content="{x:Static r:Strings.Common_OK}" Style="{DynamicResource DialogButton}" IsDefault="True" Click="Ok_Click" />
+      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
     </StackPanel>
   </StackPanel>
 </Window>

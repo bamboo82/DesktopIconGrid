@@ -285,9 +285,9 @@
 
     <!-- Buttons -->
     <StackPanel Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
-      <Button x:Name="OkButton" Content="{x:Static r:Strings.Common_OK}" Style="{StaticResource DialogButton}" IsDefault="True"
+      <Button x:Name="OkButton" Content="{x:Static r:Strings.Common_OK}" Style="{DynamicResource DialogButton}" IsDefault="True"
               IsEnabled="{Binding CanSave}" Click="Ok_Click" />
-      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
     </StackPanel>
   </Grid>
 </Window>

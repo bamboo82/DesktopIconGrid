@@ -1037,9 +1037,9 @@
     <!-- Save and Cancel stay in sight under every tab; the line beside them names the tab with something to fix. -->
     <DockPanel Grid.Row="2" Margin="14,8,14,14">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-        <Button Content="{x:Static r:Strings.Common_Save}" Style="{StaticResource DialogButton}" IsDefault="True"
+        <Button Content="{x:Static r:Strings.Common_Save}" Style="{DynamicResource DialogButton}" IsDefault="True"
                 IsEnabled="{Binding CanSave}" Click="Save_Click" />
-        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
       </StackPanel>
       <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
         <TextBlock Text="{Binding ProblemText}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" />

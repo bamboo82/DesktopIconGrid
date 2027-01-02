@@ -49,7 +49,7 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" HorizontalAlignment="Right"
+    <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" HorizontalAlignment="Right"
             Margin="0,10,0,0" Visibility="Collapsed" Click="Cancel_Click" />
     <!-- How long the choices wait: empties over the 20 seconds. -->
     <ProgressBar x:Name="Countdown" Height="3" Minimum="0" Maximum="1" Value="1" Margin="0,10,0,0" Visibility="Collapsed" IsTabStop="False" />

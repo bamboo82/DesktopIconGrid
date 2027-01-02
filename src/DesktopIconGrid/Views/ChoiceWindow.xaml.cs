@@ -31,11 +31,11 @@ public partial class ChoiceWindow : Window
             var button = new Button
             {
                 Content = new TextBlock { Text = buttons[index] }, // a TextBlock: an underscore in a name is shown, not an access key
-                Style = (Style)FindResource("DialogButton"),
                 IsDefault = index == defaultButton,
                 IsCancel = index == cancelButton,
                 Margin = new Thickness(8, 4, 0, 0),
             };
+            button.SetResourceReference(StyleProperty, DialogTheme.ButtonKey);
             button.Click += (_, _) =>
             {
                 Choice = answer;

@@ -54,6 +54,7 @@ public sealed class DialogButtonTests(WpfThread wpf)
                         window.UpdateLayout();
                         PluginsWindowTests.Picture(window, $"Buttons-{name}-{language}-{scale * 100:0}{(isFluent ? "-fluent" : string.Empty)}");
                         PluginsWindowTests.ButtonsAreWhole(window, withScrolled: false);
+                        HasTheLook(window, name, isFluent);
                     }
                     finally
                     {
@@ -68,6 +69,34 @@ public sealed class DialogButtonTests(WpfThread wpf)
                 Thread.CurrentThread.CurrentUICulture = before;
             }
         });
+    }
+
+    private static void HasTheLook(Window window, string name, bool isFluent)
+    {
+        var plain = (Style)Application.Current.FindResource(DialogTheme.ButtonKey);
+        List<Button> Buttons() => [.. PluginWorld.Descendants(window).OfType<Button>().Where(button => button.IsVisible && button.Style is { } style && style == window.TryFindResource(DialogTheme.ButtonKey))];
+        var buttons = Buttons();
+        Assert.True(buttons.Count >= 2, $"{name} has {buttons.Count}");
+        if (!isFluent || SystemParameters.HighContrast)
+        {
+            Assert.All(buttons, button => Assert.Same(plain, button.Style));
+            return;
+        }
+
+        Assert.All(buttons, button => Assert.NotNull(button.Style.BasedOn));
+        var accent = window.TryFindResource("AccentButtonBackground");
+        Assert.NotNull(accent);
+        Assert.All(buttons, button => Assert.Equal(button.IsDefault, button.Background == accent));
+        Assert.Single(buttons, button => button.IsDefault);
+
+        // Nothing is larger, smaller or elsewhere than with the plain style.
+        Rect[] Places() => [.. buttons.Select(button => button.TransformToAncestor(window).TransformBounds(new Rect(button.RenderSize)))];
+        var (size, places) = (window.RenderSize, Places());
+        window.Resources.Remove(DialogTheme.ButtonKey);
+        window.UpdateLayout();
+        Assert.All(buttons, button => Assert.Same(plain, button.Style));
+        Assert.Equal(size, window.RenderSize);
+        Assert.Equal(places, Places());
     }
 
     internal static IEnumerable<(string Name, Func<Window> Make)> Dialogs() =>

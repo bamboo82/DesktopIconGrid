@@ -50,8 +50,8 @@
     <DockPanel Margin="0,14,0,0">
       <Button DockPanel.Dock="Left" Content="{x:Static r:Strings.Position_Centre}" Padding="12,2" Click="Centre_Click" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-        <Button Content="{x:Static r:Strings.Common_OK}" Style="{StaticResource DialogButton}" IsDefault="True" Click="Ok_Click" />
-        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+        <Button Content="{x:Static r:Strings.Common_OK}" Style="{DynamicResource DialogButton}" IsDefault="True" Click="Ok_Click" />
+        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
       </StackPanel>
     </DockPanel>
   </StackPanel>

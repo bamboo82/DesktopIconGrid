@@ -14,9 +14,9 @@
   <DockPanel>
     <!-- Save and Cancel stay in sight; the properties above them scroll when the screen is too short for them all. -->
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="14,6,14,14">
-      <Button Content="{x:Static r:Strings.Common_Save}" Style="{StaticResource DialogButton}" IsDefault="True"
+      <Button Content="{x:Static r:Strings.Common_Save}" Style="{DynamicResource DialogButton}" IsDefault="True"
               IsEnabled="{Binding CanSave}" Click="Save_Click" />
-      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
     </StackPanel>
 
     <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">

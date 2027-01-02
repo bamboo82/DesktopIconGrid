@@ -17,8 +17,8 @@
              AutomationProperties.Name="{x:Static r:Strings.Picture_WebPrompt}" />
     <TextBlock x:Name="StatusLine" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-      <Button x:Name="OkButton" Content="{x:Static r:Strings.Common_OK}" Style="{StaticResource DialogButton}" IsDefault="True" Click="Ok_Click" />
-      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" Click="Cancel_Click" />
+      <Button x:Name="OkButton" Content="{x:Static r:Strings.Common_OK}" Style="{DynamicResource DialogButton}" IsDefault="True" Click="Ok_Click" />
+      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" Click="Cancel_Click" />
     </StackPanel>
   </StackPanel>
 </Window>

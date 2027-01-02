@@ -47,9 +47,9 @@
     </StackPanel>
 
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-      <Button Content="{x:Static r:Strings.Repair_Repair}" Style="{StaticResource DialogButton}" IsDefault="True"
+      <Button Content="{x:Static r:Strings.Repair_Repair}" Style="{DynamicResource DialogButton}" IsDefault="True"
               IsEnabled="{Binding CanRepair}" Click="Repair_Click" />
-      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+      <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
     </StackPanel>
   </StackPanel>
 </Window>

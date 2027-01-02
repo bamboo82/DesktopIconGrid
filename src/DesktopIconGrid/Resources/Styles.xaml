@@ -385,6 +385,7 @@
     <Setter Property="Margin" Value="0,0,0,8" />
   </Style>
 
+  <!-- Used with DynamicResource: a window in the Windows 11 look has its own one of it, based on that look's button (DialogTheme.BaseButtons) -->
   <Style x:Key="DialogButton" TargetType="Button">
     <Setter Property="MinWidth" Value="84" />
     <Setter Property="Padding" Value="12,4" />

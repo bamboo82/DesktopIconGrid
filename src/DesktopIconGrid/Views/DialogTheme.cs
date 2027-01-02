@@ -1,6 +1,7 @@
 using System.IO;
 using System.Security;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -18,6 +19,9 @@ public static class DialogTheme
     public const string WarningBrushKey = "WarningBrush";
     public const string SwatchBorderBrushKey = "SwatchBorderBrush";
     public const string ErrorBrushKey = "ErrorTextBrush";
+
+    /// <summary>The style of a dialog's buttons.</summary>
+    public const string ButtonKey = "DialogButton";
 
     /// <summary>Mirrors <c>LauncherSettings.FluentDialogs</c>; read when a dialog is created.</summary>
     /// <summary>
@@ -89,11 +93,47 @@ public static class DialogTheme
 #pragma warning disable WPF0001 // ThemeMode is marked experimental in the WPF reference assemblies
         window.ThemeMode = UseFluent ? ThemeMode.System : ThemeMode.None;
 #pragma warning restore WPF0001
+        BaseButtons(window);
+        window.SourceInitialized += (_, _) => BaseButtons(window); // for when the look comes only with the handle
         ScaleText(window, Services.UiFonts.TextFactor);
 
         // Whole-pixel text, ClearType on the dialog's opaque background (0.15.0 WP9); laid out as drawn when the dialog is
         // scaled, since whole pixels at the unscaled size are not whole pixels once scaled.
         TextSharpness.Apply(window, TextRenderingMode.ClearType, scaled: window.Content is FrameworkElement { LayoutTransform.Value.IsIdentity: false });
+    }
+
+    /// <summary>
+    /// Gives a dialog's buttons the Windows 11 look (review 93): a style of the program's own hides the look's, so the window gets one that is
+    /// based on it, with the same width, room and place as before. That look has no mark for the default button, which so takes the colours
+    /// of its accent button. The classic look and High Contrast keep the plain one.
+    /// </summary>
+    private static void BaseButtons(Window window)
+    {
+        if (!UseFluent || SystemParameters.HighContrast
+            || window.TryFindResource("AccentButtonStyle") is not Style accent // not merged yet, or not this look
+            || window.TryFindResource(typeof(Button)) is not Style look
+            || window.TryFindResource(ButtonKey) is not Style { BasedOn: null } own)
+        {
+            return;
+        }
+
+        var style = new Style(typeof(Button), look);
+        style.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch)); // the look's are at the left
+        style.Setters.Add(new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Stretch));
+        foreach (var setter in own.Setters.OfType<Setter>())
+        {
+            style.Setters.Add(new Setter(setter.Property, setter.Value));
+        }
+
+        var isDefault = new Trigger { Property = Button.IsDefaultProperty, Value = true };
+        foreach (var setter in accent.Setters.OfType<Setter>().Where(setter => setter.Property == Control.BackgroundProperty || setter.Property == Control.ForegroundProperty
+            || setter.Property == Control.BorderBrushProperty || setter.Property == Control.TemplateProperty))
+        {
+            isDefault.Setters.Add(new Setter(setter.Property, setter.Value));
+        }
+
+        style.Triggers.Add(isDefault);
+        window.Resources[ButtonKey] = style;
     }
 
     /// <summary>

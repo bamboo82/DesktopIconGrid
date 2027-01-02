@@ -14,8 +14,8 @@
     <TextBlock DockPanel.Dock="Top" Style="{StaticResource DialogHint}" Margin="0,0,0,8" TextWrapping="Wrap" Text="{x:Static r:Strings.History_Hint}" />
     <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-        <Button x:Name="RestoreButton" Content="{x:Static r:Strings.History_Restore}" Style="{StaticResource DialogButton}" IsDefault="True" IsEnabled="False" Click="Restore_Click" />
-        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" />
+        <Button x:Name="RestoreButton" Content="{x:Static r:Strings.History_Restore}" Style="{DynamicResource DialogButton}" IsDefault="True" IsEnabled="False" Click="Restore_Click" />
+        <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsCancel="True" />
       </StackPanel>
       <TextBlock x:Name="EmptyText" VerticalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed" />
     </DockPanel>

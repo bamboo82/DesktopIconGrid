@@ -18,6 +18,8 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- In the Windows 11 look the buttons of the dialogs (Save, Cancel and the like) have that look too, and the default one is filled with the accent
+  colour. Their sizes and places are the same; the classic look and High Contrast are unchanged.
 - The text of a command tile may no longer hold characters that do not show: invisible tag characters, letters that are
   drawn as blanks and variation selectors that change nothing count as such now. A tile with one stops until its text is edited. The flags made of tag characters
   (England, Scotland, Wales) are refused with them.

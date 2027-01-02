@@ -18,8 +18,8 @@
     <TextBlock x:Name="ScrollHint" Text="{x:Static r:Strings.Command_ScrollToApprove}" TextWrapping="Wrap"
                Margin="0,6,0,0" Visibility="Collapsed" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-      <Button x:Name="ApproveButton" Style="{StaticResource DialogButton}" Click="Approve_Click" IsEnabled="False" />
-      <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsDefault="True" IsCancel="True" />
+      <Button x:Name="ApproveButton" Style="{DynamicResource DialogButton}" Click="Approve_Click" IsEnabled="False" />
+      <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" IsDefault="True" IsCancel="True" />
     </StackPanel>
   </StackPanel>
 </Window>

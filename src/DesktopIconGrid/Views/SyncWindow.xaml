@@ -14,7 +14,7 @@
   <DockPanel>
     <!-- Close stays in sight; the rest scrolls when the screen is too short for it all. -->
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="14,10,14,14">
-      <Button Content="{x:Static r:Strings.Common_Close}" Style="{StaticResource DialogButton}" IsCancel="True" />
+      <Button Content="{x:Static r:Strings.Common_Close}" Style="{DynamicResource DialogButton}" IsCancel="True" />
     </StackPanel>
 
     <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
@@ -54,11 +54,11 @@
                        Text="{x:Static r:Strings.Sync_AccountForBucketsHint}" />
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="{x:Static r:Strings.Sync_Connect}" Style="{StaticResource DialogButton}" Command="{Binding ConnectCommand}"
+                <Button Content="{x:Static r:Strings.Sync_Connect}" Style="{DynamicResource DialogButton}" Command="{Binding ConnectCommand}"
                         Visibility="{Binding IsGoogleNotConnected, Converter={StaticResource BoolToVisibility}}" />
-                <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" Command="{Binding CancelCommand}"
+                <Button Content="{x:Static r:Strings.Common_Cancel}" Style="{DynamicResource DialogButton}" Command="{Binding CancelCommand}"
                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
-                <Button Content="{x:Static r:Strings.Sync_Disconnect}" Style="{StaticResource DialogButton}" Command="{Binding DisconnectCommand}"
+                <Button Content="{x:Static r:Strings.Sync_Disconnect}" Style="{DynamicResource DialogButton}" Command="{Binding DisconnectCommand}"
                         Visibility="{Binding IsGoogleConnected, Converter={StaticResource BoolToVisibility}}" />
               </StackPanel>
               <TextBlock Text="{Binding ConnectionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
@@ -160,19 +160,19 @@
             </ListView>
 
             <DockPanel Margin="0,8,0,0">
-              <Button DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Refresh}" Style="{StaticResource DialogButton}" Command="{Binding RefreshCommand}" />
+              <Button DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Refresh}" Style="{DynamicResource DialogButton}" Command="{Binding RefreshCommand}" />
               <StackPanel Orientation="Horizontal">
-                <Button Content="{x:Static r:Strings.Common_Load}" Style="{StaticResource DialogButton}" Margin="0" Command="{Binding LoadCommand}"
+                <Button Content="{x:Static r:Strings.Common_Load}" Style="{DynamicResource DialogButton}" Margin="0" Command="{Binding LoadCommand}"
                         ToolTip="{x:Static r:Strings.Sync_LoadToolTip}" />
-                <Button Content="{x:Static r:Strings.Sync_Overwrite}" Style="{StaticResource DialogButton}" Command="{Binding OverwriteCommand}"
+                <Button Content="{x:Static r:Strings.Sync_Overwrite}" Style="{DynamicResource DialogButton}" Command="{Binding OverwriteCommand}"
                         ToolTip="{x:Static r:Strings.Sync_OverwriteToolTip}" />
-                <Button Content="{x:Static r:Strings.Sync_Delete}" Style="{StaticResource DialogButton}" Command="{Binding DeleteCommand}" />
+                <Button Content="{x:Static r:Strings.Sync_Delete}" Style="{DynamicResource DialogButton}" Command="{Binding DeleteCommand}" />
               </StackPanel>
             </DockPanel>
 
             <DockPanel Margin="0,10,0,0">
               <TextBlock DockPanel.Dock="Left" Text="{x:Static r:Strings.Sync_SaveAs}" VerticalAlignment="Center" Margin="0,0,8,0" />
-              <Button DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Save}" Style="{StaticResource DialogButton}" IsDefault="True" Command="{Binding SaveAsCommand}" />
+              <Button DockPanel.Dock="Right" Content="{x:Static r:Strings.Common_Save}" Style="{DynamicResource DialogButton}" IsDefault="True" Command="{Binding SaveAsCommand}" />
               <TextBox Padding="4,3" VerticalContentAlignment="Center" MaxLength="80"
                        Text="{Binding NewProfileName, UpdateSourceTrigger=PropertyChanged}" />
             </DockPanel>
