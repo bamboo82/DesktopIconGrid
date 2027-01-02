@@ -108,6 +108,21 @@ public sealed class SyncSettings
     public bool ShowTransfers { get; set; } = true;
 
     /// <summary>
+    /// This PC puts the packages of its approved plugins into the sync place, and lists those that are there (0.21.0 plan 56).
+    /// Off unless the user turns it on; this PC's alone, in <c>sync.json</c>, never synced.
+    /// </summary>
+    public bool SharePlugins { get; set; }
+
+    /// <summary>The sync place <see cref="SharedPluginsSeen"/> is of (<see cref="Plugins.ISharedPlugins.Key"/>).</summary>
+    public string? SharedPluginsPlace { get; set; }
+
+    /// <summary>
+    /// The plugins this PC put there, found there or told of, by the first 16 of their hashes: told of once, and not put there again after
+    /// someone deleted them.
+    /// </summary>
+    public List<string>? SharedPluginsSeen { get; set; }
+
+    /// <summary>
     /// The STUN server the direct connection asks for this PC's address on the internet, <c>host:port</c>;
     /// <see langword="null"/> is <see cref="DefaultStunServer"/>, an empty text none (then only the same network connects).
     /// </summary>

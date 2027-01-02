@@ -39,6 +39,9 @@ public interface IDirectInbox
     /// connection's thread, once for each refusal; whether and how often it is said is the inbox's (<see cref="RefusedNotices"/>).
     /// </summary>
     void Refused(string fromId, bool isFolder);
+
+    /// <summary>Where plugins sent as such wait (0.21.0 plan 56); <see langword="null"/> takes none.</summary>
+    Plugins.PluginInbox? Plugins => null;
 }
 
 /// <summary>How a file sent over the channel ended.</summary>
@@ -68,7 +71,7 @@ public enum FileSendOutcome
     /// <summary>Larger than <see cref="FolderInbox.MaxFileSize"/>.</summary>
     TooLarge,
 
-    /// <summary>A folder to a PC whose version takes none (before 0.20.0): nothing was sent.</summary>
+    /// <summary>A folder to a PC whose version takes none (before 0.20.0), or a plugin (before 0.21.0): nothing was sent.</summary>
     TooOld,
 
     /// <summary>A folder over a limit (<see cref="FileSendResult.Limit"/> says which): nothing was sent.</summary>
@@ -114,7 +117,8 @@ public sealed record Arriving(string Transfer, string Name, bool IsFolder, int F
 /// The file messages on the channel (0.19.0 plan 44 WP4), all JSON text but the bytes: <c>file</c> (<c>transfer</c>,
 /// <c>name</c>, <c>size</c>, <c>sha256</c>) → <c>accept</c> or <c>refuse</c> (<c>reason</c>) → the bytes, as binary
 /// messages of at most <see cref="ChunkSize"/> → <c>done</c> → <c>received</c> or <c>failed</c> (<c>reason</c>);
-/// <c>cancel</c> from either side. A folder (0.20.0 plan 45 WP1, only to a PC whose hello says 0.20.0 or later):
+/// <c>cancel</c> from either side. A plugin (0.21.0 plan 56, only to a PC whose hello says 0.21.0 or later) is a <c>file</c>
+/// with <c>kind</c> <c>plugin</c>, and goes to <see cref="Plugins.PluginInbox"/>, never to the receive folder. A folder (0.20.0 plan 45 WP1, only to a PC whose hello says 0.20.0 or later):
 /// <c>folder</c> (<c>transfer</c>, <c>name</c>, <c>files</c>, <c>size</c>) → <c>accept</c> or <c>refuse</c>, then for
 /// each file <c>file</c> with <c>folder</c> (the folder's transfer) and <c>path</c> (the folders between,
 /// <c>/</c>-separated) and no hash → the bytes → <c>done</c> with <c>sha256</c>, one after another without waiting, each
@@ -152,6 +156,15 @@ public static class FileMessages
     public const string Disk = "disk";
     public const string Hash = "hash";
     public const string Size = "size";
+
+    /// <summary>As many plugins wait there as may.</summary>
+    public const string Full = "full";
+
+    /// <summary>The <c>kind</c> of a file that is a plugin's package; a lone file without one is the user's own.</summary>
+    public const string PluginKind = "plugin";
+
+    /// <summary>The first version that takes a plugin.</summary>
+    public static readonly Version FirstPluginVersion = new(0, 21, 0);
 
     /// <summary>A transfer's id: 32 hex digits.</summary>
     public static string NewTransfer() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
@@ -238,6 +251,9 @@ public sealed class FileTransfers : IDisposable
     /// <summary>Whether the other PC takes a folder: its hello said 0.20.0 or later (plan 45 WP1).</summary>
     public bool TakesFolders => FolderSend.TakesFolders(_peer.PeerVersion);
 
+    /// <summary>Whether the other PC takes a plugin as one: an older version would put it among the received files.</summary>
+    public bool TakesPlugins => FolderSend.IsAtLeast(_peer.PeerVersion, FileMessages.FirstPluginVersion);
+
     /// <summary>
     /// Sends <paramref name="folder"/> (walked already) after what was sent before it; <paramref name="progress"/> gets
     /// its bytes gone so far. Nothing is sent when it is over a limit or the other PC takes no folder. Never throws.
@@ -260,9 +276,22 @@ public sealed class FileTransfers : IDisposable
     public Task<FileSendResult> SendAsync(string path, IProgress<long>? progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
+        return SendAsync(path, Path.GetFileName(path), kind: null, progress, cancellationToken);
+    }
+
+    /// <summary>Sends a plugin's package under <paramref name="name"/> to wait there; otherwise as <see cref="SendAsync(string, IProgress{long}?, CancellationToken)"/>.</summary>
+    public Task<FileSendResult> SendPluginAsync(string package, string name, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        ArgumentNullException.ThrowIfNull(name);
+        return TakesPlugins ? SendAsync(package, name, FileMessages.PluginKind, progress, cancellationToken) : Task.FromResult(new FileSendResult(FileSendOutcome.TooOld));
+    }
+
+    private Task<FileSendResult> SendAsync(string path, string name, string? kind, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
         lock (_lock)
         {
-            var mine = _tail.ContinueWith(_ => SendLoggedAsync(path, progress, cancellationToken), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+            var mine = _tail.ContinueWith(_ => SendLoggedAsync(path, name, kind, progress, cancellationToken), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
             _tail = mine;
             return mine;
         }
@@ -310,12 +339,12 @@ public sealed class FileTransfers : IDisposable
     public void Dispose() => OnClosed();
 
     /// <summary>A file sent, with its end line (review 70 E3): how it ended, the bytes that went, how long, the mean rate.</summary>
-    private async Task<FileSendResult> SendLoggedAsync(string path, IProgress<long>? progress, CancellationToken cancellationToken)
+    private async Task<FileSendResult> SendLoggedAsync(string path, string name, string? kind, IProgress<long>? progress, CancellationToken cancellationToken)
     {
         var began = Stopwatch.GetTimestamp();
         var counted = new Counted(progress);
-        var result = await SendOneAsync(path, counted, cancellationToken).ConfigureAwait(false);
-        TransferLog.SentFile(Log, Who, Path.GetFileName(path), result, counted.Most, Stopwatch.GetElapsedTime(began));
+        var result = await SendOneAsync(path, name, kind, counted, cancellationToken).ConfigureAwait(false);
+        TransferLog.SentFile(Log, Who, name, result, counted.Most, Stopwatch.GetElapsedTime(began));
         return result;
     }
 
@@ -333,7 +362,7 @@ public sealed class FileTransfers : IDisposable
         return result;
     }
 
-    private async Task<FileSendResult> SendOneAsync(string path, IProgress<long>? progress, CancellationToken cancellationToken)
+    private async Task<FileSendResult> SendOneAsync(string path, string name, string? kind, IProgress<long>? progress, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
         {
@@ -355,7 +384,7 @@ public sealed class FileTransfers : IDisposable
         }
 
         var size = info.Length;
-        TransferLog.SendingFile(Log, Who, info.Name, size);
+        TransferLog.SendingFile(Log, Who, name, size);
         if (size > FolderInbox.MaxFileSize)
         {
             return new FileSendResult(FileSendOutcome.TooLarge);
@@ -391,7 +420,12 @@ public sealed class FileTransfers : IDisposable
         try
         {
             cancelled = cancellationToken.Register(() => outgoing.Stopped.TrySetResult(Reply.CancelledHere));
-            var file = new JsonObject { ["type"] = "file", ["transfer"] = outgoing.Id, ["name"] = Path.GetFileName(path), ["size"] = size, ["sha256"] = sha };
+            var file = new JsonObject { ["type"] = "file", ["transfer"] = outgoing.Id, ["name"] = name, ["size"] = size, ["sha256"] = sha };
+            if (kind is not null)
+            {
+                file["kind"] = kind;
+            }
+
             if (!TrySend(file.ToJsonString()))
             {
                 return new FileSendResult(FileSendOutcome.Closed);
@@ -865,7 +899,8 @@ public sealed class FileTransfers : IDisposable
             return;
         }
 
-        if (name is not { Length: > 0 and <= FileMessages.MaxNameLength } || size < 0 || !FileMessages.IsHex(sha, 64))
+        var isPlugin = file["kind"] is not null && Text(file, "kind") == FileMessages.PluginKind;
+        if (name is not { Length: > 0 and <= FileMessages.MaxNameLength } || size < 0 || !FileMessages.IsHex(sha, 64) || (file["kind"] is not null && !isPlugin))
         {
             Log.Info("Direct", $"{Who}: a file {TransferLog.Quoted(name)} was refused: its name, size or hash is not one this PC takes");
             Say("refuse", transfer!, FileMessages.Bad);
@@ -887,7 +922,14 @@ public sealed class FileTransfers : IDisposable
             return;
         }
 
-        var (folder, fellBackFrom) = _inbox.Target();
+        if (isPlugin && (_inbox.Plugins is { } waits ? waits.Refusal(size) : FileMessages.Bad) is { } refusal)
+        {
+            Log.Info("Direct", $"{Who}: the plugin {TransferLog.Quoted(name)} ({TransferLog.Bytes(size)}) was refused: {refusal}");
+            Say("refuse", transfer!, refusal);
+            return;
+        }
+
+        var (folder, fellBackFrom) = isPlugin ? (_inbox.Plugins!.Folder, null) : _inbox.Target();
         var plain = FolderInbox.PlainName(name); // the log sees the name as the disk would (review 59 S5)
         if (_inbox.FreeBytes(folder) is { } free && !FolderInbox.HasRoom(free, size))
         {
@@ -900,10 +942,10 @@ public sealed class FileTransfers : IDisposable
         try
         {
             Directory.CreateDirectory(folder);
-            var destination = FolderInbox.Unique(folder, plain);
+            var destination = isPlugin ? Path.Combine(folder, transfer!) : FolderInbox.Unique(folder, plain); // a plugin is named by its content once it is here
             var part = destination + FolderInbox.PartSuffix;
             var stream = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            incoming = new Incoming(transfer!, size, sha!, destination, part, stream, fellBackFrom);
+            incoming = new Incoming(transfer!, size, sha!, destination, part, stream, fellBackFrom) { PluginName = isPlugin ? plain : null };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -922,7 +964,7 @@ public sealed class FileTransfers : IDisposable
             }
 
             _in = incoming;
-            began = BeginArriving(transfer!, Path.GetFileName(incoming.Destination), isFolder: false, 1, size);
+            began = BeginArriving(transfer!, incoming.PluginName ?? Path.GetFileName(incoming.Destination), isFolder: false, 1, size);
         }
 
         Log.Info("Direct", $"{Who}: {TransferLog.Quoted(plain)} ({TransferLog.Bytes(size)}) is arriving");
@@ -1034,6 +1076,11 @@ public sealed class FileTransfers : IDisposable
             {
                 reason = FileMessages.Hash;
             }
+            else if (incoming.PluginName is not null)
+            {
+                _inbox!.Mark(incoming.Part);
+                reason = _inbox.Plugins!.Take(incoming.Part, PeerId);
+            }
             else
             {
                 marked = FolderInbox.Deliver(incoming.Part, incoming.Destination, _inbox!.Mark);
@@ -1062,6 +1109,14 @@ public sealed class FileTransfers : IDisposable
             Say("failed", incoming.Id, reason);
             Report(Ending(incoming.Id, ArrivingState.Failed));
             return;
+        }
+
+        if (incoming.PluginName is { } plugin)
+        {
+            Log.Info("Direct", $"Received the plugin {TransferLog.Quoted(plugin)} ({incoming.Size} bytes) from {Who} directly");
+            Say("received", incoming.Id);
+            Report(Ending(incoming.Id, ArrivingState.Done));
+            return; // whoever keeps it tells of it
         }
 
         Log.Info("Direct", $"Received \"{Path.GetFileName(incoming.Destination)}\" ({incoming.Size} bytes) from {Who} directly{(marked ? string.Empty : ", not marked as downloaded")}");
@@ -1655,6 +1710,9 @@ public sealed class FileTransfers : IDisposable
         public FileStream Stream { get; } = stream;
 
         public string? FellBackFrom { get; } = fellBackFrom;
+
+        /// <summary>For a plugin: what the sender called it, for the transfers' rows and the log.</summary>
+        public string? PluginName { get; init; }
 
         public IncrementalHash Hash { get; } = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 

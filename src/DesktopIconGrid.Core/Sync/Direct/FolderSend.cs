@@ -149,11 +149,14 @@ public sealed class FolderSend
     /// Whether a PC whose <c>hello</c> said <paramref name="version"/> takes a folder: 0.20.0 or later. The version is
     /// read up to its first character that is neither a digit nor a dot; anything unreadable is too old.
     /// </summary>
-    public static bool TakesFolders(string? version)
+    public static bool TakesFolders(string? version) => IsAtLeast(version, FirstVersion);
+
+    /// <summary>Whether a version as a hello says it is <paramref name="least"/> or later; what cannot be read is not.</summary>
+    internal static bool IsAtLeast(string? version, Version least)
     {
         var number = new string((version ?? string.Empty).TakeWhile(c => char.IsAsciiDigit(c) || c == '.').ToArray()).Trim('.');
         return Version.TryParse(number.Contains('.', StringComparison.Ordinal) ? number : number + ".0", out var parsed)
-            && Normal(parsed) >= FirstVersion;
+            && Normal(parsed) >= least;
     }
 
     private static Version Normal(Version version) =>

@@ -292,6 +292,25 @@ public sealed class GoogleDriveClient : IDriveClient, IDriveFiles, ISyncPictures
         await CopyWithProgressAsync(response, destination, progress, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<byte[]> DownloadRangeAsync(string fileId, long from, int count, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
+        ArgumentOutOfRangeException.ThrowIfNegative(from);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        using var response = await SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Get, $"{ApiBase}files/{Uri.EscapeDataString(fileId)}?alt=media") { Headers = { Range = new RangeHeaderValue(from, from + count - 1) } },
+            cancellationToken,
+            HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+        if (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange?.From != from)
+        {
+            throw new DriveException("Google Drive did not answer with the part of the file that was asked for."); // the whole file would come
+        }
+
+        using var buffer = new BoundedBuffer(count);
+        await CopyWithProgressAsync(response, buffer, null, cancellationToken).ConfigureAwait(false);
+        return buffer.ToArray();
+    }
+
     public async Task ExportAsync(string fileId, string exportMimeType, Stream destination, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);

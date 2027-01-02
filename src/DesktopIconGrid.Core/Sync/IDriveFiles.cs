@@ -29,6 +29,12 @@ public interface IDriveFiles
     Task DownloadAsync(string fileId, Stream destination, IProgress<long>? progress, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Exactly <paramref name="count"/> bytes of a file from <paramref name="from"/> on, without the rest (0.21.0 plan 56: what a
+    /// plugin's package says of itself).
+    /// </summary>
+    Task<byte[]> DownloadRangeAsync(string fileId, long from, int count, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    /// <summary>
     /// The id of the app's own folder on Drive (created when missing), under which the layout copies and the inbox
     /// live. Only the real client has one.
     /// </summary>

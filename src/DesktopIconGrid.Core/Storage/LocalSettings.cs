@@ -42,7 +42,7 @@ public sealed class LocalSettings
     /// <summary>暫停所有插件: no plugin runs on this PC.</summary>
     public bool? PluginsPaused { get; set; }
 
-    /// <summary>The folders looked into for plugins besides the sync place and the receive folder.</summary>
+    /// <summary>The folders looked into for plugins besides the sync place and what other PCs sent.</summary>
     public List<string>? PluginFolders { get; set; }
 
     /// <summary>The build folders plugins run from in 開發模式; each runs only while it is approved (<see cref="Plugins.PluginTrust"/>).</summary>
@@ -103,13 +103,13 @@ public sealed class LocalSettings
         VoiceMicrophoneName = string.IsNullOrEmpty(name) ? null : name;
         DisabledPlugins = Kept(DisabledPlugins?.Where(Plugins.PluginManifest.IsId).Distinct(StringComparer.Ordinal), Plugins.PluginTrust.MaxEntries);
         PluginsPaused = PluginsPaused is true ? true : null;
-        PluginFolders = Folders(PluginFolders);
-        PluginBuildFolders = Folders(PluginBuildFolders);
+        PluginFolders = Folders(PluginFolders, Plugins.PluginScan.MaxFolders);
+        PluginBuildFolders = Folders(PluginBuildFolders, Plugins.PluginBuildFolder.MaxFolders);
         PluginsWindow = PluginsWindow is { Width: > 0 and <= 20000, Height: > 0 and <= 20000 } ? PluginsWindow : null;
     }
 
-    private static List<string>? Folders(List<string>? folders) =>
-        Kept(folders?.Where(folder => folder is { Length: <= MaxFolderLength } && Path.IsPathFullyQualified(folder)).Distinct(StringComparer.OrdinalIgnoreCase), Plugins.PluginScan.MaxPlaces);
+    private static List<string>? Folders(List<string>? folders, int most) =>
+        Kept(folders?.Where(folder => folder is { Length: <= MaxFolderLength } && Path.IsPathFullyQualified(folder)).Distinct(StringComparer.OrdinalIgnoreCase), most);
 
     private static List<string>? Kept(IEnumerable<string>? entries, int most) => entries?.Take(most).ToList() is { Count: > 0 } kept ? kept : null;
 

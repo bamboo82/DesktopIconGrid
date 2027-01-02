@@ -628,7 +628,7 @@ internal sealed class PluginsViewModel : ObservableObject
             PluginDone.UntilExit => (Strings.Plugins_UntilExit, false),
             PluginDone.AlreadyHere => (Strings.Plugins_AlreadyHere, false),
             PluginDone.TooManyApprovals => (string.Format(Strings.Plugins_TooManyApprovals, PluginTrust.MaxEntries), true),
-            PluginDone.TooManyFolders => (string.Format(Strings.Plugins_TooManyFolders, PluginScan.MaxPlaces), true),
+            PluginDone.TooManyFolders => (string.Format(Strings.Plugins_TooManyFolders, PluginBuildFolder.MaxFolders), true),
             PluginDone.InUse => (string.Format(Strings.Plugins_InUse, what), true),
             PluginDone.StillApproved => (string.Format(Strings.Plugins_StillApproved, what), true),
             PluginDone.DataLeft => (Strings.Plugins_DataLeft, true),

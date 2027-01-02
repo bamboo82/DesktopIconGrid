@@ -348,6 +348,8 @@ public sealed class FileTransfersTests : IDisposable
 
         public bool Receives { get; set; } = true;
 
+        public DesktopIconGrid.Core.Plugins.PluginInbox? Plugins { get; set; }
+
         public long? Free { get; set; } = long.MaxValue / 2;
 
         public List<string> Marked { get; } = [];

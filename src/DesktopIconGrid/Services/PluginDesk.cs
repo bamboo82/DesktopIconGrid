@@ -254,7 +254,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             var id = question.Manifest.Id;
             var before = bar.Local.PluginBuildFolders ?? [];
             var others = await Task.Run(() => before.Where(other => !other.Equals(question.From, StringComparison.OrdinalIgnoreCase) && PluginBuildFolder.ManifestOf(other)?.Id != id).ToList());
-            if (others.Count >= PluginScan.MaxPlaces)
+            if (others.Count >= PluginBuildFolder.MaxFolders)
             {
                 return new PluginResult(PluginDone.TooManyFolders, Id: id);
             }

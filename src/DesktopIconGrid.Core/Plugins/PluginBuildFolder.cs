@@ -33,6 +33,9 @@ public sealed record PluginFolderRules(IPluginDrives Drives, IReadOnlyList<strin
 /// </summary>
 public static class PluginBuildFolder
 {
+    /// <summary>How many a PC can have.</summary>
+    public const int MaxFolders = 8;
+
     /// <summary>The manifest lying in a build folder, or <see langword="null"/>.</summary>
     public static PluginManifest? ManifestOf(string source)
     {

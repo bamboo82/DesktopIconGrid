@@ -68,6 +68,20 @@ internal sealed class MemoryDrive : IDriveFiles
         return Task.CompletedTask;
     }
 
+    /// <summary>The bytes asked for in pieces.</summary>
+    public long RangeBytes { get; private set; }
+
+    public Task<byte[]> DownloadRangeAsync(string fileId, long from, int count, CancellationToken cancellationToken)
+    {
+        RangeBytes += count;
+        return Task.FromResult(_entries[fileId].Content.AsSpan((int)from, count).ToArray());
+    }
+
+    public void Plant(string parentId, string name, byte[] content) => _entries[$"id{_next++}"] = (parentId, name, false, content, DateTimeOffset.UnixEpoch.AddSeconds(_next));
+
+    /// <summary>Everything that is there, with each file's bytes.</summary>
+    public IReadOnlyList<(string Name, byte[] Content)> Everything => [.. _entries.Values.Select(entry => (entry.Name, entry.Content))];
+
     public Task DeleteEntryAsync(string id, CancellationToken cancellationToken)
     {
         if (FailDeletes)

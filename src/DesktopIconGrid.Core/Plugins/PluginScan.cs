@@ -7,7 +7,7 @@ public enum PluginPlaceKind
     /// <summary><c>plugins\</c> in the sync place: a file's name must say what it is.</summary>
     Sync,
 
-    /// <summary>The receive folder.</summary>
+    /// <summary>What other PCs sent here for this (<see cref="PluginInbox"/>).</summary>
     Received,
 
     /// <summary>A folder the user named.</summary>
@@ -35,12 +35,19 @@ public enum PluginPlaceState
 /// <param name="ClaimedHash">The first 16 of it as the file's name says, or <see langword="null"/>; not looked into before <paramref name="Hash"/> is there.</param>
 public sealed record FoundPlugin(PluginPlace Place, string FilePath, long Size, string? Hash, string? ClaimedHash, PluginManifest Manifest)
 {
+    /// <summary>The file as the sync place lists it, when it is there; of one on Google Drive <see cref="FilePath"/> is only its name for the window.</summary>
+    public SharedPluginFile? Shared { get; init; }
+
     /// <summary>Whether it is, or says it is, the package with this hash.</summary>
     public bool IsOrSaysItIs(string hash) => Hash is not null ? Hash == hash : ClaimedHash is not null && hash.StartsWith(ClaimedHash, StringComparison.Ordinal);
 }
 
 /// <summary>A file with a package's ending that could not, and why.</summary>
-public sealed record RefusedPluginFile(PluginPlace Place, string FilePath, PluginProblem Problem, string Detail);
+public sealed record RefusedPluginFile(PluginPlace Place, string FilePath, PluginProblem Problem, string Detail)
+{
+    /// <summary>As <see cref="FoundPlugin.Shared"/>.</summary>
+    public SharedPluginFile? Shared { get; init; }
+}
 
 /// <param name="IsCut">There were more files than are looked at.</param>
 public sealed record PluginPlaceResult(PluginPlace Place, PluginPlaceState State, IReadOnlyList<FoundPlugin> Found, IReadOnlyList<RefusedPluginFile> Refused, bool IsCut);
@@ -58,7 +65,12 @@ public sealed record PluginPlaceResult(PluginPlace Place, PluginPlaceState State
 /// </summary>
 public sealed class PluginScan(PluginVersion app)
 {
-    public const int MaxPlaces = 8;
+    /// <summary>How many folders of their own a user can name.</summary>
+    public const int MaxFolders = 16;
+
+    /// <summary>Those and what other PCs sent here.</summary>
+    public const int MaxPlaces = MaxFolders + 1;
+
     public const int MaxPackages = 200;
 
     /// <summary>When more files than this are remembered, they are forgotten: a user may go through many folders.</summary>
@@ -112,7 +124,13 @@ public sealed class PluginScan(PluginVersion app)
     public Task<(FoundPlugin? Found, RefusedPluginFile? Refused)> ReadWholeAsync(FoundPlugin found, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(found);
-        return ReadWholeAsync(found.Place, found.FilePath, cancellationToken);
+        return Whole();
+
+        async Task<(FoundPlugin?, RefusedPluginFile?)> Whole()
+        {
+            var (whole, refused) = await ReadWholeAsync(found.Place, found.FilePath, cancellationToken).ConfigureAwait(false);
+            return (whole is null ? null : whole with { Shared = found.Shared }, refused is null ? null : refused with { Shared = found.Shared });
+        }
     }
 
     /// <summary>Reads one file whole that the user gave by name, wherever it is.</summary>
@@ -257,33 +275,65 @@ public sealed class PluginScan(PluginVersion app)
             }
         }
 
-        var isShared = look.Place.Kind == PluginPlaceKind.Sync;
-        if (known.Manifest is not { } manifest)
+        var shared = look.Place.Kind == PluginPlaceKind.Sync ? new SharedPluginFile(file.Name, file.FullName, known.Size, known.Written) : null;
+        var (found, refused) = Judge(look.Place, file.FullName, file.Name, known, shared);
+        if (found is not null)
         {
-            look.Add(new RefusedPluginFile(look.Place, file.FullName, known.Problem!.Value, known.Detail));
-        }
-        else if (known.Hash is { } hash ? !PluginPackage.IsNameOf(file.Name, manifest, hash, isShared)
-            : PluginPackage.ClaimOf(file.Name) is { } claim ? claim.Version != manifest.Version.ToString() : isShared)
-        {
-            look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.NameIsNotContent, known.Hash ?? file.Name));
-        }
-        else if (!manifest.RunsOn(app))
-        {
-            look.Add(new RefusedPluginFile(look.Place, file.FullName, PluginProblem.NeedsNewerBar, $"api {manifest.Api}, minApp {manifest.MinApp}"));
+            look.Add(found);
         }
         else
         {
-            look.Add(new FoundPlugin(look.Place, file.FullName, known.Size, known.Hash, PluginPackage.ClaimOf(file.Name)?.Hash, manifest));
+            look.Add(refused!);
         }
     }
 
-    private Remembered Read(FileInfo file)
+    /// <summary>A package that is not on a disk of this PC: what was read of it is remembered as a file's is, by its id, its size and its date.</summary>
+    /// <param name="shown">Its name for the window.</param>
+    /// <param name="open">Opens it for reading in pieces; called only for what is not remembered.</param>
+    internal (FoundPlugin? Found, RefusedPluginFile? Refused) Read(PluginPlace place, string shown, SharedPluginFile file, Func<Stream> open)
     {
-        var (size, written) = (file.Length, file.LastWriteTimeUtc);
+        var (key, written) = ("drive:" + file.Locator, file.Modified?.UtcDateTime ?? default);
+        if (!_remembered.TryGetValue(key, out var known) || known.Size != file.Size || known.Written != written)
+        {
+            known = file.Size > PluginPackage.MaxBytes ? new Remembered(file.Size, written, null, null, PluginProblem.TooLarge, $"{file.Size} bytes") : Read(() => PluginPackage.Open(open()), file.Size, written);
+            if (known.Problem is not PluginProblem.NotReadable)
+            {
+                _remembered[key] = known;
+            }
+        }
+
+        return Judge(place, shown, file.Name, known, file);
+    }
+
+    /// <summary>Whether what was read of a file can be offered from this place under this name.</summary>
+    private (FoundPlugin? Found, RefusedPluginFile? Refused) Judge(PluginPlace place, string path, string name, Remembered known, SharedPluginFile? shared)
+    {
+        if (known.Manifest is not { } manifest)
+        {
+            return Refuse(known.Problem!.Value, known.Detail);
+        }
+
+        var claim = PluginPackage.ClaimOf(name);
+        if (known.Hash is { } hash ? !PluginPackage.IsNameOf(name, manifest, hash, shared is not null) : claim is { } says ? says.Version != manifest.Version.ToString() : shared is not null)
+        {
+            return Refuse(PluginProblem.NameIsNotContent, known.Hash ?? name);
+        }
+
+        return manifest.RunsOn(app)
+            ? (new FoundPlugin(place, path, known.Size, known.Hash, claim?.Hash, manifest) { Shared = shared }, null)
+            : Refuse(PluginProblem.NeedsNewerBar, $"api {manifest.Api}, minApp {manifest.MinApp}");
+
+        (FoundPlugin?, RefusedPluginFile?) Refuse(PluginProblem problem, string detail) => (null, new RefusedPluginFile(place, path, problem, detail) { Shared = shared });
+    }
+
+    private Remembered Read(FileInfo file) => Read(() => PluginPackage.Open(file.FullName), file.Length, file.LastWriteTimeUtc);
+
+    private Remembered Read(Func<PluginPackage> open, long size, DateTime written)
+    {
         Interlocked.Increment(ref _opened);
         try
         {
-            using var package = PluginPackage.Open(file.FullName);
+            using var package = open();
             return new Remembered(size, written, null, package.Manifest, null, string.Empty);
         }
         catch (PluginException ex)

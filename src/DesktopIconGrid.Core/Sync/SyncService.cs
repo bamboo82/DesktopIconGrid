@@ -140,6 +140,28 @@ public sealed class SyncService
         }
     }
 
+    private Plugins.ISharedPlugins? _sharedPlugins;
+    private string? _sharedPluginsAt;
+
+    /// <summary>
+    /// The plugins in the sync place in use, or <see langword="null"/> without one (0.21.0 plan 56). Not under the lock of the copies: a
+    /// package's name is its content, so nothing can come of two at once, and an upload may take minutes the layout's must not wait for.
+    /// </summary>
+    public Plugins.ISharedPlugins? SharedPlugins
+    {
+        get
+        {
+            var at = Settings.SyncFolder is { } folder ? "folder:" + folder : IsGoogleConnected && Files is not null ? "drive:" + Settings.AccountEmail : null;
+            if (at != _sharedPluginsAt)
+            {
+                _sharedPlugins = at is null ? null : Settings.SyncFolder is { } now ? new Plugins.FolderSharedPlugins(now) : new Plugins.DriveSharedPlugins(Files!, Settings.AccountEmail);
+                _sharedPluginsAt = at;
+            }
+
+            return _sharedPlugins;
+        }
+    }
+
     private string StorageName => Settings.SyncFolder ?? "Google Drive";
 
     /// <summary>

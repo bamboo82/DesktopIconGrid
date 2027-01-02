@@ -273,9 +273,9 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         Assert.Single(world.Hosts.Trust.Approvals);
 
         // Too many folders, whatever lies in them.
-        world.Change(local => local.PluginBuildFolders = [.. Enumerable.Range(0, PluginScan.MaxPlaces).Select(i => Path.Combine(world.Beside, $"gone-{i}"))]);
+        world.Change(local => local.PluginBuildFolders = [.. Enumerable.Range(0, PluginBuildFolder.MaxFolders).Select(i => Path.Combine(world.Beside, $"gone-{i}"))]);
         window.Do(view => view.OpenFolderAsync(first));
-        Assert.Equal(string.Format(Strings.Plugins_TooManyFolders, PluginScan.MaxPlaces), window.View.Status);
+        Assert.Equal(string.Format(Strings.Plugins_TooManyFolders, PluginBuildFolder.MaxFolders), window.View.Status);
     }
 
     [Fact]

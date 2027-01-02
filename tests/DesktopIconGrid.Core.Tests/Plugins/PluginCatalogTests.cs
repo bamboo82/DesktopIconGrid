@@ -179,12 +179,12 @@ public sealed class PluginCatalogTests : IDisposable
 
         Write(last.Folder, "a.digplugin", package);
         var places = new List<PluginPlace> { many, last };
-        places.AddRange(Enumerable.Range(0, 7).Select(i => Place($"p{i}")));
+        places.AddRange(Enumerable.Range(0, PluginScan.MaxPlaces - 1).Select(i => Place($"p{i}")));
         var results = await new PluginScan(App).LookAsync(places, Long);
         Assert.Equal((200, true), (results[0].Found.Count + results[0].Refused.Count, results[0].IsCut)); // whichever the folder gave first
         Assert.Equal((0, true), (results[1].Found.Count, results[1].IsCut)); // 200 in all
-        Assert.Equal(9, results.Count);
-        Assert.Equal(PluginPlaceState.NotLooked, results[8].State);
+        Assert.Equal(PluginScan.MaxPlaces + 1, results.Count);
+        Assert.Equal(PluginPlaceState.NotLooked, results[^1].State);
     }
 
     [Fact]
