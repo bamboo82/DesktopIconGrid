@@ -74,7 +74,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         wpf.Invoke(window.View.Switch);
         world.UntilFace(tile);
 
-        Assert.True(world.Hosts.Secrets.Keep(SampleId, tile.Id, "code", "1234"));
+        world.KeepSecret(tile, "code", "1234");
         var data = Path.Combine(world.Folder, PluginRunner.DataName, SampleId);
         Directory.CreateDirectory(data);
         window.Until(view => !view.Data!.IsDisabled && view.IsIdle, "it is still off");
@@ -87,7 +87,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         Assert.Empty(world.Hosts.Trust.Approvals);
         Assert.Empty(world.Hosts.Store.List());
         Assert.False(Directory.Exists(data));
-        Assert.Null(world.Hosts.Secrets.Find(SampleId, tile.Id, "code"));
+        Assert.Null(world.SecretOf(tile, "code"));
         window.Until(view => view.Rows.Count == 0 && !view.IsFailure, "it is still listed");
         Assert.Single(world.Bar.Model.Items); // the tile keeps its place
     }
@@ -189,7 +189,7 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         var window = new Shown(wpf, world);
         var folder = world.CopyOf(BuiltPlugins.Sample);
 
-        world.Sync.SyncFolder = world.Folder; // it is in a place where files arrive
+        world.Sync.SyncFolder = world.Beside; // it is in a place where files arrive
         window.Do(view => view.OpenFolderAsync(folder));
         Assert.Contains(Strings.Plugins_FolderFilesArrive, window.View.Status, StringComparison.Ordinal);
         world.Sync.SyncFolder = null;
@@ -198,7 +198,20 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         var source = Directory.CreateDirectory(Path.Combine(world.Folder, "source")).FullName;
         File.Copy(Path.Combine(folder, "plugin.json"), Path.Combine(source, "plugin.json"));
         window.Do(view => view.OpenFolderAsync(source));
+        Assert.Contains(Strings.Plugins_FolderBarData, window.View.Status, StringComparison.Ordinal);
+        source = Directory.CreateDirectory(Path.Combine(world.Beside, "source")).FullName;
+        File.Copy(Path.Combine(folder, "plugin.json"), Path.Combine(source, "plugin.json"));
+        window.Do(view => view.OpenFolderAsync(source));
         Assert.Contains(Strings.Plugins_ProblemNoAssembly, window.View.Status, StringComparison.Ordinal);
+        var link = Path.Combine(world.Beside, "link");
+        Directory.CreateSymbolicLink(link, folder);
+        window.Do(view => view.OpenFolderAsync(link));
+        Assert.Contains(Strings.Plugins_FolderLink, window.View.Status, StringComparison.Ordinal);
+        Directory.Delete(link);
+        world.Hosts.Drives = new Stick();
+        window.Do(view => view.OpenFolderAsync(folder));
+        Assert.Contains(Strings.Plugins_FolderNotFixed, window.View.Status, StringComparison.Ordinal);
+        world.Hosts.Drives = new PluginDrives();
         Assert.Empty(window.Asked);
 
         window.Do(view => view.OpenFolderAsync(folder));
@@ -222,6 +235,170 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         Assert.True(File.Exists(Path.Combine(folder, "plugin.json")));
         Assert.False(world.Hosts.Trust.IsFolderApproved(folder, SampleId, world.Hosts.RulesNow()));
         world.ExpectPuzzle(tile, isGrey: true, PluginMark.None, string.Format(Strings.Plugin_NotHere, SampleId));
+    }
+
+    private sealed class Stick : IPluginDrives
+    {
+        public DriveType TypeOf(string path) => DriveType.Removable;
+    }
+
+    /// <summary>Review 92 F7, F10 and the results nobody had seen.</summary>
+    [Fact]
+    public void Another_build_folder_takes_the_approval_of_the_one_before_and_an_installed_one_keeps_its_data()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new PluginWorld(wpf);
+        world.Begin();
+        var window = new Shown(wpf, world);
+        window.Do(view => view.OpenFilesAsync([Pack(world, BuiltPlugins.Sample, "installed")]));
+        var first = world.CopyOf(BuiltPlugins.Sample);
+        var second = Path.Combine(world.Beside, "second");
+        CopyFolder(first, second);
+        window.Do(view => view.OpenFolderAsync(first));
+        window.Do(view => view.OpenFolderAsync(second));
+        Assert.Equal([second], world.Bar.ViewModel.Local.PluginBuildFolders);
+        Assert.False(world.Hosts.Trust.IsFolderApproved(first, SampleId, world.Hosts.RulesNow()));
+        Assert.True(world.Hosts.Trust.IsFolderApproved(second, SampleId, world.Hosts.RulesNow()));
+
+        var data = Directory.CreateDirectory(Path.Combine(world.Folder, PluginRunner.DataName, SampleId)).FullName;
+        window.Until(view => view.IsIdle && view.Data is { SharesData: true } row && row.BuildFolder == second && row.HasFiles, "it is not chosen");
+        window.RemoveAnswer = true; // the window does not offer it
+        window.Do(view => view.RemoveAsync());
+        Assert.True(window.SharedData);
+        Assert.True(Directory.Exists(data));
+        Assert.Single(world.Hosts.Trust.Approvals);
+
+        // Too many folders, whatever lies in them.
+        world.Change(local => local.PluginBuildFolders = [.. Enumerable.Range(0, PluginScan.MaxPlaces).Select(i => Path.Combine(world.Beside, $"gone-{i}"))]);
+        window.Do(view => view.OpenFolderAsync(first));
+        Assert.Equal(string.Format(Strings.Plugins_TooManyFolders, PluginScan.MaxPlaces), window.View.Status);
+    }
+
+    [Fact]
+    public void What_cannot_be_done_is_said_and_can_be_tried_again()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new PluginWorld(wpf);
+        world.Begin();
+        var window = new Shown(wpf, world);
+        var trust = Path.Combine(world.Folder, PluginTrust.FileName);
+        var file = Pack(world, BuiltPlugins.Sample, "one");
+
+        // Full, and then as many as there can be with it.
+        for (var i = 0; i < PluginTrust.MaxEntries; i++)
+        {
+            world.Hosts.Trust.Approve(new PluginApproval($"com.example.p{i}", "1.0.0", i.ToString("x64"), new Dictionary<string, string> { ["plugin.json"] = new string('0', 64) }));
+        }
+
+        window.Do(view => view.OpenFilesAsync([file]));
+        Assert.Equal(string.Format(Strings.Plugins_TooManyApprovals, PluginTrust.MaxEntries), window.View.Status);
+        Assert.Empty(world.Hosts.Store.List());
+        for (var i = 0; i < PluginTrust.MaxEntries; i++)
+        {
+            world.Hosts.Trust.RemovePackage(i.ToString("x64"));
+        }
+
+        // Approved, and it cannot be written down.
+        Directory.CreateDirectory(trust + ".tmp");
+        window.Do(view => view.OpenFilesAsync([file]));
+        Assert.Equal(Strings.Plugins_UntilExit, window.View.Status);
+
+        // The approval cannot be taken out of the file: nothing is said to be removed.
+        window.RemoveAnswer = true;
+        window.Until(view => view.IsIdle && view.Data is { IsInstalled: true, Id: SampleId }, "it is not chosen");
+        var name = window.View.Data!.Name;
+        window.Do(view => view.RemoveAsync());
+        Assert.Equal(string.Format(Strings.Plugins_StillApproved, name), window.View.Status);
+        Assert.Single(world.Hosts.Store.List());
+        Directory.Delete(trust + ".tmp");
+
+        var place = Assert.Single(world.Hosts.Store.List());
+        using (new FileStream(Path.Combine(place.Folder, "lib", "ClockWords.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            window.Do(view => view.RemoveAsync());
+            Assert.Equal(string.Format(Strings.Plugins_InUse, name), window.View.Status);
+            Assert.Single(world.Hosts.Store.List());
+        }
+
+        var data = Directory.CreateDirectory(Path.Combine(world.Folder, PluginRunner.DataName, SampleId)).FullName;
+        using (new FileStream(Path.Combine(data, "open.txt"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            window.Do(view => view.RemoveAsync());
+            Assert.Equal(Strings.Plugins_DataLeft, window.View.Status);
+            Assert.Empty(world.Hosts.Store.List());
+        }
+
+        Assert.Empty(new PluginTrust(trust).Approvals);
+    }
+
+    /// <summary>Review 92 F3, F4 and F10: what an earlier end of the bar or a deleted folder left behind decides nothing.</summary>
+    [Fact]
+    public void What_was_left_behind_neither_hides_a_file_nor_answers_for_the_user()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new PluginWorld(wpf);
+        world.Begin();
+        var window = new Shown(wpf, world);
+        var file = Pack(world, BuiltPlugins.Sample, "one");
+        window.Do(view => view.OpenFilesAsync([file]));
+        var hash = HashOf(file);
+
+        // Its files are deleted by hand, its approval is not.
+        world.Hosts.Runner.Refresh();
+        Assert.True(world.Hosts.Store.Remove(SampleId));
+        Assert.NotNull(world.Hosts.Trust.ApprovalOf(hash));
+        window.Answer = _ =>
+        {
+            Assert.Null(world.Hosts.Trust.ApprovalOf(hash)); // while it is asked about, it is not approved
+            return false;
+        };
+        window.Do(view => view.OpenFilesAsync([file]));
+        Assert.Equal(2, window.Asked.Count);
+        Assert.Empty(world.Hosts.Store.List());
+        Assert.Empty(world.Hosts.Trust.Approvals);
+
+        // The bar ended while the question for a new version stood: the copy is there and the file is installed all the same.
+        window.Answer = _ => true;
+        window.Do(view => view.OpenFilesAsync([file]));
+        var later = Pack(world, BuiltPlugins.Sample, "later", "2.0.0");
+        using (var package = PluginPackage.Open(later))
+        {
+            world.Hosts.Store.Install(package);
+        }
+
+        // And a place whose package and folder say nothing any more.
+        var broken = Path.Combine(world.Hosts.Store.Root, SampleId, "0.9.0-0123456789abcdef");
+        Directory.CreateDirectory(broken);
+        File.WriteAllText(broken + PluginPackage.Extension, "no zip");
+        window.Do(view => view.OpenFilesAsync([later]));
+        Assert.Equal(4, window.Asked.Count);
+        Assert.Equal("2.0.0", Assert.Single(world.Hosts.Store.List()).Version.ToString());
+
+        // Whatever ends the question takes the copy along.
+        window.Answer = _ => throw new InvalidOperationException("a fault of the window's");
+        window.Do(view => view.OpenFilesAsync([Pack(world, BuiltPlugins.Sample, "third", "3.0.0")]));
+        Assert.True(window.View.IsFailure);
+        Assert.Equal("2.0.0", Assert.Single(world.Hosts.Store.List()).Version.ToString());
+
+        // The kept package is not the approved one any more: it is not given away.
+        File.Copy(file, Assert.Single(world.Hosts.Store.List()).PackageFile, overwrite: true);
+        window.ExportTo = Path.Combine(world.Folder, "exported.digplugin");
+        window.Until(view => view.IsIdle && view.Data is { IsInstalled: true, Id: SampleId, Version: "2.0.0" }, "it is not chosen");
+        window.Do(view => view.ExportAsync());
+        Assert.Contains(Strings.Plugins_ProblemKeptChanged, window.View.Status, StringComparison.Ordinal);
+        Assert.False(File.Exists(window.ExportTo));
     }
 
     [Fact]
@@ -290,6 +467,21 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         Assert.Empty(window.Asked);
         Assert.Empty(world.Hosts.Store.List());
         Assert.Empty(world.Hosts.Trust.Approvals);
+
+        // One that waits is listed, and the step does nothing; an approved one shows no picture of its own.
+        world.Install(BuiltPlugins.Sample, isApproved: false);
+        window.Do(view => view.RefreshAsync());
+        window.Until(view => view.Data is { Step: PluginStep.Approve }, "it is not listed");
+        window.Do(view => view.StepAsync());
+        Assert.Empty(window.Asked);
+        Assert.Empty(world.Hosts.Trust.Approvals);
+        var icon = Pack(world, BuiltPlugins.Sample, "icon", "1.5.0", ("icon.png", "x"));
+        File.WriteAllBytes(Path.Combine(world.Folder, "pack-icon", "icon.png"), Png(wpf));
+        world.Install(Path.Combine(world.Folder, "pack-icon"), isApproved: true);
+        window.Do(view => view.RefreshAsync());
+        window.Until(view => view.Data is { Version: "1.5.0", IsInstalled: true }, "it is not listed");
+        Assert.False(window.View.Data!.HasIcon);
+        Assert.True(File.Exists(icon));
     }
 
     [Fact]
@@ -376,6 +568,11 @@ public sealed class PluginsWindowTests(WpfThread wpf)
             wpf.Settle();
             wpf.Invoke(() =>
             {
+                // A click on it is the only way: Enter is the default button's, also with the focus on it.
+                var clicks = 0;
+                window!.ApproveButton.Click += (_, _) => clicks++;
+                window.ApproveButton.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+                Assert.Equal(0, clicks);
                 Assert.True(window!.CancelButton.IsDefault && window.CancelButton.IsCancel && !window.ApproveButton.IsDefault);
                 Assert.False(KeyboardNavigation.GetAcceptsReturn(window.ApproveButton)); // Enter on it is the default button's
                 Assert.Equal("插件是程式。核准之後，它能在這台電腦做你能做的任何事，包括讀取你的檔案和這台電腦記住的密碼。只核准你自己做的、而且確定是這一份的插件。",
@@ -410,17 +607,19 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         }
 
         var file = Path.Combine(Directory.CreateTempSubdirectory("dig-icon-").FullName, "icon.png");
-        wpf.Invoke(() =>
-        {
-            var pixels = new byte[16 * 16 * 4];
-            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(16, 16, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, 64)) } };
-            using var stream = File.Create(file);
-            encoder.Save(stream);
-        });
+        File.WriteAllBytes(file, Png(wpf));
         Assert.NotNull(PluginIcon.Read(file, HashOf(file)));
         Assert.NotNull(PluginIcon.Read(file, null));
         Assert.Null(PluginIcon.Read(file, new string('0', 64)));
         var bytes = File.ReadAllBytes(file);
+        for (var length = 33; length < bytes.Length; length += 7)
+        {
+            File.WriteAllBytes(file, bytes[..length]); // half written, as in a build folder: shown or not, and nothing thrown
+            PluginIcon.Read(file, null);
+        }
+
+        File.WriteAllBytes(file, [.. bytes[..33], .. new byte[200]]);
+        Assert.Null(PluginIcon.Read(file, null));
         bytes[16] = 0x7F; // says that it is two thousand million pixels wide
         File.WriteAllBytes(file, bytes);
         Assert.Null(PluginIcon.Read(file, null));
@@ -520,6 +719,12 @@ public sealed class PluginsWindowTests(WpfThread wpf)
                 foreach (var window in windows)
                 {
                     window.UpdateLayout();
+                    if (window is PluginsWindow { FilesPart: { } part })
+                    {
+                        part.IsExpanded = language == "zh-Hant";
+                        window.UpdateLayout();
+                    }
+
                     Picture(window, $"{window.GetType().Name}-{language}-{scale * 100:0}{(isFluent ? "-fluent" : string.Empty)}");
                 }
 
@@ -577,18 +782,74 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         encoder.Save(stream);
     }
 
+    /// <summary>A list that fits is to be seen for a while too.</summary>
+    [Fact]
+    public void A_short_list_in_view_has_its_wait()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var manifest = PluginManifest.Parse(File.ReadAllBytes(Path.Combine(BuiltPlugins.Sample, "plugin.json")));
+        PluginApprovalWindow.ShortListTime = TimeSpan.FromMilliseconds(700);
+        PluginApprovalWindow? window = null;
+        try
+        {
+            wpf.Invoke(() =>
+            {
+                window = new PluginApprovalWindow(new PluginToApprove(manifest, @"C:\a.digplugin", new string('a', 64), [new PluginFileLine("lib/a.dll", 1, PluginFileChange.None)], null));
+                window.Show();
+                window.UpdateLayout();
+            });
+            wpf.Invoke(() => Assert.False(window!.ApproveButton.IsEnabled, "too soon"));
+            for (var end = Environment.TickCount64 + 30_000; ; Thread.Sleep(20))
+            {
+                var isEnabled = false;
+                wpf.Invoke(() => isEnabled = window!.ApproveButton.IsEnabled);
+                if (isEnabled)
+                {
+                    break;
+                }
+
+                Assert.True(Environment.TickCount64 < end, "never");
+            }
+        }
+        finally
+        {
+            PluginApprovalWindow.ShortListTime = TimeSpan.FromSeconds(2);
+            wpf.Invoke(() => window?.Close());
+        }
+    }
+
+    private static byte[] Png(WpfThread wpf)
+    {
+        using var stream = new MemoryStream();
+        wpf.Invoke(() =>
+        {
+            var pixels = new byte[16 * 16 * 4];
+            new Random(1).NextBytes(pixels);
+            new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(16, 16, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, 64)) } }.Save(stream);
+        });
+        return stream.ToArray();
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+    }
+
     private static string HashOf(string file) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file)));
 
     private static string Pack(PluginWorld world, string build, string name, string? version = null, params (string Path, string Text)[] more)
     {
         var folder = Directory.CreateDirectory(Path.Combine(world.Folder, "pack-" + name)).FullName;
-        foreach (var file in Directory.GetFiles(build, "*", SearchOption.AllDirectories))
-        {
-            var copy = Path.Combine(folder, Path.GetRelativePath(build, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-            File.Copy(file, copy);
-        }
-
+        CopyFolder(build, folder);
         foreach (var (path, text) in more)
         {
             File.WriteAllText(Path.Combine(folder, path), text);
@@ -627,7 +888,11 @@ public sealed class PluginsWindowTests(WpfThread wpf)
                     Confirmed++;
                     return ConfirmAnswer;
                 },
-                AskRemove = (_, _) => RemoveAnswer,
+                AskRemove = (_, _, sharesData) =>
+                {
+                    SharedData = sharesData;
+                    return RemoveAnswer;
+                },
                 AskExportFile = _ => ExportTo,
             });
             View = made!;
@@ -645,6 +910,8 @@ public sealed class PluginsWindowTests(WpfThread wpf)
         public bool ConfirmAnswer { get; set; } = true;
 
         public bool? RemoveAnswer { get; set; }
+
+        public bool SharedData { get; private set; }
 
         public string? ExportTo { get; set; }
 

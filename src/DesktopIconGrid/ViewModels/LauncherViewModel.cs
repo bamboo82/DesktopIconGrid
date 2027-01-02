@@ -2716,15 +2716,40 @@ public sealed partial class LauncherViewModel : ObservableObject, ISyncHost
     /// Keeps <paramref name="local"/> as this PC's settings and saves them when they changed. When they cannot be kept past
     /// this run (no file, or no machine key: <see cref="LocalSettingsStore"/>), the user is told, once per change.
     /// </summary>
-    public void ApplyLocalSettings(LocalSettings local)
+    private Task _localSaves = Task.CompletedTask;
+
+    /// <summary>Waits for what <see cref="ApplyLocalSettings"/> is still writing: before the next write, and at the end.</summary>
+    public void FinishLocalSaves() => _localSaves.Wait(TimeSpan.FromSeconds(5));
+
+    /// <param name="isSavedLater">The file is written on another thread, in turn, and <see cref="FinishLocalSaves"/> waits for it.</param>
+    public void ApplyLocalSettings(LocalSettings local, bool isSavedLater = false)
     {
         ArgumentNullException.ThrowIfNull(local);
         local.Normalize();
         var changed = !local.IsSameAs(Local);
         Local = local;
-        if (changed && _localStore?.Save(local) == false)
+        if (changed && isSavedLater && _localStore is { } store)
         {
-            _dialogs.Notify(Strings.Settings_Title, Strings.Settings_LocalNotSaved);
+            var (copy, dispatcher) = (local.Clone(), System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            _localSaves = _localSaves.ContinueWith(
+                _ =>
+                {
+                    if (!store.Save(copy))
+                    {
+                        dispatcher.BeginInvoke(() => _dialogs.Notify(Strings.Settings_Title, Strings.Settings_LocalNotSaved));
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                TaskScheduler.Default);
+        }
+        else if (changed)
+        {
+            FinishLocalSaves();
+            if (_localStore?.Save(local) == false)
+            {
+                _dialogs.Notify(Strings.Settings_Title, Strings.Settings_LocalNotSaved);
+            }
         }
 
         if (changed)

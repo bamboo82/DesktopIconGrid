@@ -114,6 +114,67 @@ public sealed class PluginStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_copy_nobody_approved_goes_at_the_start_when_another_version_is_approved()
+    {
+        var trust = new PluginTrust(null);
+        var (old, approval) = Install(Version("1.0.0"));
+        var (left, _) = Install(Version("1.1.0")); // the bar ended while its question stood
+        var (waits, _) = Install(Package(With(("id", "\"com.example.other\""))));
+        PluginCatalog.DropLeftOver(_store, trust);
+        Assert.Equal(3, _store.List().Count); // none is approved: each of them waits
+        trust.Approve(approval);
+
+        // Until then a file of it that the user gives is not hidden by the copy.
+        using var package = PluginPackage.Open(left.PackageFile);
+        var found = new FoundPlugin(new PluginPlace("x", PluginPlaceKind.Folder), "x.digplugin", 1, package.Hash, null, package.Manifest);
+        var situation = new PluginSituation(false, new HashSet<string>(), new Dictionary<string, PluginRun>());
+        Assert.Equal(PluginRelation.Update, Assert.Single(PluginCatalog.Make(PluginCatalog.Known(_store, trust), [], [found], situation, new PluginArrivals(null)).Available).Relation);
+        package.Dispose();
+
+        PluginCatalog.DropLeftOver(_store, trust);
+        Assert.Equal([waits, old], _store.List().OrderBy(plugin => plugin.Id, StringComparer.Ordinal));
+        Assert.Equal(["lib/Weather.dll", "plugin.json", "readme.txt"], PluginStore.FilesIn(old.Folder).Select(file => file.Path));
+        Assert.Empty(PluginStore.FilesIn(left.Folder));
+    }
+
+    [Fact]
+    public void An_approval_that_could_not_be_taken_out_of_the_file_is_tried_again()
+    {
+        var (_, approval) = Install(Package());
+        var tiles = new CommandTrust(Path.Combine(_data, "tiles.json"));
+        var trust = new PluginTrust(TrustFile);
+        foreach (var file in new[] { TrustFile, Path.Combine(_data, "tiles.json") })
+        {
+            trust.Approve(approval);
+            Assert.True(tiles.ApprovePluginTile(new string('a', 64), approval.Id));
+            Directory.CreateDirectory(file + ".tmp"); // nothing can be written in its place
+            Assert.False(trust.RemovePlugin(approval.Id, tiles));
+            Assert.Null(trust.ApprovalOf(approval.Hash)); // now it counts no more in any case
+            Assert.False(trust.RemovePlugin(approval.Id, tiles));
+            Directory.Delete(file + ".tmp");
+        }
+
+        Assert.True(trust.RemovePlugin(approval.Id, tiles));
+        Assert.Null(new PluginTrust(TrustFile).ApprovalOf(approval.Hash));
+        Assert.False(new CommandTrust(Path.Combine(_data, "tiles.json")).IsApproved(new string('a', 64)));
+    }
+
+    [Fact]
+    public async Task A_file_the_user_gave_is_read_once_as_long_as_it_stays_the_same()
+    {
+        var file = Path.Combine(_data, "one.digplugin");
+        File.WriteAllBytes(file, Version("1.0.0"));
+        var scan = new PluginScan(App);
+        var first = (await scan.ReadFileAsync(file)).Found!;
+        Assert.Equal(first, (await scan.ReadFileAsync(file)).Found);
+        Assert.Equal(1, scan.Opened);
+        File.WriteAllBytes(file, Version("1.1.0"));
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(1));
+        Assert.Equal("1.1.0", (await scan.ReadFileAsync(file)).Found!.Manifest.Version.ToString());
+        Assert.Equal(2, scan.Opened);
+    }
+
+    [Fact]
     public void Removing_takes_one_version_or_all_and_nothing_else()
     {
         var old = Install(Version("1.0.0")).Plugin;
@@ -284,6 +345,12 @@ public sealed class PluginStoreTests : IDisposable
         Assert.Equal(
             (PluginFolderProblem.NoPathOnDrive, PluginFolderProblem.NoFixedDrive, PluginFolderProblem.FilesArrive),
             (Why(@"\\server\share", Anywhere), Why(build, new PluginFolderRules(new FakeDrives(DriveType.Removable), [])), Why(build, new PluginFolderRules(new FakeDrives(), [build]))));
+        foreach (var data in new[] { build, Path.Combine(build, "data"), Path.GetDirectoryName(build)! })
+        {
+            Assert.Equal(PluginFolderProblem.BarData, Why(build, new PluginFolderRules(new FakeDrives(), [], data)));
+        }
+
+        PluginBuildFolder.Check(build, new PluginFolderRules(new FakeDrives(), [], build + "-2"));
         Assert.Equal(PluginProblem.NoManifest, ProblemOf(() => PluginBuildFolder.Read(build, Anywhere, new PluginVersion(9, 0, 0))));
 
         PluginFolderRules Arriving(params string[] folders) => new(new FakeDrives(), folders);
@@ -407,7 +474,7 @@ public sealed class PluginStoreTests : IDisposable
         Assert.Equal(64, package.Hash.Length);
         file.Position = Array.IndexOf(bytes, (byte)'n', bytes.AsSpan().IndexOf("not really"u8));
         file.WriteByte((byte)'N');
-        Assert.Contains(ProblemOf(() => _store.Install(package)), new[] { PluginProblem.Changed, PluginProblem.NoZip });
+        Assert.Contains(ProblemOf(() => _store.Install(package)), new[] { PluginProblem.ChangedMeanwhile, PluginProblem.NoZip });
         Assert.Empty(InRoot);
     }
 

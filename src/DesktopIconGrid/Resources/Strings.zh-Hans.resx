@@ -4290,4 +4290,40 @@ SHA-256：{1}</value>
   <data name="Plugins_StoppedText" xml:space="preserve">
     <value>它失败了几次，不会再自动启动。单击查看日志。</value>
   </data>
+  <data name="Plugin_SecretHeld" xml:space="preserve">
+    <value>设置从别处变了，密码没有交给插件。</value>
+  </data>
+  <data name="Plugin_SecretConfirm" xml:space="preserve">
+    <value>这些设置没错，把密码交给它</value>
+  </data>
+  <data name="Plugin_SecretConfirmHint" xml:space="preserve">
+    <value>密码只会跟你在这里确认过的设置一起交给它。单击“确定”也一样。</value>
+  </data>
+  <data name="Plugin_SecretTooLong" xml:space="preserve">
+    <value>最多 {0} 个字符。</value>
+  </data>
+  <data name="Plugins_ProblemChangedMeanwhile" xml:space="preserve">
+    <value>复制的时候文件变了。等它写完后再试一次。</value>
+  </data>
+  <data name="Plugins_ProblemKeptChanged" xml:space="preserve">
+    <value>为这个插件保留的安装文件和批准的不同了，所以没有导出。请在它原来的电脑上导出。</value>
+  </data>
+  <data name="Plugins_ProblemNoAssemblyFile" xml:space="preserve">
+    <value>这个文件里没有 plugin.json 写的程序文件。</value>
+  </data>
+  <data name="Plugins_FolderBarData" xml:space="preserve">
+    <value>那是栏自己的数据文件夹，或在它里面、包含它的文件夹。插件不能从那里运行。</value>
+  </data>
+  <data name="Plugins_StoppedNote" xml:space="preserve">
+    <value>它失败了几次，不会再自动启动。</value>
+  </data>
+  <data name="Plugins_StillApproved" xml:space="preserve">
+    <value>没有移除“{0}”：这台电脑上的批准记录删不掉。请再试一次。</value>
+  </data>
+  <data name="Plugins_DataShared" xml:space="preserve">
+    <value>它的数据和密码会留着：已安装的那一份也在用。</value>
+  </data>
+  <data name="Plugins_FilesHeader" xml:space="preserve">
+    <value>文件（{0}）</value>
+  </data>
 </root>

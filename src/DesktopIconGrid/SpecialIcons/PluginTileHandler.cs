@@ -265,14 +265,28 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
             return false;
         }
 
-        var (view, form) = WaitForForm(hosts, item.Id, kind);
+        var view = ViewOf(item.Id);
         var wasApproved = IsApproved(kind, item.Settings, view?.BuildFolder);
         var viewModel = new PluginTileViewModel(
             item,
             OriginalName(item) ?? kind.Kind,
-            form,
+            FormOf(hosts, view, kind),
             hosts.Secrets.FieldsOf(kind.Id, item.Id),
             hasGauge: view?.Face?.Gauge is not null || item.Settings.ContainsKey(PluginTile.GaugeStyleSetting));
+        LookAtSecrets();
+        viewModel.LookForForm = () =>
+        {
+            var now = ViewOf(item.Id);
+            if (FormOf(hosts, now, kind) is not { } form)
+            {
+                return false;
+            }
+
+            (view, wasApproved) = (now, IsApproved(kind, item.Settings, now?.BuildFolder)); // what is typed from now on is typed for this one
+            viewModel.TakeForm(form, hosts.Secrets.FieldsOf(kind.Id, item.Id));
+            LookAtSecrets();
+            return true;
+        };
         if (!(ShowWindow?.Invoke(viewModel) ?? new PluginTileWindow { DataContext = viewModel, Owner = ownerProvider() }.ShowDialog() == true))
         {
             return false;
@@ -281,6 +295,25 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
         viewModel.Apply(item);
         _edit = new Edit(item.Id, kind, [.. viewModel.Secrets], wasApproved, view?.BuildFolder);
         return true;
+
+        void LookAtSecrets()
+        {
+            var buildFolder = view?.BuildFolder;
+            viewModel.ConfirmSettings = kind.HashOf(item.Settings, buildFolder) is { } shown && hosts.Secrets.IsHeld(kind.Id, item.Id, shown) ? () => Confirm(item.Id, kind, shown, buildFolder) : null;
+        }
+    }
+
+    /// <summary>What is kept for a tile goes with the settings that were shown, whatever arrives meanwhile (review 92); the plugin is told at once.</summary>
+    private bool Confirm(Guid tile, PluginTile kind, string shown, string? buildFolder)
+    {
+        if (ViewOf(tile) is not { } view || view.BuildFolder != buildFolder || view.State is PluginTileState.NotInstalled or PluginTileState.WaitsForPlugin)
+        {
+            return false;
+        }
+
+        var isDone = false;
+        _hosts!.Runner.Edit(tile, isSecretChanged: true, () => isDone = _hosts.Secrets.Confirm(kind.Id, tile, shown));
+        return isDone;
     }
 
     /// <summary>
@@ -305,7 +338,8 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
         }
 
         var failed = new List<string>();
-        _hosts!.Runner.Edit(item.Id, edit.Secrets.Count > 0, () =>
+        var settings = edit.Kind.HashOf(item.Settings, edit.BuildFolder);
+        _hosts!.Runner.Edit(item.Id, edit.Secrets.Count > 0 || (settings is not null && _hosts.Secrets.IsHeld(edit.Kind.Id, item.Id, settings)), () =>
         {
             if (edit.WasApproved)
             {
@@ -315,10 +349,15 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
             store();
             foreach (var (field, label, value) in edit.Secrets)
             {
-                if (!_hosts.Secrets.Keep(edit.Kind.Id, item.Id, field, value))
+                if (settings is null || !_hosts.Secrets.Keep(edit.Kind.Id, item.Id, field, value, settings))
                 {
                     failed.Add(string.Format(value.Length == 0 ? Strings.Plugin_SecretNotForgotten : Strings.Plugin_SecretNotKept, label));
                 }
+            }
+
+            if (settings is not null)
+            {
+                _hosts.Secrets.Confirm(edit.Kind.Id, item.Id, settings); // what was typed before goes with the settings of this OK
             }
         });
         failed.ForEach(text => Notify(Mended(item.Name), text));
@@ -337,20 +376,9 @@ internal sealed class PluginTileHandler(Func<Window?> ownerProvider, Dispatcher 
         }
     }
 
-    /// <summary>The plugin says its forms as it starts: one that is asked for just then is waited for a second. Without one the settings are shown as they are.</summary>
-    private (PluginTileView? View, IReadOnlyList<PluginField>? Form) WaitForForm(PluginHosts hosts, Guid tile, PluginTile kind)
-    {
-        for (var end = Environment.TickCount64 + 1000; ; Thread.Sleep(20))
-        {
-            var view = ViewOf(tile);
-            var mayCome = view is null or { State: PluginTileState.Starting or PluginTileState.Running or PluginTileState.WaitsForSettings or PluginTileState.TooLong };
-            var form = mayCome ? hosts.Runner.FormOf(kind) : null;
-            if (form is not null || !mayCome || Environment.TickCount64 >= end)
-            {
-                return (view, form);
-            }
-        }
-    }
+    /// <summary>The form as the running plugin has said it; <see langword="null"/> while it has not.</summary>
+    private static IReadOnlyList<PluginField>? FormOf(PluginHosts hosts, PluginTileView? view, PluginTile kind) =>
+        view is null or { State: PluginTileState.Starting or PluginTileState.Running or PluginTileState.WaitsForSettings or PluginTileState.TooLong } ? hosts.Runner.FormOf(kind) : null;
 
     private sealed record Edit(Guid Tile, PluginTile Kind, IReadOnlyList<(string Field, string Label, string Value)> Secrets, bool WasApproved, string? BuildFolder)
     {

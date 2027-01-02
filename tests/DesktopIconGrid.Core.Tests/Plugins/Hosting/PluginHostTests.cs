@@ -80,7 +80,7 @@ public sealed class PluginHostTests : IDisposable
         Assert.Equal(["Clock in words|Started|Word"], _world.Notices);
 
         // With a code it wants Ctrl too.
-        _world.Secrets.Keep("com.example.clock-words", tile, "code", "1234");
+        _world.KeepSecret(tile, "code", "1234");
         _world.Runner.Click(tile);
         _world.Until(() => _world.Runner.ViewOf(tile).Face?.Caption == "hold Ctrl", () => "no word of Ctrl");
         _world.Runner.Click(tile, ctrl: true);
@@ -218,8 +218,8 @@ public sealed class PluginHostTests : IDisposable
         _world.Install(BuiltPlugins.Test);
         _world.Runner.Begin();
         var tile = _world.AddTest("secret:key");
-        _world.Secrets.Keep("com.example.test", tile, "KEY", "tell nobody");
-        _world.Secrets.Keep("com.example.test", tile, "do", "no secret field");
+        _world.KeepSecret(tile, "KEY", "tell nobody");
+        _world.KeepSecret(tile, "do", "no secret field");
         _world.UntilState(tile, PluginTileState.Running);
         _world.Runner.Click(tile);
         _world.UntilText(tile, "secret of 11");

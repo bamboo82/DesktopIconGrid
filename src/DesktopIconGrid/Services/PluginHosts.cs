@@ -94,6 +94,9 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
 
     public string DataDirectory { get; }
 
+    /// <summary>Tests have a PC with other drives.</summary>
+    internal IPluginDrives Drives { get; set; } = new PluginDrives();
+
     /// <summary>Shows a notice of the bar's own about a plugin.</summary>
     public Action<Notice>? ShowNotice { get; set; }
 
@@ -115,7 +118,16 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         ForgetSecrets(); // of a tile removed just before the last end
         _ = Task.Run(() =>
         {
-            Store.CleanUp(); // before any host starts
+            try
+            {
+                Store.CleanUp(); // before any host starts
+                PluginCatalog.DropLeftOver(Store, Trust);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Default.Error("Plugins", "What an install left behind could not be tidied up", ex);
+            }
+
             Runner.Begin();
         });
         FindOffers();
@@ -230,6 +242,7 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
         Trust.Changed -= OnTrustChanged;
         Runner.PluginStopped -= OnPluginStopped;
         Runner.Dispose();
+        _bar.FinishLocalSaves(); // what the window 插件 changed last
     }
 
     /// <summary><c>#RRGGBB</c> of a theme's colour, which may have its opacity in front.</summary>
@@ -265,8 +278,8 @@ internal sealed class PluginHosts : IPluginBar, IDisposable
     /// <summary>On whatever thread approved.</summary>
     private void OnTrustChanged(object? sender, EventArgs e) => _dispatcher.BeginInvoke(FindOffers);
 
-    /// <summary>Where files from elsewhere arrive now: Downloads too, which takes the receive folder's place when that fails.</summary>
-    internal PluginFolderRules RulesNow() => new(new PluginDrives(), [.. new[] { _sync.Settings.SyncFolder, ReceiveFolder.Expand(_sync.Settings.ReceiveFolder), InboxService.DownloadsPath() }.OfType<string>()]);
+    /// <summary>Where files from elsewhere arrive now, Downloads too, which takes the receive folder's place when that fails; and the bar's own data.</summary>
+    internal PluginFolderRules RulesNow() => new(Drives, [.. new[] { _sync.Settings.SyncFolder, ReceiveFolder.Expand(_sync.Settings.ReceiveFolder), InboxService.DownloadsPath() }.OfType<string>()], DataDirectory);
 
     private void OnLayoutChanged(object? sender, EventArgs e) => FollowLayout();
 

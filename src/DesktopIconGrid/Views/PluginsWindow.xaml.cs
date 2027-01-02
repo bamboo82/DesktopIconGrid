@@ -37,7 +37,7 @@ public partial class PluginsWindow : Window
         {
             AskApproval = question => Ask(() => new PluginApprovalWindow(question) { Owner = this }.ShowDialog() == true),
             Confirm = (title, text) => Ask(() => MessageBox.Show(this, text, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes),
-            AskRemove = (name, isFolder) => Ask(() => PluginRemoveWindow.Ask(this, name, isFolder)),
+            AskRemove = (name, isFolder, sharesData) => Ask(() => PluginRemoveWindow.Ask(this, name, isFolder, sharesData)),
             AskExportFile = name => Ask(() => AskExportFile(name)),
             ShowLog = id => ShowLog?.Invoke(id),
         };

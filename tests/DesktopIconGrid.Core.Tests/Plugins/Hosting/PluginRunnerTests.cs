@@ -107,7 +107,7 @@ public sealed class PluginRunnerTests : IDisposable
     {
         var (process, tile) = Running();
         process.Say(new HostForm("shows", [new("do", PluginFieldType.Text, "Server"), new("key", PluginFieldType.Secret, "Key")]));
-        _world.Secrets.Keep(TestId, tile, "key", "old");
+        _world.KeepSecret(tile, "key", "old");
         var question = 0;
         string? Ask(int settings)
         {
@@ -120,9 +120,9 @@ public sealed class PluginRunnerTests : IDisposable
         _world.Runner.Edit(tile, isSecretChanged: true, () =>
         {
             Assert.Null(Ask(before.Number));
-            _world.Secrets.Keep(TestId, tile, "key", "new");
-            Assert.Null(Ask(before.Number));
             _world.Set(tile, "plugin:com.example.test/shows", ("do", "y"));
+            Assert.Null(Ask(before.Number));
+            _world.KeepSecret(tile, "key", "new");
             _world.Idle(); // the new settings have come to the runner, and wait there
             Assert.Null(Ask(before.Number));
         });
@@ -133,12 +133,28 @@ public sealed class PluginRunnerTests : IDisposable
 
         // Once, not once for each: the next it hears is the next change.
         _world.Set(tile, "plugin:com.example.test/shows", ("do", "z"));
-        Assert.Equal("z", process.Hear<BarTile>().Settings["do"]);
+        var other = process.Hear<BarTile>();
+        Assert.Equal("z", other.Settings["do"]);
+
+        // Those came from elsewhere, and so do the ones of before, which were confirmed once: no password goes with them (review 92).
+        Assert.Null(Ask(other.Number));
+        Assert.Null(Ask(other.Number));
+        _world.Set(tile, "plugin:com.example.test/shows", ("do", "x"));
+        Assert.Null(Ask(process.Hear<BarTile>().Number));
+        _world.Idle();
+        Assert.Equal(2, _world.Lines().Count(line => line.Contains("A password was not given", StringComparison.Ordinal))); // once for each settings
+        Assert.DoesNotContain(_world.Lines(), line => line.Contains("old", StringComparison.Ordinal) || line.Contains("\"new", StringComparison.Ordinal));
+
+        // The button in Properties: the same settings are told again, and the password goes with them.
+        var confirmed = PluginTile.Parse("plugin:com.example.test/shows")!.HashOf(new Dictionary<string, string> { ["do"] = "x" }, null)!;
+        _world.Runner.Edit(tile, isSecretChanged: true, () => Assert.True(_world.Secrets.Confirm(TestId, tile, confirmed)));
+        after = process.Hear<BarTile>();
+        Assert.Equal(("x", "new"), (after.Settings["do"], Ask(after.Number)));
 
         // An edit that fails leaves everything as it was.
         Assert.Throws<InvalidOperationException>(() => _world.Runner.Edit(tile, isSecretChanged: false, () => throw new InvalidOperationException()));
         _world.Idle();
-        Assert.Equal("new", Ask(after.Number + 1));
+        Assert.Equal("new", Ask(after.Number));
     }
 
     [Fact]

@@ -188,6 +188,11 @@ public class CommandTileTests
         var arrived = Tile("/d /c exit 0");
         handler.NoteSaved(CommandTileSettings.From(arrived), trustedBefore: false); // OK in its Properties
         var arrivedState = handler.CreateState(arrived)!;
+        var dropped = Tile("/d /c exit 2");
+        handler.NoteSaved(CommandTileSettings.From(dropped), trustedBefore: true);
+        handler.StoreEdit(dropped, null); // the bar was replaced while its Properties were open
+        handler.CreateState(Tile("/d /c exit 2"))!.Detach(); // a tile with the same text arrives
+        Assert.False(trust.IsApproved(CommandTileSettings.From(dropped).Hash()));
         var typed = Tile("/d /c exit 1");
         handler.NoteSaved(CommandTileSettings.From(typed), trustedBefore: true); // new, or an edit of an approved one
         var typedState = handler.CreateState(typed)!;

@@ -56,6 +56,9 @@ internal sealed class PluginWorld : IDisposable
 
     public string Folder { get; }
 
+    /// <summary>For what is not the bar's own.</summary>
+    public string Beside { get; } = Directory.CreateTempSubdirectory("dig-beside-").FullName;
+
     public Core.Sync.SyncSettings Sync { get; } = new();
 
     /// <summary>At which plugins the window 插件 was asked for.</summary>
@@ -139,7 +142,7 @@ internal sealed class PluginWorld : IDisposable
 
     public string CopyOf(string build)
     {
-        var target = Directory.CreateDirectory(Path.Combine(Folder, "build")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(Beside, "build")).FullName; // not in the data folder, which is refused
         foreach (var file in Directory.GetFiles(build, "*", SearchOption.AllDirectories))
         {
             var copy = Path.Combine(target, Path.GetRelativePath(build, file));
@@ -151,6 +154,19 @@ internal sealed class PluginWorld : IDisposable
     }
 
     public void Approve(SpecialIconItem tile) => TileTrust.ApprovePluginTile(PluginTile.Parse(tile.Kind)!.HashOf(tile.Settings, null)!, PluginTile.Parse(tile.Kind)!.Id);
+
+    public void KeepSecret(SpecialIconItem tile, string field, string value)
+    {
+        var kind = PluginTile.Parse(tile.Kind)!;
+        Assert.True(Hosts.Secrets.Keep(kind.Id, tile.Id, field, value, kind.HashOf(Model(tile).Settings, null)!));
+    }
+
+    /// <summary>What the plugin would be given with the settings the tile has now.</summary>
+    public string? SecretOf(SpecialIconItem tile, string field)
+    {
+        var kind = PluginTile.Parse(tile.Kind)!;
+        return Hosts.Secrets.Find(kind.Id, tile.Id, field, kind.HashOf(Model(tile).Settings, null)!);
+    }
 
     public void Change(Action<LocalSettings> change) => _wpf.Invoke(() =>
     {
@@ -208,6 +224,7 @@ internal sealed class PluginWorld : IDisposable
         try
         {
             Directory.Delete(Folder, recursive: true);
+            Directory.Delete(Beside, recursive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

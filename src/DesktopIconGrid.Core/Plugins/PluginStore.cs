@@ -58,7 +58,7 @@ public sealed class PluginStore
             {
                 if (own.Hash != package.Hash)
                 {
-                    throw new PluginException(PluginProblem.Changed, "the package changed while it was copied");
+                    throw new PluginException(PluginProblem.ChangedMeanwhile, "the package changed while it was copied");
                 }
 
                 if (!own.Manifest.RunsOn(App))
@@ -175,6 +175,20 @@ public sealed class PluginStore
         }
 
         throw new PluginException(PluginProblem.Changed, plugin.PackageFile);
+    }
+
+    /// <summary>The unpacked files with their sizes, for the window; none when they cannot be read.</summary>
+    public static IReadOnlyList<PluginFile> FilesIn(string folder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        try
+        {
+            return [.. PluginFolder.Files(folder).Take(PluginPackage.MaxEntries).Select(file => new PluginFile(file.Path, file.File.Length)).OrderBy(file => file.Path, StringComparer.Ordinal)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PluginException)
+        {
+            return [];
+        }
     }
 
     /// <summary>

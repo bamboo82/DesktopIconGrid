@@ -280,9 +280,75 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         };
         wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
         world.Until(() => world.Item(tile).PluginLook!.Caption == "Excel", "the plugin has not the new settings");
-        Assert.Equal("1234", world.Hosts.Secrets.Find(SampleId, tile.Id, "code"));
+        Assert.Equal("1234", world.SecretOf(tile, "code"));
         Assert.DoesNotContain(world.Model(tile).Settings, setting => setting.Key == "code" || setting.Value.Contains("1234", StringComparison.Ordinal));
         Assert.Equal(2, world.Bar.Dialogs.ApprovalsShown.Count);
+    }
+
+    /// <summary>Review 92: a password typed for one server does not go to another that came with the bar.</summary>
+    [Fact]
+    public void A_password_waits_until_settings_that_arrived_are_confirmed_here()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var world = new World(wpf);
+        world.Install(BuiltPlugins.Test, isApproved: true);
+        var tile = world.Add(new SpecialIconItem { Name = "One", Kind = "plugin:com.example.test/shows", Settings = { ["do"] = "secret:key" } }); // a kind that only shows
+        world.Begin();
+        world.UntilText(tile, "do secret:key");
+        world.Answer = form =>
+        {
+            Assert.False(form.IsHeld);
+            ((PluginSecretRow)form.Rows[1]).Type(new string('x', PluginSecrets.MaxLength + 1));
+            Assert.False(form.CanSave); // said in its row, before OK
+            Assert.NotNull(form.Rows[1].Problem);
+            ((PluginSecretRow)form.Rows[1]).Type("1234");
+            return form.CanSave;
+        };
+        wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
+        world.Click(tile);
+        world.UntilText(tile, "secret of 4");
+
+        Arrive("other");
+        world.UntilText(tile, "do other");
+        Assert.Null(world.SecretOf(tile, "key"));
+        Arrive("secret:key"); // those of before arrive: confirmed once, and the last OK is what counts
+        world.UntilText(tile, "do secret:key");
+        Assert.Equal("1234", world.SecretOf(tile, "key"));
+
+        Arrive("secret:KEY");
+        world.UntilText(tile, "do secret:KEY");
+        world.Click(tile);
+        world.UntilText(tile, "secret of ");
+        world.Answer = form =>
+        {
+            Assert.True(form.IsHeld && form.CanConfirm);
+            form.Confirm();
+            Assert.False(form.IsHeld);
+            return false; // Cancel: the button has done it
+        };
+        wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
+        world.Until(() =>
+        {
+            world.Bar.ViewModel.ActivateAndReport(world.Item(tile), null, ActivationModifiers.None);
+            return world.TextOf(tile) == "secret of 4";
+        }, "it has no password");
+
+        Arrive("name");
+        world.UntilText(tile, "do name");
+        world.Answer = form => form.IsHeld; // OK does the same
+        wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
+        Assert.Equal("1234", world.SecretOf(tile, "key"));
+
+        void Arrive(string what) => wpf.Invoke(() =>
+        {
+            var layout = world.Bar.ViewModel.ExportLayout();
+            layout.Items.OfType<SpecialIconItem>().Single().Settings["do"] = what;
+            world.Bar.ViewModel.ReplaceLayout(layout);
+        });
     }
 
     [Fact]
@@ -316,7 +382,7 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
         Assert.Equal("name", world.Model(tile).Settings["do"]); // what was typed is not lost
         Assert.False(world.TileTrust.IsApproved(PluginTile.Parse(Acts)!.HashOf(world.Model(tile).Settings, null)!));
-        Assert.Null(world.Hosts.Secrets.Find(TestId, tile.Id, "key"));
+        Assert.Null(world.SecretOf(tile, "key"));
         world.ExpectPuzzle(tile, isGrey: true, PluginMark.None, string.Format(Strings.Plugin_NotHere, TestId));
 
         // And now they show the settings as they are.
@@ -435,7 +501,7 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         var tile = new SpecialIconItem { Name = "One", Kind = Acts, Settings = { ["do"] = "keys" } };
         world.Approve(tile);
         tile = world.Add(tile);
-        world.Hosts.Secrets.Keep(TestId, tile.Id, "key", "before");
+        world.KeepSecret(tile, "key", "before");
         world.Begin();
         world.UntilText(tile, "do keys");
         var typed = PluginTile.Parse(Acts)!.HashOf(new Dictionary<string, string> { ["do"] = "name" }, null)!;
@@ -478,7 +544,7 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
             return true;
         };
         wpf.Invoke(() => world.Bar.ViewModel.EditItem(world.Item(tile)));
-        Assert.Null(world.Hosts.Secrets.Find(TestId, tile.Id, "key"));
+        Assert.Null(world.SecretOf(tile, "key"));
 
         static void Type(PluginTileViewModel form)
         {
@@ -489,7 +555,7 @@ public sealed class PluginTilesTests(WpfThread wpf, ITestOutputHelper output)
         void ExpectNothing()
         {
             Assert.Equal("keys", world.Model(tile).Settings["do"]);
-            Assert.Equal("before", world.Hosts.Secrets.Find(TestId, tile.Id, "key"));
+            Assert.Equal("before", world.SecretOf(tile, "key"));
             Assert.False(world.TileTrust.IsApproved(typed));
         }
     }

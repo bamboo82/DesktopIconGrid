@@ -11,7 +11,19 @@ public partial class PluginTileWindow : Window
     {
         InitializeComponent();
         DialogTheme.Apply(this);
+        var look = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        look.Tick += (_, _) =>
+        {
+            if (DataContext is not PluginTileViewModel { HasForm: false, LookForForm: { } lookForForm } || lookForForm())
+            {
+                look.Stop();
+            }
+        };
+        Loaded += (_, _) => look.Start();
+        Closed += (_, _) => look.Stop();
     }
+
+    private void Confirm_Click(object sender, RoutedEventArgs e) => (DataContext as PluginTileViewModel)?.Confirm();
 
     private void Ok_Click(object sender, RoutedEventArgs e) => DialogResult = true;
 

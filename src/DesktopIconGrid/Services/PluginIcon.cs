@@ -50,9 +50,9 @@ internal static class PluginIcon
             picture.Freeze();
             return picture;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            AppLog.Default.Info("Plugins", $"{file} is not shown: {ex.Message}");
+            AppLog.Default.Info("Plugins", $"{file} is not shown: {ex.Message}"); // whatever the codec makes of a damaged or half-written one
             return null;
         }
     }

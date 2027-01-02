@@ -45,6 +45,7 @@ public sealed class PluginTrust
     private readonly Func<DateTimeOffset> _clock;
     private readonly List<Entry> _session = [];
     private List<Entry> _entries;
+    private bool _isUnsaved;
 
     /// <param name="filePath">The file; <see langword="null"/> keeps approvals in memory only (tests).</param>
     public PluginTrust(string? filePath, Func<DateTimeOffset>? clock = null)
@@ -187,10 +188,11 @@ public sealed class PluginTrust
         lock (_gate)
         {
             changed = _session.RemoveAll(isGone) > 0;
-            if (_entries.RemoveAll(isGone) > 0)
+            var isOneGone = _entries.RemoveAll(isGone) > 0;
+            changed |= isOneGone;
+            if (isOneGone || _isUnsaved)
             {
-                changed = true;
-                saved = Save();
+                saved = Save(); // one that could not be taken out of the file is tried again with the next
             }
         }
 
@@ -238,11 +240,13 @@ public sealed class PluginTrust
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
             File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(new TrustFile(1, _entries), Json));
             File.Move(temporary, _filePath, overwrite: true);
+            _isUnsaved = false;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Default.Warning("Plugins", $"The approved plugins could not be saved: {ex.Message}");
+            _isUnsaved = true;
             return false;
         }
     }

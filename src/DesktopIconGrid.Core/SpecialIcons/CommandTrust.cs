@@ -108,10 +108,11 @@ public sealed class CommandTrust
                 changed |= _sessionPlugins.Remove(hash);
             }
 
-            if (_entries.RemoveAll(e => e.Kind == PluginTileKind && e.Plugin == plugin) > 0)
+            var isOneGone = _entries.RemoveAll(e => e.Kind == PluginTileKind && e.Plugin == plugin) > 0;
+            changed |= isOneGone;
+            if (isOneGone || _isUnsaved)
             {
-                changed = true;
-                saved = Save();
+                saved = Save(); // one that could not be taken out of the file is tried again with the next
             }
         }
 
@@ -247,6 +248,8 @@ public sealed class CommandTrust
         }
     }
 
+    private bool _isUnsaved;
+
     private bool Save()
     {
         if (_filePath is null)
@@ -260,11 +263,13 @@ public sealed class CommandTrust
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
             File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(new TrustFile(1, _entries), Json));
             File.Move(temporary, _filePath, overwrite: true);
+            _isUnsaved = false;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Default.Warning("Commands", $"The approved commands could not be saved: {ex.Message}");
+            _isUnsaved = true;
             return false;
         }
     }

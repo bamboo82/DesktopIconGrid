@@ -18,6 +18,7 @@ public sealed class PluginTileViewModel : ObservableObject, Services.ILookedWidg
 {
     private readonly IReadOnlyDictionary<string, string> _before;
     private string _name;
+    private Func<bool>? _confirmSettings;
     private GaugeStyleChoice _selectedStyle;
 
     /// <param name="form">The plugin's; <see langword="null"/> while it does not run here.</param>
@@ -35,8 +36,24 @@ public sealed class PluginTileViewModel : ObservableObject, Services.ILookedWidg
         HasGauge = hasGauge;
         _selectedStyle = MonitorIconViewModel.StyleChoices.First(choice => choice.Style == PluginTileSession.StyleOf(item));
         _before = new Dictionary<string, string>(item.Settings, StringComparer.OrdinalIgnoreCase);
-        HasForm = form is not null;
-        Rows = [.. (form ?? []).Select(field => RowOf(field, _before.GetValueOrDefault(field.Name), kept.Contains(field.Name, StringComparer.OrdinalIgnoreCase)))];
+        RawSettings = string.Join(Environment.NewLine, PluginTile.Sent(item.Settings).OrderBy(setting => setting.Key, StringComparer.Ordinal)
+            .Select(setting => $"{ShowableText.Mend(setting.Key, "\uFFFD")} = {ShowableText.Mend(setting.Value, "\uFFFD")}"));
+        if (form is not null)
+        {
+            TakeForm(form, kept);
+        }
+    }
+
+    /// <summary>Asks for the form while the window is open without one: the plugin may just be starting. True once it is there.</summary>
+    public Func<bool>? LookForForm { get; set; }
+
+    /// <summary>The plugin has said its form: rows in place of the settings as they are.</summary>
+    public void TakeForm(IReadOnlyList<PluginField> form, IReadOnlyList<string> kept)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        ArgumentNullException.ThrowIfNull(kept);
+        HasForm = true;
+        Rows = [.. form.Select(field => RowOf(field, _before.GetValueOrDefault(field.Name), kept.Contains(field.Name, StringComparer.OrdinalIgnoreCase)))];
         foreach (var row in Rows)
         {
             row.PropertyChanged += (_, _) =>
@@ -44,12 +61,37 @@ public sealed class PluginTileViewModel : ObservableObject, Services.ILookedWidg
                 OnPropertyChanged(nameof(CanSave));
                 OnPropertyChanged(nameof(Problem));
                 OnPropertyChanged(nameof(HasProblem));
+                OnPropertyChanged(nameof(CanConfirm));
             };
         }
 
-        RawSettings = string.Join(Environment.NewLine, PluginTile.Sent(item.Settings).OrderBy(setting => setting.Key, StringComparer.Ordinal)
-            .Select(setting => $"{ShowableText.Mend(setting.Key, "\uFFFD")} = {ShowableText.Mend(setting.Value, "\uFFFD")}"));
-        Note = !HasForm ? Strings.Plugin_OnlyWhileRunning : Rows.Count == 0 ? Strings.Plugin_NoSettings : null;
+        OnAllPropertiesChanged();
+    }
+
+    /// <summary>Gives the plugin what is kept, with the settings shown; <see langword="null"/> while nothing is held back (review 92).</summary>
+    public Func<bool>? ConfirmSettings
+    {
+        get => _confirmSettings;
+        set
+        {
+            _confirmSettings = value;
+            OnPropertyChanged(nameof(IsHeld));
+            OnPropertyChanged(nameof(CanConfirm));
+        }
+    }
+
+    /// <summary>A password is kept that the plugin is not given, as the settings are not those it was typed with.</summary>
+    public bool IsHeld => _confirmSettings is not null;
+
+    /// <summary>Only the settings that arrived, as they are shown; what was typed since goes with OK.</summary>
+    public bool CanConfirm => IsHeld && !Rows.Any(row => row.IsTouched);
+
+    public void Confirm()
+    {
+        if (CanConfirm && _confirmSettings!())
+        {
+            ConfirmSettings = null;
+        }
     }
 
     public string Title { get; }
@@ -88,16 +130,16 @@ public sealed class PluginTileViewModel : ObservableObject, Services.ILookedWidg
         }
     }
 
-    public bool HasForm { get; }
+    public bool HasForm { get; private set; }
 
-    public IReadOnlyList<PluginRow> Rows { get; }
+    public IReadOnlyList<PluginRow> Rows { get; private set; } = [];
 
     /// <summary>The settings as they are, a line each, for reading only.</summary>
     public string RawSettings { get; }
 
     public bool ShowsRaw => !HasForm && RawSettings.Length > 0;
 
-    public string? Note { get; }
+    public string? Note => !HasForm ? Strings.Plugin_OnlyWhileRunning : Rows.Count == 0 ? Strings.Plugin_NoSettings : null;
 
     public bool HasNote => Note is not null;
 
@@ -334,6 +376,8 @@ public sealed class PluginSecretRow(PluginField form, bool isKept) : PluginRow(f
     public string? BoxHint => NewValue is { Length: > 0 } ? null : _isForgotten ? Strings.Plugin_WillBeForgotten : isKept ? Strings.Drives_Remembered : null;
 
     public override string Value => string.Empty;
+
+    protected override string? Check() => NewValue?.Length > PluginSecrets.MaxLength ? string.Format(CultureInfo.CurrentCulture, Strings.Plugin_SecretTooLong, PluginSecrets.MaxLength) : null;
 
     public void Type(string text)
     {

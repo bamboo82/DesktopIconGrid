@@ -141,10 +141,10 @@ public sealed class PluginHostsTests
                 bar.Model.Add(two);
                 bar.Model.Add(group);
                 bar.ViewModel.RootItems.Sync();
-                bool Has(SpecialIconItem tile) => hosts.Secrets.Find("com.example.test", tile.Id, "key") is not null;
-                hosts.Secrets.Keep("com.example.test", one.Id, "key", "first");
-                hosts.Secrets.Keep("com.example.test", two.Id, "key", "second");
-                hosts.Secrets.Keep("com.example.test", Guid.NewGuid(), "key", "of a tile that is not here");
+                bool Has(SpecialIconItem tile) => hosts.Secrets.Find("com.example.test", tile.Id, "key", "s") is not null;
+                hosts.Secrets.Keep("com.example.test", one.Id, "key", "first", "s");
+                hosts.Secrets.Keep("com.example.test", two.Id, "key", "second", "s");
+                hosts.Secrets.Keep("com.example.test", Guid.NewGuid(), "key", "of a tile that is not here", "s");
                 hosts.Begin();
                 Assert.Equal(2, File.ReadAllText(Path.Combine(hosts.Store.Root, "..", PluginSecrets.FileName)).Split("com.example.test/").Length - 1);
 

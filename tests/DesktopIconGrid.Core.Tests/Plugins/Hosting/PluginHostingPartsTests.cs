@@ -319,14 +319,14 @@ public sealed class PluginHostingPartsTests
         world.Install(BuiltPlugins.Sample);
         world.Install(BuiltPlugins.Test);
         var other = world.AddTile("plugin:com.example.clock-words/words", ("caption", Mark + "-of-the-other"));
-        world.Secrets.Keep("com.example.clock-words", other, "code", Mark + "-code");
+        world.KeepSecret(other, "code", Mark + "-code");
         world.Runner.Begin();
         world.UntilState(other, PluginTileState.Running);
         world.Sent.Clear();
 
         // Now everything the bar can say to the test plugin.
         var tile = world.AddTest("bar");
-        world.Secrets.Keep("com.example.test", tile, "key", "its own");
+        world.KeepSecret(tile, "key", "its own");
         world.UntilState(tile, PluginTileState.Running);
         world.Runner.Click(tile);
         world.UntilText(tile, "Word=Shortcut Command=Tile");
@@ -338,6 +338,7 @@ public sealed class PluginHostingPartsTests
         foreach (var (what, shown) in new[] { ("secret:key", "secret of 7"), ($"launch:{word.Id}", "launched True") })
         {
             world.Set(tile, "plugin:com.example.test/shows", ("do", what));
+            world.KeepSecret(tile, "key", "its own"); // with these settings
             world.UntilText(tile, "do " + what);
             world.Runner.Click(tile);
             world.UntilText(tile, shown);
@@ -487,26 +488,35 @@ public sealed class PluginHostingPartsTests
     {
         using var world = new HostWorld();
         var secrets = world.Secrets;
-        Assert.True(secrets.Keep("com.example.a", One, "Key", "hidden-1"));
-        Assert.True(secrets.Keep("com.example.a", Two, "key", "hidden-2"));
-        Assert.True(secrets.Keep("com.example.ab", One, "key", "hidden-3"));
-        Assert.Equal(("hidden-1", "hidden-2", "hidden-3"), (secrets.Find("com.example.a", One, "KEY"), secrets.Find("com.example.a", Two, "key"), secrets.Find("com.example.ab", One, "key")));
-        Assert.Null(secrets.Find("com.example.a", One, "other"));
+        Assert.True(secrets.Keep("com.example.a", One, "Key", "hidden-1", "s"));
+        Assert.True(secrets.Keep("com.example.a", Two, "key", "hidden-2", "s"));
+        Assert.True(secrets.Keep("com.example.ab", One, "key", "hidden-3", "s"));
+        Assert.Equal(("hidden-1", "hidden-2", "hidden-3"), (secrets.Find("com.example.a", One, "KEY", "s"), secrets.Find("com.example.a", Two, "key", "s"), secrets.Find("com.example.ab", One, "key", "s")));
+        Assert.Null(secrets.Find("com.example.a", One, "other", "s"));
         Assert.Equal(["key"], secrets.FieldsOf("com.example.a", One));
         Assert.DoesNotContain("hidden", File.ReadAllText(Path.Combine(world.Data, PluginSecrets.FileName)), StringComparison.Ordinal);
-        Assert.False(secrets.Keep("com.example.a", One, "key", new string('x', PluginSecrets.MaxLength + 1)));
-        Assert.True(secrets.Keep("com.example.a", One, "key", string.Empty)); // emptied is forgotten
-        Assert.Null(secrets.Find("com.example.a", One, "key"));
+        Assert.False(secrets.Keep("com.example.a", One, "key", new string('x', PluginSecrets.MaxLength + 1), "s"));
+        Assert.True(secrets.Keep("com.example.a", One, "key", string.Empty, "s")); // emptied is forgotten
+        Assert.Null(secrets.Find("com.example.a", One, "key", "s"));
         Assert.True(secrets.ForgetPlugin("com.example.a"));
 
+        // Kept for settings that were confirmed here, and given with no others until those are.
+        secrets.Keep("com.example.d", One, "key", "typed", "mine");
+        secrets.Keep("com.example.d", One, "pin", "typed-2", "mine");
+        secrets.Keep("com.example.d", Two, "key", "another tile's", "mine");
+        Assert.Equal((null, true, false), (secrets.Find("com.example.d", One, "key", "theirs"), secrets.IsHeld("com.example.d", One, "theirs"), secrets.IsHeld("com.example.d", One, "mine")));
+        Assert.True(secrets.Confirm("com.example.d", One, "theirs"));
+        Assert.Equal(("typed", "typed-2", null), (secrets.Find("com.example.d", One, "key", "theirs"), secrets.Find("com.example.d", One, "pin", "theirs"), secrets.Find("com.example.d", One, "key", "mine")));
+        Assert.Equal("another tile's", secrets.Find("com.example.d", Two, "key", "mine"));
+
         // A tile that left the bar takes its own along, and nobody else's.
-        secrets.Keep("com.example.c", One, "key", "stays");
-        secrets.Keep("com.example.c", Two, "key", "goes");
+        secrets.Keep("com.example.c", One, "key", "stays", "s");
+        secrets.Keep("com.example.c", Two, "key", "goes", "s");
         Assert.True(secrets.ForgetAllBut(new HashSet<Guid> { One }));
-        Assert.Equal(("stays", null), (secrets.Find("com.example.c", One, "key"), secrets.Find("com.example.c", Two, "key")));
+        Assert.Equal(("stays", null), (secrets.Find("com.example.c", One, "key", "s"), secrets.Find("com.example.c", Two, "key", "s")));
         Assert.True(secrets.ForgetPlugin("com.example.c"));
-        Assert.Null(secrets.Find("com.example.a", Two, "key"));
-        Assert.Equal("hidden-3", secrets.Find("com.example.ab", One, "key"));
+        Assert.Null(secrets.Find("com.example.a", Two, "key", "s"));
+        Assert.Equal("hidden-3", secrets.Find("com.example.ab", One, "key", "s"));
         Assert.DoesNotContain("hidden", new BarSecret(1, "hidden").ToString(), StringComparison.Ordinal);
     }
 }

@@ -87,6 +87,15 @@ public sealed record PluginRowData(
 
     public bool HasKinds => Kinds.Count > 0;
 
+    /// <summary>A build folder's plugin is installed too, and that one uses the same data and passwords.</summary>
+    public bool SharesData { get; init; }
+
+    public bool HasFiles => Files is { Count: > 0 };
+
+    public string FilesHeader => string.Format(CultureInfo.CurrentCulture, Strings.Plugins_FilesHeader, Files?.Count ?? 0);
+
+    public string FilesText => string.Join(Environment.NewLine, (Files ?? []).Select(file => $"{ShowableText.Mend(file.Path, "\uFFFD")}  {PluginsViewModel.SizeText(file.Size)}"));
+
     public string Group => IsInstalled ? Strings.Plugins_Installed : Strings.Plugins_Available;
 
     /// <summary>What a screen reader says for the row.</summary>
@@ -117,7 +126,7 @@ internal sealed class PluginsViewModel : ObservableObject
     private readonly PluginDesk _desk;
     private readonly Dictionary<string, (string Hash, ImageSource? Icon)> _icons = [];
     private readonly System.Windows.Threading.Dispatcher _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-    private PluginLook _look = new([], [], [], [], [], []);
+    private PluginLook _look = new([], [], [], [], [], [], new Dictionary<string, PluginPlaceDetails>());
     private PluginListRow? _selected;
     private string _status = string.Empty;
     private bool _isFailure;
@@ -126,6 +135,7 @@ internal sealed class PluginsViewModel : ObservableObject
     private bool _isClosed;
     private int _looks;
     private string? _wanted;
+    private string? _wantedFile;
     private string _seen = string.Empty;
 
     public PluginsViewModel(PluginDesk desk)
@@ -146,8 +156,8 @@ internal sealed class PluginsViewModel : ObservableObject
     /// <summary>A question whose default is No: its title and its text.</summary>
     public required Func<string, string, bool> Confirm { get; init; }
 
-    /// <summary>Asks about a removal: what is removed, and whether only its build folder; the answer is whether its data go too, or nothing for Cancel.</summary>
-    public required Func<string, bool, bool?> AskRemove { get; init; }
+    /// <summary>Asks about a removal: what is removed, and whether only its build folder, and whether an installed one keeps the data; the answer is whether its data go too, or nothing for Cancel.</summary>
+    public required Func<string, bool, bool, bool?> AskRemove { get; init; }
 
     /// <summary>Gets the name to propose; <see langword="null"/> cancels.</summary>
     public required Func<string, string?> AskExportFile { get; init; }
@@ -319,10 +329,25 @@ internal sealed class PluginsViewModel : ObservableObject
             return;
         }
 
-        if (await ListAsync(given) && given.Count == 1)
+        if (given.Count > 1)
         {
-            await StepAsync();
+            await ListAsync(given);
+            return;
         }
+
+        await DoAsync(async () =>
+        {
+            _desk.AddFiles(given);
+            _wantedFile = given[0]; // for as long as it is listed: one that was refused is, with its reason
+            var result = await _desk.InstallAsync(given[0], Ask, AskOlder);
+            if (result.Done == PluginDone.AlreadyHere)
+            {
+                _desk.RemoveFile(given[0]);
+                Select(result.Id!);
+            }
+
+            Tell(result, given[0]);
+        });
     }
 
     /// <summary>Files dropped on the window are listed; what becomes of them is the button's.</summary>
@@ -337,8 +362,8 @@ internal sealed class PluginsViewModel : ObservableObject
         await ListAsync(given);
     }
 
-    /// <summary>Lists files and chooses the first. One that is installed already is not listed, and its plugin is chosen; false when nothing is left to do with it.</summary>
-    private async Task<bool> ListAsync(List<string> paths)
+    /// <summary>Lists files and chooses the first. One that is installed already is not listed, and its plugin is chosen.</summary>
+    private async Task ListAsync(List<string> paths)
     {
         Say(string.Empty);
         _desk.AddFiles(paths);
@@ -346,12 +371,12 @@ internal sealed class PluginsViewModel : ObservableObject
         if (Rows.FirstOrDefault(row => row.Key == FileKey(paths[0])) is { } row)
         {
             Selected = row;
-            return true;
+            return;
         }
 
         if (_look.Found.FirstOrDefault(found => found.FilePath == paths[0]) is not { Hash: { } hash } || _look.Known.FirstOrDefault(plugin => plugin.Hash == hash) is not { } here)
         {
-            return false;
+            return;
         }
 
         _desk.RemoveFile(paths[0]);
@@ -360,8 +385,6 @@ internal sealed class PluginsViewModel : ObservableObject
         {
             Say(Strings.Plugins_AlreadyHere);
         }
-
-        return !here.IsApproved;
     }
 
     /// <summary>從建置資料夾載入…</summary>
@@ -439,14 +462,18 @@ internal sealed class PluginsViewModel : ObservableObject
         {
             if (data.BuildFolder is { } folder)
             {
-                _desk.RemoveFolder(folder);
+                if (!await _desk.RemoveFolderAsync(folder))
+                {
+                    Tell(new PluginResult(PluginDone.StillApproved), data.Name);
+                    return;
+                }
             }
             else if (data.Path is { } path)
             {
                 _desk.RemoveFile(path);
             }
         }
-        else if (AskRemove(data.Name, data.BuildFolder is not null) is not { } withData)
+        else if (AskRemove(data.Name, data.BuildFolder is not null, data.SharesData) is not { } withData)
         {
             return;
         }
@@ -510,7 +537,7 @@ internal sealed class PluginsViewModel : ObservableObject
         return words.Count == 0 ? Strings.Plugins_UsesNothing : string.Join(Strings.Plugins_ListSeparator, words);
     }
 
-    internal static string ProblemText(PluginProblem problem, PluginFolderProblem? folder = null) => problem switch
+    internal static string ProblemText(PluginProblem problem, PluginFolderProblem? folder = null, bool isFile = true) => problem switch
     {
         PluginProblem.OnlineOnly => Strings.Plugins_ProblemOnlineOnly,
         PluginProblem.TooLarge or PluginProblem.TooManyEntries => Strings.Plugins_ProblemTooLarge,
@@ -518,12 +545,15 @@ internal sealed class PluginsViewModel : ObservableObject
         PluginProblem.NoManifest => Strings.Plugins_ProblemNoManifest,
         PluginProblem.BadManifest => Strings.Plugins_ProblemBadManifest,
         PluginProblem.NeedsNewerBar => Strings.Plugins_ProblemNewerBar,
-        PluginProblem.NoAssembly => Strings.Plugins_ProblemNoAssembly,
+        PluginProblem.NoAssembly => isFile ? Strings.Plugins_ProblemNoAssemblyFile : Strings.Plugins_ProblemNoAssembly,
         PluginProblem.PlaceTaken => Strings.Plugins_ProblemPlaceTaken,
         PluginProblem.Changed => Strings.Plugins_ProblemChanged,
+        PluginProblem.ChangedMeanwhile => Strings.Plugins_ProblemChangedMeanwhile,
+        PluginProblem.KeptChanged => Strings.Plugins_ProblemKeptChanged,
         PluginProblem.FolderNotAllowed => folder switch
         {
             PluginFolderProblem.FilesArrive => Strings.Plugins_FolderFilesArrive,
+            PluginFolderProblem.BarData => Strings.Plugins_FolderBarData,
             PluginFolderProblem.Link => Strings.Plugins_FolderLink,
             PluginFolderProblem.NotReadable => Strings.Plugins_ProblemNotReadable,
             _ => Strings.Plugins_FolderNotFixed,
@@ -587,6 +617,7 @@ internal sealed class PluginsViewModel : ObservableObject
 
     private void Tell(PluginResult result, string what)
     {
+        what = Mended(what);
         if (result is { IsDone: true, Id: { } id })
         {
             Select(id);
@@ -599,8 +630,9 @@ internal sealed class PluginsViewModel : ObservableObject
             PluginDone.TooManyApprovals => (string.Format(Strings.Plugins_TooManyApprovals, PluginTrust.MaxEntries), true),
             PluginDone.TooManyFolders => (string.Format(Strings.Plugins_TooManyFolders, PluginScan.MaxPlaces), true),
             PluginDone.InUse => (string.Format(Strings.Plugins_InUse, what), true),
+            PluginDone.StillApproved => (string.Format(Strings.Plugins_StillApproved, what), true),
             PluginDone.DataLeft => (Strings.Plugins_DataLeft, true),
-            PluginDone.Refused => ($"{what}\n{ProblemText(result.Problem ?? PluginProblem.NotReadable, result.Folder)}", true),
+            PluginDone.Refused => ($"{what}\n{ProblemText(result.Problem ?? PluginProblem.NotReadable, result.Folder, what.EndsWith(PluginPackage.Extension, StringComparison.OrdinalIgnoreCase))}", true),
             PluginDone.Failed => ($"{what}\n{result.Detail}", true),
             _ => (string.Empty, false),
         };
@@ -643,6 +675,15 @@ internal sealed class PluginsViewModel : ObservableObject
 
     private void TakeWanted()
     {
+        if (_wantedFile is { } file && !_isBusy)
+        {
+            _wantedFile = null;
+            if (_wanted is null && Rows.FirstOrDefault(row => row.Key == FileKey(file)) is { } row)
+            {
+                Selected = row;
+            }
+        }
+
         if (_wanted is { } wanted && SelectNow(wanted))
         {
             _wanted = null;
@@ -785,16 +826,12 @@ internal sealed class PluginsViewModel : ObservableObject
             _ when isBuilt => (Strings.Plugins_StateRunningBuilt, PluginDot.Good),
             _ => (string.Format(Strings.Plugins_StateRunning, count), PluginDot.Good),
         };
-        var files = isBuilt ? null : _desk.Hosts.Trust.ApprovalOf(entry.Installed!.Hash)?.Files.Count;
+        var details = _look.Places.GetValueOrDefault(entry.BuildFolder ?? entry.Installed!.Place.Folder);
         var facts = FactsOf(manifest);
-        facts.Add(isBuilt ? new PluginFact(Strings.Plugins_FactFolder, Mended(entry.BuildFolder!)) : new PluginFact(Strings.Plugins_FactInstalled, InstalledAt(entry.Installed!.Place)));
+        facts.Add(isBuilt ? new PluginFact(Strings.Plugins_FactFolder, Mended(entry.BuildFolder!)) : new PluginFact(Strings.Plugins_FactInstalled, details?.Made?.ToString("g", CultureInfo.CurrentCulture) ?? string.Empty));
         if (!isBuilt)
         {
             facts.Add(new PluginFact("SHA-256", GroupsOf(entry.Installed!.Hash)));
-            if (files is { } number)
-            {
-                facts.Add(new PluginFact(Strings.Plugins_FactFiles, number.ToString(culture)));
-            }
         }
 
         var lastLine = entry.State == PluginState.Stopped ? _desk.Hosts.Runner.LastLinesOf(manifest.Id).LastOrDefault(line => line.Length > 0) : null;
@@ -811,12 +848,14 @@ internal sealed class PluginsViewModel : ObservableObject
             Description = manifest.Description?.For(culture),
             Problem = entry.State switch
             {
-                PluginState.Stopped => lastLine is null ? Strings.Plugins_StoppedText : Mended(lastLine),
+                PluginState.Stopped => lastLine is null ? Strings.Plugins_StoppedNote : Mended(lastLine),
                 PluginState.Changed => Strings.Plugins_ProblemChanged,
                 _ => null,
             },
             Known = isBuilt ? null : entry.Installed,
             BuildFolder = entry.BuildFolder,
+            SharesData = isBuilt && entry.Installed is not null,
+            Files = details is null ? null : [.. details.Files.Select(file => new PluginFileLine(file.Path, file.Size, PluginFileChange.None))],
             IsDisabled = entry.State == PluginState.Disabled,
             CanRestart = entry.State is PluginState.Stopped or PluginState.Changed,
             Hash = isBuilt ? null : entry.Installed!.Hash,
@@ -846,18 +885,6 @@ internal sealed class PluginsViewModel : ObservableObject
         new(Strings.Plugins_FactUses, UsesText(manifest)),
     ];
 
-    private static string InstalledAt(InstalledPlugin place)
-    {
-        try
-        {
-            return Directory.GetCreationTime(place.Folder).ToString("g", CultureInfo.CurrentCulture);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return string.Empty;
-        }
-    }
-
     private static string Mended(string text) => ShowableText.Mend(text, "\uFFFD");
 
     private static string IconKey(string folder) => folder.ToUpperInvariant();
@@ -866,6 +893,11 @@ internal sealed class PluginsViewModel : ObservableObject
     private Dictionary<string, (string Hash, ImageSource? Icon)> IconsOf(PluginLook look)
     {
         var icons = new Dictionary<string, (string, ImageSource?)>();
+        if (_desk.Hosts.IsAdministrator)
+        {
+            return icons; // no codec gets a stranger's bytes with more rights than the user's
+        }
+
         var folders = look.Known.Where(plugin => plugin.IsApproved).Select(plugin => (plugin.Place.Folder, Hash: _desk.Hosts.Trust.ApprovalOf(plugin.Hash)?.Files.GetValueOrDefault(PluginPacker.IconName)))
             .Where(plugin => plugin.Hash is not null)
             .Concat(look.Folders.Where(folder => folder.IsApproved).Select(folder => (folder.Folder, Hash: (string?)null)));

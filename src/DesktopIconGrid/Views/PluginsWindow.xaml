@@ -229,6 +229,11 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Border>
+
+            <Expander x:Name="FilesPart" Margin="0,12,0,0" Header="{Binding Data.FilesHeader}" Visibility="{Binding Data.HasFiles, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
+              <TextBox x:Name="FileList" Text="{Binding Data.FilesText, Mode=OneWay}" Style="{StaticResource PlainText}" Margin="12,6,0,4" FontFamily="{DynamicResource App.CodeFontFamily}"
+                       AutomationProperties.Name="{Binding Data.FilesHeader}" />
+            </Expander>
           </StackPanel>
         </ScrollViewer>
       </DockPanel>

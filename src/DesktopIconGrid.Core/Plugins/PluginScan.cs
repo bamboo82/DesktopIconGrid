@@ -140,6 +140,13 @@ public sealed class PluginScan(PluginVersion app)
                 }
 
                 var (size, written) = (file.Length, file.LastWriteTimeUtc);
+                if (_remembered.TryGetValue(path, out var known) && known is { Hash: { } read, Manifest: { } manifest } && known.Size == size && known.Written == written
+                    && PluginPackage.IsNameOf(file.Name, manifest, read, place.Kind == PluginPlaceKind.Sync) && manifest.RunsOn(app))
+                {
+                    return (new FoundPlugin(place, path, size, read, PluginPackage.ClaimOf(file.Name)?.Hash, manifest), null);
+                }
+
+                Interlocked.Increment(ref _opened);
                 using var package = PluginPackage.Open(path);
                 if (!PluginPackage.IsNameOf(file.Name, package.Manifest, package.Hash, place.Kind == PluginPlaceKind.Sync))
                 {

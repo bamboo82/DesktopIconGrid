@@ -1091,9 +1091,10 @@ What is behind it:
   `dotnet DesktopIconGrid.dll` instead of from its exe.
 - **開發模式:** a plugin runs from a copy of its build folder, once that folder is approved on this PC, and starts again after each build,
   **without a new question**: its approval window says so. Refused, with the reason: a network path, a drive that is not built in, a folder in or around the
-  sync folder, the receive folder or Downloads, one reached through a link, and one without a built plugin in it.
+  sync folder, the receive folder, Downloads or the bar's own data, one reached through a link, and one without a built plugin in it.
 - **Secrets** typed into a tile's form are in `plugin-secrets.json`, DPAPI-protected for this Windows user, as the drives' passwords are
-  (§2.7). Never in the layout, in sync, or in a log. A tile's go when it has left the bar and can no longer be put back with *Undo*.
+  (§2.7). Never in the layout, in sync, or in a log. **Each is given to its plugin only while the tile has the settings that an OK on this PC confirmed it with**: a password typed
+  for one server does not go to another whose address arrived by sync, import or from an older copy. Properties then say so, with a button that confirms the settings shown; OK does the same. A tile's go when it has left the bar and can no longer be put back with *Undo*.
 - **This PC's alone**, in `this-pc.json`: the plugins turned off, the pause, the folders searched and the build folders.
 - **The log** has each plugin as a source of its own. What the plugin itself wrote begins with `plugin>`; what the bar says about it does
   not. A plugin's lines are in a file of their own, `logs\plugins\<id>\plugin.log` (1 MB and the one before), at most 20 a second and

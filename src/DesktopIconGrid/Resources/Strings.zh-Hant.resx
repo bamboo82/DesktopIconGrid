@@ -4290,4 +4290,40 @@ SHA-256：{1}</value>
   <data name="Plugins_StoppedText" xml:space="preserve">
     <value>它失敗了幾次，不會再自動啟動。按一下查看記錄。</value>
   </data>
+  <data name="Plugin_SecretHeld" xml:space="preserve">
+    <value>設定從別處變了，密碼沒有交給插件。</value>
+  </data>
+  <data name="Plugin_SecretConfirm" xml:space="preserve">
+    <value>這些設定沒錯，把密碼交給它</value>
+  </data>
+  <data name="Plugin_SecretConfirmHint" xml:space="preserve">
+    <value>密碼只會跟你在這裡確認過的設定一起交給它。按「確定」也一樣。</value>
+  </data>
+  <data name="Plugin_SecretTooLong" xml:space="preserve">
+    <value>最多 {0} 個字元。</value>
+  </data>
+  <data name="Plugins_ProblemChangedMeanwhile" xml:space="preserve">
+    <value>複製的時候檔案變了。等它寫完後再試一次。</value>
+  </data>
+  <data name="Plugins_ProblemKeptChanged" xml:space="preserve">
+    <value>為這個插件保留的安裝檔和核准的不同了，所以沒有匯出。請在它原來的電腦上匯出。</value>
+  </data>
+  <data name="Plugins_ProblemNoAssemblyFile" xml:space="preserve">
+    <value>這個檔案裡沒有 plugin.json 寫的程式檔。</value>
+  </data>
+  <data name="Plugins_FolderBarData" xml:space="preserve">
+    <value>那是列自己的資料夾，或在它裡面、包含它的資料夾。插件不能從那裡執行。</value>
+  </data>
+  <data name="Plugins_StoppedNote" xml:space="preserve">
+    <value>它失敗了幾次，不會再自動啟動。</value>
+  </data>
+  <data name="Plugins_StillApproved" xml:space="preserve">
+    <value>沒有移除「{0}」：這台電腦上的核准紀錄刪不掉。請再試一次。</value>
+  </data>
+  <data name="Plugins_DataShared" xml:space="preserve">
+    <value>它的資料和密碼會留著：已安裝的那一份也在用。</value>
+  </data>
+  <data name="Plugins_FilesHeader" xml:space="preserve">
+    <value>檔案（{0}）</value>
+  </data>
 </root>

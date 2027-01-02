@@ -4290,4 +4290,40 @@ SHA-256: {1}</value>
   <data name="Plugins_StoppedText" xml:space="preserve">
     <value>It failed several times and is not started again by itself. Click to see the log.</value>
   </data>
+  <data name="Plugin_SecretHeld" xml:space="preserve">
+    <value>The settings were changed elsewhere, and the password was not given to the plugin.</value>
+  </data>
+  <data name="Plugin_SecretConfirm" xml:space="preserve">
+    <value>These settings are right: give it the password</value>
+  </data>
+  <data name="Plugin_SecretConfirmHint" xml:space="preserve">
+    <value>It is given the password only with the settings you confirm here. OK does the same.</value>
+  </data>
+  <data name="Plugin_SecretTooLong" xml:space="preserve">
+    <value>At most {0} characters.</value>
+  </data>
+  <data name="Plugins_ProblemChangedMeanwhile" xml:space="preserve">
+    <value>The file changed while it was copied. Try again once it is finished.</value>
+  </data>
+  <data name="Plugins_ProblemKeptChanged" xml:space="preserve">
+    <value>The package kept for this plugin is not the approved one any more, so it was not exported. Export it on the PC it came from.</value>
+  </data>
+  <data name="Plugins_ProblemNoAssemblyFile" xml:space="preserve">
+    <value>The program plugin.json names is not in this file.</value>
+  </data>
+  <data name="Plugins_FolderBarData" xml:space="preserve">
+    <value>That is the folder of the bar's own data, or a folder in or around it. A plugin may not run from there.</value>
+  </data>
+  <data name="Plugins_StoppedNote" xml:space="preserve">
+    <value>It failed several times and is not started again by itself.</value>
+  </data>
+  <data name="Plugins_StillApproved" xml:space="preserve">
+    <value>“{0}” was not removed: its approval could not be deleted from the file on this PC. Try again.</value>
+  </data>
+  <data name="Plugins_DataShared" xml:space="preserve">
+    <value>Its data and passwords stay: the installed version of this plugin uses them too.</value>
+  </data>
+  <data name="Plugins_FilesHeader" xml:space="preserve">
+    <value>Files ({0})</value>
+  </data>
 </root>

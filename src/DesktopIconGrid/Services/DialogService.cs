@@ -85,7 +85,9 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
         {
             if (standing.IsAsking)
             {
-                return; // its own question is open over it
+                standing.Activate();
+                (standing.OwnedWindows.OfType<Window>().LastOrDefault(window => window.IsVisible) ?? standing).Activate(); // its own question is open over it
+                return;
             }
 
             standing.Close();
@@ -103,7 +105,7 @@ public sealed class DialogService(IIconProvider icons) : IDialogService, ILaunch
             _pluginsWindow.Show();
         }
 
-        if (id is not null)
+        if (id is not null && _pluginsWindow.ViewModel.IsIdle) // what it is doing is about the plugin that is chosen
         {
             _pluginsWindow.ViewModel.Select(id);
         }

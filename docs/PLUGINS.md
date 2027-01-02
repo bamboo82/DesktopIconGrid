@@ -21,7 +21,8 @@ A plugin is a .NET 10 class library that fills tiles of Desktop Icon Grid. This 
 4. Add a tile: *Add to the bar* in that window, or *Add special icon* ▸ *Add plugin*.
 5. For another PC: *Export plugin file…* writes one `.digplugin` file and shows its SHA-256. There: *Install from a file…*, and compare the two.
 
-A build folder must be on a drive built into the PC, and neither in nor around the sync folder, the receive folder or Downloads: whatever arrives there would run unasked.
+A build folder must be on a drive built into the PC, and neither in nor around the sync folder, the receive folder, Downloads or the bar's own data: whatever arrives there would run
+unasked. The bar cannot see everything: a folder that another program keeps in step with a cloud, or a USB disk that says it is built in, is not refused. Do not use one.
 
 ## `plugin.json`
 
@@ -61,7 +62,7 @@ It is read strictly: a member that is not here refuses the package. Anything of 
 | `settings` | `acts` (also when it is not given): the settings decide what the tile **does**, so settings that arrive from another PC wait for an approval. `display`: they only change what it shows. |
 | `takes` | What the user can do to the tile besides a click and its menu: `wheel`, `files`, `text`. None when it is not given. What is not named stays the bar's: the wheel scrolls it, a dropped file comes onto it. |
 
-**A kind with a `SecretField` should be `acts`.** With `display`, a server's address that arrived from another PC would be used at once, with the password kept on this one.
+**A kind with a `SecretField` should still be `acts`.** With `display`, a server's address that arrived from another PC is used at once. The password kept on this one does not go with it (see below), but everything else the tile does goes there.
 
 The approval shows `uses` and `takes` in words. They are what the bar gives, and no limit of what the plugin can do by itself.
 
@@ -87,6 +88,9 @@ Each process may use 400 MB. One that holds more than 280 MB for a minute counts
 - `ITileFactory.Form` says the fields of the tile's Properties: text, number, choice, tick, colour, secret. The bar draws them, keeps them in the layout and syncs them.
   `ITileSite.Settings` has them as text: a number with a point (`1.5`), a tick as `true` or `false`.
 - A **secret** is never in `Settings`, in the layout or in sync. It is kept on this PC, protected for this Windows user. Ask with `ITileSite.GetSecretAsync` when you need it, and do not keep it.
+- **A secret is given only with the settings the user confirmed it with on this PC**: the OK in Properties with which it was typed, or a later one. When other settings arrive, from
+  another PC or an import, the answer is `null` although one is kept, and the log says so once. The tile runs on without it. Its Properties tell the user, who confirms with a button or
+  with OK; `SettingsChanged` follows. So treat `null` as "ask me to confirm or to type it", and do not keep a secret from before.
 - After one OK, `SettingsChanged` is called once; the settings and the secrets are then those of that OK. A secret asked for before, for settings that are gone, comes back as `null`, and `SettingsChanged` follows.
 - `IPluginHost.DataFolder` is the plugin's own on this PC. An update leaves it; it goes at the removal when the user ticks that.
 

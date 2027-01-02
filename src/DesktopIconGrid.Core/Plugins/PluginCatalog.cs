@@ -98,6 +98,22 @@ public sealed record PluginCatalog(IReadOnlyList<PluginEntry> Installed, IReadOn
         return known;
     }
 
+    /// <summary>
+    /// Removes unapproved copies beside an approved one: the bar ended while the question for a new version stood, and the copy would lie there
+    /// unseen (review 92 F3). One that waits by itself stays. Before any host starts.
+    /// </summary>
+    public static void DropLeftOver(PluginStore store, PluginTrust trust)
+    {
+        foreach (var plugins in Known(store, trust).GroupBy(plugin => plugin.Place.Id).Where(plugins => plugins.Any(plugin => plugin.IsApproved)))
+        {
+            foreach (var plugin in plugins.Where(plugin => !plugin.IsApproved))
+            {
+                Diagnostics.AppLog.Default.Info("Plugins", $"{plugin.Place.Folder} was never approved and is removed: another version is");
+                store.Remove(plugin.Place);
+            }
+        }
+    }
+
     /// <summary>The manifest lying in a folder, when it is the approved one to the byte.</summary>
     private static PluginManifest? ManifestOf(string folder, PluginApproval approval)
     {
@@ -135,7 +151,7 @@ public sealed record PluginCatalog(IReadOnlyList<PluginEntry> Installed, IReadOn
         var all = found.ToList();
         var read = all.Where(package => package.Hash is not null).DistinctBy(package => package.Hash).ToList();
         var packages = read.Concat(all.Where(package => package.Hash is null && !read.Exists(other => package.IsOrSaysItIs(other.Hash!))).DistinctBy(package => package.ClaimedHash ?? package.FilePath))
-            .Where(package => !known.Any(plugin => package.IsOrSaysItIs(plugin.Hash))).ToList();
+            .Where(package => !known.Any(plugin => (plugin.IsApproved || current[plugin.Place.Id] == plugin) && package.IsOrSaysItIs(plugin.Hash))).ToList(); // a copy nobody sees hides no file
 
         var installed = new List<PluginEntry>();
         foreach (var plugin in current.Values.Where(plugin => !buildFolders.Any(folder => folder.IsApproved && folder.Manifest.Id == plugin.Place.Id)))

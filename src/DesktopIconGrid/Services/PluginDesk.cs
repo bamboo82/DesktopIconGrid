@@ -2,6 +2,7 @@ using System.IO;
 using DesktopIconGrid.Core.Diagnostics;
 using DesktopIconGrid.Core.Plugins;
 using DesktopIconGrid.Core.Plugins.Hosting;
+using DesktopIconGrid.Core.SpecialIcons;
 using DesktopIconGrid.Core.Storage;
 using DesktopIconGrid.ViewModels;
 
@@ -11,9 +12,13 @@ namespace DesktopIconGrid.Services;
 /// <param name="Broken">Installed, but neither the files nor the package say any more what they are.</param>
 /// <param name="EmptyFolders">Build folders this PC has in its list, and in which no plugin lies now.</param>
 /// <param name="Found">Files the user gave since the program started, read whole.</param>
+/// <param name="Places">What lies in each installed plugin's place and in each build folder, by its path.</param>
 public sealed record PluginLook(
     IReadOnlyList<KnownPlugin> Known, IReadOnlyList<InstalledPlugin> Broken, IReadOnlyList<BuildFolderPlugin> Folders, IReadOnlyList<string> EmptyFolders,
-    IReadOnlyList<FoundPlugin> Found, IReadOnlyList<RefusedPluginFile> Refused);
+    IReadOnlyList<FoundPlugin> Found, IReadOnlyList<RefusedPluginFile> Refused, IReadOnlyDictionary<string, PluginPlaceDetails> Places);
+
+/// <param name="Made">When the folder was made: an installed one's is when it was installed.</param>
+public sealed record PluginPlaceDetails(IReadOnlyList<PluginFile> Files, DateTime? Made);
 
 /// <summary>What a file of an update is to the version it takes the place of.</summary>
 public enum PluginFileChange
@@ -52,6 +57,9 @@ public enum PluginDone
 
     /// <summary>A file of it is still in use.</summary>
     InUse,
+
+    /// <summary>It was to be removed, but its approval could not be taken out of this PC's file, and would be back with the next start.</summary>
+    StillApproved,
 
     /// <summary>It is removed, but not all of its data or its passwords.</summary>
     DataLeft,
@@ -103,7 +111,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
         var folders = bar.Local.PluginBuildFolders ?? [];
         var rules = hosts.RulesNow();
         var reads = Task.WhenAll(_files.Select(path => _scan.ReadFileAsync(path)).ToList());
-        var (known, broken, built, empty) = await Task.Run(() =>
+        var (known, broken, built, empty, places) = await Task.Run(() =>
         {
             var broken = new List<InstalledPlugin>();
             IReadOnlyList<KnownPlugin> known = [];
@@ -117,12 +125,14 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             }
 
             var built = folders.Select(folder => (Folder: folder, Manifest: PluginBuildFolder.ManifestOf(folder))).ToList();
+            var places = known.Select(plugin => plugin.Place.Folder).Concat(built.Where(entry => entry.Manifest is not null).Select(entry => entry.Folder)).Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(folder => folder, folder => new PluginPlaceDetails(PluginStore.FilesIn(folder), MadeAt(folder)), StringComparer.OrdinalIgnoreCase);
             return (known, broken,
                 built.Where(entry => entry.Manifest is not null).Select(entry => new BuildFolderPlugin(entry.Folder, entry.Manifest!, hosts.Trust.IsFolderApproved(entry.Folder, entry.Manifest!.Id, rules))).ToList(),
-                built.Where(entry => entry.Manifest is null).Select(entry => entry.Folder).ToList());
+                built.Where(entry => entry.Manifest is null).Select(entry => entry.Folder).ToList(), places);
         });
         var files = await reads;
-        return new PluginLook(known, broken, built, empty, [.. files.Select(file => file.Found).OfType<FoundPlugin>()], [.. files.Select(file => file.Refused).OfType<RefusedPluginFile>()]);
+        return new PluginLook(known, broken, built, empty, [.. files.Select(file => file.Found).OfType<FoundPlugin>()], [.. files.Select(file => file.Refused).OfType<RefusedPluginFile>()], places);
     }
 
     /// <summary>
@@ -139,9 +149,10 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             return new PluginResult(PluginDone.Cancelled);
         }
 
+        InstalledPlugin? made = null; // the copy, as long as nothing says that it stays
         try
         {
-            var (copied, others, lines, manifest, wasHere) = await Task.Run(() => Copy(path));
+            var (copied, others, broken, lines, manifest, wasHere) = await Task.Run(() => Copy(path));
             var id = copied.Plugin.Id;
             if (wasHere && hosts.Trust.ApprovalOf(copied.Approval.Hash) is not null)
             {
@@ -150,14 +161,10 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             }
 
             var before = others.Where(plugin => plugin.IsApproved).MaxBy(plugin => plugin.Place.Version);
+            made = wasHere && before is null ? null : copied.Plugin; // one that waits by itself stays; beside an approved one nobody would see it
             var question = new PluginToApprove(manifest, path, copied.Approval.Hash, lines, before?.Place.Version);
             if (!ask(question) || (before is not null && before.Place.Version > manifest.Version && !askOlder(question)))
             {
-                if (!wasHere)
-                {
-                    await Task.Run(() => hosts.Store.Remove(copied.Plugin));
-                }
-
                 return new PluginResult(PluginDone.Cancelled, Id: id);
             }
 
@@ -174,21 +181,14 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
 
                     if (result == PluginApproved.Full)
                     {
-                        if (!wasHere)
-                        {
-                            hosts.Store.Remove(copied.Plugin);
-                        }
-
                         return result;
                     }
 
-                    foreach (var other in others)
+                    made = null;
+                    others.ForEach(other => hosts.Trust.RemovePackage(other.Hash));
+                    foreach (var place in others.Select(other => other.Place).Concat(broken).Where(place => !hosts.Store.Remove(place)))
                     {
-                        hosts.Trust.RemovePackage(other.Hash);
-                        if (!hosts.Store.Remove(other.Place))
-                        {
-                            AppLog.Default.Warning("Plugins", $"{other.Place.Folder} is no longer used and could not be removed");
-                        }
+                        AppLog.Default.Warning("Plugins", $"{place.Folder} is no longer used and could not be removed");
                     }
 
                     return result;
@@ -201,12 +201,19 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             }
 
             RemoveFile(path);
-            AppLog.Default.Info("Plugins", $"{id} {manifest.Version} is approved on this PC ({copied.Approval.Hash}), from {path}");
+            AppLog.Default.Info("Plugins", $"{id} {manifest.Version} is approved on this PC ({copied.Approval.Hash}), from {Mended(path)}");
             return new PluginResult(approved == PluginApproved.UntilExit ? PluginDone.UntilExit : PluginDone.Done, Id: id);
         }
         catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
         {
             return Failed(path, ex);
+        }
+        finally
+        {
+            if (made is { } left)
+            {
+                await Task.Run(() => hosts.Store.Remove(left)); // whatever ended it before the approval
+            }
         }
     }
 
@@ -245,7 +252,8 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             var rules = hosts.RulesNow();
             var question = await Task.Run(() => LookAtFolder(folder, rules));
             var id = question.Manifest.Id;
-            var others = (bar.Local.PluginBuildFolders ?? []).Where(other => !other.Equals(question.From, StringComparison.OrdinalIgnoreCase) && PluginBuildFolder.ManifestOf(other)?.Id != id).ToList();
+            var before = bar.Local.PluginBuildFolders ?? [];
+            var others = await Task.Run(() => before.Where(other => !other.Equals(question.From, StringComparison.OrdinalIgnoreCase) && PluginBuildFolder.ManifestOf(other)?.Id != id).ToList());
             if (others.Count >= PluginScan.MaxPlaces)
             {
                 return new PluginResult(PluginDone.TooManyFolders, Id: id);
@@ -256,14 +264,23 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
                 return new PluginResult(PluginDone.Cancelled, Id: id);
             }
 
-            var approved = await Task.Run(() => hosts.Trust.ApproveFolder(question.From, id, rules));
+            var approved = await Task.Run(() =>
+            {
+                var result = hosts.Trust.ApproveFolder(question.From, id, rules);
+                if (result != PluginApproved.Full)
+                {
+                    before.Where(other => !others.Contains(other) && !other.Equals(question.From, StringComparison.OrdinalIgnoreCase)).ToList().ForEach(other => Disapprove(other)); // it leaves the list, and nothing would say that it may still run
+                }
+
+                return result;
+            });
             if (approved == PluginApproved.Full)
             {
                 return new PluginResult(PluginDone.TooManyApprovals, Id: id);
             }
 
             Change(local => local.PluginBuildFolders = [question.From, .. others]); // one folder for a plugin: the last one chosen
-            AppLog.Default.Info("Plugins", $"{id} runs from {question.From}, which is approved on this PC, after every build without a question");
+            AppLog.Default.Info("Plugins", $"{id} runs from {Mended(question.From)}, which is approved on this PC, after every build without a question");
             return new PluginResult(approved == PluginApproved.UntilExit ? PluginDone.UntilExit : PluginDone.Done, Id: id);
         }
         catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
@@ -297,13 +314,19 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             var isAllGone = true;
             using (await hosts.Runner.HoldAsync(id))
             {
+                // The approval first: files without one do nothing, and an approval without its files would wait for the next of that name.
                 if (buildFolder is not null)
                 {
-                    RemoveFolder(buildFolder);
+                    if (!await RemoveFolderAsync(buildFolder))
+                    {
+                        return new PluginResult(PluginDone.StillApproved, Id: id);
+                    }
+
+                    withData &= !await Task.Run(() => hosts.Store.List().Any(plugin => plugin.Id == id)); // the installed one's too
                 }
-                else if (!await Task.Run(() => hosts.Store.Remove(id) && (hosts.Trust.RemovePlugin(id, hosts.TileTrust) || true))) // a list that cannot be written has said so
+                else if (await Task.Run(() => !hosts.Trust.RemovePlugin(id, hosts.TileTrust) ? PluginDone.StillApproved : hosts.Store.Remove(id) ? PluginDone.Done : PluginDone.InUse) is not PluginDone.Done and var problem)
                 {
-                    return new PluginResult(PluginDone.InUse, Id: id);
+                    return new PluginResult(problem, Id: id);
                 }
                 else if (bar.Local.DisabledPlugins?.Contains(id) == true)
                 {
@@ -316,7 +339,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
                 }
             }
 
-            AppLog.Default.Info("Plugins", $"{id} was removed{(buildFolder is null ? string.Empty : $" from {buildFolder}")}{(withData ? ", with its data" : string.Empty)}");
+            AppLog.Default.Info("Plugins", $"{id} was removed{(buildFolder is null ? string.Empty : $" from {Mended(buildFolder)}")}{(withData ? ", with its data" : string.Empty)}");
             return new PluginResult(isAllGone ? PluginDone.Done : PluginDone.DataLeft, Id: id);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -325,19 +348,28 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
         }
     }
 
-    /// <summary>Takes a build folder off this PC's list, and its approval away.</summary>
-    public void RemoveFolder(string folder)
+    /// <summary>Takes a build folder's approval away, and it off this PC's list; false, and it stays there, when the approval could not be taken out of the file.</summary>
+    public async Task<bool> RemoveFolderAsync(string folder)
     {
-        try
+        if (!await Task.Run(() => Disapprove(folder)))
         {
-            hosts.Trust.RemoveFolder(folder);
-        }
-        catch (PluginException)
-        {
-            // It is no folder that could have been approved.
+            return false;
         }
 
         Change(local => local.PluginBuildFolders = local.PluginBuildFolders?.Where(other => !other.Equals(folder, StringComparison.OrdinalIgnoreCase)).ToList());
+        return true;
+    }
+
+    private bool Disapprove(string folder)
+    {
+        try
+        {
+            return hosts.Trust.RemoveFolder(folder);
+        }
+        catch (PluginException)
+        {
+            return true; // it is no folder that could have been approved
+        }
     }
 
     /// <summary>
@@ -365,7 +397,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
 
                 using var package = PluginPackage.Open(copy);
                 return buildFolder is null && package.Hash != installed!.Hash
-                    ? throw new PluginException(PluginProblem.Changed, source)
+                    ? throw new PluginException(PluginProblem.KeptChanged, source)
                     : (PluginPackage.SharedName(package.Manifest, package.Hash), package.Hash);
             });
             if (askWhere(name, hash) is not { } target)
@@ -374,7 +406,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             }
 
             await Task.Run(() => File.Copy(copy, target, overwrite: true));
-            AppLog.Default.Info("Plugins", $"{source} was exported to {target} ({hash})");
+            AppLog.Default.Info("Plugins", $"{Mended(source)} was exported to {Mended(target)} ({hash})");
             return new PluginResult(PluginDone.Done, Detail: hash);
         }
         catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
@@ -392,15 +424,38 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
     {
         var local = bar.Local.Clone();
         change(local);
-        bar.ApplyLocalSettings(local);
+        bar.ApplyLocalSettings(local, isSavedLater: true);
     }
 
-    private ((InstalledPlugin Plugin, PluginApproval Approval) Copied, List<KnownPlugin> Others, List<PluginFileLine> Lines, PluginManifest Manifest, bool WasHere) Copy(string path)
+    private ((InstalledPlugin Plugin, PluginApproval Approval) Copied, List<KnownPlugin> Others, List<InstalledPlugin> Broken, List<PluginFileLine> Lines, PluginManifest Manifest, bool WasHere) Copy(string path)
     {
         using var package = PluginPackage.Open(path);
-        var places = hosts.Store.List();
+        var wasHere = hosts.Store.List().Any(place => place.Id == package.Manifest.Id && place.Version == package.Manifest.Version && package.Hash.StartsWith(place.HashStart, StringComparison.Ordinal));
+        if (!wasHere && hosts.Trust.ApprovalOf(package.Hash) is not null)
+        {
+            // An approval that outlived its files: with it the copy would be approved, and could start, before anybody was asked.
+            AppLog.Default.Info("Plugins", $"{package.Manifest.Id} {package.Manifest.Version} was approved once and is no longer here: it is asked about anew");
+            hosts.Trust.RemovePackage(package.Hash);
+        }
+
         var copied = hosts.Store.Install(package);
-        var others = PluginCatalog.Known(hosts.Store, hosts.Trust).Where(plugin => plugin.Place.Id == copied.Plugin.Id && plugin.Place.Folder != copied.Plugin.Folder).ToList();
+        try
+        {
+            return LookAtCopy(package, copied, wasHere);
+        }
+        catch when (!wasHere)
+        {
+            hosts.Store.Remove(copied.Plugin);
+            throw;
+        }
+    }
+
+    private ((InstalledPlugin Plugin, PluginApproval Approval) Copied, List<KnownPlugin> Others, List<InstalledPlugin> Broken, List<PluginFileLine> Lines, PluginManifest Manifest, bool WasHere) LookAtCopy(
+        PluginPackage package, (InstalledPlugin Plugin, PluginApproval Approval) copied, bool wasHere)
+    {
+        var broken = new List<InstalledPlugin>();
+        var others = PluginCatalog.Known(hosts.Store, hosts.Trust, broken).Where(plugin => plugin.Place.Id == copied.Plugin.Id && plugin.Place.Folder != copied.Plugin.Folder).ToList();
+        broken.RemoveAll(place => place.Id != copied.Plugin.Id || place.Folder == copied.Plugin.Folder);
         var before = others.Where(plugin => plugin.IsApproved).MaxBy(plugin => plugin.Place.Version);
         var files = before is null ? null : hosts.Trust.ApprovalOf(before.Hash)?.Files;
         var lines = package.Files.Select(file => new PluginFileLine(file.Path, file.Size,
@@ -408,7 +463,7 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
             : !files.TryGetValue(file.Path, out var hash) ? PluginFileChange.New
             : hash.Equals(copied.Approval.Files[file.Path], StringComparison.OrdinalIgnoreCase) ? PluginFileChange.None : PluginFileChange.Changed));
         var gone = files?.Keys.Where(file => !copied.Approval.Files.ContainsKey(file)).Select(file => new PluginFileLine(file, 0, PluginFileChange.Gone)) ?? [];
-        return (copied, others, [.. lines.Concat(gone).OrderBy(line => line.Path, StringComparer.Ordinal)], package.Manifest, places.Any(place => place.Folder == copied.Plugin.Folder));
+        return (copied, others, broken, [.. lines.Concat(gone).OrderBy(line => line.Path, StringComparer.Ordinal)], package.Manifest, wasHere);
     }
 
     private PluginToApprove LookAtFolder(string folder, PluginFolderRules rules)
@@ -419,8 +474,22 @@ internal sealed class PluginDesk(PluginHosts hosts, LauncherViewModel bar)
 
     private static PluginResult Failed(string what, Exception ex)
     {
-        AppLog.Default.Warning("Plugins", $"{what}: {ex.Message}");
+        AppLog.Default.Warning("Plugins", $"{Mended(what)}: {ex.Message}");
         return ex is PluginException refused ? new PluginResult(PluginDone.Refused, refused.Problem, refused.Folder, refused.Detail) : new PluginResult(PluginDone.Failed, Detail: ex.Message);
+    }
+
+    private static string Mended(string path) => ShowableText.Mend(path, "\uFFFD");
+
+    private static DateTime? MadeAt(string folder)
+    {
+        try
+        {
+            return Directory.GetCreationTime(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Whether the folder is gone.</summary>

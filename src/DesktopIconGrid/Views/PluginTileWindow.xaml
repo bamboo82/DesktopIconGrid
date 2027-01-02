@@ -86,12 +86,13 @@
         <DockPanel>
           <Button x:Name="ForgetButton" DockPanel.Dock="Right" Content="{x:Static r:Strings.Plugin_Forget}" Padding="10,2" Margin="8,0,0,0" IsEnabled="{Binding CanForget}" Click="Forget_Click" />
           <Grid>
-            <PasswordBox Padding="4,3" VerticalContentAlignment="Center" MaxLength="1000" PasswordChanged="Secret_Changed"
+            <PasswordBox Padding="4,3" VerticalContentAlignment="Center" PasswordChanged="Secret_Changed"
                          AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding BoxHint}" />
             <TextBlock Text="{Binding BoxHint}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0" />
           </Grid>
         </DockPanel>
         <TextBlock Style="{StaticResource RowHint}" />
+        <TextBlock Style="{StaticResource RowProblem}" />
       </StackPanel>
     </DataTemplate>
   </Window.Resources>
@@ -141,6 +142,13 @@
     </StackPanel>
 
     <StackPanel Grid.Row="4" Grid.ColumnSpan="2">
+      <Border x:Name="HeldBox" Margin="0,0,0,8" Padding="10,8" BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource WarningBrush}" Visibility="{Binding IsHeld, Converter={StaticResource BoolToVisibility}}">
+        <StackPanel>
+          <TextBlock Text="{x:Static r:Strings.Plugin_SecretHeld}" TextWrapping="Wrap" />
+          <TextBlock Text="{x:Static r:Strings.Plugin_SecretConfirmHint}" TextWrapping="Wrap" Margin="0,3,0,6" />
+          <Button x:Name="ConfirmButton" HorizontalAlignment="Left" Padding="12,4" Content="{x:Static r:Strings.Plugin_SecretConfirm}" IsEnabled="{Binding CanConfirm}" Click="Confirm_Click" />
+        </StackPanel>
+      </Border>
       <TextBlock x:Name="NoteText" Text="{Binding Note}" TextWrapping="Wrap" Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
       <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorTextBrush}" AutomationProperties.LiveSetting="Polite"
                  Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}" />

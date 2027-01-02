@@ -42,6 +42,12 @@ public enum PluginProblem
 
     /// <summary>A file changed, is missing or was added since the approval.</summary>
     Changed,
+
+    /// <summary>The file changed while it was copied.</summary>
+    ChangedMeanwhile,
+
+    /// <summary>The package kept beside an installed plugin is not the approved one any more, so it is not given away.</summary>
+    KeptChanged,
 }
 
 /// <summary>Why a folder is refused as a build folder, for the window's words (<see cref="PluginProblem.FolderNotAllowed"/>).</summary>
@@ -55,6 +61,9 @@ public enum PluginFolderProblem
 
     /// <summary>In, or around, the sync place, the receive folder or Downloads.</summary>
     FilesArrive,
+
+    /// <summary>In, or around, the bar's data folder.</summary>
+    BarData,
 
     /// <summary>It, or a folder it is in, is a link to somewhere else.</summary>
     Link,

@@ -14,9 +14,11 @@
     <TextBlock x:Name="QuestionText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
     <TextBlock x:Name="EffectText" TextWrapping="Wrap" Margin="0,8,0,0" />
     <CheckBox x:Name="DataBox" Margin="0,14,0,0" Content="{x:Static r:Strings.Plugins_RemoveData}" ContentTemplate="{StaticResource WrappingLabel}" />
+    <TextBlock x:Name="SharedText" TextWrapping="Wrap" Margin="0,8,0,0" Text="{x:Static r:Strings.Plugins_DataShared}" Visibility="Collapsed" />
+    <!-- No DialogButton: a style of the program's own hides the Fluent look's -->
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-      <Button x:Name="RemoveButton" Content="{x:Static r:Strings.Common_Remove}" Style="{StaticResource DialogButton}" Foreground="{DynamicResource ErrorTextBrush}" Click="Remove_Click" />
-      <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" Style="{StaticResource DialogButton}" IsDefault="True" IsCancel="True" />
+      <Button x:Name="RemoveButton" Content="{x:Static r:Strings.Common_Remove}" MinWidth="84" Padding="12,4" Margin="8,0,0,0" Foreground="{DynamicResource ErrorTextBrush}" Click="Remove_Click" />
+      <Button x:Name="CancelButton" Content="{x:Static r:Strings.Common_Cancel}" MinWidth="84" Padding="12,4" Margin="8,0,0,0" IsDefault="True" IsCancel="True" />
     </StackPanel>
   </StackPanel>
 </Window>

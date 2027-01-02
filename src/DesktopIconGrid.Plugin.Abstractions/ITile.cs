@@ -97,7 +97,10 @@ public interface ITileSite
 
     /// <summary>What the user typed into a <see cref="SecretField"/> on this PC, or <see langword="null"/>. Ask when it is needed and do not keep it longer.
     /// It goes with the <see cref="Settings"/> of the moment it is asked for: when the user changes them meanwhile it is
-    /// <see langword="null"/>, and <see cref="ITile.SettingsChanged"/> follows. Read the settings on the same thread just before, and use those.</summary>
+    /// <see langword="null"/>, and <see cref="ITile.SettingsChanged"/> follows. Read the settings on the same thread just before, and use those.
+    /// It is <see langword="null"/> too while the settings are not those the user confirmed it with on this PC, as when they arrived from another
+    /// one: a password typed for one server is not given with another's address. The tile's Properties tell the user, and
+    /// <see cref="ITile.SettingsChanged"/> follows when they confirm.</summary>
     /// <param name="name">The field's name.</param>
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <exception cref="InvalidOperationException">It was asked more than 120 times in a minute.</exception>

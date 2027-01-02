@@ -6072,6 +6072,33 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to These settings are right: give it the password.
+        /// </summary>
+        public static string Plugin_SecretConfirm {
+            get {
+                return ResourceManager.GetString("Plugin_SecretConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It is given the password only with the settings you confirm here. OK does the sa [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugin_SecretConfirmHint {
+            get {
+                return ResourceManager.GetString("Plugin_SecretConfirmHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The settings were changed elsewhere, and the password was not given to the plugi [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugin_SecretHeld {
+            get {
+                return ResourceManager.GetString("Plugin_SecretHeld", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to "{0}" could not be forgotten: the file that remembers it could not be written..
         /// </summary>
         public static string Plugin_SecretNotForgotten {
@@ -6086,6 +6113,15 @@ namespace DesktopIconGrid.Resources {
         public static string Plugin_SecretNotKept {
             get {
                 return ResourceManager.GetString("Plugin_SecretNotKept", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to At most {0} characters..
+        /// </summary>
+        public static string Plugin_SecretTooLong {
+            get {
+                return ResourceManager.GetString("Plugin_SecretTooLong", resourceCulture);
             }
         }
 
@@ -6288,6 +6324,15 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Its data and passwords stay: the installed version of this plugin uses them too..
+        /// </summary>
+        public static string Plugins_DataShared {
+            get {
+                return ResourceManager.GetString("Plugins_DataShared", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Turn off.
         /// </summary>
         public static string Plugins_Disable {
@@ -6455,6 +6500,24 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_FilesChanged {
             get {
                 return ResourceManager.GetString("Plugins_FilesChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Files ({0}).
+        /// </summary>
+        public static string Plugins_FilesHeader {
+            get {
+                return ResourceManager.GetString("Plugins_FilesHeader", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to That is the folder of the bar's own data, or a folder in or around it. A plugin [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_FolderBarData {
+            get {
+                return ResourceManager.GetString("Plugins_FolderBarData", resourceCulture);
             }
         }
 
@@ -6756,6 +6819,24 @@ namespace DesktopIconGrid.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The file changed while it was copied. Try again once it is finished..
+        /// </summary>
+        public static string Plugins_ProblemChangedMeanwhile {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemChangedMeanwhile", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The package kept for this plugin is not the approved one any more, so it was not [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_ProblemKeptChanged {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemKeptChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to It needs a newer version of Desktop Icon Grid..
         /// </summary>
         public static string Plugins_ProblemNewerBar {
@@ -6770,6 +6851,15 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_ProblemNoAssembly {
             get {
                 return ResourceManager.GetString("Plugins_ProblemNoAssembly", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The program plugin.json names is not in this file..
+        /// </summary>
+        public static string Plugins_ProblemNoAssemblyFile {
+            get {
+                return ResourceManager.GetString("Plugins_ProblemNoAssemblyFile", resourceCulture);
             }
         }
 
@@ -7013,6 +7103,24 @@ namespace DesktopIconGrid.Resources {
         public static string Plugins_StatusName {
             get {
                 return ResourceManager.GetString("Plugins_StatusName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to “{0}” was not removed: its approval could not be deleted from the file on this P [rest of string was truncated]";.
+        /// </summary>
+        public static string Plugins_StillApproved {
+            get {
+                return ResourceManager.GetString("Plugins_StillApproved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It failed several times and is not started again by itself..
+        /// </summary>
+        public static string Plugins_StoppedNote {
+            get {
+                return ResourceManager.GetString("Plugins_StoppedNote", resourceCulture);
             }
         }
 

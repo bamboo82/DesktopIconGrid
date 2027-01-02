@@ -132,6 +132,18 @@ public sealed class CommandTileHandler : ISpecialIconHandler
         return true;
     }
 
+    /// <summary>An edit that is dropped, as the bar was replaced meanwhile, leaves no approval waiting for a tile that arrives with the same text.</summary>
+    public void StoreEdit(SpecialIconItem item, Action? store)
+    {
+        if (store is null)
+        {
+            _savedHere = null;
+            return;
+        }
+
+        store();
+    }
+
     /// <summary>
     /// After a save in Properties: a new tile, or an edit of one already approved here, is approved when the edited tile
     /// reaches the bar (<see cref="CreateState"/>). A tile that came from elsewhere and is still paused stays paused: only

@@ -346,6 +346,14 @@ internal sealed class HostWorld : IPluginBar, IDisposable
         return id;
     }
 
+    /// <summary>As an OK in the tile's Properties: with the settings it has now.</summary>
+    public void KeepSecret(Guid id, string field, string value)
+    {
+        var tile = _tiles.Single(tile => tile.Id == id);
+        var kind = PluginTile.Parse(tile.Kind)!;
+        Assert.True(Secrets.Keep(kind.Id, id, field, value, kind.HashOf(tile.Settings, null)!));
+    }
+
     public void Remove(Guid id)
     {
         _tiles.RemoveAll(tile => tile.Id == id);

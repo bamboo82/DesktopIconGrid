@@ -139,7 +139,8 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     /// <summary>Held while a secret is read, and for these two: so that none is read with settings it does not go with.</summary>
     private readonly Lock _secretGate = new();
     private readonly HashSet<Guid> _edited = [];
-    private readonly Dictionary<Guid, int> _numbers = [];
+    private readonly Dictionary<Guid, (int Number, string Settings)> _numbers = [];
+    private readonly HashSet<int> _held = [];
     private int _lastNumber;
     private BlockingCollection<Action>? _work;
     private Thread? _thread;
@@ -477,7 +478,18 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
     {
         lock (_secretGate)
         {
-            return !_edited.Contains(tile) && _numbers.TryGetValue(tile, out var number) && number == settings ? _parts.Secrets.Find(link.Id, tile, field) : null;
+            if (_edited.Contains(tile) || !_numbers.TryGetValue(tile, out var now) || now.Number != settings)
+            {
+                return null;
+            }
+
+            var secret = _parts.Secrets.Find(link.Id, tile, field, now.Settings);
+            if (secret is null && _parts.Secrets.IsHeld(link.Id, tile, now.Settings) && _held.Add(settings))
+            {
+                Post(() => Of(link)?.Log.Bar("A password was not given: the tile's settings were not confirmed on this PC. Its Properties say so", isProblem: true), isNeeded: false);
+            }
+
+            return secret;
         }
     }
 
@@ -819,7 +831,8 @@ public sealed class PluginRunner : IPluginLinkOwner, IDisposable
                 int number;
                 lock (_secretGate)
                 {
-                    _numbers[tile.Id] = number = ++_lastNumber;
+                    number = ++_lastNumber;
+                    _numbers[tile.Id] = (number, new PluginTile(plugin.Id, kind).HashOf(tile.Settings, plugin.Source!.Hash is null ? plugin.Source.Folder : null)!); // StateOf has said that it has one
                 }
 
                 if (link.Give(new BarTile(tile.Id, kind, name, settings, number)))

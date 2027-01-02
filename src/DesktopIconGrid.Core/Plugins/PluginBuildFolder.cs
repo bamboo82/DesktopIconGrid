@@ -23,7 +23,8 @@ public sealed class PluginDrives : IPluginDrives
 }
 
 /// <summary>Where files from elsewhere arrive on this PC: the sync place and the receive folder, those that are set.</summary>
-public sealed record PluginFolderRules(IPluginDrives Drives, IReadOnlyList<string> Arriving);
+/// <param name="BarData">The bar's own data folder: what lies there is the bar's to write, and a plugin's to fill.</param>
+public sealed record PluginFolderRules(IPluginDrives Drives, IReadOnlyList<string> Arriving, string? BarData = null);
 
 /// <summary>
 /// Which folders may be approved for 開發模式 (entry 267, review 85 P4). Whatever is written into such a folder runs without a
@@ -56,8 +57,13 @@ public static class PluginBuildFolder
             throw No(PluginFolderProblem.NoFixedDrive, "no fixed drive");
         }
 
-        foreach (var arriving in rules.Arriving.Where(place => !string.IsNullOrWhiteSpace(place)))
+        foreach (var (arriving, problem) in rules.Arriving.Select(place => ((string?)place, PluginFolderProblem.FilesArrive)).Append((rules.BarData, PluginFolderProblem.BarData)))
         {
+            if (string.IsNullOrWhiteSpace(arriving))
+            {
+                continue;
+            }
+
             string place;
             try
             {
@@ -70,7 +76,7 @@ public static class PluginBuildFolder
 
             if (IsIn(path, place) || IsIn(place, path))
             {
-                throw No(PluginFolderProblem.FilesArrive, $"files arrive in {place}");
+                throw No(problem, problem == PluginFolderProblem.BarData ? $"the bar's data is in {place}" : $"files arrive in {place}");
             }
         }
 
